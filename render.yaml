@@ -1,0 +1,35 @@
+# Blueprint Render : un service web gratuit (interface + API) relié à une base PostgreSQL Neon gratuite.
+# Déploiement : https://render.com/deploy?repo=<adresse du dépôt GitHub>
+services:
+  - type: web
+    name: data-ai-academy
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit # redéploie à chaque push sur la branche
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false # chaîne de connexion Neon, saisie à la création
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_NAME
+        value: Administrateur Academy
+      - key: SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: BCRYPT_ROUNDS
+        value: "10" # le service gratuit ne dispose que de 0,1 processeur
+      - key: DEMO_DATA
+        value: "true"
+      - key: NEXT_PUBLIC_DEMO_MODE
+        value: "true"
+      - key: ALLOW_REGISTRATION
+        value: "true"

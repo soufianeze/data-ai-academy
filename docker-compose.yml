@@ -1,0 +1,52 @@
+# Démarrage complet : docker compose up --build
+# Interface : http://localhost:3000   API et documentation : http://localhost:8000/api/docs
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: academy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-academy}
+      POSTGRES_DB: academy
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U academy -d academy"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+psycopg://academy:${POSTGRES_PASSWORD:-academy}@db:5432/academy
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-a-changer-absolument-en-production-0123456789}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@academy.example}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
+      DEMO_DATA: ${DEMO_DATA:-true}
+      MEDIA_DIR: /app/media
+    volumes:
+      - media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        API_URL: http://backend:8000
+        NEXT_PUBLIC_DEMO_MODE: ${DEMO_DATA:-true}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+  media:
