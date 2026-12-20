@@ -1,0 +1,319 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Identité « plan d'ingénieur » : encre marine, cobalt, orange signal pour la position courante,
+   vert pour ce qui est validé. Le rail de progression est l'élément signature. */
+:root {
+  --radius: 0.625rem;
+  --background: #f5f7fb;
+  --foreground: #0d1b3e;
+  --card: #ffffff;
+  --card-foreground: #0d1b3e;
+  --popover: #ffffff;
+  --popover-foreground: #0d1b3e;
+  --primary: #2952e3;
+  --primary-foreground: #ffffff;
+  --secondary: #e8eefc;
+  --secondary-foreground: #1d3a9f;
+  --muted: #edf1f8;
+  --muted-foreground: #56657f;
+  --accent: #e8eefc;
+  --accent-foreground: #0d1b3e;
+  --signal: #e2560a;
+  --signal-soft: #fdeadf;
+  --success: #0b7a56;
+  --success-soft: #dcf3ea;
+  --destructive: #c8283f;
+  --destructive-soft: #fbe3e7;
+  --border: #dce3f0;
+  --input: #cfd8e8;
+  --ring: #2952e3;
+  --grid: rgb(41 82 227 / 0.07);
+  --sidebar: #0d1b3e;
+  --sidebar-foreground: #c6d1ea;
+  --sidebar-muted: #7f8fb3;
+  --sidebar-accent: #172a59;
+  --sidebar-border: #213769;
+  --sidebar-rail: #2e4580;
+  --chart-1: #2952e3;
+  --chart-2: #e2560a;
+  --chart-3: #0b7a56;
+  --chart-4: #6a45d9;
+  --chart-5: #0b8a8f;
+}
+
+.dark {
+  --background: #0a1226;
+  --foreground: #e5ebf7;
+  --card: #0f1a33;
+  --card-foreground: #e5ebf7;
+  --popover: #111d39;
+  --popover-foreground: #e5ebf7;
+  --primary: #7493ff;
+  --primary-foreground: #07102a;
+  --secondary: #17254a;
+  --secondary-foreground: #c9d6ff;
+  --muted: #142040;
+  --muted-foreground: #98a6c4;
+  --accent: #17254a;
+  --accent-foreground: #e5ebf7;
+  --signal: #ff8a3d;
+  --signal-soft: #3a2113;
+  --success: #3fcb98;
+  --success-soft: #10301f;
+  --destructive: #ff6b7f;
+  --destructive-soft: #3a1520;
+  --border: #22314f;
+  --input: #2a3a5c;
+  --ring: #7493ff;
+  --grid: rgb(116 147 255 / 0.08);
+  --sidebar: #060d1e;
+  --sidebar-foreground: #c6d1ea;
+  --sidebar-muted: #7181a6;
+  --sidebar-accent: #12204a;
+  --sidebar-border: #18264a;
+  --sidebar-rail: #2a3d6e;
+  --chart-1: #7493ff;
+  --chart-2: #ff8a3d;
+  --chart-3: #3fcb98;
+  --chart-4: #a68bff;
+  --chart-5: #39c2c7;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-rail: var(--sidebar-rail);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: "Archivo Variable", "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  /* Échelle typographique en tierce majeure (1,25) */
+  --text-display: 3.052rem;
+  --text-display--line-height: 1.05;
+  --text-h1: 2.441rem;
+  --text-h1--line-height: 1.1;
+  --text-h2: 1.953rem;
+  --text-h2--line-height: 1.15;
+  --text-h3: 1.5625rem;
+  --text-h3--line-height: 1.25;
+  --text-h4: 1.25rem;
+  --text-h4--line-height: 1.35;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/60;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "tnum" 0;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Titres « élargis » : l'axe de chasse d'Archivo donne leur personnalité aux titres. */
+.font-wide {
+  font-stretch: 118%;
+  letter-spacing: -0.012em;
+}
+.font-condensed {
+  font-stretch: 88%;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Papier millimétré du plan d'ingénieur */
+.blueprint {
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Contenu des leçons (Markdown) */
+.lesson {
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  max-width: 74ch;
+}
+.lesson > * + * {
+  margin-top: 1.1em;
+}
+.lesson h2 {
+  font-size: var(--text-h3);
+  line-height: 1.25;
+  font-weight: 700;
+  font-stretch: 112%;
+  margin-top: 2.2em;
+  padding-top: 0.2em;
+}
+.lesson h2:first-child {
+  margin-top: 0;
+}
+.lesson h3 {
+  font-size: var(--text-h4);
+  font-weight: 650;
+  margin-top: 1.8em;
+}
+.lesson ul,
+.lesson ol {
+  padding-left: 1.4em;
+}
+.lesson ul {
+  list-style: disc;
+}
+.lesson ol {
+  list-style: decimal;
+}
+.lesson li + li {
+  margin-top: 0.35em;
+}
+.lesson li::marker {
+  color: var(--muted-foreground);
+}
+.lesson a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lesson strong {
+  font-weight: 650;
+}
+.lesson :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.08em 0.36em;
+  white-space: nowrap;
+}
+/* Longue sortie attendue : un seul bloc, qui défile sur petit écran au lieu d'élargir la page. */
+.code-long {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  vertical-align: bottom;
+  white-space: nowrap;
+  scrollbar-width: thin;
+}
+.lesson table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.94em;
+  line-height: 1.5;
+  display: block;
+  overflow-x: auto;
+}
+.lesson th {
+  text-align: left;
+  font-weight: 650;
+  border-bottom: 2px solid var(--foreground);
+  padding: 0.5em 0.9em 0.5em 0;
+}
+.lesson td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.55em 0.9em 0.55em 0;
+  vertical-align: top;
+}
+.lesson hr {
+  border-top: 1px solid var(--border);
+}
+
+/* Coloration syntaxique (highlight.js) alignée sur la palette */
+.hljs-keyword,
+.hljs-built_in,
+.hljs-literal {
+  color: #8a3fd1;
+}
+.hljs-string,
+.hljs-regexp {
+  color: #0b7a56;
+}
+.hljs-number {
+  color: #c2410c;
+}
+.hljs-comment {
+  color: #6b7a96;
+  font-style: italic;
+}
+.hljs-title,
+.hljs-function .hljs-title,
+.hljs-title.function_ {
+  color: #2952e3;
+}
+.hljs-subst,
+.hljs-params {
+  color: inherit;
+}
+.dark .hljs-keyword,
+.dark .hljs-built_in,
+.dark .hljs-literal {
+  color: #c4a1ff;
+}
+.dark .hljs-string {
+  color: #5fd8a8;
+}
+.dark .hljs-number {
+  color: #ffa66b;
+}
+.dark .hljs-comment {
+  color: #7f8db0;
+}
+.dark .hljs-title,
+.dark .hljs-title.function_ {
+  color: #8fa8ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
