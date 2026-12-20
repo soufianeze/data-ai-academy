@@ -1,0 +1,1133 @@
+# Module 1, chapitre 1 : Fondamentaux de Python (syntaxe, variables, conditions et boucles)
+# Conventions pour les exercices :
+# - `check` est exécuté après le code de l'apprenant, dans le même espace de noms ;
+# - `_sortie_` contient tout ce que le code a affiché, `_code_` le code source soumis ;
+# - `explanations` associe chaque numéro de ligne de la solution à son explication.
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  # Vidéos francophones vérifiées le 19/12/2026 (titre, chaîne et disponibilité publique).
+  - title: Python variables et fonctions (2/30)
+    url: https://www.youtube.com/watch?v=doFpNjdmsw8
+    channel: Machine Learnia
+    description: >-
+      Variables, types de données et premières fonctions, extrait de la série
+      « Python spécial Machine Learning ».
+    verified_at: 2026-12-19
+  - title: Python if/else, while, for (3/30)
+    url: https://www.youtube.com/watch?v=x_Jeyvw7n9I
+    channel: Machine Learnia
+    duration: 13 min
+    description: Les structures de contrôle, conditions et boucles, au cœur de ce chapitre.
+    verified_at: 2026-12-19
+  - title: Les variables, types de variables et opérations en Python (2/30)
+    url: https://www.youtube.com/watch?v=oc9zGRIhHbs
+    channel: Kevin Degila
+    duration: 24 min
+    description: >-
+      Deuxième épisode de la formation « Data Analyst avec Python » : ce qu'est une variable,
+      les types de données et les opérations possibles.
+    verified_at: 2026-12-19
+  - title: Formation Python Machine Learning (1/30)
+    url: https://www.youtube.com/watch?v=82KLS2C_gNQ
+    channel: Machine Learnia
+    description: Présentation de la série et installation de l'environnement Anaconda (facultatif).
+    verified_at: 2026-12-19
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale de l'équipe. Elle s'ajoute depuis
+      l'espace administrateur (lien YouTube ou fichier importé).
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-fiche-produit
+    title: Fiche produit
+    difficulty: facile
+    objective: Déclarer des variables des cinq types de base et produire un affichage formaté.
+    statement: |
+      Une coopérative vend de l'**huile d'argan 250 ml** à **95,50 MAD** et en possède **36 unités** en stock.
+
+      1. Créez les variables `nom` (texte), `prix` (nombre décimal) et `stock` (entier).
+      2. Créez `disponible`, un booléen **calculé** à partir du stock : vrai si le stock est strictement positif.
+      3. Calculez `valeur_stock`, la valeur totale du stock.
+      4. Affichez exactement : `Huile d'argan 250 ml : 36 unités à 95.50 MAD (valeur : 3438.00 MAD)`
+    starter_code: |
+      # 1. Variables décrivant le produit
+      nom = None
+      prix = None
+      stock = None
+
+      # 2. Disponibilité calculée à partir du stock
+      disponible = None
+
+      # 3. Valeur du stock
+      valeur_stock = None
+
+      # 4. Affichage
+      print(nom, prix, stock, disponible, valeur_stock)
+    hints:
+      - Le texte s'écrit entre guillemets doubles, ce qui permet d'y placer l'apostrophe de « d'argan ».
+      - Une comparaison comme `stock > 0` produit déjà un booléen : affectez-la directement à `disponible`.
+      - "Dans une f-string, `{prix:.2f}` affiche le prix avec exactement deux décimales."
+    solution: |
+      nom = "Huile d'argan 250 ml"
+      prix = 95.50
+      stock = 36
+      disponible = stock > 0
+      valeur_stock = prix * stock
+
+      print(f"{nom} : {stock} unités à {prix:.2f} MAD (valeur : {valeur_stock:.2f} MAD)")
+    explanations:
+      1: Le nom est un texte (str). Les guillemets doubles permettent d'écrire l'apostrophe sans erreur.
+      2: 95.50 contient un point décimal, Python crée donc un float. Le zéro final ne change rien (95.5 == 95.50).
+      3: Un nombre sans point décimal est un entier (int).
+      4: La comparaison stock > 0 vaut True. La calculer plutôt qu'écrire True garantit qu'elle reste juste si le stock change.
+      5: Le produit d'un float par un int donne un float, ici 3438.0.
+      7: La f-string insère les variables entre accolades ; le format :.2f impose deux décimales.
+    check: |
+      assert nom == "Huile d'argan 250 ml", "nom doit valoir exactement « Huile d'argan 250 ml »."
+      assert isinstance(prix, float) and abs(prix - 95.5) < 1e-9, "prix doit être un float valant 95.5."
+      assert isinstance(stock, int) and not isinstance(stock, bool) and stock == 36, "stock doit être l'entier 36."
+      assert disponible is True, "disponible doit valoir True, calculé avec une comparaison sur le stock."
+      assert isinstance(valeur_stock, float) and abs(valeur_stock - 3438.0) < 1e-6, "valeur_stock doit valoir prix × stock, soit 3438.0."
+      assert "Huile d'argan 250 ml : 36 unités à 95.50 MAD (valeur : 3438.00 MAD)" in _sortie_, "L'affichage ne correspond pas exactement à la phrase demandée."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-conversion-prix
+    title: Convertir des prix saisis en texte
+    difficulty: facile
+    objective: Nettoyer des textes et les convertir en nombres avant de calculer.
+    dataset_url: /api/static/datasets/prix_saisis.csv
+    dataset_name: prix_saisis.csv
+    statement: |
+      Un formulaire a enregistré des prix sous forme de texte, parfois avec des espaces ou une virgule décimale.
+
+      1. Construisez la liste `prix` contenant les valeurs de `prix_textes` converties en `float`.
+      2. Calculez `total`, la somme des prix.
+      3. Affichez `Total : 45.15 MAD`.
+    starter_code: |
+      prix_textes = ["12.50", "8", "19,90", " 4.75 "]
+
+      prix = []
+      # Parcourez prix_textes : nettoyez chaque texte, convertissez-le en float
+      # et ajoutez-le à la liste prix.
+
+      total = 0  # remplacez par le calcul du total
+      print(f"Total : {total:.2f} MAD")
+    hints:
+      - Utilisez une boucle `for texte in prix_textes:` et `prix.append(...)` pour remplir la liste.
+      - "`texte.strip()` retire les espaces autour du texte et `.replace(\",\", \".\")` remplace la virgule."
+      - "La fonction `sum(prix)` additionne tous les éléments d'une liste de nombres."
+    solution: |
+      prix_textes = ["12.50", "8", "19,90", " 4.75 "]
+
+      prix = []
+      for texte in prix_textes:
+          propre = texte.strip().replace(",", ".")
+          prix.append(float(propre))
+
+      total = sum(prix)
+      print(f"Total : {total:.2f} MAD")
+    explanations:
+      1: Les données de départ, toutes au format texte (str).
+      3: On crée une liste vide qui recevra les prix convertis.
+      4: La boucle parcourt chaque texte, un par un.
+      5: strip() retire les espaces au début et à la fin ; replace() transforme la virgule décimale en point.
+      6: float() convertit le texte nettoyé en nombre décimal, ajouté en fin de liste par append().
+      8: sum() additionne les quatre prix, soit 45.15.
+      9: Le format :.2f affiche le total avec deux décimales.
+    check: |
+      assert isinstance(prix, list) and len(prix) == 4, "prix doit être une liste de 4 nombres."
+      assert all(isinstance(p, float) for p in prix), "Chaque élément de prix doit être un float : utilisez float()."
+      assert prix == [12.5, 8.0, 19.9, 4.75], f"prix vaut {prix} : vérifiez le nettoyage des espaces et de la virgule."
+      assert abs(total - 45.15) < 1e-9, f"total vaut {total} au lieu de 45.15."
+      assert "Total : 45.15 MAD" in _sortie_, "L'affichage doit être « Total : 45.15 MAD »."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-categories-temperatures
+    title: Classer des températures
+    difficulty: facile
+    objective: Enchaîner if, elif et else dans une boucle pour catégoriser des valeurs.
+    statement: |
+      Classez chaque température de la liste et rangez les résultats, dans le même ordre, dans la liste `categories` :
+
+      | Température | Catégorie |
+      |---|---|
+      | moins de 10 °C | `"froid"` |
+      | de 10 °C inclus à 20 °C exclu | `"doux"` |
+      | de 20 °C inclus à 30 °C exclu | `"chaud"` |
+      | 30 °C et plus | `"très chaud"` |
+    starter_code: |
+      temperatures = [8, 15, 22, 27, 35, 18, 31]
+
+      categories = []
+      # Pour chaque température, ajoutez sa catégorie à la liste categories
+
+      print(categories)
+    hints:
+      - Une seule boucle `for t in temperatures:` suffit ; la catégorie se décide à l'intérieur.
+      - Testez les seuils dans l'ordre croissant avec `if`, `elif`, `elif`, `else`.
+      - "Grâce à l'ordre des tests, `elif t < 20` n'a pas besoin de vérifier aussi `t >= 10`."
+    solution: |
+      temperatures = [8, 15, 22, 27, 35, 18, 31]
+
+      categories = []
+      for t in temperatures:
+          if t < 10:
+              categories.append("froid")
+          elif t < 20:
+              categories.append("doux")
+          elif t < 30:
+              categories.append("chaud")
+          else:
+              categories.append("très chaud")
+
+      print(categories)
+    explanations:
+      1: La liste des températures à classer.
+      3: La liste des catégories commence vide.
+      4: On parcourt les températures dans l'ordre, ce qui garantit le même ordre pour les catégories.
+      5: Premier test, le plus restrictif.
+      6: append() ajoute la catégorie à la fin de la liste.
+      7: Ce test n'est évalué que si t >= 10, inutile de le réécrire.
+      8: Catégorie « doux ».
+      9: Ce test n'est évalué que si t >= 20.
+      10: Catégorie « chaud ».
+      11: else attrape tous les cas restants, c'est-à-dire t >= 30.
+      12: Catégorie « très chaud ».
+      14: Affiche le résultat pour contrôle visuel.
+    check: |
+      attendu = ["froid", "doux", "chaud", "chaud", "très chaud", "doux", "très chaud"]
+      assert isinstance(categories, list), "categories doit être une liste."
+      assert len(categories) == 7, f"categories contient {len(categories)} éléments au lieu de 7."
+      for i, (obtenu, voulu) in enumerate(zip(categories, attendu)):
+          assert obtenu == voulu, f"Pour {temperatures[i]} °C vous obtenez « {obtenu} » au lieu de « {voulu} »."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-indicateurs-sans-fonctions
+    title: Indicateurs calculés à la main
+    difficulty: intermediaire
+    objective: Maîtriser les motifs accumulateur, compteur, minimum et maximum.
+    statement: |
+      Sans utiliser `sum()`, `len()`, `min()` ni `max()`, calculez avec **une seule boucle** :
+
+      - `somme` : la somme des notes ;
+      - `nombre` : le nombre de notes ;
+      - `minimum` et `maximum` : la plus petite et la plus grande note ;
+      - `moyenne` : la moyenne, calculée après la boucle.
+
+      Ces quatre fonctions existent bien sûr en Python ; les réécrire une fois permet de comprendre ce qu'elles font.
+    starter_code: |
+      notes = [12.5, 9, 15, 18, 7.5, 14, 11]
+
+      somme = 0
+      nombre = 0
+      minimum = notes[0]
+      maximum = notes[0]
+      # Une seule boucle pour mettre à jour les quatre variables
+
+      moyenne = None
+      print(somme, nombre, minimum, maximum, moyenne)
+    hints:
+      - Dans la boucle, `somme += note` et `nombre += 1` mettent à jour les deux accumulateurs.
+      - Initialiser `minimum` et `maximum` avec la première note évite d'inventer une valeur de départ arbitraire.
+      - "Deux `if` indépendants (pas `elif`) : une même note peut théoriquement modifier minimum et maximum."
+    solution: |
+      notes = [12.5, 9, 15, 18, 7.5, 14, 11]
+
+      somme = 0
+      nombre = 0
+      minimum = notes[0]
+      maximum = notes[0]
+      for note in notes:
+          somme += note
+          nombre += 1
+          if note < minimum:
+              minimum = note
+          if note > maximum:
+              maximum = note
+
+      moyenne = somme / nombre
+      print(f"Moyenne {moyenne:.2f} | min {minimum} | max {maximum} | {nombre} notes")
+    explanations:
+      1: Les sept notes à analyser.
+      3: L'accumulateur de la somme démarre à 0, l'élément neutre de l'addition.
+      4: Le compteur démarre à 0.
+      5: La première note sert de minimum provisoire.
+      6: Et de maximum provisoire.
+      7: Un seul parcours de la liste calcule les quatre indicateurs.
+      8: On ajoute la note courante à la somme.
+      9: On compte une note de plus.
+      10: Si la note est plus petite que le minimum connu…
+      11: …elle devient le nouveau minimum.
+      12: Test indépendant pour le maximum.
+      13: La note devient le nouveau maximum.
+      15: La moyenne se calcule une fois la boucle terminée, quand somme et nombre sont complets.
+      16: Affichage du résumé ; :.2f limite la moyenne à deux décimales.
+    check: |
+      for interdit in ("sum(", "min(", "max(", "len("):
+          assert interdit not in _code_, f"N'utilisez pas {interdit[:-1]}() : réécrire ce calcul est l'objet de l'exercice."
+      assert nombre == 7, f"nombre vaut {nombre} au lieu de 7."
+      assert abs(somme - 87.0) < 1e-9, f"somme vaut {somme} au lieu de 87.0."
+      assert minimum == 7.5 and maximum == 18, f"minimum et maximum valent {minimum} et {maximum} au lieu de 7.5 et 18."
+      assert moyenne is not None and abs(moyenne - 87 / 7) < 1e-9, "moyenne doit valoir somme / nombre."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-clients-par-ville
+    title: Compter les clients par ville
+    difficulty: intermediaire
+    objective: Construire un dictionnaire de comptage et en extraire l'information principale.
+    dataset_url: /api/static/datasets/clients_villes.csv
+    dataset_name: clients_villes.csv
+    statement: |
+      La liste `villes` contient la ville de résidence de dix clients.
+
+      1. Construisez le dictionnaire `comptage` qui associe chaque ville à son nombre de clients.
+      2. Trouvez `ville_principale`, la ville qui compte le plus de clients.
+      3. Calculez `part_principale`, la part des clients de cette ville (un nombre entre 0 et 1).
+      4. Affichez `Casablanca : 40% des clients`.
+    starter_code: |
+      villes = ["Casablanca", "Rabat", "Casablanca", "Fès", "Marrakech",
+                "Rabat", "Casablanca", "Tanger", "Fès", "Casablanca"]
+
+      comptage = {}
+      # 1. Comptage des clients par ville
+
+      # 2. Ville principale
+      ville_principale = None
+
+      # 3. Part de la ville principale
+      part_principale = None
+
+      print(comptage)
+      print(ville_principale, part_principale)
+    hints:
+      - "`comptage.get(ville, 0)` renvoie le compte actuel, ou 0 si la ville n'a pas encore été vue."
+      - Pour la ville principale, parcourez `comptage.items()` en gardant la ville au plus grand nombre.
+      - "Le format `{part_principale:.0%}` multiplie par 100 et ajoute le symbole %."
+    solution: |
+      villes = ["Casablanca", "Rabat", "Casablanca", "Fès", "Marrakech",
+                "Rabat", "Casablanca", "Tanger", "Fès", "Casablanca"]
+
+      comptage = {}
+      for ville in villes:
+          comptage[ville] = comptage.get(ville, 0) + 1
+
+      ville_principale = None
+      for ville, nombre in comptage.items():
+          if ville_principale is None or nombre > comptage[ville_principale]:
+              ville_principale = ville
+
+      part_principale = comptage[ville_principale] / len(villes)
+      print(comptage)
+      print(f"{ville_principale} : {part_principale:.0%} des clients")
+    explanations:
+      1: Début de la liste des villes, qui continue sur la ligne suivante.
+      2: Une liste peut s'écrire sur plusieurs lignes tant que le crochet n'est pas refermé.
+      4: Le dictionnaire de comptage commence vide.
+      5: On parcourt chaque client.
+      6: get() renvoie le compte actuel (0 la première fois) et on y ajoute 1.
+      8: Aucune ville principale tant que rien n'a été comparé.
+      9: On parcourt les paires (ville, nombre) du dictionnaire.
+      10: La première ville est retenue d'office, ensuite seulement une ville avec un nombre strictement plus grand.
+      11: On mémorise la nouvelle ville principale.
+      13: La part est le nombre de clients de la ville principale divisé par le nombre total de clients.
+      14: Affiche le dictionnaire complet.
+      15: Le format :.0% affiche 0.4 sous la forme 40%.
+    check: |
+      attendu = {"Casablanca": 4, "Rabat": 2, "Fès": 2, "Marrakech": 1, "Tanger": 1}
+      assert isinstance(comptage, dict), "comptage doit être un dictionnaire."
+      assert comptage == attendu, f"comptage vaut {comptage} au lieu de {attendu}."
+      assert ville_principale == "Casablanca", f"ville_principale vaut {ville_principale!r} au lieu de 'Casablanca'."
+      assert part_principale is not None and abs(part_principale - 0.4) < 1e-9, "part_principale doit valoir 0.4."
+      assert "Casablanca : 40% des clients" in _sortie_, "Affichez « Casablanca : 40% des clients »."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-nettoyage-releves
+    title: Nettoyer des relevés de capteur
+    difficulty: intermediaire
+    objective: Combiner nettoyage de texte, contrôle de validité et comptage des rejets.
+    dataset_url: /api/static/datasets/releves_capteur.csv
+    dataset_name: releves_capteur.csv
+    statement: |
+      Un capteur de débit renvoie des relevés au format texte, de qualité inégale. Construisez :
+
+      - `valeurs` : la liste des relevés valides, convertis en `float`, dans l'ordre d'origine ;
+      - `nb_rejets` : le nombre de relevés écartés.
+
+      Un relevé est **valide** s'il est numérique après suppression des espaces et remplacement de la virgule par un point, **et** s'il est strictement positif. Les textes vides, non numériques ou négatifs sont rejetés.
+    starter_code: |
+      releves = ["12", "abc", "7.5", "", "-3", "20", " 15 ", "n/a", "4,5"]
+
+      valeurs = []
+      nb_rejets = 0
+      # Parcourez les relevés, gardez les valeurs valides et comptez les rejets
+
+      print("Valeurs :", valeurs)
+      print("Rejets :", nb_rejets)
+    hints:
+      - Commencez par nettoyer chaque relevé avec `strip()` puis `replace(",", ".")`.
+      - "`\"7.5\".replace(\".\", \"\", 1).isdigit()` vaut True : retirer un seul point permet de tester un nombre décimal."
+      - Un nombre négatif contient un signe moins, donc `isdigit()` le rejette déjà ; testez tout de même `valeur > 0` pour écarter les zéros.
+    solution: |
+      releves = ["12", "abc", "7.5", "", "-3", "20", " 15 ", "n/a", "4,5"]
+
+      valeurs = []
+      nb_rejets = 0
+      for brut in releves:
+          texte = brut.strip().replace(",", ".")
+          if texte.replace(".", "", 1).isdigit():
+              valeur = float(texte)
+              if valeur > 0:
+                  valeurs.append(valeur)
+                  continue
+          nb_rejets += 1
+
+      print("Valeurs :", valeurs)
+      print("Rejets :", nb_rejets)
+    explanations:
+      1: Les relevés bruts, tels que le capteur les envoie.
+      3: La liste des valeurs valides commence vide.
+      4: Le compteur de rejets démarre à 0.
+      5: On examine chaque relevé brut.
+      6: "Nettoyage : espaces retirés, virgule remplacée par un point."
+      7: Après suppression d'un éventuel point, il ne doit rester que des chiffres. Le texte vide donne False.
+      8: La conversion est sûre car le texte est numérique.
+      9: On ne garde que les valeurs strictement positives.
+      10: La valeur est valide, on l'ajoute.
+      11: continue passe au relevé suivant sans exécuter la ligne qui compte un rejet.
+      12: On n'arrive ici que si le relevé n'a pas été retenu, c'est donc un rejet.
+      14: Affiche [12.0, 7.5, 20.0, 15.0, 4.5].
+      15: "Affiche 4 : « abc », le texte vide, « -3 » et « n/a »."
+    check: |
+      assert valeurs == [12.0, 7.5, 20.0, 15.0, 4.5], f"valeurs vaut {valeurs} au lieu de [12.0, 7.5, 20.0, 15.0, 4.5]."
+      assert all(isinstance(v, float) for v in valeurs), "Chaque valeur valide doit être convertie en float."
+      assert nb_rejets == 4, f"nb_rejets vaut {nb_rejets} au lieu de 4."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-bulletin-promotion
+    title: Bulletin de notes d'une promotion
+    difficulty: avance
+    objective: Combiner dictionnaires, conditions et tri pour produire un bulletin complet.
+    dataset_url: /api/static/datasets/notes_promotion.csv
+    dataset_name: notes_promotion.csv
+    statement: |
+      À partir du dictionnaire `notes` (trois notes par étudiant), produisez :
+
+      1. `moyennes` : un dictionnaire étudiant → moyenne **arrondie à 2 décimales** ;
+      2. `mentions` : un dictionnaire étudiant → mention, selon le barème ci-dessous ;
+      3. `classement` : la liste des noms, de la meilleure à la moins bonne moyenne ;
+      4. `taux_reussite` : la part des étudiants ayant au moins 10 de moyenne (entre 0 et 1) ;
+      5. un affichage du classement, une ligne par étudiant.
+
+      | Moyenne | Mention |
+      |---|---|
+      | 16 et plus | Très bien |
+      | de 14 à moins de 16 | Bien |
+      | de 12 à moins de 14 | Assez bien |
+      | de 10 à moins de 12 | Passable |
+      | moins de 10 | Ajourné |
+    starter_code: |
+      notes = {
+          "Amine": [14, 16, 12],
+          "Salma": [18, 17, 19],
+          "Youssef": [9, 11, 8],
+          "Imane": [12, 13, 11],
+          "Omar": [15, 10, 14],
+      }
+
+      moyennes = {}
+      mentions = {}
+      # 1 et 2 : moyennes et mentions
+
+      # 3 : classement
+      classement = []
+
+      # 4 : taux de réussite
+      taux_reussite = None
+
+      # 5 : affichage
+      print(moyennes, mentions, classement, taux_reussite)
+    hints:
+      - "`for eleve, liste in notes.items():` donne à chaque tour le nom et la liste de ses notes."
+      - "`round(sum(liste) / len(liste), 2)` calcule une moyenne arrondie à deux décimales."
+      - "`sorted(moyennes, key=moyennes.get, reverse=True)` trie les noms selon leur moyenne, de la plus haute à la plus basse."
+    solution: |
+      notes = {
+          "Amine": [14, 16, 12],
+          "Salma": [18, 17, 19],
+          "Youssef": [9, 11, 8],
+          "Imane": [12, 13, 11],
+          "Omar": [15, 10, 14],
+      }
+
+      moyennes = {}
+      mentions = {}
+      for eleve, liste in notes.items():
+          moyenne = round(sum(liste) / len(liste), 2)
+          moyennes[eleve] = moyenne
+          if moyenne >= 16:
+              mentions[eleve] = "Très bien"
+          elif moyenne >= 14:
+              mentions[eleve] = "Bien"
+          elif moyenne >= 12:
+              mentions[eleve] = "Assez bien"
+          elif moyenne >= 10:
+              mentions[eleve] = "Passable"
+          else:
+              mentions[eleve] = "Ajourné"
+
+      classement = sorted(moyennes, key=moyennes.get, reverse=True)
+      admis = [e for e in moyennes if moyennes[e] >= 10]
+      taux_reussite = len(admis) / len(notes)
+
+      for rang, eleve in enumerate(classement, start=1):
+          print(f"{rang}. {eleve:<8} {moyennes[eleve]:>5.2f}  {mentions[eleve]}")
+      print(f"Taux de réussite : {taux_reussite:.0%}")
+    explanations:
+      1: Ouverture du dictionnaire des notes.
+      2: Chaque clé est un nom, chaque valeur une liste de trois notes.
+      3: Deuxième étudiant.
+      4: Troisième étudiant.
+      5: Quatrième étudiant.
+      6: Cinquième étudiant ; la virgule finale est autorisée et facilite l'ajout de lignes.
+      7: Fermeture du dictionnaire.
+      9: Dictionnaire des moyennes, vide au départ.
+      10: Dictionnaire des mentions, vide au départ.
+      11: items() fournit à chaque tour le nom de l'étudiant et sa liste de notes.
+      12: Moyenne = somme / nombre de notes, arrondie à deux décimales avec round().
+      13: On enregistre la moyenne sous le nom de l'étudiant.
+      14: Les seuils sont testés du plus haut au plus bas.
+      15: Mention « Très bien ».
+      16: Atteint seulement si la moyenne est inférieure à 16.
+      17: Mention « Bien ».
+      18: Atteint seulement si la moyenne est inférieure à 14.
+      19: Mention « Assez bien ».
+      20: Atteint seulement si la moyenne est inférieure à 12.
+      21: Mention « Passable ».
+      22: Toutes les moyennes inférieures à 10.
+      23: Mention « Ajourné ».
+      25: sorted() parcourt les clés ; key=moyennes.get trie selon la moyenne, reverse=True de la plus haute à la plus basse.
+      26: Compréhension de liste qui ne garde que les étudiants admis.
+      27: Taux de réussite = admis / effectif total, soit 4 / 5 = 0.8.
+      29: enumerate(..., start=1) numérote le classement à partir de 1.
+      30: Mise en forme en colonnes - :<8 aligne le nom à gauche sur 8 caractères, :>5.2f aligne la moyenne à droite.
+      31: Le format :.0% affiche 0.8 sous la forme 80%.
+    check: |
+      attendu = {"Amine": 14.0, "Salma": 18.0, "Youssef": 9.33, "Imane": 12.0, "Omar": 13.0}
+      assert isinstance(moyennes, dict) and set(moyennes) == set(attendu), "moyennes doit contenir les 5 étudiants."
+      for nom, valeur in attendu.items():
+          assert abs(moyennes[nom] - valeur) < 1e-9, f"La moyenne de {nom} vaut {moyennes[nom]} au lieu de {valeur} (arrondie à 2 décimales)."
+      mentions_attendues = {"Amine": "Bien", "Salma": "Très bien", "Youssef": "Ajourné", "Imane": "Assez bien", "Omar": "Assez bien"}
+      for nom, mention in mentions_attendues.items():
+          assert mentions.get(nom) == mention, f"La mention de {nom} est « {mentions.get(nom)} » au lieu de « {mention} »."
+      assert classement == ["Salma", "Amine", "Omar", "Imane", "Youssef"], f"classement vaut {classement}."
+      assert taux_reussite is not None and abs(taux_reussite - 0.8) < 1e-9, "taux_reussite doit valoir 0.8."
+      assert "Salma" in _sortie_ and "Youssef" in _sortie_, "Affichez le classement complet."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-objectif-ventes
+    title: Atteindre l'objectif de ventes
+    difficulty: avance
+    objective: Utiliser while et break pour s'arrêter au bon moment, puis comparer à une moyenne.
+    dataset_url: /api/static/datasets/ventes_journalieres.csv
+    dataset_name: ventes_journalieres.csv
+    statement: |
+      Une boutique s'est fixé un objectif de **6 000 MAD** de ventes cumulées.
+
+      1. Avec une boucle **`while`**, cumulez les ventes jour après jour et arrêtez-vous dès que l'objectif est atteint.
+         Stockez dans `jour_objectif` le numéro du jour (le premier jour porte le numéro 1) et dans `cumul_objectif` le cumul à ce moment. Si l'objectif n'est jamais atteint, ces deux variables valent `None`.
+      2. Calculez `jours_sous_moyenne` : le nombre de jours dont les ventes sont strictement inférieures à la moyenne des dix jours.
+    starter_code: |
+      ventes_journalieres = [820, 1150, 640, 1380, 990, 1720, 1100, 860, 1450, 1210]
+      OBJECTIF = 6000
+
+      # 1. Boucle while jusqu'à l'objectif
+      jour_objectif = None
+      cumul_objectif = None
+
+      # 2. Jours sous la moyenne
+      jours_sous_moyenne = 0
+
+      print(jour_objectif, cumul_objectif, jours_sous_moyenne)
+    hints:
+      - "Deux variables suffisent pour la boucle : `cumul` (ventes cumulées) et `jour` (nombre de jours déjà traités)."
+      - "La condition `jour < len(ventes_journalieres)` empêche de sortir de la liste ; `break` arrête la boucle dès l'objectif atteint."
+      - Après la boucle, l'objectif est atteint seulement si `cumul >= OBJECTIF` ; sinon les deux résultats restent à None.
+    solution: |
+      ventes_journalieres = [820, 1150, 640, 1380, 990, 1720, 1100, 860, 1450, 1210]
+      OBJECTIF = 6000
+
+      cumul = 0
+      jour = 0
+      while jour < len(ventes_journalieres):
+          cumul += ventes_journalieres[jour]
+          jour += 1
+          if cumul >= OBJECTIF:
+              break
+
+      if cumul >= OBJECTIF:
+          jour_objectif = jour
+          cumul_objectif = cumul
+      else:
+          jour_objectif = None
+          cumul_objectif = None
+
+      moyenne = sum(ventes_journalieres) / len(ventes_journalieres)
+      jours_sous_moyenne = 0
+      for montant in ventes_journalieres:
+          if montant < moyenne:
+              jours_sous_moyenne += 1
+
+      print(f"Objectif atteint le jour {jour_objectif} (cumul : {cumul_objectif} MAD)")
+      print(f"{jours_sous_moyenne} jours sous la moyenne de {moyenne:.0f} MAD")
+    explanations:
+      1: Les ventes des dix jours, dans l'ordre chronologique.
+      2: L'objectif en constante (majuscules, convention PEP 8).
+      4: Les ventes cumulées démarrent à 0.
+      5: jour compte les jours déjà ajoutés au cumul ; il sert aussi d'indice dans la liste.
+      6: Garde-fou - la boucle s'arrête quoi qu'il arrive à la fin de la liste.
+      7: On ajoute les ventes du jour courant (l'indice 0 correspond au jour 1).
+      8: Un jour de plus est traité ; jour vaut maintenant le numéro du jour qui vient d'être ajouté.
+      9: L'objectif est-il atteint ?
+      10: break sort immédiatement de la boucle, jour et cumul gardent leur valeur.
+      12: Après la boucle, on vérifie si l'arrêt vient de l'objectif ou de la fin des données.
+      13: Le jour où l'objectif a été atteint (6 ici).
+      14: Le cumul à ce moment (6 700 MAD).
+      15: Cas où les dix jours ne suffisent pas.
+      16: Aucun jour ne peut être indiqué.
+      17: Aucun cumul ne correspond.
+      19: Moyenne des dix jours, soit 1 132 MAD.
+      20: Compteur des jours sous la moyenne.
+      21: On parcourt de nouveau toutes les ventes.
+      22: Comparaison stricte avec la moyenne.
+      23: Un jour de plus sous la moyenne.
+      25: Affiche le jour et le cumul de l'objectif.
+      26: Le format :.0f arrondit la moyenne à l'unité.
+    check: |
+      assert "while" in _code_, "Utilisez une boucle while pour la première partie."
+      assert jour_objectif == 6, f"jour_objectif vaut {jour_objectif} au lieu de 6 (les jours sont numérotés à partir de 1)."
+      assert cumul_objectif == 6700, f"cumul_objectif vaut {cumul_objectif} au lieu de 6700."
+      assert jours_sous_moyenne == 5, f"jours_sous_moyenne vaut {jours_sous_moyenne} au lieu de 5."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quel nom de variable respecte la convention PEP 8 ?
+        choices:
+          - text: "`chiffreAffaires`"
+          - text: "`chiffre_affaires`"
+            correct: true
+          - text: "`ChiffreAffaires`"
+          - text: "`chiffre-affaires`"
+        explanation: >-
+          Les variables s'écrivent en *snake_case* : minuscules séparées par des tirets bas.
+          `ChiffreAffaires` est réservé aux classes et `chiffre-affaires` est invalide, car Python lirait une soustraction.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          x = 7 // 2
+          print(x, 7 % 2)
+        choices:
+          - text: "`3.5 1`"
+          - text: "`3 1`"
+            correct: true
+          - text: "`3 0.5`"
+          - text: "`4 1`"
+        explanation: >-
+          `//` est la division entière : 7 // 2 = 3. `%` donne le reste : 7 = 2 × 3 + 1, donc 7 % 2 = 1.
+        review: theorie
+      - type: multiple
+        prompt: Quelles valeurs sont considérées comme fausses dans une condition `if` ?
+        choices:
+          - text: "`0`"
+            correct: true
+          - text: "`\"\"` (texte vide)"
+            correct: true
+          - text: "`[]` (liste vide)"
+            correct: true
+          - text: "`None`"
+            correct: true
+          - text: "`\"0\"`"
+          - text: "`\" \"` (un espace)"
+        explanation: >-
+          Sont fausses : `False`, `0`, `0.0`, les conteneurs vides (`""`, `[]`, `{}`) et `None`.
+          `"0"` et `" "` sont des textes non vides, donc vrais.
+        review: explications
+      - type: single
+        prompt: Quelle séquence produit `range(1, 10, 3)` ?
+        choices:
+          - text: 1, 4, 7
+            correct: true
+          - text: 1, 4, 7, 10
+          - text: 1, 3, 5, 7, 9
+          - text: 3, 6, 9
+        explanation: >-
+          `range(début, fin, pas)` commence à 1, avance de 3 en 3 et s'arrête **avant** 10 : 1, 4, 7.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          prix = {"pain": 2, "lait": 9}
+          print(prix.get("beurre", 0))
+        choices:
+          - text: "`0`"
+            correct: true
+          - text: "`None`"
+          - text: Une erreur `KeyError`
+          - text: "`beurre`"
+        explanation: >-
+          `get()` renvoie la valeur par défaut fournie (ici 0) quand la clé est absente.
+          C'est `prix["beurre"]` qui provoquerait une `KeyError`.
+        review: explications
+      - type: truefalse
+        prompt: "Une liste peut être modifiée après sa création, contrairement à une chaîne de caractères."
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: >-
+          Les listes sont mutables (`append`, modification d'un élément…). Les chaînes sont immuables :
+          les méthodes comme `upper()` renvoient une **nouvelle** chaîne.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum est indiqué en haut du chapitre.
+    questions:
+      - type: single
+        prompt: Quel est le type du résultat de `10 / 4` ?
+        choices:
+          - text: "`int`"
+          - text: "`float`"
+            correct: true
+          - text: "`str`"
+          - text: "`bool`"
+        explanation: "L'opérateur `/` renvoie toujours un `float` en Python 3 : 10 / 4 = 2.5. Pour une division entière, utilisez `//`."
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          a = "5"
+          b = 3
+          print(a * b)
+        choices:
+          - text: "`15`"
+          - text: "`555`"
+            correct: true
+          - text: Une erreur `TypeError`
+          - text: "`8`"
+        explanation: "`a` est un texte : multiplier un texte par un entier le répète. `\"5\" * 3` donne `\"555\"`. C'est `a + b` qui provoquerait une `TypeError`."
+        review: explications
+      - type: multiple
+        prompt: Quels types sont immuables ?
+        choices:
+          - text: "`int`"
+            correct: true
+          - text: "`str`"
+            correct: true
+          - text: "`tuple`"
+            correct: true
+          - text: "`list`"
+          - text: "`dict`"
+        explanation: "Les nombres, les chaînes et les tuples ne peuvent pas être modifiés après création. Les listes et les dictionnaires sont mutables."
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          total = 0
+          for i in range(1, 5):
+              total += i
+          print(total)
+        choices:
+          - text: "`10`"
+            correct: true
+          - text: "`15`"
+          - text: "`4`"
+          - text: "`6`"
+        explanation: "`range(1, 5)` produit 1, 2, 3 et 4 (5 est exclu). La somme vaut 1 + 2 + 3 + 4 = 10."
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          note = 14
+          if note >= 16:
+              mention = "Très bien"
+          elif note >= 12:
+              mention = "Assez bien"
+          elif note >= 14:
+              mention = "Bien"
+          else:
+              mention = "Passable"
+          print(mention)
+        choices:
+          - text: Bien
+          - text: Assez bien
+            correct: true
+          - text: Très bien
+          - text: Passable
+        explanation: >-
+          Les conditions sont testées dans l'ordre et seule la première vraie s'applique : `14 >= 12` est vrai,
+          donc « Assez bien ». La branche `note >= 14` n'est jamais atteinte. Il faut ordonner les seuils du plus haut au plus bas.
+        review: explications
+      - type: single
+        prompt: "Avec `notes = [12, 15, 9, 18]`, que vaut `notes[1:3]` ?"
+        choices:
+          - text: "`[15, 9]`"
+            correct: true
+          - text: "`[12, 15, 9]`"
+          - text: "`[15, 9, 18]`"
+          - text: "`[12, 15]`"
+        explanation: "Une tranche `[début:fin]` inclut l'indice de début et exclut celui de fin : indices 1 et 2, soit 15 et 9."
+        review: explications
+      - type: single
+        prompt: Que fait l'instruction `break` dans une boucle ?
+        choices:
+          - text: Elle arrête immédiatement la boucle.
+            correct: true
+          - text: Elle passe directement à l'itération suivante.
+          - text: Elle recommence la boucle depuis le début.
+          - text: Elle arrête tout le programme.
+        explanation: "`break` sort de la boucle la plus proche ; le programme continue après celle-ci. C'est `continue` qui passe à l'itération suivante."
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          stock = {"thé": 12, "café": 0}
+          print(stock["sucre"])
+        choices:
+          - text: "`0`"
+          - text: "`None`"
+          - text: Une erreur `KeyError`
+            correct: true
+          - text: "`sucre`"
+        explanation: "Accéder à une clé absente avec les crochets lève une `KeyError`. Pour obtenir une valeur par défaut, utilisez `stock.get(\"sucre\", 0)`."
+        review: explications
+      - type: multiple
+        prompt: Quelles affirmations sur les f-strings sont exactes ?
+        choices:
+          - text: "`f\"{prix:.2f}\"` affiche le prix avec deux décimales."
+            correct: true
+          - text: "On peut écrire une expression entre accolades, par exemple `f\"{a + b}\"`."
+            correct: true
+          - text: "Il faut convertir les nombres avec `str()` avant de les insérer."
+          - text: Les f-strings mettent automatiquement le texte en majuscules.
+        explanation: "Les accolades acceptent n'importe quelle expression et un format après les deux-points. La conversion en texte est automatique."
+        review: explications
+      - type: single
+        prompt: Laquelle de ces boucles ne s'arrête jamais ?
+        code: |
+          # Boucle A
+          n = 0
+          while n < 5:
+              n += 1
+
+          # Boucle B
+          n = 0
+          while n < 5:
+              print(n)
+
+          # Boucle C
+          for n in range(5):
+              print(n)
+
+          # Boucle D
+          n = 10
+          while n < 5:
+              n += 1
+        choices:
+          - text: La boucle A
+          - text: La boucle B
+            correct: true
+          - text: La boucle C
+          - text: La boucle D
+        explanation: >-
+          Dans la boucle B, `n` n'est jamais modifié : `n < 5` reste vrai pour toujours. La boucle D ne s'exécute
+          pas du tout, car la condition est fausse dès le départ.
+        review: explications
+      - type: truefalse
+        prompt: "En Python, l'opérateur `=` compare deux valeurs."
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: "`=` affecte une valeur à un nom. La comparaison d'égalité s'écrit `==`."
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          villes = ["Rabat", "Fès", "Rabat", "Tanger"]
+          comptage = {}
+          for v in villes:
+              comptage[v] = comptage.get(v, 0) + 1
+          print(comptage["Rabat"])
+        choices:
+          - text: "`1`"
+          - text: "`2`"
+            correct: true
+          - text: "`3`"
+          - text: Une erreur `KeyError`
+        explanation: "C'est le motif « compteur » : chaque apparition de Rabat ajoute 1 à son compte, qui vaut donc 2."
+        review: demo
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m01-c01-tp-ventes
+    kind: tp
+    title: Analyse des ventes d'une épicerie fine
+    estimated_hours: 2
+    dataset_url: /api/static/datasets/ventes_boutique.csv
+    dataset_name: ventes_boutique.csv
+    context: |
+      La gérante d'une épicerie fine de Casablanca vous transmet les **20 transactions** de sa dernière semaine (données fictives). Elle veut savoir ce qui se vend, quand, et où concentrer ses efforts.
+
+      Les données sont déjà chargées ci-dessous sous forme de liste de dictionnaires : une transaction par dictionnaire. Le même jeu est téléchargeable en CSV.
+
+      ```python-run
+      ventes = [
+          {"jour": "lundi", "produit": "Thé vert gunpowder", "categorie": "Épicerie", "quantite": 3, "prix_unitaire": 45.0},
+          {"jour": "lundi", "produit": "Huile d'argan 250 ml", "categorie": "Cosmétique", "quantite": 1, "prix_unitaire": 95.5},
+          {"jour": "lundi", "produit": "Dattes Mejhoul 1 kg", "categorie": "Fruits secs", "quantite": 2, "prix_unitaire": 120.0},
+          {"jour": "mardi", "produit": "Amlou 500 g", "categorie": "Épicerie", "quantite": 2, "prix_unitaire": 85.0},
+          {"jour": "mardi", "produit": "Savon noir", "categorie": "Cosmétique", "quantite": 4, "prix_unitaire": 25.0},
+          {"jour": "mardi", "produit": "Thé vert gunpowder", "categorie": "Épicerie", "quantite": 5, "prix_unitaire": 45.0},
+          {"jour": "mercredi", "produit": "Dattes Mejhoul 1 kg", "categorie": "Fruits secs", "quantite": 3, "prix_unitaire": 120.0},
+          {"jour": "mercredi", "produit": "Huile d'olive 1 L", "categorie": "Épicerie", "quantite": 2, "prix_unitaire": 78.0},
+          {"jour": "mercredi", "produit": "Ghassoul 200 g", "categorie": "Cosmétique", "quantite": 3, "prix_unitaire": 30.0},
+          {"jour": "jeudi", "produit": "Amandes 500 g", "categorie": "Fruits secs", "quantite": 2, "prix_unitaire": 65.0},
+          {"jour": "jeudi", "produit": "Huile d'argan 250 ml", "categorie": "Cosmétique", "quantite": 2, "prix_unitaire": 95.5},
+          {"jour": "vendredi", "produit": "Thé vert gunpowder", "categorie": "Épicerie", "quantite": 6, "prix_unitaire": 45.0},
+          {"jour": "vendredi", "produit": "Dattes Mejhoul 1 kg", "categorie": "Fruits secs", "quantite": 4, "prix_unitaire": 120.0},
+          {"jour": "vendredi", "produit": "Amlou 500 g", "categorie": "Épicerie", "quantite": 3, "prix_unitaire": 85.0},
+          {"jour": "vendredi", "produit": "Savon noir", "categorie": "Cosmétique", "quantite": 2, "prix_unitaire": 25.0},
+          {"jour": "samedi", "produit": "Huile d'olive 1 L", "categorie": "Épicerie", "quantite": 5, "prix_unitaire": 78.0},
+          {"jour": "samedi", "produit": "Amandes 500 g", "categorie": "Fruits secs", "quantite": 3, "prix_unitaire": 65.0},
+          {"jour": "samedi", "produit": "Huile d'argan 250 ml", "categorie": "Cosmétique", "quantite": 3, "prix_unitaire": 95.5},
+          {"jour": "samedi", "produit": "Thé vert gunpowder", "categorie": "Épicerie", "quantite": 4, "prix_unitaire": 45.0},
+          {"jour": "samedi", "produit": "Ghassoul 200 g", "categorie": "Cosmétique", "quantite": 5, "prix_unitaire": 30.0},
+      ]
+      print(len(ventes), "transactions chargées")
+      ```
+    objectives:
+      - Calculer des indicateurs commerciaux à partir d'une liste de dictionnaires
+      - Agréger des montants par catégorie, par produit et par jour avec des dictionnaires
+      - Produire un rapport lisible avec des f-strings
+    steps:
+      - title: Explorer les données
+        instructions: |
+          Affichez le nombre de transactions, la liste des catégories distinctes et la liste des jours couverts, sans doublons et dans l'ordre d'apparition.
+      - title: Chiffre d'affaires
+        instructions: |
+          Ajoutez à chaque transaction une clé `"montant"` égale à quantité × prix unitaire. Calculez le chiffre d'affaires total et le montant moyen par transaction.
+      - title: Chiffre d'affaires par catégorie
+        instructions: |
+          Construisez un dictionnaire catégorie → chiffre d'affaires, puis identifiez la catégorie la plus rentable.
+      - title: Produit le plus vendu
+        instructions: |
+          Construisez un dictionnaire produit → quantité totale vendue et trouvez le produit le plus vendu **en quantité**.
+      - title: Transactions importantes
+        instructions: |
+          Listez les transactions dont le montant atteint au moins 300 MAD, avec leur jour, leur produit et leur montant.
+      - title: Analyse par jour
+        instructions: |
+          Calculez le chiffre d'affaires de chaque jour, le meilleur jour, la moyenne par jour d'ouverture et les jours sous cette moyenne.
+      - title: Rapport final
+        instructions: |
+          Assemblez un rapport clair : titre, indicateurs alignés, montants à deux décimales et une recommandation de deux lignes pour la gérante.
+    deliverables:
+      - Le script `tp_ventes.py`, commenté
+      - Une capture ou un copier-coller du rapport affiché
+    criteria:
+      - {label: Exactitude des calculs, points: 40}
+      - {label: Choix des structures (listes, dictionnaires, boucles, conditions), points: 25}
+      - {label: Lisibilité du code (noms, commentaires, PEP 8), points: 20}
+      - {label: Qualité du rapport affiché, points: 15}
+    solution: |
+      **Résultats attendus** : 4 149,00 MAD de chiffre d'affaires, 207,45 MAD par transaction, catégorie Épicerie en tête (1 781,00 MAD), thé vert gunpowder produit le plus vendu (18 unités), 3 transactions d'au moins 300 MAD, samedi meilleur jour (1 201,50 MAD) et quatre jours sous la moyenne de 691,50 MAD.
+
+      ```python
+      # 1. Exploration : catégories et jours distincts, dans l'ordre d'apparition
+      categories, jours = [], []
+      for v in ventes:
+          if v["categorie"] not in categories:
+              categories.append(v["categorie"])
+          if v["jour"] not in jours:
+              jours.append(v["jour"])
+      print(f"{len(ventes)} transactions, catégories : {', '.join(categories)}, jours : {', '.join(jours)}")
+
+      # 2. Chiffre d'affaires : on enrichit chaque transaction de son montant
+      ca_total = 0
+      for v in ventes:
+          v["montant"] = v["quantite"] * v["prix_unitaire"]
+          ca_total += v["montant"]
+      ca_moyen = ca_total / len(ventes)
+
+      # 3. Chiffre d'affaires par catégorie (motif compteur avec des montants)
+      ca_categorie = {}
+      for v in ventes:
+          ca_categorie[v["categorie"]] = ca_categorie.get(v["categorie"], 0) + v["montant"]
+      top_categorie = max(ca_categorie, key=ca_categorie.get)
+
+      # 4. Quantités par produit
+      quantites = {}
+      for v in ventes:
+          quantites[v["produit"]] = quantites.get(v["produit"], 0) + v["quantite"]
+      top_produit = max(quantites, key=quantites.get)
+
+      # 5. Transactions d'au moins 300 MAD (compréhension de liste avec filtre)
+      SEUIL = 300
+      grosses = [v for v in ventes if v["montant"] >= SEUIL]
+
+      # 6. Analyse par jour (les dictionnaires conservent l'ordre d'insertion)
+      ca_jour = {}
+      for v in ventes:
+          ca_jour[v["jour"]] = ca_jour.get(v["jour"], 0) + v["montant"]
+      moyenne_jour = ca_total / len(ca_jour)
+      meilleur_jour = max(ca_jour, key=ca_jour.get)
+      jours_faibles = [j for j in ca_jour if ca_jour[j] < moyenne_jour]
+
+      # 7. Rapport
+      print("=" * 48)
+      print("Rapport hebdomadaire des ventes")
+      print("=" * 48)
+      print(f"{'Chiffre d’affaires':<28}{ca_total:>12.2f} MAD")
+      print(f"{'Montant moyen par vente':<28}{ca_moyen:>12.2f} MAD")
+      print(f"{'Catégorie en tête':<28}{top_categorie:>16}")
+      print(f"{'Produit le plus vendu':<28}{top_produit} ({quantites[top_produit]} u.)")
+      print("\nChiffre d'affaires par catégorie")
+      for cat, montant in sorted(ca_categorie.items(), key=lambda p: p[1], reverse=True):
+          print(f"  {cat:<14}{montant:>10.2f} MAD  {montant / ca_total:>6.1%}")
+      print(f"\nVentes d'au moins {SEUIL} MAD : {len(grosses)}")
+      for v in grosses:
+          print(f"  {v['jour']:<10}{v['produit']:<22}{v['montant']:>8.2f} MAD")
+      print("\nChiffre d'affaires par jour")
+      for jour, montant in ca_jour.items():
+          repere = "  (meilleur jour)" if jour == meilleur_jour else ""
+          print(f"  {jour:<10}{montant:>10.2f} MAD{repere}")
+      print(f"Moyenne par jour : {moyenne_jour:.2f} MAD ; sous la moyenne : {', '.join(jours_faibles)}")
+      print("\nRecommandation : renforcer la mise en avant des dattes et du thé en début de semaine,")
+      print("où le chiffre d'affaires est le plus faible, et sécuriser le stock pour le samedi.")
+      ```
+
+      **Explications**
+
+      - **Étape 1** : `not in` évite les doublons tout en conservant l'ordre d'apparition (un `set` ne garantit pas l'ordre).
+      - **Étape 2** : ajouter la clé `"montant"` à chaque ligne évite de recalculer quantité × prix dans toutes les étapes suivantes.
+      - **Étapes 3, 4 et 6** : le même motif `dico[cle] = dico.get(cle, 0) + valeur` sert à toutes les agrégations. pandas l'appellera `groupby`.
+      - **`max(dico, key=dico.get)`** renvoie la clé dont la valeur est la plus grande.
+      - **Étape 7** : les formats `:<28` et `:>12.2f` alignent les colonnes ; `\n` insère une ligne vide.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m01-c01-projet-commerciaux
+    kind: projet
+    title: Analyseur de performances commerciales
+    estimated_hours: 3
+    dataset_url: /api/static/datasets/performances_commerciaux.csv
+    dataset_name: performances_commerciaux.csv
+    context: |
+      La directrice commerciale d'une PME suit six commerciaux, chacun avec un objectif mensuel de **50 000 MAD**. Elle vous transmet leurs ventes des six derniers mois (données fictives) et vous demande un outil en ligne de commande qui produise un bilan de l'équipe.
+
+      ```python-run
+      ventes = {
+          "Nadia":  [52000, 48000, 61000, 58000, 63000, 67000],
+          "Hamza":  [41000, 39000, 45000, 38000, 36000, 34000],
+          "Leila":  [55000, 57000, 54000, 56000, 55000, 58000],
+          "Rachid": [30000, 35000, 42000, 47000, 51000, 54000],
+          "Fatima": [49000, 51000, 50000, 48000, 52000, 50000],
+          "Adil":   [28000, 33000, 31000, 29000, 34000, 30000],
+      }
+      OBJECTIF = 50000
+      MOIS = ["janvier", "février", "mars", "avril", "mai", "juin"]
+      print(f"{len(ventes)} commerciaux, {len(MOIS)} mois de données")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Total et moyenne mensuelle des ventes de chaque commercial.
+      2. Nombre de mois où l'objectif est atteint, pour chaque commercial.
+      3. Classement de l'équipe selon le total des ventes.
+      4. Tendance de chaque commercial : comparez la moyenne des trois derniers mois à celle des trois premiers. Au-delà de +5 % : « en progression » ; en deçà de −5 % : « en baisse » ; sinon : « stable ».
+      5. Alertes : commerciaux dont la moyenne mensuelle est inférieure à 80 % de l'objectif.
+      6. Un rapport lisible, aligné en colonnes.
+
+      **Bonus** : le commercial ayant la plus forte progression, le mois record de l'équipe et l'écriture du rapport dans un fichier texte (après le chapitre 3).
+    objectives:
+      - Concevoir un petit programme complet à partir d'un besoin métier
+      - Structurer des résultats intermédiaires dans des dictionnaires
+      - Restituer des indicateurs de façon professionnelle
+    deliverables:
+      - Le script `analyseur_commercial.py`
+      - Un fichier README présentant l'outil et un exemple de sortie
+      - Le lien vers votre dépôt Git, à renseigner ci-dessous
+    criteria:
+      - {label: Fonctionnalités 1 à 6 présentes et justes, points: 40}
+      - {label: Exactitude des calculs de tendance et d'alerte, points: 20}
+      - {label: Structure et lisibilité du code, points: 25}
+      - {label: Qualité du rapport affiché, points: 15}
+    solution: |
+      **Résultats de référence** : classement Nadia, Leila, Fatima, Rachid, Hamza, Adil ; alertes pour Hamza et Adil ; plus forte progression pour Rachid (+42 %) ; mois record de l'équipe : juin (293 000 MAD).
+
+      ```python
+      bilan = {}
+      for nom, montants in ventes.items():
+          debut = sum(montants[:3]) / 3                 # moyenne des trois premiers mois
+          fin = sum(montants[3:]) / 3                   # moyenne des trois derniers mois
+          evolution = (fin - debut) / debut             # variation relative
+          if evolution > 0.05:
+              tendance = "en progression"
+          elif evolution < -0.05:
+              tendance = "en baisse"
+          else:
+              tendance = "stable"
+          bilan[nom] = {
+              "total": sum(montants),
+              "moyenne": sum(montants) / len(montants),
+              "mois_atteints": len([m for m in montants if m >= OBJECTIF]),
+              "evolution": evolution,
+              "tendance": tendance,
+          }
+
+      classement = sorted(bilan, key=lambda nom: bilan[nom]["total"], reverse=True)
+      alertes = [nom for nom in classement if bilan[nom]["moyenne"] < 0.8 * OBJECTIF]
+
+      print(f"{'Rang':<5}{'Commercial':<12}{'Total':>10}{'Moyenne':>10}{'Objectif':>10}  Tendance")
+      for rang, nom in enumerate(classement, start=1):
+          b = bilan[nom]
+          print(f"{rang:<5}{nom:<12}{b['total']:>10,}{b['moyenne']:>10,.0f}{b['mois_atteints']:>7}/6  "
+                f"{b['tendance']} ({b['evolution']:+.0%})")
+      print("\nAlertes (moyenne < 80 % de l'objectif) :", ", ".join(alertes) or "aucune")
+
+      # Bonus
+      meilleure_progression = max(bilan, key=lambda nom: bilan[nom]["evolution"])
+      totaux_mois = [sum(montants[i] for montants in ventes.values()) for i in range(len(MOIS))]
+      i_record = totaux_mois.index(max(totaux_mois))
+      print(f"Plus forte progression : {meilleure_progression} ({bilan[meilleure_progression]['evolution']:+.0%})")
+      print(f"Mois record de l'équipe : {MOIS[i_record]} ({totaux_mois[i_record]:,} MAD)")
+      ```
+
+      **Points d'attention**
+
+      - Un dictionnaire de dictionnaires (`bilan`) garde tous les indicateurs d'un commercial au même endroit : le rapport n'a plus qu'à les lire.
+      - Les tranches `montants[:3]` et `montants[3:]` séparent proprement les deux trimestres.
+      - Le format `:+.0%` affiche le signe de l'évolution (+42 %, −14 %).
+      - `", ".join(alertes) or "aucune"` gère élégamment le cas d'une liste vide.

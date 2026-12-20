@@ -1,0 +1,21 @@
+id_transaction,jour,produit,categorie,quantite,prix_unitaire
+1,lundi,Thé vert gunpowder,Épicerie,3,45.0
+2,lundi,Huile d'argan 250 ml,Cosmétique,1,95.5
+3,lundi,Dattes Mejhoul 1 kg,Fruits secs,2,120.0
+4,mardi,Amlou 500 g,Épicerie,2,85.0
+5,mardi,Savon noir,Cosmétique,4,25.0
+6,mardi,Thé vert gunpowder,Épicerie,5,45.0
+7,mercredi,Dattes Mejhoul 1 kg,Fruits secs,3,120.0
+8,mercredi,Huile d'olive 1 L,Épicerie,2,78.0
+9,mercredi,Ghassoul 200 g,Cosmétique,3,30.0
+10,jeudi,Amandes 500 g,Fruits secs,2,65.0
+11,jeudi,Huile d'argan 250 ml,Cosmétique,2,95.5
+12,vendredi,Thé vert gunpowder,Épicerie,6,45.0
+13,vendredi,Dattes Mejhoul 1 kg,Fruits secs,4,120.0
+14,vendredi,Amlou 500 g,Épicerie,3,85.0
+15,vendredi,Savon noir,Cosmétique,2,25.0
+16,samedi,Huile d'olive 1 L,Épicerie,5,78.0
+17,samedi,Amandes 500 g,Fruits secs,3,65.0
+18,samedi,Huile d'argan 250 ml,Cosmétique,3,95.5
+19,samedi,Thé vert gunpowder,Épicerie,4,45.0
+20,samedi,Ghassoul 200 g,Cosmétique,5,30.0

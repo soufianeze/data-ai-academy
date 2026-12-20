@@ -1,0 +1,1108 @@
+# Programme du bootcamp DATA & AI ENGINEERING ACADEMY — 12 semaines, 12 modules.
+# Chaque chapitre déclarant `content:` est chargé depuis son dossier et publié.
+# Les autres chapitres sont créés en brouillon (« contenu en préparation ») avec leurs objectifs.
+
+modules:
+  # ---------------------------------------------------------------------------------- Semaine 1
+  - slug: python-data-science
+    week: 1
+    title: Python pour la Data Science
+    icon: braces
+    color: "#2952E3"
+    duration_hours: 40
+    description: |
+      Vous apprenez le langage qui sert de socle à tout le parcours : syntaxe, structures de contrôle,
+      fonctions et objets, fichiers, puis les bibliothèques incontournables de la donnée — NumPy, pandas,
+      Matplotlib et Seaborn — jusqu'au nettoyage d'un jeu de données réel.
+    objectives:
+      - Écrire des scripts Python lisibles, structurés et commentés
+      - Manipuler des tableaux numériques avec NumPy et des tables avec pandas
+      - Produire des visualisations claires avec Matplotlib et Seaborn
+      - Nettoyer et préparer un jeu de données réel de bout en bout
+    skills: [Python 3, NumPy, pandas, Matplotlib, Seaborn, Jupyter]
+    project:
+      title: Analyse complète d'un dataset réel
+      context: |
+        Choisissez un jeu de données public (open data d'une administration, données de ventes, données
+        sportives, données climatiques…) et menez une analyse complète : chargement, nettoyage, exploration,
+        visualisation et conclusions argumentées, le tout dans un notebook reproductible.
+      objectives:
+        - Mobiliser l'ensemble des compétences Python du module sur un cas réel
+        - Documenter chaque étape de préparation des données
+        - Formuler trois conclusions étayées par des graphiques
+      deliverables:
+        - Notebook Jupyter exécutable de bout en bout
+        - Jeu de données (ou script de téléchargement) et dictionnaire des variables
+        - Synthèse d'une page présentant les conclusions
+      criteria:
+        - {label: Qualité du nettoyage et justification des choix, points: 30}
+        - {label: Pertinence de l'exploration et des visualisations, points: 30}
+        - {label: Qualité du code (lisibilité, fonctions, commentaires), points: 20}
+        - {label: Clarté des conclusions, points: 20}
+      estimated_hours: 8
+    chapters:
+      - slug: m01-c01-fondamentaux-python
+        title: "Fondamentaux de Python : syntaxe, variables, conditions et boucles"
+        summary: >
+          Les bases indispensables : comment Python exécute votre code, les types de données, les listes et
+          dictionnaires, les conditions et les boucles, appliqués à de petits traitements de données.
+        objectives:
+          - Écrire un script Python correctement indenté et commenté
+          - Manipuler les types de base, les listes et les dictionnaires
+          - Contrôler le flux d'un programme avec if, for et while
+        duration_minutes: 480
+        content: modules/m01/c01
+      - slug: m01-c02-fonctions-poo
+        title: Fonctions et programmation orientée objet
+        summary: >
+          Structurer son code avec des fonctions réutilisables, puis modéliser des objets métier avec des
+          classes, des attributs et des méthodes.
+        objectives:
+          - Définir des fonctions avec paramètres, valeurs par défaut et valeurs de retour
+          - Comprendre la portée des variables et documenter ses fonctions
+          - Créer des classes, instancier des objets et utiliser l'héritage
+        duration_minutes: 420
+      - slug: m01-c03-fichiers-exceptions
+        title: Gestion des fichiers et des erreurs
+        summary: >
+          Lire et écrire des fichiers texte, CSV et JSON, organiser ses chemins avec pathlib et rendre ses
+          programmes robustes grâce aux exceptions.
+        objectives:
+          - Lire et écrire des fichiers texte, CSV et JSON
+          - Utiliser with et pathlib pour manipuler les fichiers en sécurité
+          - Intercepter et lever des exceptions de façon pertinente
+        duration_minutes: 300
+      - slug: m01-c04-numpy
+        title: "NumPy : calcul numérique et tableaux"
+        summary: >
+          Le tableau ndarray, la vectorisation, l'indexation avancée et le broadcasting : les fondations de
+          tout le calcul scientifique en Python.
+        objectives:
+          - Créer et manipuler des tableaux à une et plusieurs dimensions
+          - Remplacer des boucles par des opérations vectorisées
+          - Calculer des statistiques et filtrer avec des masques booléens
+        duration_minutes: 360
+      - slug: m01-c05-pandas
+        title: "pandas : manipuler des données tabulaires"
+        summary: >
+          Series et DataFrame, lecture de fichiers, sélection, filtres, agrégations avec groupby, jointures
+          et pivots pour répondre à des questions métier.
+        objectives:
+          - Charger, inspecter et sélectionner des données avec pandas
+          - Agréger avec groupby et restructurer avec pivot_table
+          - Combiner plusieurs tables avec merge et concat
+        duration_minutes: 480
+      - slug: m01-c06-visualisation
+        title: Visualisation avec Matplotlib et Seaborn
+        summary: >
+          Construire des graphiques lisibles et choisir la bonne représentation : distributions, comparaisons,
+          évolutions et relations entre variables.
+        objectives:
+          - Construire et personnaliser des graphiques avec Matplotlib
+          - Explorer des distributions et des relations avec Seaborn
+          - Choisir le graphique adapté à la question posée
+        duration_minutes: 360
+      - slug: m01-c07-nettoyage-donnees
+        title: Manipulation et nettoyage des données
+        summary: >
+          Types incorrects, doublons, valeurs manquantes, textes et dates mal formatés : la méthode pour obtenir
+          un jeu de données fiable, appliquée à un dataset réel.
+        objectives:
+          - Diagnostiquer la qualité d'un jeu de données
+          - Corriger types, doublons, valeurs manquantes et formats de dates
+          - Documenter un pipeline de nettoyage reproductible
+        duration_minutes: 420
+
+  # ---------------------------------------------------------------------------------- Semaine 2
+  - slug: sql-data-engineering
+    week: 2
+    title: SQL et Data Engineering
+    icon: database
+    color: "#2952E3"
+    duration_hours: 40
+    description: |
+      Interroger des bases relationnelles avec un SQL avancé, modéliser des données, puis concevoir des
+      chaînes d'alimentation ETL/ELT vers un entrepôt de données orchestrées avec Apache Airflow.
+    objectives:
+      - Écrire des requêtes SQL avancées (jointures, sous-requêtes, CTE, fonctions de fenêtre)
+      - Modéliser une base relationnelle et un entrepôt en étoile
+      - Concevoir, automatiser et superviser un pipeline de données
+    skills: [SQL, PostgreSQL, Modélisation, ETL/ELT, Data Warehouse, Apache Airflow]
+    project:
+      title: Construire un pipeline ETL
+      context: |
+        Concevez un pipeline qui extrait des données de plusieurs sources (fichiers CSV et API publique),
+        les transforme en Python et SQL, puis les charge dans un entrepôt PostgreSQL modélisé en étoile.
+        Le pipeline est orchestré par un DAG Airflow et rejouable.
+      objectives:
+        - Modéliser un schéma en étoile adapté aux besoins d'analyse
+        - Écrire des transformations testées et idempotentes
+        - Orchestrer et superviser le pipeline
+      deliverables:
+        - Dépôt Git avec le code d'extraction, de transformation et de chargement
+        - Script SQL du schéma (tables de faits et de dimensions)
+        - DAG Airflow et capture de son exécution
+        - Documentation d'architecture
+      criteria:
+        - {label: Modélisation du data warehouse, points: 25}
+        - {label: Qualité et idempotence des transformations, points: 30}
+        - {label: Orchestration et gestion des erreurs, points: 25}
+        - {label: Documentation, points: 20}
+      estimated_hours: 10
+    chapters:
+      - slug: m02-c01-sql-avance
+        title: SQL fondamental et avancé
+        summary: SELECT, filtres, agrégations, GROUP BY et HAVING, CASE et CTE pour structurer des requêtes complexes.
+        objectives:
+          - Écrire des requêtes d'agrégation avec GROUP BY et HAVING
+          - Structurer une requête complexe avec des CTE
+          - Utiliser CASE pour des calculs conditionnels
+        duration_minutes: 360
+      - slug: m02-c02-jointures-sous-requetes
+        title: Jointures et sous-requêtes
+        summary: Combiner des tables avec INNER, LEFT, RIGHT et FULL JOIN, et écrire des sous-requêtes corrélées.
+        objectives:
+          - Choisir le bon type de jointure selon la question
+          - Écrire des sous-requêtes simples et corrélées
+          - Éviter les doublons et les pertes de lignes lors des jointures
+        duration_minutes: 300
+      - slug: m02-c03-window-functions
+        title: Window Functions
+        summary: Classements, cumuls, moyennes mobiles et comparaisons d'une période à l'autre avec OVER et PARTITION BY.
+        objectives:
+          - Utiliser ROW_NUMBER, RANK et DENSE_RANK
+          - Calculer des cumuls et des moyennes mobiles
+          - Comparer des périodes avec LAG et LEAD
+        duration_minutes: 300
+      - slug: m02-c04-modelisation-relationnelle
+        title: Modélisation relationnelle
+        summary: Entités, relations, clés, normalisation, puis modèles dimensionnels en étoile et en flocon.
+        objectives:
+          - Concevoir un modèle conceptuel puis logique
+          - Appliquer les formes normales
+          - Construire un schéma en étoile pour l'analyse
+        duration_minutes: 300
+      - slug: m02-c05-etl-elt
+        title: ETL et ELT
+        summary: "Extraire, transformer et charger des données : architectures ETL et ELT, qualité et idempotence."
+        objectives:
+          - Distinguer les approches ETL et ELT
+          - Écrire des transformations idempotentes
+          - Mettre en place des contrôles de qualité des données
+        duration_minutes: 360
+      - slug: m02-c06-data-warehouse
+        title: Data Warehouse
+        summary: Tables de faits et de dimensions, dimensions à évolution lente, partitionnement et performance.
+        objectives:
+          - Concevoir des tables de faits et de dimensions
+          - Gérer les dimensions à évolution lente (SCD)
+          - Optimiser les requêtes analytiques
+        duration_minutes: 300
+      - slug: m02-c07-pipelines-airflow
+        title: Data Pipelines et introduction à Apache Airflow
+        summary: DAG, tâches, dépendances, planification, reprise sur erreur et supervision d'un pipeline.
+        objectives:
+          - Écrire un DAG Airflow et ses dépendances
+          - Planifier et rejouer un pipeline
+          - Superviser les exécutions et gérer les échecs
+        duration_minutes: 480
+
+  # ---------------------------------------------------------------------------------- Semaine 3
+  - slug: statistiques-mathematiques
+    week: 3
+    title: Statistiques et Mathématiques pour la Data Science
+    icon: sigma
+    color: "#2952E3"
+    duration_hours: 40
+    description: |
+      Les outils mathématiques qui permettent de comprendre — et non seulement d'utiliser — les modèles :
+      statistiques descriptives, probabilités, tests, régression, algèbre linéaire et calcul différentiel.
+    objectives:
+      - Résumer et interpréter une distribution
+      - Raisonner en probabilités et choisir un test statistique adapté
+      - Comprendre l'algèbre linéaire et l'optimisation derrière le Machine Learning
+    skills: [Statistiques, Probabilités, Tests d'hypothèse, Régression, Algèbre linéaire, SciPy]
+    project:
+      title: Analyse statistique d'un dataset
+      context: |
+        À partir d'un jeu de données réel, formulez des hypothèses, choisissez et appliquez les tests
+        statistiques adaptés, quantifiez les relations entre variables et présentez vos résultats avec rigueur.
+      objectives:
+        - Formuler des hypothèses testables
+        - Choisir et vérifier les conditions d'application des tests
+        - Interpréter correctement p-valeurs et intervalles de confiance
+      deliverables:
+        - Notebook d'analyse statistique commenté
+        - Rapport de cinq pages maximum
+      criteria:
+        - {label: Rigueur méthodologique, points: 35}
+        - {label: Justesse des interprétations, points: 35}
+        - {label: Qualité de la présentation, points: 30}
+      estimated_hours: 8
+    chapters:
+      - slug: m03-c01-statistiques-descriptives
+        title: Statistiques descriptives
+        summary: Tendance centrale, dispersion, quantiles et représentations d'une distribution.
+        objectives:
+          - Calculer et interpréter moyenne, médiane, variance et écart-type
+          - Lire une distribution à l'aide des quantiles et des boîtes à moustaches
+          - Repérer l'asymétrie et les valeurs extrêmes
+        duration_minutes: 300
+      - slug: m03-c02-probabilites
+        title: Probabilités
+        summary: Événements, probabilités conditionnelles, indépendance et théorème de Bayes.
+        objectives:
+          - Calculer des probabilités simples et conditionnelles
+          - Appliquer le théorème de Bayes
+          - Simuler des expériences aléatoires en Python
+        duration_minutes: 300
+      - slug: m03-c03-distributions
+        title: Lois de probabilité et distributions
+        summary: Lois discrètes et continues, loi normale, théorème central limite et échantillonnage.
+        objectives:
+          - Reconnaître les principales lois (Bernoulli, binomiale, Poisson, normale)
+          - Comprendre le théorème central limite
+          - Estimer une moyenne et son intervalle de confiance
+        duration_minutes: 300
+      - slug: m03-c04-correlation-regression
+        title: Corrélation et régression
+        summary: Covariance, corrélation de Pearson et de Spearman, régression linéaire simple et multiple.
+        objectives:
+          - Mesurer et interpréter une corrélation
+          - Ajuster et interpréter une régression linéaire
+          - Distinguer corrélation et causalité
+        duration_minutes: 300
+      - slug: m03-c05-tests-statistiques
+        title: Tests statistiques
+        summary: Hypothèses, p-valeur, tests de Student, du khi-deux et ANOVA, erreurs de type I et II.
+        objectives:
+          - Formuler une hypothèse nulle et alternative
+          - Choisir le test adapté à la situation
+          - Interpréter une p-valeur sans contresens
+        duration_minutes: 360
+      - slug: m03-c06-algebre-lineaire
+        title: Algèbre linéaire pour le Machine Learning
+        summary: Vecteurs, matrices, produit matriciel, normes, valeurs propres et décomposition en valeurs singulières.
+        objectives:
+          - Manipuler vecteurs et matrices avec NumPy
+          - Interpréter produit scalaire et produit matriciel
+          - Comprendre l'intuition des valeurs propres et de la SVD
+        duration_minutes: 360
+      - slug: m03-c07-calcul-differentiel
+        title: Calcul différentiel et optimisation
+        summary: Dérivées, gradients, règle de la chaîne et descente de gradient.
+        objectives:
+          - Calculer dérivées et gradients de fonctions usuelles
+          - Appliquer la règle de la chaîne
+          - Implémenter une descente de gradient simple
+        duration_minutes: 360
+
+  # ---------------------------------------------------------------------------------- Semaine 4
+  - slug: data-analysis-visualization
+    week: 4
+    title: Data Analysis et Data Visualization
+    icon: chart
+    color: "#2952E3"
+    duration_hours: 40
+    description: |
+      Transformer des données brutes en décisions : analyse exploratoire, préparation des variables,
+      détection d'anomalies, visualisation avancée, storytelling et premiers tableaux de bord Power BI.
+    objectives:
+      - Mener une analyse exploratoire structurée
+      - Préparer des variables utiles à l'analyse et à la modélisation
+      - Raconter une histoire claire avec des données et un tableau de bord
+    skills: [EDA, Feature Engineering, Plotly, Storytelling, Power BI]
+    project:
+      title: Dashboard analytique complet
+      context: |
+        Concevez un tableau de bord interactif répondant aux questions d'un responsable métier : indicateurs
+        clés, tendances, segments et alertes, accompagné d'une analyse exploratoire documentée.
+      objectives:
+        - Identifier les indicateurs clés à partir d'un besoin métier
+        - Concevoir une navigation claire et des visuels adaptés
+        - Présenter les enseignements de façon convaincante
+      deliverables:
+        - Tableau de bord Power BI (.pbix) ou application Plotly Dash
+        - Notebook d'analyse exploratoire
+        - Présentation de dix minutes
+      criteria:
+        - {label: Pertinence des indicateurs, points: 30}
+        - {label: Qualité visuelle et ergonomie, points: 30}
+        - {label: Fiabilité des données et des calculs, points: 20}
+        - {label: Storytelling, points: 20}
+      estimated_hours: 10
+    chapters:
+      - slug: m04-c01-eda
+        title: Analyse exploratoire des données (EDA)
+        summary: Une méthode pas à pas pour comprendre un jeu de données avant toute modélisation.
+        objectives:
+          - Suivre une démarche d'exploration structurée
+          - Analyser les variables seules puis croisées
+          - Formuler des hypothèses à partir de l'exploration
+        duration_minutes: 360
+      - slug: m04-c02-valeurs-manquantes
+        title: Traitement des valeurs manquantes
+        summary: Mécanismes MCAR, MAR et MNAR, suppression, imputation simple et imputation par modèle.
+        objectives:
+          - Diagnostiquer l'origine des valeurs manquantes
+          - Choisir une stratégie d'imputation adaptée
+          - Mesurer l'impact de l'imputation sur l'analyse
+        duration_minutes: 240
+      - slug: m04-c03-anomalies
+        title: Détection des anomalies
+        summary: Méthodes statistiques (z-score, IQR) et algorithmiques (Isolation Forest) pour repérer les valeurs atypiques.
+        objectives:
+          - Détecter des valeurs aberrantes avec z-score et IQR
+          - Utiliser Isolation Forest sur des données multivariées
+          - Décider de corriger, conserver ou exclure une anomalie
+        duration_minutes: 300
+      - slug: m04-c04-feature-engineering
+        title: Feature Engineering
+        summary: Encodage, normalisation, variables temporelles, agrégations et création de variables métier.
+        objectives:
+          - Encoder des variables catégorielles
+          - Normaliser et transformer des variables numériques
+          - Créer des variables métier pertinentes
+        duration_minutes: 360
+      - slug: m04-c05-visualisation-avancee
+        title: Visualisation avancée
+        summary: Graphiques interactifs avec Plotly, petits multiples, cartes et principes de perception visuelle.
+        objectives:
+          - Construire des graphiques interactifs avec Plotly
+          - Appliquer les principes de perception visuelle
+          - Éviter les graphiques trompeurs
+        duration_minutes: 300
+      - slug: m04-c06-storytelling
+        title: Storytelling avec les données
+        summary: Construire un message, hiérarchiser l'information et adapter son discours à son public.
+        objectives:
+          - Structurer un message autour d'une question métier
+          - Hiérarchiser l'information visuelle
+          - Présenter des résultats à un public non technique
+        duration_minutes: 240
+      - slug: m04-c07-power-bi
+        title: Introduction à Power BI
+        summary: Power Query, modèle de données, premières mesures DAX et publication d'un rapport.
+        objectives:
+          - Préparer des données avec Power Query
+          - Construire un modèle en étoile et des mesures DAX simples
+          - Concevoir et publier un rapport interactif
+        duration_minutes: 420
+
+  # ---------------------------------------------------------------------------------- Semaine 5
+  - slug: machine-learning
+    week: 5
+    title: Machine Learning
+    icon: brain
+    color: "#6A45D9"
+    duration_hours: 40
+    description: |
+      Les algorithmes d'apprentissage supervisé et non supervisé, et surtout la méthode : préparer les données,
+      entraîner, évaluer honnêtement, optimiser et interpréter un modèle avec scikit-learn et XGBoost.
+    objectives:
+      - Choisir un algorithme adapté au problème et aux données
+      - Évaluer un modèle avec les bonnes métriques et une validation croisée
+      - Optimiser et interpréter un modèle prédictif
+    skills: [scikit-learn, XGBoost, Régression, Classification, Clustering, Validation croisée]
+    project:
+      title: Modèle prédictif de bout en bout
+      context: |
+        Résolvez un problème de prédiction réel (attrition client, prix immobilier, risque de crédit…) :
+        préparation des données, pipeline scikit-learn, comparaison de modèles, optimisation et rapport
+        d'interprétation destiné au métier.
+      objectives:
+        - Construire un pipeline de préparation et de modélisation reproductible
+        - Comparer plusieurs modèles avec une validation rigoureuse
+        - Expliquer les prédictions du modèle retenu
+      deliverables:
+        - Notebook et code du pipeline
+        - Modèle sérialisé et script de prédiction
+        - Rapport d'évaluation et d'interprétation
+      criteria:
+        - {label: Préparation des données et pipeline, points: 25}
+        - {label: Rigueur de l'évaluation, points: 30}
+        - {label: Performance et optimisation, points: 20}
+        - {label: Interprétation et communication, points: 25}
+      estimated_hours: 12
+    chapters:
+      - slug: m05-c01-introduction-ml
+        title: Introduction au Machine Learning
+        summary: Apprentissage supervisé et non supervisé, jeux d'entraînement et de test, sur- et sous-apprentissage.
+        objectives:
+          - Distinguer les grandes familles d'apprentissage
+          - Découper correctement des données en entraînement et test
+          - Reconnaître le sur-apprentissage
+        duration_minutes: 300
+      - slug: m05-c02-regressions
+        title: Régression linéaire et logistique
+        summary: Les deux modèles de référence, leurs hypothèses, leur régularisation et leur interprétation.
+        objectives:
+          - Entraîner et interpréter une régression linéaire
+          - Utiliser la régression logistique pour classer
+          - Régulariser avec Ridge et Lasso
+        duration_minutes: 300
+      - slug: m05-c03-arbres-random-forest
+        title: Arbres de décision et Random Forest
+        summary: Arbres de décision, critères de séparation, bagging et forêts aléatoires.
+        objectives:
+          - Comprendre la construction d'un arbre de décision
+          - Utiliser une forêt aléatoire et ses hyperparamètres
+          - Lire l'importance des variables
+        duration_minutes: 300
+      - slug: m05-c04-xgboost
+        title: Gradient Boosting et XGBoost
+        summary: Le principe du boosting, XGBoost et ses réglages pour les données tabulaires.
+        objectives:
+          - Comprendre le principe du gradient boosting
+          - Entraîner un modèle XGBoost avec arrêt anticipé
+          - Comparer boosting et bagging
+        duration_minutes: 300
+      - slug: m05-c05-kmeans
+        title: "Apprentissage non supervisé : K-Means"
+        summary: Partitionnement, choix du nombre de groupes, réduction de dimension et segmentation client.
+        objectives:
+          - Appliquer K-Means et choisir le nombre de clusters
+          - Évaluer une segmentation
+          - Visualiser des groupes après réduction de dimension
+        duration_minutes: 240
+      - slug: m05-c06-feature-selection
+        title: Feature Selection
+        summary: Méthodes filtres, wrappers et embarquées pour garder les variables utiles.
+        objectives:
+          - Appliquer des méthodes de sélection filtres et embarquées
+          - Éviter les fuites de données lors de la sélection
+          - Mesurer l'effet de la sélection sur la performance
+        duration_minutes: 240
+      - slug: m05-c07-evaluation-validation
+        title: Évaluation des modèles et validation croisée
+        summary: Métriques de régression et de classification, matrices de confusion, courbes ROC et validation croisée.
+        objectives:
+          - Choisir la métrique adaptée au problème
+          - Lire une matrice de confusion et une courbe ROC
+          - Mettre en place une validation croisée stratifiée
+        duration_minutes: 300
+      - slug: m05-c08-hyperparametres
+        title: Optimisation des hyperparamètres
+        summary: Recherche par grille, recherche aléatoire et optimisation bayésienne avec Optuna.
+        objectives:
+          - Optimiser un modèle avec GridSearchCV et RandomizedSearchCV
+          - Utiliser Optuna pour une optimisation bayésienne
+          - Éviter le sur-ajustement au jeu de validation
+        duration_minutes: 240
+
+  # ---------------------------------------------------------------------------------- Semaine 6
+  - slug: deep-learning
+    week: 6
+    title: Deep Learning
+    icon: network
+    color: "#6A45D9"
+    duration_hours: 40
+    description: |
+      Des neurones artificiels aux architectures modernes : rétropropagation, frameworks TensorFlow et
+      PyTorch, réseaux convolutifs pour l'image, réseaux récurrents pour les séquences et premiers Transformers.
+    objectives:
+      - Comprendre l'apprentissage d'un réseau de neurones
+      - Entraîner des modèles avec PyTorch et Keras
+      - Choisir une architecture selon le type de données
+    skills: [PyTorch, TensorFlow/Keras, CNN, RNN, LSTM, Transformers]
+    project:
+      title: Développer un modèle de Deep Learning
+      context: |
+        Entraînez un réseau de neurones sur un problème d'image ou de séquence (classification d'images,
+        prévision de série temporelle, analyse de sentiments), suivez l'entraînement et analysez les erreurs.
+      objectives:
+        - Construire et entraîner une architecture adaptée
+        - Suivre les courbes d'apprentissage et limiter le sur-apprentissage
+        - Analyser les erreurs du modèle
+      deliverables:
+        - Code d'entraînement et d'évaluation
+        - Poids du modèle et script d'inférence
+        - Rapport d'expérimentation
+      criteria:
+        - {label: Choix et justification de l'architecture, points: 25}
+        - {label: Qualité de l'entraînement et de la régularisation, points: 30}
+        - {label: Évaluation et analyse des erreurs, points: 25}
+        - {label: Reproductibilité, points: 20}
+      estimated_hours: 12
+    chapters:
+      - slug: m06-c01-neurones-perceptron
+        title: Introduction aux réseaux de neurones et perceptron
+        summary: Du neurone biologique au perceptron multicouche, fonctions d'activation et propagation avant.
+        objectives:
+          - Expliquer le fonctionnement d'un perceptron
+          - Choisir une fonction d'activation
+          - Calculer une propagation avant à la main
+        duration_minutes: 360
+      - slug: m06-c02-backpropagation
+        title: Rétropropagation et descente de gradient
+        summary: Fonctions de perte, gradients, rétropropagation, optimiseurs et régularisation.
+        objectives:
+          - Comprendre la rétropropagation du gradient
+          - Comparer SGD, Momentum et Adam
+          - Régulariser avec dropout et early stopping
+        duration_minutes: 360
+      - slug: m06-c03-tensorflow-pytorch
+        title: TensorFlow et PyTorch
+        summary: Tenseurs, modules, boucles d'entraînement et outils de suivi dans les deux frameworks majeurs.
+        objectives:
+          - Écrire une boucle d'entraînement PyTorch
+          - Construire un modèle avec Keras
+          - Suivre un entraînement et sauvegarder un modèle
+        duration_minutes: 420
+      - slug: m06-c04-cnn
+        title: Réseaux convolutifs (CNN)
+        summary: Convolutions, pooling, architectures classiques et apprentissage par transfert pour l'image.
+        objectives:
+          - Comprendre convolution et pooling
+          - Entraîner un CNN de classification d'images
+          - Utiliser un modèle pré-entraîné par transfert
+        duration_minutes: 360
+      - slug: m06-c05-rnn-lstm
+        title: Réseaux récurrents (RNN) et LSTM
+        summary: Modéliser des séquences, mémoire à long terme et applications aux séries temporelles.
+        objectives:
+          - Comprendre le fonctionnement d'un RNN
+          - Utiliser un LSTM sur une série temporelle
+          - Préparer des données séquentielles
+        duration_minutes: 300
+      - slug: m06-c06-introduction-transformers
+        title: Introduction aux Transformers
+        summary: "Mécanisme d'attention, encodeur et décodeur : l'architecture à la base des LLM."
+        objectives:
+          - Expliquer le mécanisme d'attention
+          - Décrire l'architecture encodeur-décodeur
+          - Situer les Transformers par rapport aux RNN
+        duration_minutes: 300
+
+  # ---------------------------------------------------------------------------------- Semaine 7
+  - slug: nlp-llm
+    week: 7
+    title: NLP et Large Language Models
+    icon: message
+    color: "#0B8A8F"
+    duration_hours: 40
+    description: |
+      Traiter le langage naturel, des prétraitements classiques aux grands modèles de langage : tokenization,
+      embeddings, architecture GPT, écosystème Hugging Face, API de LLM, prompt engineering et fine-tuning.
+    objectives:
+      - Représenter du texte pour un modèle (tokens, embeddings)
+      - Utiliser des modèles Hugging Face et des API de LLM
+      - Concevoir des prompts robustes et adapter un modèle par fine-tuning
+    skills: [NLP, Tokenization, Embeddings, Transformers, Hugging Face, Prompt Engineering, Fine-tuning]
+    project:
+      title: Créer un assistant conversationnel
+      context: |
+        Développez un assistant conversationnel spécialisé (support client, tuteur pédagogique, assistant RH…)
+        reposant sur une API de LLM, avec gestion de l'historique, prompts système versionnés et évaluation.
+      objectives:
+        - Concevoir des prompts système fiables
+        - Gérer l'historique et le contexte de conversation
+        - Évaluer la qualité des réponses
+      deliverables:
+        - Application de chat fonctionnelle
+        - Jeu de tests de prompts et résultats d'évaluation
+        - Documentation des choix de conception
+      criteria:
+        - {label: Qualité des prompts et des réponses, points: 30}
+        - {label: Architecture de l'application, points: 25}
+        - {label: Évaluation, points: 25}
+        - {label: Expérience utilisateur, points: 20}
+      estimated_hours: 10
+    chapters:
+      - slug: m07-c01-introduction-nlp
+        title: Introduction au NLP et prétraitement du texte
+        summary: Nettoyage, normalisation, lemmatisation et représentations classiques du texte (sac de mots, TF-IDF).
+        objectives:
+          - Nettoyer et normaliser un corpus
+          - Représenter du texte avec TF-IDF
+          - Entraîner un premier classifieur de texte
+        duration_minutes: 300
+      - slug: m07-c02-tokenization
+        title: Tokenization
+        summary: Tokenization par mots, sous-mots (BPE, WordPiece) et impact sur les coûts et limites des LLM.
+        objectives:
+          - Comparer les stratégies de tokenization
+          - Compter et estimer des tokens
+          - Comprendre l'impact sur la fenêtre de contexte
+        duration_minutes: 240
+      - slug: m07-c03-embeddings-word2vec
+        title: Embeddings et Word2Vec
+        summary: Représentations vectorielles des mots et des phrases, similarité cosinus et Word2Vec.
+        objectives:
+          - Comprendre la notion d'embedding
+          - Entraîner et explorer un modèle Word2Vec
+          - Mesurer une similarité sémantique
+        duration_minutes: 300
+      - slug: m07-c04-transformers-gpt
+        title: Transformers et architecture GPT
+        summary: Auto-attention, modèles encodeurs et décodeurs, pré-entraînement et génération de texte.
+        objectives:
+          - Décrire l'architecture d'un modèle GPT
+          - Comprendre la génération autorégressive
+          - Régler température et paramètres d'échantillonnage
+        duration_minutes: 300
+      - slug: m07-c05-hugging-face
+        title: Hugging Face
+        summary: Hub, pipelines, tokenizers et modèles pré-entraînés pour les tâches de NLP courantes.
+        objectives:
+          - Utiliser les pipelines Hugging Face
+          - Charger un modèle et son tokenizer
+          - Choisir un modèle adapté sur le Hub
+        duration_minutes: 300
+      - slug: m07-c06-api-llm-prompt-engineering
+        title: API LLM et Prompt Engineering
+        summary: Appeler un LLM par API, structurer ses prompts et maîtriser coûts, latence et fiabilité.
+        objectives:
+          - Appeler une API de LLM de façon sécurisée
+          - Appliquer les techniques de prompt engineering
+          - Évaluer et itérer sur des prompts
+        duration_minutes: 360
+      - slug: m07-c07-fine-tuning
+        title: Fine-tuning de modèles de langage
+        summary: "Quand et comment adapter un modèle : jeux de données, LoRA, évaluation et coûts."
+        objectives:
+          - Décider entre prompting, RAG et fine-tuning
+          - Préparer un jeu de données d'entraînement
+          - Réaliser un fine-tuning léger avec LoRA
+        duration_minutes: 360
+
+  # ---------------------------------------------------------------------------------- Semaine 8
+  - slug: generative-ai-rag
+    week: 8
+    title: Generative AI et RAG
+    icon: sparkles
+    color: "#0B8A8F"
+    duration_hours: 40
+    description: |
+      Connecter les LLM à vos propres documents : architecture RAG, bases vectorielles, découpage des
+      documents, recherche, reranking, évaluation et frameworks LangChain et LlamaIndex.
+    objectives:
+      - Concevoir une architecture RAG adaptée à un corpus
+      - Indexer et interroger des documents dans une base vectorielle
+      - Mesurer et améliorer la qualité des réponses
+    skills: [IA générative, RAG, ChromaDB, FAISS, LangChain, LlamaIndex]
+    project:
+      title: Chatbot intelligent connecté à des documents PDF
+      context: |
+        Construisez un chatbot capable de répondre à des questions sur un ensemble de PDF (règlements,
+        documentation technique, rapports), en citant ses sources et en refusant de répondre hors périmètre.
+      objectives:
+        - Mettre en place l'ingestion et l'indexation des PDF
+        - Obtenir des réponses sourcées et fiables
+        - Évaluer le système sur un jeu de questions
+      deliverables:
+        - Application de chatbot avec interface web
+        - Pipeline d'ingestion documenté
+        - Rapport d'évaluation (pertinence, fidélité)
+      criteria:
+        - {label: Qualité de la recherche documentaire, points: 30}
+        - {label: Fidélité et sourçage des réponses, points: 30}
+        - {label: Évaluation, points: 20}
+        - {label: Ergonomie et robustesse, points: 20}
+      estimated_hours: 12
+    chapters:
+      - slug: m08-c01-fondamentaux-ia-generative
+        title: Fondamentaux de l'IA générative
+        summary: Modèles génératifs, capacités et limites des LLM, hallucinations et enjeux éthiques.
+        objectives:
+          - Expliquer le fonctionnement d'un modèle génératif
+          - Identifier les limites et risques des LLM
+          - Choisir un modèle selon les contraintes du projet
+        duration_minutes: 240
+      - slug: m08-c02-architecture-rag
+        title: Architecture RAG
+        summary: Retrieval-Augmented Generation de bout en bout et ses variantes.
+        objectives:
+          - Décrire les étapes d'un système RAG
+          - Comparer RAG et fine-tuning
+          - Concevoir une architecture RAG pour un cas réel
+        duration_minutes: 300
+      - slug: m08-c03-bases-vectorielles
+        title: Embeddings et bases vectorielles (ChromaDB, FAISS)
+        summary: Modèles d'embedding, index vectoriels, recherche approximative et métadonnées.
+        objectives:
+          - Générer des embeddings de documents
+          - Indexer et interroger ChromaDB et FAISS
+          - Filtrer avec des métadonnées
+        duration_minutes: 300
+      - slug: m08-c04-chunking-ingestion
+        title: Chunking et ingestion de documents
+        summary: Extraction des PDF, stratégies de découpage, chevauchement et enrichissement des chunks.
+        objectives:
+          - Extraire le texte de PDF variés
+          - Comparer plusieurs stratégies de chunking
+          - Enrichir les chunks de métadonnées utiles
+        duration_minutes: 300
+      - slug: m08-c05-retrieval-reranking
+        title: Retrieval et reranking
+        summary: Recherche sémantique, hybride et par mots-clés, puis reranking pour améliorer la précision.
+        objectives:
+          - Mettre en place une recherche hybride
+          - Améliorer la précision avec un reranker
+          - Régler le nombre de documents récupérés
+        duration_minutes: 300
+      - slug: m08-c06-evaluation-rag
+        title: Évaluation d'un système RAG
+        summary: Jeux de questions de référence, métriques de pertinence et de fidélité, évaluation par LLM.
+        objectives:
+          - Construire un jeu d'évaluation
+          - Mesurer pertinence et fidélité des réponses
+          - Diagnostiquer les erreurs de recherche et de génération
+        duration_minutes: 300
+      - slug: m08-c07-langchain-llamaindex
+        title: LangChain et LlamaIndex
+        summary: Construire et comparer des pipelines RAG avec les deux frameworks les plus utilisés.
+        objectives:
+          - Construire une chaîne RAG avec LangChain
+          - Construire un index et un moteur de requêtes avec LlamaIndex
+          - Choisir un framework selon le besoin
+        duration_minutes: 360
+
+  # ---------------------------------------------------------------------------------- Semaine 9
+  - slug: ai-engineering
+    week: 9
+    title: AI Engineering
+    icon: plug
+    color: "#0B8A8F"
+    duration_hours: 40
+    description: |
+      Passer du prototype à l'application : architecture d'une application IA, API REST avec FastAPI,
+      intégration des LLM, sorties structurées, appels d'outils, gestion des erreurs, sécurité et supervision.
+    objectives:
+      - Concevoir l'architecture d'une application IA maintenable
+      - Exposer des fonctionnalités IA via une API FastAPI
+      - Fiabiliser les appels aux LLM (sorties structurées, outils, erreurs, sécurité)
+    skills: [FastAPI, API REST, Pydantic, Structured Outputs, Function Calling, Observabilité]
+    project:
+      title: Développer et déployer une application IA
+      context: |
+        Développez une application IA exposée par une API FastAPI : extraction structurée de documents,
+        assistant métier avec outils ou service d'analyse de texte, avec authentification, tests et suivi.
+      objectives:
+        - Concevoir une API claire et documentée
+        - Obtenir des sorties structurées et validées
+        - Gérer erreurs, quotas et sécurité
+      deliverables:
+        - Code de l'API et tests automatisés
+        - Documentation OpenAPI
+        - Démonstration en ligne ou vidéo
+      criteria:
+        - {label: Architecture et qualité du code, points: 30}
+        - {label: Fiabilité des appels LLM, points: 25}
+        - {label: Sécurité et gestion des erreurs, points: 25}
+        - {label: Tests et documentation, points: 20}
+      estimated_hours: 12
+    chapters:
+      - slug: m09-c01-architecture-applications-ia
+        title: Architecture des applications IA
+        summary: Composants, flux de données, choix techniques et compromis coût, latence et qualité.
+        objectives:
+          - Décrire les composants d'une application IA
+          - Identifier les compromis coût, latence et qualité
+          - Documenter une architecture
+        duration_minutes: 240
+      - slug: m09-c02-api-rest-fastapi
+        title: APIs REST et FastAPI
+        summary: Principes REST, routes, validation Pydantic, dépendances, authentification et documentation.
+        objectives:
+          - Concevoir une API REST cohérente
+          - Développer une API avec FastAPI et Pydantic
+          - Tester une API automatiquement
+        duration_minutes: 420
+      - slug: m09-c03-integration-llm-prompts
+        title: Intégration des LLM et gestion des prompts
+        summary: Clients d'API, gabarits de prompts versionnés, streaming et maîtrise des coûts.
+        objectives:
+          - Intégrer un LLM dans une API
+          - Versionner et tester ses prompts
+          - Gérer le streaming et les coûts
+        duration_minutes: 300
+      - slug: m09-c04-structured-outputs
+        title: Structured Outputs
+        summary: Obtenir des réponses au format JSON validé par schéma et gérer les cas d'échec.
+        objectives:
+          - Définir un schéma de sortie avec Pydantic
+          - Obtenir et valider une sortie structurée
+          - Gérer les réponses invalides
+        duration_minutes: 240
+      - slug: m09-c05-function-tool-calling
+        title: Function Calling et Tool Calling
+        summary: Permettre au modèle d'appeler vos fonctions et services en toute sécurité.
+        objectives:
+          - Déclarer des outils pour un LLM
+          - Exécuter les appels d'outils et renvoyer les résultats
+          - Sécuriser les actions déclenchées par un modèle
+        duration_minutes: 300
+      - slug: m09-c06-erreurs-securite-monitoring
+        title: Gestion des erreurs, sécurité et monitoring
+        summary: Reprises, délais, injections de prompt, protection des données, journalisation et métriques.
+        objectives:
+          - Mettre en place reprises et délais d'expiration
+          - Se protéger des injections de prompt
+          - Superviser une application IA en production
+        duration_minutes: 300
+
+  # ---------------------------------------------------------------------------------- Semaine 10
+  - slug: agentic-ai-mcp
+    week: 10
+    title: Agentic AI et MCP
+    icon: bot
+    color: "#0B8A8F"
+    duration_hours: 40
+    description: |
+      Concevoir des agents capables de planifier et d'agir : outils, mémoire, raisonnement, systèmes
+      multi-agents avec LangGraph et CrewAI, puis Model Context Protocol pour connecter un agent à SQL Server
+      et à des outils externes.
+    objectives:
+      - Concevoir l'architecture d'un agent (outils, mémoire, planification)
+      - Orchestrer plusieurs agents avec LangGraph ou CrewAI
+      - Créer un serveur MCP et y connecter un agent
+    skills: [Agents IA, LangGraph, CrewAI, Model Context Protocol, SQL Server]
+    project:
+      title: Agent BI connecté à SQL Server via MCP
+      context: |
+        Développez un agent BI capable d'interroger une base SQL Server à travers un serveur MCP que vous
+        écrivez : découverte du schéma, génération et exécution de requêtes en lecture seule, réponses en
+        langage naturel accompagnées des chiffres et de la requête utilisée.
+      objectives:
+        - Exposer la base SQL Server de façon sécurisée via MCP
+        - Générer des requêtes SQL fiables à partir de questions en langage naturel
+        - Restituer des réponses vérifiables
+      deliverables:
+        - Code du serveur MCP et de l'agent
+        - Jeu de vingt questions métier avec réponses attendues
+        - Vidéo de démonstration
+      criteria:
+        - {label: Sécurité de l'accès aux données, points: 25}
+        - {label: Exactitude des réponses, points: 35}
+        - {label: Qualité du serveur MCP, points: 20}
+        - {label: Démonstration et documentation, points: 20}
+      estimated_hours: 14
+    chapters:
+      - slug: m10-c01-agents-autonomes
+        title: Introduction aux agents autonomes et architecture
+        summary: Boucle perception, raisonnement et action, et patrons d'architecture d'agents.
+        objectives:
+          - Définir ce qu'est un agent IA
+          - Décrire les patrons d'architecture courants
+          - Identifier les risques propres aux agents
+        duration_minutes: 240
+      - slug: m10-c02-outils-memoire
+        title: Outils et mémoire
+        summary: Donner des outils à un agent et lui permettre de se souvenir à court et long terme.
+        objectives:
+          - Connecter des outils à un agent
+          - Mettre en place une mémoire de conversation et une mémoire longue
+          - Limiter les actions de l'agent à son périmètre
+        duration_minutes: 300
+      - slug: m10-c03-planification-raisonnement
+        title: Planification et raisonnement
+        summary: Décomposition de tâches, ReAct, réflexion et contrôle de la boucle d'agent.
+        objectives:
+          - Appliquer le patron ReAct
+          - Faire planifier une tâche en plusieurs étapes
+          - Encadrer la boucle d'agent (limites, validation humaine)
+        duration_minutes: 300
+      - slug: m10-c04-multi-agents
+        title: Systèmes multi-agents avec LangGraph et CrewAI
+        summary: Graphes d'états, rôles, délégation et coordination entre agents.
+        objectives:
+          - Modéliser un workflow d'agents avec LangGraph
+          - Organiser une équipe d'agents avec CrewAI
+          - Choisir entre agent unique et système multi-agents
+        duration_minutes: 360
+      - slug: m10-c05-model-context-protocol
+        title: Model Context Protocol (MCP)
+        summary: Le protocole standard pour connecter des modèles à des outils, des ressources et des données.
+        objectives:
+          - Expliquer l'architecture client-serveur de MCP
+          - Distinguer outils, ressources et prompts MCP
+          - Connecter un client à un serveur MCP existant
+        duration_minutes: 240
+      - slug: m10-c06-creer-serveur-mcp
+        title: Créer un serveur MCP
+        summary: Développer, tester et sécuriser son propre serveur MCP en Python.
+        objectives:
+          - Développer un serveur MCP en Python
+          - Déclarer des outils et des ressources
+          - Tester et sécuriser le serveur
+        duration_minutes: 360
+      - slug: m10-c07-agent-sql-server
+        title: Connecter un agent IA à SQL Server et à des outils externes
+        summary: Accès en lecture seule, découverte du schéma, génération de requêtes et outils métier.
+        objectives:
+          - Exposer SQL Server en lecture seule via MCP
+          - Générer et contrôler des requêtes SQL produites par l'agent
+          - Combiner base de données et outils externes
+        duration_minutes: 420
+
+  # ---------------------------------------------------------------------------------- Semaine 11
+  - slug: mlops-deploiement
+    week: 11
+    title: MLOps et Déploiement
+    icon: rocket
+    color: "#B23A7A"
+    duration_hours: 40
+    description: |
+      Industrialiser : versionner le code et les modèles, conteneuriser avec Docker, suivre les expériences
+      avec MLflow, automatiser avec la CI/CD, déployer dans le cloud et superviser en production.
+    objectives:
+      - Versionner code, données et modèles
+      - Conteneuriser et déployer une application IA
+      - Automatiser tests et déploiements, puis superviser la production
+    skills: [Git, GitHub Actions, Docker, MLflow, CI/CD, Cloud, Monitoring]
+    project:
+      title: Déployer une application IA complète
+      context: |
+        Déployez en production une application IA du parcours : image Docker, pipeline CI/CD, suivi des
+        modèles avec MLflow, déploiement cloud et tableau de bord de supervision.
+      objectives:
+        - Automatiser la construction et le déploiement
+        - Tracer les versions de modèles
+        - Superviser l'application et le modèle
+      deliverables:
+        - Dockerfile et docker-compose
+        - Workflow CI/CD
+        - URL de l'application déployée et tableau de supervision
+      criteria:
+        - {label: Conteneurisation, points: 20}
+        - {label: CI/CD, points: 25}
+        - {label: Suivi et versioning des modèles, points: 25}
+        - {label: Supervision et documentation, points: 30}
+      estimated_hours: 12
+    chapters:
+      - slug: m11-c01-git-github
+        title: Git et GitHub
+        summary: Commits, branches, fusion, pull requests et bonnes pratiques de collaboration.
+        objectives:
+          - Utiliser Git au quotidien
+          - Travailler en branches et en pull requests
+          - Résoudre des conflits de fusion
+        duration_minutes: 300
+      - slug: m11-c02-docker
+        title: Docker
+        summary: Images, conteneurs, Dockerfile, volumes, réseaux et docker compose.
+        objectives:
+          - Écrire un Dockerfile optimisé
+          - Orchestrer plusieurs services avec docker compose
+          - Gérer volumes, réseaux et variables d'environnement
+        duration_minutes: 360
+      - slug: m11-c03-mlflow-tracking
+        title: MLflow, suivi des expériences et versioning des modèles
+        summary: Tracer paramètres, métriques et artefacts, puis gérer le cycle de vie des modèles.
+        objectives:
+          - Suivre des expériences avec MLflow
+          - Enregistrer et versionner des modèles
+          - Promouvoir un modèle vers la production
+        duration_minutes: 300
+      - slug: m11-c04-ci-cd
+        title: CI/CD
+        summary: "Intégration et déploiement continus avec GitHub Actions : tests, qualité et livraison."
+        objectives:
+          - Écrire un workflow GitHub Actions
+          - Automatiser tests et contrôles de qualité
+          - Automatiser la construction et la publication d'images
+        duration_minutes: 300
+      - slug: m11-c05-deploiement-cloud
+        title: Déploiement FastAPI et Cloud Computing
+        summary: Services cloud, déploiement d'une API conteneurisée, secrets et mise à l'échelle.
+        objectives:
+          - Déployer une API FastAPI conteneurisée
+          - Gérer les secrets et la configuration
+          - Comprendre la mise à l'échelle
+        duration_minutes: 360
+      - slug: m11-c06-monitoring-production
+        title: Monitoring et mise en production
+        summary: Journaux, métriques, alertes, dérive des données et des modèles.
+        objectives:
+          - Mettre en place journaux et métriques
+          - Détecter la dérive des données et des modèles
+          - Définir une procédure de mise en production
+        duration_minutes: 300
+
+  # ---------------------------------------------------------------------------------- Semaine 12
+  - slug: projet-final-portfolio
+    week: 12
+    title: Projet final et Portfolio
+    icon: trophy
+    color: "#B23A7A"
+    duration_hours: 40
+    description: |
+      Le projet professionnel qui réunit tout le parcours : data engineering, data science, machine learning,
+      LLM, RAG, agents, MCP, API, interface web et déploiement — présenté comme une pièce maîtresse de portfolio.
+    objectives:
+      - Mener un projet IA complet du cadrage à la mise en production
+      - Documenter et défendre ses choix techniques
+      - Valoriser son travail dans un portfolio professionnel
+    skills: [Gestion de projet, Architecture, Full-stack IA, Présentation, Portfolio]
+    project:
+      title: Projet professionnel complet
+      context: |
+        Concevez et livrez une solution IA de bout en bout répondant à un besoin réel : pipeline de données,
+        modèle de Machine Learning, assistant LLM avec RAG, agent connecté via MCP, API, interface web et
+        déploiement. Le projet est présenté lors d'une soutenance avec démonstration.
+      objectives:
+        - Intégrer l'ensemble des briques du bootcamp dans une solution cohérente
+        - Livrer une solution déployée et documentée
+        - Convaincre lors d'une soutenance
+      deliverables:
+        - Code source complet (dépôt Git)
+        - Documentation technique et schéma d'architecture
+        - Support de présentation
+        - Démonstration en direct ou vidéo
+      criteria:
+        - {label: Pertinence et valeur de la solution, points: 20}
+        - {label: Architecture et qualité technique, points: 30}
+        - {label: Intégration ML, LLM, RAG et agents, points: 25}
+        - {label: Déploiement et documentation, points: 15}
+        - {label: Soutenance, points: 10}
+      estimated_hours: 35
+    chapters:
+      - slug: m12-c01-cadrage-architecture
+        title: Cadrage du projet et architecture
+        summary: Besoin, utilisateurs, périmètre, planning et architecture cible du projet final.
+        objectives:
+          - Formaliser le besoin et le périmètre
+          - Concevoir l'architecture cible
+          - Planifier les livrables de la semaine
+        duration_minutes: 300
+      - slug: m12-c02-data-engineering-modelisation
+        title: Data Engineering et modélisation
+        summary: Mise en place des sources, du pipeline et du modèle de données du projet.
+        objectives:
+          - Construire le pipeline de données du projet
+          - Modéliser les données pour l'analyse et l'IA
+          - Contrôler la qualité des données
+        duration_minutes: 360
+      - slug: m12-c03-ml-llm-rag
+        title: Modèle ML et intégration LLM et RAG
+        summary: Entraînement du modèle prédictif et assistant documentaire du projet.
+        objectives:
+          - Entraîner et évaluer le modèle du projet
+          - Intégrer un assistant RAG
+          - Mesurer la qualité des deux briques
+        duration_minutes: 420
+      - slug: m12-c04-agent-mcp-api
+        title: Agent, MCP et API
+        summary: Agent connecté aux données via MCP et exposition des services par une API.
+        objectives:
+          - Connecter l'agent aux données via MCP
+          - Exposer les services du projet via FastAPI
+          - Sécuriser les accès
+        duration_minutes: 420
+      - slug: m12-c05-interface-deploiement
+        title: Interface web, déploiement et documentation
+        summary: Interface utilisateur, conteneurisation, CI/CD, déploiement et documentation technique.
+        objectives:
+          - Développer l'interface du projet
+          - Déployer la solution complète
+          - Rédiger la documentation technique
+        duration_minutes: 420
+      - slug: m12-c06-soutenance-portfolio
+        title: Soutenance, démonstration et portfolio
+        summary: Préparer la présentation, la démonstration et la mise en valeur du projet dans un portfolio.
+        objectives:
+          - Construire un support de soutenance convaincant
+          - Préparer une démonstration fiable
+          - Publier le projet dans un portfolio professionnel
+        duration_minutes: 240
