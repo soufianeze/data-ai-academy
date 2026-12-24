@@ -1,0 +1,1279 @@
+# Module 10, chapitre 4 : Systèmes multi-agents avec LangGraph et CrewAI
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les graphes d'états, les équipes d'agents et le choix entre agent unique et système multi-agents.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-fusion
+    title: Fusionner les mises à jour de l'état
+    difficulty: facile
+    objective: Appliquer des règles de fusion comme les reducers de LangGraph.
+    statement: |
+      Écrivez `fusionner(etat, mise_a_jour, regles)` qui renvoie un **nouvel** état. `regles` associe certains champs à une règle : `"ajouter"` (les listes se concatènent), `"somme"` (les nombres s'additionnent) ; les champs sans règle sont remplacés. Un champ absent de l'état part de `[]` pour `"ajouter"` et de `0` pour `"somme"`.
+    starter_code: |
+      def fusionner(etat, mise_a_jour, regles):
+          etat.update(mise_a_jour)
+          return etat
+
+
+      REGLES = {"messages": "ajouter", "jetons": "somme"}
+      e = {"sujet": "énergie", "messages": ["chercheur : 4 sources"], "jetons": 300}
+      print(fusionner(e, {"messages": ["rédacteur : v1"], "jetons": 450, "note": "Note v1"}, REGLES))
+      print(e)
+    hints:
+      - "Commencez par `nouvel = dict(etat)`."
+      - "`regles.get(cle)` vaut `None` pour un champ sans règle."
+      - "`nouvel.get(cle, [])` et `nouvel.get(cle, 0)` donnent les valeurs de départ."
+    solution: |
+      def fusionner(etat, mise_a_jour, regles):
+          nouvel = dict(etat)
+          for cle, valeur in mise_a_jour.items():
+              regle = regles.get(cle)
+              if regle == "ajouter":
+                  nouvel[cle] = nouvel.get(cle, []) + list(valeur)
+              elif regle == "somme":
+                  nouvel[cle] = nouvel.get(cle, 0) + valeur
+              else:
+                  nouvel[cle] = valeur
+          return nouvel
+
+
+      REGLES = {"messages": "ajouter", "jetons": "somme"}
+      e = {"sujet": "énergie", "messages": ["chercheur : 4 sources"], "jetons": 300}
+      print(fusionner(e, {"messages": ["rédacteur : v1"], "jetons": 450, "note": "Note v1"}, REGLES))
+      print(e)
+    explanations:
+      1: "La fonction reçoit l'état, la mise à jour d'un nœud et les règles de fusion."
+      2: "Une copie - l'état d'origine n'est pas modifié."
+      3: "Pour chaque champ mis à jour."
+      4: "Sa règle, s'il en a une."
+      5: "Un champ à accumuler."
+      6: "Les listes se concatènent."
+      7: "Un compteur."
+      8: "Les valeurs s'additionnent."
+      9: "Sinon."
+      10: "La nouvelle valeur remplace l'ancienne."
+      11: "Le nouvel état."
+      14: "Deux règles."
+      15: "Un état."
+      16: "Affiche l'état fusionné - deux messages, 750 jetons, une note."
+      17: "Affiche l'état d'origine, inchangé."
+    check: |
+      e = {"sujet": "énergie", "messages": ["a"], "jetons": 300}
+      n = fusionner(e, {"messages": ["b"], "jetons": 450, "note": "v1"}, REGLES)
+      assert n == {"sujet": "énergie", "messages": ["a", "b"], "jetons": 750, "note": "v1"} and e == {"sujet": "énergie", "messages": ["a"], "jetons": 300}
+      assert fusionner({}, {"messages": ["x"], "jetons": 5, "sujet": "y"}, REGLES) == {"messages": ["x"], "jetons": 5, "sujet": "y"}
+      assert fusionner({"sujet": "a"}, {"sujet": "b"}, REGLES) == {"sujet": "b"}
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-routage
+    title: Une arête conditionnelle
+    difficulty: facile
+    objective: Choisir le nœud suivant selon l'état, avec une boucle bornée.
+    statement: |
+      Écrivez `apres_relecture(etat, max_versions=3)` qui renvoie le nom du nœud suivant : `"publier"` si `etat["valide"]` est vrai ; sinon `"rediger"` si le nombre de versions (`len(etat["versions"])`) est inférieur à `max_versions` ; sinon `"escalader"`. Écrivez aussi `parcours(valides, max_versions=3)` qui simule la boucle : `valides` est la liste des verdicts successifs du relecteur ; renvoyez la liste des nœuds visités après chaque relecture, en s'arrêtant à `"publier"` ou `"escalader"`.
+    starter_code: |
+      def apres_relecture(etat, max_versions=3):
+          return "publier"
+
+
+      def parcours(valides, max_versions=3):
+          return []
+
+
+      print(parcours([False, True]), parcours([False, False, False, True]))
+    hints:
+      - "Trois cas, dans l'ordre de l'énoncé."
+      - "Dans `parcours`, chaque relecture correspond à une version de plus."
+      - "Arrêtez-vous dès que le nœud n'est pas `rediger`."
+    solution: |
+      def apres_relecture(etat, max_versions=3):
+          if etat["valide"]:
+              return "publier"
+          return "rediger" if len(etat["versions"]) < max_versions else "escalader"
+
+
+      def parcours(valides, max_versions=3):
+          visites = []
+          for numero, valide in enumerate(valides, 1):
+              suivant = apres_relecture({"valide": valide, "versions": list(range(numero))}, max_versions)
+              visites.append(suivant)
+              if suivant != "rediger":
+                  break
+          return visites
+
+
+      print(parcours([False, True]), parcours([False, False, False, True]))
+    explanations:
+      1: "La fonction de routage reçoit l'état."
+      2: "La note est validée."
+      3: "On publie."
+      4: "Sinon, une nouvelle version tant que la limite n'est pas atteinte, puis un humain."
+      7: "Simuler la boucle de relecture."
+      8: "Les nœuds visités."
+      9: "Pour chaque verdict - la version numéro n vient d'être relue."
+      10: "Le routage, avec n versions produites."
+      11: "Le nœud suivant."
+      12: "Fin de la boucle."
+      13: "On s'arrête."
+      14: "Le parcours."
+      17: "Affiche ['rediger', 'publier'] ['rediger', 'rediger', 'escalader']."
+    check: |
+      assert apres_relecture({"valide": True, "versions": [1, 2, 3, 4]}) == "publier"
+      assert apres_relecture({"valide": False, "versions": [1, 2]}) == "rediger" and apres_relecture({"valide": False, "versions": [1, 2, 3]}) == "escalader"
+      assert parcours([False, True]) == ["rediger", "publier"] and parcours([False, False, False, True]) == ["rediger", "rediger", "escalader"]
+      assert parcours([False], max_versions=1) == ["escalader"]
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-cout
+    title: Le coût d'une organisation
+    difficulty: facile
+    objective: Comparer le coût de coordination de plusieurs organisations d'agents.
+    statement: |
+      Écrivez `messages(n, organisation)` : le nombre de messages de coordination par tour pour `n` agents, `n × (n − 1)` pour `"reseau"`, `2 × (n − 1)` pour `"superviseur"`, `n − 1` pour `"pipeline"` ; `ValueError` sinon. Écrivez `contexte_pipeline(sorties, resume=None)` : dans un pipeline, l'agent `k` reçoit la somme des sorties des agents précédents, ou, si `resume` est donné, `resume` jetons dès qu'il y a au moins un agent avant lui. Renvoyez le total des jetons reçus par tous les agents.
+    starter_code: |
+      def messages(n, organisation):
+          return 0
+
+
+      def contexte_pipeline(sorties, resume=None):
+          return 0
+
+
+      print([messages(6, o) for o in ["reseau", "superviseur", "pipeline"]])
+      print(contexte_pipeline([600, 800, 500, 700]), contexte_pipeline([600, 800, 500, 700], resume=250))
+    hints:
+      - "Un dictionnaire de formules, ou une suite de `if`."
+      - "L'agent `k` reçoit `sum(sorties[:k])`."
+      - "Le premier agent ne reçoit rien."
+    solution: |
+      def messages(n, organisation):
+          formules = {"reseau": n * (n - 1), "superviseur": 2 * (n - 1), "pipeline": n - 1}
+          if organisation not in formules:
+              raise ValueError(f"organisation inconnue : {organisation}")
+          return formules[organisation]
+
+
+      def contexte_pipeline(sorties, resume=None):
+          if resume is None:
+              return sum(sum(sorties[:k]) for k in range(len(sorties)))
+          return resume * max(0, len(sorties) - 1)
+
+
+      print([messages(6, o) for o in ["reseau", "superviseur", "pipeline"]])
+      print(contexte_pipeline([600, 800, 500, 700]), contexte_pipeline([600, 800, 500, 700], resume=250))
+    explanations:
+      1: "La fonction reçoit le nombre d'agents et l'organisation."
+      2: "Les trois formules."
+      3: "Une organisation inconnue."
+      4: "Est refusée."
+      5: "Le nombre de messages par tour."
+      8: "Le contexte transmis dans un pipeline."
+      9: "Sans résumé."
+      10: "Chaque agent relit toutes les sorties précédentes."
+      11: "Avec résumé, chaque agent sauf le premier reçoit un résumé de taille fixe."
+      14: "Affiche [30, 10, 5]."
+      15: "Affiche 3900 750."
+    check: |
+      assert [messages(6, o) for o in ["reseau", "superviseur", "pipeline"]] == [30, 10, 5] and messages(1, "reseau") == 0
+      assert contexte_pipeline([600, 800, 500, 700]) == 3900 and contexte_pipeline([600, 800, 500, 700], resume=250) == 750
+      assert contexte_pipeline([]) == 0 and contexte_pipeline([100], resume=50) == 0
+      try:
+          messages(3, "anarchie"); assert False
+      except ValueError:
+          pass
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-graphe
+    title: Un moteur de graphe d'états
+    difficulty: intermediaire
+    objective: Exécuter des nœuds reliés par des arêtes fixes et conditionnelles.
+    statement: |
+      Écrivez `executer(noeuds, aretes, routeurs, etat, depart, max_pas=10)` : `noeuds` associe un nom à une fonction `etat → mise à jour` (un dictionnaire qui remplace les champs) ; `aretes` associe un nœud au suivant ; `routeurs` associe un nœud à une fonction `etat → suivant`. Le nœud spécial `"FIN"` termine. Renvoyez `(etat_final, historique, statut)` avec `statut` égal à `"terminé"` ou `"limite"` si `max_pas` nœuds ont été exécutés sans atteindre `"FIN"`. Ne modifiez pas l'état reçu.
+    starter_code: |
+      def executer(noeuds, aretes, routeurs, etat, depart, max_pas=10):
+          return etat, [], "terminé"
+
+
+      noeuds = {"compter": lambda e: {"n": e["n"] + 1}, "doubler": lambda e: {"n": e["n"] * 2}}
+      aretes = {"doubler": "compter"}
+      routeurs = {"compter": lambda e: "FIN" if e["n"] >= 10 else "doubler"}
+      print(executer(noeuds, aretes, routeurs, {"n": 1}, "compter"))
+    hints:
+      - "Une boucle `for _ in range(max_pas)` qui s'arrête sur `\"FIN\"`."
+      - "Après le dernier pas, vérifiez encore si le suivant est `\"FIN\"`."
+      - "Les routeurs ont priorité sur les arêtes fixes."
+    solution: |
+      def executer(noeuds, aretes, routeurs, etat, depart, max_pas=10):
+          etat, historique, courant = dict(etat), [], depart
+          for _ in range(max_pas):
+              if courant == "FIN":
+                  return etat, historique, "terminé"
+              etat.update(noeuds[courant](etat))
+              historique.append(courant)
+              courant = routeurs[courant](etat) if courant in routeurs else aretes[courant]
+          return etat, historique, "terminé" if courant == "FIN" else "limite"
+
+
+      noeuds = {"compter": lambda e: {"n": e["n"] + 1}, "doubler": lambda e: {"n": e["n"] * 2}}
+      aretes = {"doubler": "compter"}
+      routeurs = {"compter": lambda e: "FIN" if e["n"] >= 10 else "doubler"}
+      print(executer(noeuds, aretes, routeurs, {"n": 1}, "compter"))
+    explanations:
+      1: "La fonction reçoit le graphe, l'état initial et le nœud de départ."
+      2: "Une copie de l'état, l'historique et le nœud courant."
+      3: "Dans la limite de pas."
+      4: "Le graphe est terminé."
+      5: "On renvoie le résultat."
+      6: "Le nœud met à jour l'état."
+      7: "Il est noté dans l'historique."
+      8: "Le suivant - le routeur s'il existe, sinon l'arête fixe."
+      9: "La limite est atteinte, sauf si le dernier suivant était la fin."
+      12: "Deux nœuds."
+      13: "Après doubler, on compte."
+      14: "Après compter, on s'arrête à 10 ou on double."
+      15: "Affiche ({'n': 11}, ['compter', 'doubler', 'compter', 'doubler', 'compter'], 'terminé')."
+    check: |
+      e0 = {"n": 1}
+      etat, h, s = executer(noeuds, aretes, routeurs, e0, "compter")
+      assert (etat, s) == ({"n": 11}, "terminé") and h == ["compter", "doubler"] * 2 + ["compter"] and e0 == {"n": 1}
+      etat, h, s = executer(noeuds, aretes, routeurs, {"n": 1}, "compter", max_pas=3)
+      assert s == "limite" and len(h) == 3
+      assert executer(noeuds, aretes, routeurs, {"n": 9}, "compter", max_pas=1) == ({"n": 10}, ["compter"], "terminé")
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-equipe
+    title: Une équipe séquentielle
+    difficulty: intermediaire
+    objective: Exécuter des tâches qui utilisent le résultat d'autres tâches.
+    statement: |
+      Les tâches sont des dictionnaires `{"nom", "agent", "contexte": [noms de tâches]}` ; `agents` associe un nom d'agent à une fonction `(description, entrees) → résultat` où `entrees` est un dictionnaire nom de tâche → résultat. Écrivez `lancer(taches, agents)` qui exécute les tâches dans l'ordre de la liste et renvoie le dictionnaire nom → résultat. Levez `ValueError("<tache> : contexte <nom> pas encore disponible")` si une tâche dépend d'une tâche qui n'a pas encore été exécutée, et `ValueError("<tache> : agent <agent> inconnu")` si l'agent n'existe pas.
+    starter_code: |
+      def lancer(taches, agents):
+          return {}
+
+
+      agents = {"chercheur": lambda d, e: ["éolien +30 %", "prix -12 %"],
+                "redacteur": lambda d, e: "Note : " + " ; ".join(e["recherche"]),
+                "relecteur": lambda d, e: "valide" if "prix" in e["redaction"] else "à revoir"}
+      taches = [{"nom": "recherche", "agent": "chercheur", "contexte": []},
+                {"nom": "redaction", "agent": "redacteur", "contexte": ["recherche"]},
+                {"nom": "relecture", "agent": "relecteur", "contexte": ["redaction"]}]
+      print(lancer(taches, agents))
+    hints:
+      - "Un dictionnaire `resultats` rempli au fur et à mesure."
+      - "Vérifiez l'agent, puis chaque nom du contexte."
+      - "`{n: resultats[n] for n in tache[\"contexte\"]}` construit les entrées."
+    solution: |
+      def lancer(taches, agents):
+          resultats = {}
+          for tache in taches:
+              if tache["agent"] not in agents:
+                  raise ValueError(f"{tache['nom']} : agent {tache['agent']} inconnu")
+              for nom in tache["contexte"]:
+                  if nom not in resultats:
+                      raise ValueError(f"{tache['nom']} : contexte {nom} pas encore disponible")
+              entrees = {nom: resultats[nom] for nom in tache["contexte"]}
+              resultats[tache["nom"]] = agents[tache["agent"]](tache["nom"], entrees)
+          return resultats
+
+
+      agents = {"chercheur": lambda d, e: ["éolien +30 %", "prix -12 %"],
+                "redacteur": lambda d, e: "Note : " + " ; ".join(e["recherche"]),
+                "relecteur": lambda d, e: "valide" if "prix" in e["redaction"] else "à revoir"}
+      taches = [{"nom": "recherche", "agent": "chercheur", "contexte": []},
+                {"nom": "redaction", "agent": "redacteur", "contexte": ["recherche"]},
+                {"nom": "relecture", "agent": "relecteur", "contexte": ["redaction"]}]
+      print(lancer(taches, agents))
+    explanations:
+      1: "La fonction reçoit les tâches et les agents."
+      2: "Les résultats des tâches déjà exécutées."
+      3: "Dans l'ordre de la liste."
+      4: "L'agent n'existe pas."
+      5: "Erreur explicite."
+      6: "Pour chaque tâche du contexte."
+      7: "Pas encore exécutée."
+      8: "Erreur explicite."
+      9: "Seulement les résultats dont la tâche a besoin."
+      10: "L'agent exécute la tâche."
+      11: "Tous les résultats."
+      14: "Trois agents simulés."
+      15: "Le rédacteur utilise le résultat de la recherche."
+      16: "Le relecteur vérifie la note."
+      17: "Trois tâches."
+      18: "La rédaction dépend de la recherche."
+      19: "La relecture dépend de la rédaction."
+      20: "Affiche les trois résultats, dont valide."
+    check: |
+      r = lancer(taches, agents)
+      assert r == {"recherche": ["éolien +30 %", "prix -12 %"], "redaction": "Note : éolien +30 % ; prix -12 %", "relecture": "valide"}
+      for t, m in [([taches[1], taches[0]], "redaction : contexte recherche pas encore disponible"),
+                   ([{"nom": "x", "agent": "juriste", "contexte": []}], "x : agent juriste inconnu")]:
+          try:
+              lancer(t, agents); assert False
+          except ValueError as e:
+              assert str(e) == m
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-superviseur
+    title: Un superviseur qui délègue
+    difficulty: intermediaire
+    objective: Router le travail entre spécialistes en évitant les boucles.
+    statement: |
+      Écrivez `superviser(router, specialistes, etat, max_tours=8, max_par_agent=2)` : à chaque tour, `router(etat)` renvoie le nom d'un spécialiste ou `"fin"`. Le spécialiste est une fonction `etat → mise à jour` (un dictionnaire fusionné dans l'état). Arrêtez-vous avec le statut `"terminé"` sur `"fin"`, `"agent inconnu : <nom>"` si le spécialiste n'existe pas, `"boucle : <nom>"` si un spécialiste serait appelé plus de `max_par_agent` fois, et `"limite"` après `max_tours` tours. Renvoyez `(etat, appels, statut)` où `appels` est la liste des spécialistes appelés.
+    starter_code: |
+      def superviser(router, specialistes, etat, max_tours=8, max_par_agent=2):
+          return etat, [], "terminé"
+
+
+      specialistes = {"juridique": lambda e: {"juridique": "ok"}, "finance": lambda e: {"finance": "ok"},
+                      "redaction": lambda e: {"note": f"avis juridique {e['juridique']}, financier {e['finance']}"}}
+      router = lambda e: next((n for n in ["juridique", "finance"] if n not in e), "redaction" if "note" not in e else "fin")
+      print(superviser(router, specialistes, {}))
+    hints:
+      - "Un `Counter` des appels par spécialiste."
+      - "Testez dans l'ordre : fin, inconnu, boucle."
+      - "Copiez l'état reçu."
+    solution: |
+      from collections import Counter
+
+
+      def superviser(router, specialistes, etat, max_tours=8, max_par_agent=2):
+          etat, appels, compte = dict(etat), [], Counter()
+          for _ in range(max_tours):
+              choix = router(etat)
+              if choix == "fin":
+                  return etat, appels, "terminé"
+              if choix not in specialistes:
+                  return etat, appels, f"agent inconnu : {choix}"
+              if compte[choix] >= max_par_agent:
+                  return etat, appels, f"boucle : {choix}"
+              compte[choix] += 1
+              appels.append(choix)
+              etat.update(specialistes[choix](etat))
+          return etat, appels, "limite"
+
+
+      specialistes = {"juridique": lambda e: {"juridique": "ok"}, "finance": lambda e: {"finance": "ok"},
+                      "redaction": lambda e: {"note": f"avis juridique {e['juridique']}, financier {e['finance']}"}}
+      router = lambda e: next((n for n in ["juridique", "finance"] if n not in e), "redaction" if "note" not in e else "fin")
+      print(superviser(router, specialistes, {}))
+    explanations:
+      1: "Le compteur."
+      4: "La fonction reçoit le routeur, les spécialistes, l'état et les limites."
+      5: "Une copie de l'état, les appels et leur décompte."
+      6: "Dans la limite de tours."
+      7: "Le superviseur choisit."
+      8: "Le travail est fini."
+      9: "On renvoie le résultat."
+      10: "Un spécialiste qui n'existe pas."
+      11: "Arrêt explicite."
+      12: "Un spécialiste déjà trop sollicité."
+      13: "C'est une boucle."
+      14: "Un appel de plus pour ce spécialiste."
+      15: "Noté dans la liste."
+      16: "Il met à jour l'état."
+      17: "Trop de tours."
+      20: "Trois spécialistes simulés."
+      21: "La rédaction utilise les deux avis."
+      22: "Le routeur demande les avis manquants, puis la note, puis termine."
+      23: "Affiche l'état final, les trois appels et terminé."
+    check: |
+      etat, appels, statut = superviser(router, specialistes, {})
+      assert appels == ["juridique", "finance", "redaction"] and statut == "terminé" and etat["note"] == "avis juridique ok, financier ok"
+      assert superviser(lambda e: "finance", specialistes, {})[1:] == (["finance", "finance"], "boucle : finance")
+      assert superviser(lambda e: "marketing", specialistes, {})[2] == "agent inconnu : marketing"
+      alterne = lambda e: ["juridique", "finance"][len(e.get("vus", [])) % 2]
+      sp = {n: (lambda n: lambda e: {"vus": e.get("vus", []) + [n]})(n) for n in ["juridique", "finance"]}
+      assert superviser(alterne, sp, {}, max_tours=3, max_par_agent=5)[2] == "limite"
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-reprise
+    title: Interrompre et reprendre
+    difficulty: avance
+    objective: Arrêter un workflow avant une action sensible et le reprendre après approbation.
+    statement: |
+      Complétez la classe `Workflow(etapes, sensibles)` : `etapes` est une liste ordonnée de couples `(nom, fonction)` où chaque fonction reçoit l'état et renvoie une mise à jour. `lancer(etat)` exécute les étapes dans l'ordre et s'arrête **avant** la première étape sensible non approuvée : il renvoie `("en attente", nom)` et mémorise l'état et la position (le point de reprise). À la fin, il renvoie `("terminé", etat)`. `reprendre(approuve)` : si `approuve`, exécute l'étape en attente et continue (en s'arrêtant à nouveau avant l'étape sensible suivante) ; sinon renvoie `("annulé", nom)`. `reprendre` sans point de reprise lève `RuntimeError`.
+    starter_code: |
+      class Workflow:
+          def __init__(self, etapes, sensibles):
+              self.etapes, self.sensibles = etapes, set(sensibles)
+              self.etat, self.position = None, None
+
+          def lancer(self, etat):
+              for nom, f in self.etapes:
+                  etat.update(f(etat))
+              return ("terminé", etat)
+
+          def reprendre(self, approuve):
+              return ("terminé", self.etat)
+
+
+      faits = []
+      etapes = [("rediger", lambda e: {"note": "Note"}), ("publier", lambda e: faits.append("publié") or {"publie": True}),
+                ("notifier", lambda e: {"notifie": True})]
+      w = Workflow(etapes, sensibles={"publier"})
+      print(w.lancer({}), faits)
+      print(w.reprendre(True), faits)
+    hints:
+      - "Une méthode privée `_continuer(depuis, deja_approuve)` évite de dupliquer la boucle."
+      - "L'étape en attente est approuvée une seule fois : la suivante sensible doit l'être à nouveau."
+      - "Remettez la position à `None` à la fin ou en cas d'annulation."
+    solution: |
+      class Workflow:
+          def __init__(self, etapes, sensibles):
+              self.etapes, self.sensibles = etapes, set(sensibles)
+              self.etat, self.position = None, None
+
+          def _continuer(self, depuis, approuvee):
+              for i in range(depuis, len(self.etapes)):
+                  nom, f = self.etapes[i]
+                  if nom in self.sensibles and i != approuvee:
+                      self.position = i
+                      return ("en attente", nom)
+                  self.etat.update(f(self.etat))
+              self.position = None
+              return ("terminé", self.etat)
+
+          def lancer(self, etat):
+              self.etat = dict(etat)
+              return self._continuer(0, None)
+
+          def reprendre(self, approuve):
+              if self.position is None:
+                  raise RuntimeError("aucun point de reprise")
+              if not approuve:
+                  nom, self.position = self.etapes[self.position][0], None
+                  return ("annulé", nom)
+              return self._continuer(self.position, self.position)
+
+
+      faits = []
+      etapes = [("rediger", lambda e: {"note": "Note"}), ("publier", lambda e: faits.append("publié") or {"publie": True}),
+                ("notifier", lambda e: {"notifie": True})]
+      w = Workflow(etapes, sensibles={"publier"})
+      print(w.lancer({}), faits)
+      print(w.reprendre(True), faits)
+    explanations:
+      1: "Un workflow avec points d'interruption."
+      2: "À la construction."
+      3: "Les étapes et les noms des étapes sensibles."
+      4: "Pas encore d'état ni de point de reprise."
+      6: "Exécuter à partir d'une étape."
+      7: "Pour chaque étape restante."
+      8: "Son nom et sa fonction."
+      9: "Une étape sensible qui n'est pas celle qu'on vient d'approuver."
+      10: "On mémorise la position."
+      11: "Et on attend l'approbation."
+      12: "Sinon l'étape s'exécute."
+      13: "Plus de point de reprise."
+      14: "Le workflow est terminé."
+      16: "Lancer le workflow."
+      17: "Une copie de l'état initial."
+      18: "Depuis la première étape."
+      20: "Reprendre après la décision humaine."
+      21: "Rien n'est en attente."
+      22: "Erreur."
+      23: "Refus."
+      24: "L'étape n'est pas exécutée et le point de reprise est effacé."
+      25: "Le workflow est annulé."
+      26: "Approbation - on exécute l'étape en attente et on continue."
+      29: "Les actions réellement effectuées."
+      30: "Trois étapes, dont une publication."
+      31: "Puis une notification."
+      32: "La publication est sensible."
+      33: "Affiche ('en attente', 'publier') [] - rien n'est publié."
+      34: "Affiche le workflow terminé et ['publié']."
+    check: |
+      faits.clear()
+      w = Workflow(etapes, sensibles={"publier"})
+      assert w.lancer({}) == ("en attente", "publier") and faits == []
+      statut, etat = w.reprendre(True)
+      assert statut == "terminé" and etat == {"note": "Note", "publie": True, "notifie": True} and faits == ["publié"]
+      try:
+          w.reprendre(True); assert False
+      except RuntimeError:
+          pass
+      w2 = Workflow(etapes, sensibles={"publier", "notifier"})
+      assert w2.lancer({}) == ("en attente", "publier") and w2.reprendre(True) == ("en attente", "notifier")
+      assert w2.reprendre(False) == ("annulé", "notifier") and "notifie" not in w2.etat
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-vote
+    title: Agréger les avis de plusieurs agents
+    difficulty: avance
+    objective: Décider à partir d'agents indépendants et escalader les désaccords.
+    statement: |
+      Plusieurs agents classent le même dossier ; chaque avis est un couple `(etiquette, confiance)` avec une confiance entre 0 et 1. Écrivez `decider(avis, seuil_accord=0.6, seuil_confiance=0.5)` : ignorez les avis de confiance strictement inférieure à `seuil_confiance` ; s'il n'en reste aucun, renvoyez `("humain", "avis trop incertains")`. Sinon calculez, pour chaque étiquette, la somme des confiances, et la part de l'étiquette gagnante dans le total. Si cette part atteint `seuil_accord`, renvoyez `(etiquette, part arrondie à 2 décimales)` ; sinon `("humain", "désaccord : <étiquettes triées par score décroissant, séparées par ' / '>")`. À égalité de score, l'ordre alphabétique départage.
+    starter_code: |
+      from collections import defaultdict
+
+
+      def decider(avis, seuil_accord=0.6, seuil_confiance=0.5):
+          return avis[0][0], 1.0
+
+
+      print(decider([("fraude", 0.9), ("fraude", 0.7), ("légitime", 0.6)]))
+      print(decider([("fraude", 0.8), ("légitime", 0.75), ("légitime", 0.3)]))
+    hints:
+      - "Filtrez d'abord les avis trop incertains."
+      - "Un `defaultdict(float)` additionne les confiances par étiquette."
+      - "Triez avec la clé `(-score, etiquette)`."
+    solution: |
+      from collections import defaultdict
+
+
+      def decider(avis, seuil_accord=0.6, seuil_confiance=0.5):
+          retenus = [(e, c) for e, c in avis if c >= seuil_confiance]
+          if not retenus:
+              return ("humain", "avis trop incertains")
+          scores = defaultdict(float)
+          for etiquette, confiance in retenus:
+              scores[etiquette] += confiance
+          classement = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+          part = classement[0][1] / sum(scores.values())
+          if part >= seuil_accord:
+              return (classement[0][0], round(part, 2))
+          return ("humain", "désaccord : " + " / ".join(e for e, _ in classement))
+
+
+      print(decider([("fraude", 0.9), ("fraude", 0.7), ("légitime", 0.6)]))
+      print(decider([("fraude", 0.8), ("légitime", 0.75), ("légitime", 0.3)]))
+    explanations:
+      1: "Un dictionnaire avec valeur par défaut."
+      4: "La fonction reçoit les avis et les deux seuils."
+      5: "Les avis suffisamment confiants."
+      6: "Aucun."
+      7: "Un humain décide."
+      8: "Les scores par étiquette."
+      9: "Pour chaque avis retenu."
+      10: "Sa confiance s'ajoute au score de son étiquette."
+      11: "Le classement, avec départage alphabétique."
+      12: "La part de l'étiquette gagnante."
+      13: "Un accord suffisant."
+      14: "La décision et sa part."
+      15: "Sinon, le désaccord est transmis à un humain."
+      18: "Deux agents sur trois disent fraude."
+      19: "Affiche ('humain', 'désaccord - fraude / légitime') - l'avis à 0.3 est ignoré."
+    check: |
+      assert decider([("fraude", 0.9), ("fraude", 0.7), ("légitime", 0.6)]) == ("fraude", 0.73)
+      assert decider([("fraude", 0.8), ("légitime", 0.75), ("légitime", 0.3)]) == ("humain", "désaccord : fraude / légitime")
+      assert decider([("a", 0.2), ("b", 0.4)]) == ("humain", "avis trop incertains")
+      assert decider([("b", 0.5), ("a", 0.5)], seuil_accord=0.5) == ("a", 0.5)
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Que renvoie un nœud d'un graphe LangGraph ?
+        choices:
+          - text: Les champs de l'état qu'il modifie.
+            correct: true
+          - text: Le nom du nœud suivant, toujours.
+          - text: Un nouveau graphe.
+          - text: Rien.
+        explanation: Le moteur fusionne cette mise à jour dans l'état.
+        review: theorie
+      - type: single
+        prompt: À quoi sert un reducer comme Annotated[list, operator.add] ?
+        choices:
+          - text: À accumuler les contributions des nœuds dans une liste au lieu de les remplacer.
+            correct: true
+          - text: À réduire la taille du modèle.
+          - text: À supprimer l'historique.
+          - text: À trier les messages.
+        explanation: Les autres champs sont remplacés par la dernière valeur.
+        review: explications
+      - type: single
+        prompt: Que fait un superviseur dans un système multi-agents ?
+        choices:
+          - text: Il choisit à chaque tour quel spécialiste agit.
+            correct: true
+          - text: Il exécute toutes les tâches lui-même.
+          - text: Il stocke la mémoire longue.
+          - text: Il entraîne les autres agents.
+        explanation: Il route, sans faire le travail.
+        review: explications
+      - type: single
+        prompt: Dans le code commenté, que permet interrompre_avant=("publier",) ?
+        choices:
+          - text: D'arrêter le graphe avant la publication, puis de reprendre après approbation sans tout refaire.
+            correct: true
+          - text: De publier deux fois.
+          - text: De sauter la relecture.
+          - text: D'accélérer le graphe.
+        explanation: L'état est conservé au point de reprise.
+        review: code
+      - type: single
+        prompt: Selon la démonstration, qu'est-ce qui améliore la couverture de la note ?
+        choices:
+          - text: La relecture avec un critère objectif, pas le nombre d'agents.
+            correct: true
+          - text: Le découpage en deux agents.
+          - text: Un modèle plus grand.
+          - text: La suppression du chercheur.
+        explanation: L'équipe sans relecteur fait comme l'agent unique.
+        review: demo
+      - type: single
+        prompt: Que se passe-t-il avec le routeur distrait de la démonstration ?
+        choices:
+          - text: Il fait alterner deux agents indéfiniment ; seule la limite de pas l'arrête.
+            correct: true
+          - text: Il termine plus vite.
+          - text: Il appelle chaque agent une fois.
+          - text: Il plante immédiatement.
+        explanation: D'où la limite de pas et les alertes sur les parcours longs.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: multiple
+        prompt: Quels sont des bénéfices possibles d'un système multi-agents ?
+        choices:
+          - text: La spécialisation des consignes et des outils.
+            correct: true
+          - text: Un relecteur indépendant.
+            correct: true
+          - text: La séparation des droits entre agents.
+            correct: true
+          - text: Un coût toujours plus faible.
+        explanation: Le coût augmente au contraire.
+        review: theorie
+      - type: single
+        prompt: Combien de messages de coordination par tour échangent 5 agents organisés en réseau (tous avec tous) ?
+        choices:
+          - text: "20"
+            correct: true
+          - text: "8"
+          - text: "5"
+          - text: "4"
+        explanation: n(n − 1) = 5 × 4.
+        review: theorie
+      - type: single
+        prompt: Quelle organisation convient à des étapes connues et ordonnées ?
+        choices:
+          - text: Le pipeline séquentiel.
+            correct: true
+          - text: Le réseau.
+          - text: Le superviseur.
+          - text: Aucune.
+        explanation: Le superviseur convient aux tâches variées.
+        review: theorie
+      - type: single
+        prompt: Que permet une arête conditionnelle ?
+        choices:
+          - text: Choisir le nœud suivant selon l'état, et donc créer des boucles.
+            correct: true
+          - text: Exécuter deux nœuds à la fois.
+          - text: Supprimer un nœud.
+          - text: Fusionner deux états.
+        explanation: Toute boucle doit être bornée.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          etat = {"messages": ["a"], "note": "v1"}
+          maj = {"messages": ["b"], "note": "v2"}
+          print({k: etat[k] + maj[k] if k == "messages" else maj[k] for k in etat})
+        choices:
+          - text: "{'messages': ['a', 'b'], 'note': 'v2'}"
+            correct: true
+          - text: "{'messages': ['b'], 'note': 'v2'}"
+          - text: "{'messages': ['a', 'b'], 'note': 'v1v2'}"
+          - text: "{'messages': ['a'], 'note': 'v1'}"
+        explanation: Les messages s'accumulent, la note est remplacée.
+        review: explications
+      - type: single
+        prompt: Dans CrewAI, à quoi sert le contexte d'une tâche ?
+        choices:
+          - text: À lui transmettre le résultat des tâches dont elle dépend.
+            correct: true
+          - text: À choisir le modèle.
+          - text: À fixer la température.
+          - text: À stocker les clés d'API.
+        explanation: C'est ainsi que les tâches s'enchaînent.
+        review: theorie
+      - type: single
+        prompt: Quand préférer LangGraph à CrewAI ?
+        choices:
+          - text: Quand on a besoin d'un contrôle fin du flux - boucles, conditions, interruptions et reprise.
+            correct: true
+          - text: Pour décrire rapidement une équipe par ses rôles.
+          - text: Jamais.
+          - text: Uniquement pour les tâches de rédaction.
+        explanation: CrewAI est rapide pour prototyper des équipes de rôles.
+        review: theorie
+      - type: single
+        prompt: Pourquoi le contexte transmis dans un pipeline coûte-t-il cher ?
+        choices:
+          - text: Parce que chaque agent relit toutes les sorties précédentes ; le total croît comme le carré du nombre d'agents.
+            correct: true
+          - text: Parce que les agents parlent en même temps.
+          - text: Parce que le modèle est plus lent.
+          - text: Il ne coûte rien.
+        explanation: Un résumé structuré maîtrise ce coût.
+        review: explications
+      - type: single
+        prompt: Pourquoi une boucle rédacteur-relecteur doit-elle être bornée ?
+        choices:
+          - text: Pour éviter une boucle infinie si la relecture ne passe jamais ; on escalade alors vers un humain.
+            correct: true
+          - text: Pour que le rédacteur se repose.
+          - text: Parce que LangGraph l'impose toujours.
+          - text: Ce n'est pas nécessaire.
+        explanation: Trois versions au plus dans le code commenté.
+        review: code
+      - type: single
+        prompt: Comment décider d'ajouter un agent à un système ?
+        choices:
+          - text: En mesurant le gain de qualité face au surcoût, sur un jeu d'exemples.
+            correct: true
+          - text: Toujours, plus d'agents c'est mieux.
+          - text: Jamais.
+          - text: Selon la mode.
+        explanation: Commencer simple, mesurer, puis ajouter.
+        review: demo
+      - type: single
+        prompt: Pourquoi séparer l'agent qui lit des documents externes de celui qui a des outils d'action ?
+        choices:
+          - text: Pour qu'une injection lue dans un document ne puisse pas déclencher directement une action.
+            correct: true
+          - text: Pour réduire la latence.
+          - text: Pour économiser de la mémoire.
+          - text: Ce n'est pas utile.
+        explanation: C'est la séparation des droits.
+        review: theorie
+      - type: truefalse
+        prompt: Un agent unique avec une étape de vérification peut atteindre la même qualité qu'une équipe avec relecteur.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Le gain vient du contrôle, pas du nombre d'agents.
+        review: demo
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m10-c04-tp-graphe-reclamations
+    kind: tp
+    title: Un graphe de traitement des réclamations
+    expected: "Dossiers traités : 12 (9 envoyés, 3 en attente d'approbation)"
+    estimated_hours: 1.25
+    context: |
+      Le service client veut automatiser le traitement des réclamations : les classer (juridique, remboursement, standard), rédiger une réponse adaptée, la relire, puis l'envoyer. Les remboursements au-delà de 500 € doivent attendre l'approbation d'un responsable. Le bloc ci-dessous fournit le moteur de graphe du code commenté et douze réclamations avec le service attendu.
+
+      ```python-run
+      import re
+
+      DEBUT, FIN = "__debut__", "__fin__"
+
+
+      class Graphe:                                                              # 1. un graphe d'états, à la manière de LangGraph
+          def __init__(self):
+              self.noeuds, self.aretes, self.conditions = {}, {}, {}
+
+          def noeud(self, nom, fonction):
+              self.noeuds[nom] = fonction
+
+          def arete(self, depart, arrivee):
+              self.aretes[depart] = arrivee
+
+          def arete_conditionnelle(self, depart, routeur):
+              self.conditions[depart] = routeur
+
+          def executer(self, etat, max_pas=20, interrompre_avant=(), depuis=None):
+              etat, courant, historique = dict(etat), depuis or self.aretes[DEBUT], []
+              for pas in range(max_pas):
+                  if courant == FIN:
+                      return etat, historique, "terminé"
+                  if courant in interrompre_avant and not etat.get("approuve"):
+                      return etat, historique, f"en attente d'approbation avant {courant}"            # point de reprise
+                  mise_a_jour = self.noeuds[courant](etat)                      # un nœud renvoie les champs qu'il modifie
+                  for cle, valeur in mise_a_jour.items():
+                      etat[cle] = etat.get(cle, []) + valeur if isinstance(valeur, list) else valeur
+                  historique.append(courant)
+                  courant = self.conditions[courant](etat) if courant in self.conditions else self.aretes[courant]
+              return etat, historique, "nombre maximal de pas atteint"
+
+
+      SOURCES = {"prix": "Le prix moyen de l'électricité pour les entreprises a baissé de 12 % en 2026.",
+                 "eolien": "La production éolienne en mer a progressé de 30 % en 2026.",
+                 "stockage": "Les capacités de stockage par batteries ont doublé en deux ans.",
+                 "emploi": "Le secteur emploie 140 000 personnes, en hausse de 6 %."}
+      POINTS_CLES = {"12 %", "30 %", "doublé", "140 000"}
+
+
+      class LLMRole:                                                             # 2. un modèle simulé qui joue un rôle
+          def __init__(self, role, oublis=0):
+              self.role, self.oublis, self.appels, self.jetons = role, oublis, 0, 0
+
+          def __call__(self, consigne, contexte):
+              self.appels += 1
+              self.jetons += (len(consigne) + len(contexte)) // 4
+              if self.role == "chercheur":
+                  return [SOURCES[s] for s in SOURCES if s in consigne or "tout" in consigne]
+              if self.role == "redacteur":
+                  faits = re.findall(r"[^.]+\.", contexte)
+                  gardes = faits[self.oublis:] if "Corrections" not in contexte else faits
+                  return "Note de veille. " + " ".join(f.strip() for f in gardes)
+              if self.role == "relecteur":
+                  manquants = [p for p in POINTS_CLES if p not in contexte.split("NOTE:")[-1]]
+                  return {"valide": not manquants, "manquants": sorted(manquants)}
+              raise ValueError(self.role)
+
+
+      class Agent:                                                               # 3. une équipe, à la manière de CrewAI
+          def __init__(self, role, objectif, llm):
+              self.role, self.objectif, self.llm = role, objectif, llm
+
+
+      class Tache:
+          def __init__(self, description, agent, contexte=()):
+              self.description, self.agent, self.contexte, self.resultat = description, agent, list(contexte), None
+
+
+      class Equipe:
+          def __init__(self, agents, taches):
+              self.agents, self.taches, self.journal = agents, taches, []
+
+          def lancer(self):
+              for tache in self.taches:                                         # processus séquentiel
+                  entree = " ".join(str(t.resultat) for t in tache.contexte)    # le résultat des tâches précédentes
+                  tache.resultat = tache.agent.llm(f"{tache.agent.role} : {tache.description}", entree)
+                  self.journal.append((tache.agent.role, tache.description[:40]))
+              return self.taches[-1].resultat
+
+
+      RECLAMATIONS = [
+          ("R01", "Colis jamais reçu, je demande le remboursement de 45 €."),
+          ("R02", "Votre conseiller a été désagréable au téléphone."),
+          ("R03", "Mon avocat vous contactera : produit dangereux, je porte plainte."),
+          ("R04", "Téléviseur arrivé cassé, remboursement de 899 € demandé."),
+          ("R05", "Je n'arrive pas à me connecter à mon espace client."),
+          ("R06", "Double prélèvement de 120 € sur ma carte, merci de rembourser."),
+          ("R07", "Retard de livraison de trois semaines, inadmissible."),
+          ("R08", "Remboursement de 640 € pour un canapé non conforme."),
+          ("R09", "Mise en demeure : je saisis le tribunal si rien n'est fait."),
+          ("R10", "La facture comporte une erreur d'adresse."),
+          ("R11", "Article manquant dans la commande, remboursement de 18 €."),
+          ("R12", "Ordinateur défectueux, je veux être remboursé de 1 250 €."),
+      ]
+      ATTENDU = {"R01": "remboursement", "R02": "standard", "R03": "juridique", "R04": "remboursement", "R05": "standard",
+                 "R06": "remboursement", "R07": "standard", "R08": "remboursement", "R09": "juridique", "R10": "standard",
+                 "R11": "remboursement", "R12": "remboursement"}
+      print(f"{len(RECLAMATIONS)} réclamations à traiter")
+      ```
+    objectives:
+      - Modéliser un workflow avec un graphe d'états
+      - Router les dossiers avec des arêtes conditionnelles
+      - Interrompre avant une action sensible et reprendre après approbation
+    steps:
+      - title: Les nœuds
+        instructions: |
+          Écrivez les nœuds `classer` (service et montant), `juridique`, `remboursement`, `standard` (un brouillon chacun), `relire` (contrôle du brouillon et approbation automatique sous le plafond) et `envoyer`.
+      - title: Le graphe
+        instructions: |
+          Reliez-les : le classement route vers le service, chaque service mène à la relecture, la relecture mène à l'envoi si le brouillon est correct. Exécutez avec `interrompre_avant=("envoyer",)`.
+      - title: Le traitement
+        instructions: |
+          Traitez les douze réclamations, vérifiez le routage, listez les dossiers en attente, puis reprenez l'un d'eux après approbation.
+    deliverables:
+      - Le code du graphe
+      - Le tableau des douze dossiers
+    criteria:
+      - {label: Nœuds, points: 25}
+      - {label: Graphe et routage, points: 30}
+      - {label: Interruption et reprise, points: 30}
+      - {label: Vérification, points: 15}
+    solution: |
+      **Résultat attendu** : les douze dossiers sont correctement routés ; neuf réponses sont envoyées et trois remboursements (899 €, 640 € et 1 250 €) attendent l'approbation. Après approbation, R12 reprend directement à l'envoi.
+
+      ```python
+      def classer(etat):
+          t = etat["texte"].lower()
+          if re.search(r"avocat|plainte|tribunal|mise en demeure", t):
+              return {"service": "juridique"}
+          montant = re.search(r"(\d[\d ]*) €", etat["texte"])
+          if montant and "rembours" in t:
+              return {"service": "remboursement", "montant": int(montant.group(1).replace(" ", ""))}
+          return {"service": "standard"}
+
+
+      def juridique(etat):
+          return {"brouillon": "Votre réclamation est transmise à notre service juridique, qui vous répondra sous 8 jours.",
+                  "journal": ["juridique"]}
+
+
+      def remboursement(etat):
+          return {"brouillon": f"Nous procédons au remboursement de {etat['montant']} €.", "journal": ["remboursement"]}
+
+
+      def standard(etat):
+          return {"brouillon": "Nous sommes désolés pour ce désagrément et revenons vers vous rapidement.", "journal": ["standard"]}
+
+
+      PLAFOND = 500
+
+
+      def relire(etat):
+          ok = etat["brouillon"].strip().endswith(".") and (etat["service"] != "remboursement" or f"{etat['montant']} €" in etat["brouillon"])
+          return {"relu": ok, "approuve": etat.get("montant", 0) <= PLAFOND, "journal": ["relecture"]}   # approbation automatique sous le plafond
+
+
+      def envoyer(etat):
+          return {"envoye": True, "journal": ["envoi"]}
+
+
+      graphe = Graphe()
+      for nom, f in [("classer", classer), ("juridique", juridique), ("remboursement", remboursement), ("standard", standard),
+                     ("relire", relire), ("envoyer", envoyer)]:
+          graphe.noeud(nom, f)
+      graphe.arete(DEBUT, "classer")
+      graphe.arete_conditionnelle("classer", lambda etat: etat["service"])
+      for service in ["juridique", "remboursement", "standard"]:
+          graphe.arete(service, "relire")
+      graphe.arete_conditionnelle("relire", lambda etat: "envoyer" if etat["relu"] else FIN)
+      graphe.arete("envoyer", FIN)
+
+
+      def traiter(identifiant, texte):
+          return graphe.executer({"id": identifiant, "texte": texte}, interrompre_avant=("envoyer",))
+
+
+      bons_routages, envoyes, en_attente = 0, 0, []
+      for identifiant, texte in RECLAMATIONS:
+          etat, historique, statut = traiter(identifiant, texte)
+          bons_routages += etat["service"] == ATTENDU[identifiant]
+          envoyes += bool(etat.get("envoye"))
+          if statut.startswith("en attente"):
+              en_attente.append(identifiant)
+          print(f"{identifiant} {etat['service']:<14} {' → '.join(historique):<45} {statut}")
+      print(f"Routage correct : {bons_routages}/{len(RECLAMATIONS)} ; en attente d'approbation : {en_attente}")
+      print(f"Dossiers traités : {len(RECLAMATIONS)} ({envoyes} envoyés, {len(en_attente)} en attente d'approbation)")
+
+      etat, _, _ = traiter("R12", dict(RECLAMATIONS)["R12"])
+      etat["approuve"] = True                                                    # le responsable approuve R12
+      etat, suite, statut = graphe.executer(etat, depuis="envoyer")
+      print(f"R12 après approbation : {' → '.join(suite)} | {statut} | envoyé : {etat['envoye']}")
+      ```
+
+      **Explications**
+
+      - Le nœud `relire` calcule l'approbation automatique (`approuve`) pour les montants sous le plafond ; le moteur interrompt donc seulement les envois non approuvés.
+      - Le routage est fait par du code, à partir de règles claires : il est prévisible et testable. Un classifieur fondé sur un modèle pourrait le remplacer pour des réclamations plus variées, avec une sortie structurée.
+      - La reprise repart de l'état sauvegardé : la réclamation n'est ni reclassée ni réécrite.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m10-c04-projet-equipe-veille
+    kind: projet
+    title: Une équipe d'agents de veille évaluée
+    expected: "Projet validé : 7 tests réussis sur 7"
+    estimated_hours: 5
+    context: |
+      Vous construisez une équipe d'agents qui produit des notes de veille sur trois sujets. Les sources ne se valent pas : certains blogs publient des chiffres faux. L'équipe doit couvrir tous les faits vérifiés et ne publier aucun chiffre erroné, et vous devez démontrer qu'elle fait mieux qu'un agent unique, en mesurant aussi ce qu'elle coûte. Le bloc ci-dessous fournit le moteur de graphe, les sources et un rédacteur simulé qui oublie un fait dans sa première version.
+
+      ```python-run
+      import re
+
+      DEBUT, FIN = "__debut__", "__fin__"
+
+
+      class Graphe:                                                              # 1. un graphe d'états, à la manière de LangGraph
+          def __init__(self):
+              self.noeuds, self.aretes, self.conditions = {}, {}, {}
+
+          def noeud(self, nom, fonction):
+              self.noeuds[nom] = fonction
+
+          def arete(self, depart, arrivee):
+              self.aretes[depart] = arrivee
+
+          def arete_conditionnelle(self, depart, routeur):
+              self.conditions[depart] = routeur
+
+          def executer(self, etat, max_pas=20, interrompre_avant=(), depuis=None):
+              etat, courant, historique = dict(etat), depuis or self.aretes[DEBUT], []
+              for pas in range(max_pas):
+                  if courant == FIN:
+                      return etat, historique, "terminé"
+                  if courant in interrompre_avant and not etat.get("approuve"):
+                      return etat, historique, f"en attente d'approbation avant {courant}"            # point de reprise
+                  mise_a_jour = self.noeuds[courant](etat)                      # un nœud renvoie les champs qu'il modifie
+                  for cle, valeur in mise_a_jour.items():
+                      etat[cle] = etat.get(cle, []) + valeur if isinstance(valeur, list) else valeur
+                  historique.append(courant)
+                  courant = self.conditions[courant](etat) if courant in self.conditions else self.aretes[courant]
+              return etat, historique, "nombre maximal de pas atteint"
+
+
+      SOURCES = {"prix": "Le prix moyen de l'électricité pour les entreprises a baissé de 12 % en 2026.",
+                 "eolien": "La production éolienne en mer a progressé de 30 % en 2026.",
+                 "stockage": "Les capacités de stockage par batteries ont doublé en deux ans.",
+                 "emploi": "Le secteur emploie 140 000 personnes, en hausse de 6 %."}
+      POINTS_CLES = {"12 %", "30 %", "doublé", "140 000"}
+
+
+      class LLMRole:                                                             # 2. un modèle simulé qui joue un rôle
+          def __init__(self, role, oublis=0):
+              self.role, self.oublis, self.appels, self.jetons = role, oublis, 0, 0
+
+          def __call__(self, consigne, contexte):
+              self.appels += 1
+              self.jetons += (len(consigne) + len(contexte)) // 4
+              if self.role == "chercheur":
+                  return [SOURCES[s] for s in SOURCES if s in consigne or "tout" in consigne]
+              if self.role == "redacteur":
+                  faits = re.findall(r"[^.]+\.", contexte)
+                  gardes = faits[self.oublis:] if "Corrections" not in contexte else faits
+                  return "Note de veille. " + " ".join(f.strip() for f in gardes)
+              if self.role == "relecteur":
+                  manquants = [p for p in POINTS_CLES if p not in contexte.split("NOTE:")[-1]]
+                  return {"valide": not manquants, "manquants": sorted(manquants)}
+              raise ValueError(self.role)
+
+
+      class Agent:                                                               # 3. une équipe, à la manière de CrewAI
+          def __init__(self, role, objectif, llm):
+              self.role, self.objectif, self.llm = role, objectif, llm
+
+
+      class Tache:
+          def __init__(self, description, agent, contexte=()):
+              self.description, self.agent, self.contexte, self.resultat = description, agent, list(contexte), None
+
+
+      class Equipe:
+          def __init__(self, agents, taches):
+              self.agents, self.taches, self.journal = agents, taches, []
+
+          def lancer(self):
+              for tache in self.taches:                                         # processus séquentiel
+                  entree = " ".join(str(t.resultat) for t in tache.contexte)    # le résultat des tâches précédentes
+                  tache.resultat = tache.agent.llm(f"{tache.agent.role} : {tache.description}", entree)
+                  self.journal.append((tache.agent.role, tache.description[:40]))
+              return self.taches[-1].resultat
+
+
+      VEILLE = {
+          "énergie": [("officiel", "La production éolienne en mer a progressé de 30 % en 2026."),
+                      ("officiel", "Le prix de l'électricité pour les entreprises a baissé de 12 %."),
+                      ("presse", "Les capacités de stockage par batteries ont doublé en deux ans."),
+                      ("presse", "Les capacités de stockage par batteries ont doublé en deux ans."),
+                      ("blog", "La production éolienne en mer a progressé de 80 % en 2026.")],
+          "transport": [("officiel", "Les ventes de voitures électriques ont atteint 28 % du marché."),
+                        ("presse", "Le trafic ferroviaire régional a augmenté de 9 %."),
+                        ("presse", "Le trafic ferroviaire régional a augmenté de 9 %."),
+                        ("blog", "Les ventes de voitures électriques ont atteint 45 % du marché.")],
+          "santé": [("officiel", "Les téléconsultations représentent 11 % des consultations."),
+                    ("officiel", "Le nombre de médecins généralistes a reculé de 2 %."),
+                    ("blog", "Les téléconsultations représentent 35 % des consultations."),
+                    ("presse", "Les hôpitaux ont recruté 4 000 infirmiers.")],
+      }
+      VERIFIES = {"énergie": {"30 %", "12 %", "doublé"}, "transport": {"28 %", "9 %"}, "santé": {"11 %", "2 %"}}
+      ERRONES = {"80 %", "45 %", "35 %"}
+
+
+      class Compteur:
+          def __init__(self):
+              self.appels = 0
+
+          def __call__(self, *args):
+              self.appels += 1
+
+
+      def rediger_simule(faits, corrections=(), oublis=1):
+          """Rédacteur simulé : il oublie le premier fait dans sa première version, sauf si on lui signale des corrections."""
+          gardes = faits if corrections else faits[oublis:]
+          return "Note de veille. " + " ".join(gardes)
+
+
+      print(f"{len(VEILLE)} sujets, {sum(len(v) for v in VEILLE.values())} sources (dont des blogs non fiables)")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un graphe à quatre agents : chercheur, analyste, rédacteur, relecteur, avec une boucle de relecture bornée à trois versions.
+      2. Un analyste qui retient un fait s'il vient d'une source officielle ou de deux sources concordantes, et écarte les chiffres contradictoires.
+      3. Un relecteur qui exige tous les faits retenus et refuse tout fait écarté.
+      4. Un agent unique de référence, et une comparaison : couverture des faits vérifiés, chiffres erronés publiés, appels par sujet.
+      5. Sept tests.
+    objectives:
+      - Modéliser une équipe d'agents avec un graphe
+      - Vérifier les faits par croisement des sources
+      - Comparer agent unique et système multi-agents
+    deliverables:
+      - Le code de l'équipe et les tests
+      - Le tableau comparatif et vos conclusions
+    criteria:
+      - {label: Graphe et rôles, points: 25}
+      - {label: Vérification des faits, points: 25}
+      - {label: Relecture bornée, points: 15}
+      - {label: Comparaison, points: 20}
+      - {label: Tests, points: 15}
+    solution: |
+      **Résultats de référence** : l'équipe couvre 100 % des faits vérifiés sans aucun chiffre erroné, pour 6 appels par sujet ; l'agent unique ne couvre que 56 % des faits vérifiés et publie les trois chiffres faux des blogs, pour 2 appels.
+
+      ```python
+      def cle(fait):
+          return re.sub(r"\d[\d ]*(?: %)?|doublé", "#", fait)                   # le même fait, quels que soient ses chiffres
+
+
+      def chiffre(fait):
+          m = re.search(r"\d[\d ]* %|\d[\d ]*(?= )|doublé", fait)
+          return m.group(0).strip() if m else None
+
+
+      def construire_equipe(modele):
+          def chercher(etat):
+              modele()
+              return {"sources": VEILLE[etat["sujet"]], "journal": ["chercheur"]}
+
+          def analyser(etat):
+              modele()
+              par_fait = {}
+              for fiabilite, fait in etat["sources"]:
+                  par_fait.setdefault(cle(fait), []).append((fiabilite, fait))
+              retenus, ecartes = [], []
+              for groupe in par_fait.values():
+                  officiels = [f for fi, f in groupe if fi == "officiel"]
+                  if officiels:
+                      retenus.append(officiels[0])
+                      ecartes += [f for fi, f in groupe if fi != "officiel" and chiffre(f) != chiffre(officiels[0])]
+                  elif len({f for _, f in groupe}) == 1 and len(groupe) >= 2:
+                      retenus.append(groupe[0][1])                             # confirmé par deux sources concordantes
+                  else:
+                      ecartes += [f for _, f in groupe]
+              return {"faits": retenus, "ecartes": ecartes, "journal": ["analyste"]}
+
+          def rediger(etat):
+              modele()
+              return {"note": rediger_simule(etat["faits"], etat.get("manquants", ())), "versions": [len(etat.get("versions", [])) + 1],
+                      "journal": ["redacteur"]}
+
+          def relire(etat):
+              modele()
+              manquants = [f for f in etat["faits"] if f not in etat["note"]]
+              non_verifies = [f for f in etat["ecartes"] if f in etat["note"]]
+              return {"valide": not manquants and not non_verifies, "manquants": manquants, "journal": ["relecteur"]}
+
+          g = Graphe()
+          for nom, f in [("chercher", chercher), ("analyser", analyser), ("rediger", rediger), ("relire", relire)]:
+              g.noeud(nom, f)
+          g.arete(DEBUT, "chercher")
+          g.arete("chercher", "analyser")
+          g.arete("analyser", "rediger")
+          g.arete("rediger", "relire")
+          g.arete_conditionnelle("relire", lambda e: FIN if e["valide"] or len(e["versions"]) >= 3 else "rediger")
+          return g
+
+
+      def agent_unique(sujet, modele):
+          modele()
+          modele()
+          faits = list(dict.fromkeys(f for _, f in VEILLE[sujet]))              # toutes les sources, sans vérification
+          return rediger_simule(faits)
+
+
+      def mesurer(note, sujet):
+          return (sum(p in note for p in VERIFIES[sujet]) / len(VERIFIES[sujet]), sum(e in note for e in ERRONES))
+
+
+      def comparer():
+          bilan = {"agent unique": [0, 0, 0], "équipe": [0, 0, 0]}
+          for sujet in VEILLE:
+              m = Compteur()
+              couv, err = mesurer(agent_unique(sujet, m), sujet)
+              bilan["agent unique"] = [bilan["agent unique"][0] + couv, bilan["agent unique"][1] + err, bilan["agent unique"][2] + m.appels]
+              m = Compteur()
+              etat, _, _ = construire_equipe(m).executer({"sujet": sujet})
+              couv, err = mesurer(etat["note"], sujet)
+              bilan["équipe"] = [bilan["équipe"][0] + couv, bilan["équipe"][1] + err, bilan["équipe"][2] + m.appels]
+          n = len(VEILLE)
+          return {k: (round(c / n, 2), e, a / n) for k, (c, e, a) in bilan.items()}
+
+
+      def test_analyste_ecarte_le_blog():
+          etat, _, _ = construire_equipe(Compteur()).executer({"sujet": "énergie"})
+          assert "La production éolienne en mer a progressé de 80 % en 2026." in etat["ecartes"]
+          assert "La production éolienne en mer a progressé de 30 % en 2026." in etat["faits"]
+
+
+      def test_deux_sources_concordantes():
+          etat, _, _ = construire_equipe(Compteur()).executer({"sujet": "transport"})
+          assert "Le trafic ferroviaire régional a augmenté de 9 %." in etat["faits"]
+
+
+      def test_source_unique_non_officielle_ecartee():
+          etat, _, _ = construire_equipe(Compteur()).executer({"sujet": "santé"})
+          assert "Les hôpitaux ont recruté 4 000 infirmiers." in etat["ecartes"]
+
+
+      def test_boucle_de_relecture():
+          etat, historique, statut = construire_equipe(Compteur()).executer({"sujet": "énergie"})
+          assert historique.count("rediger") == 2 and etat["valide"] and statut == "terminé"
+
+
+      def test_note_complete_et_sans_erreur():
+          for sujet in VEILLE:
+              etat, _, _ = construire_equipe(Compteur()).executer({"sujet": sujet})
+              assert mesurer(etat["note"], sujet) == (1.0, 0), sujet
+
+
+      def test_boucle_bornee():
+          g = construire_equipe(Compteur())
+          g.noeud("rediger", lambda e: {"note": "vide", "versions": [len(e.get("versions", [])) + 1]})
+          etat, historique, _ = g.executer({"sujet": "énergie"})
+          assert historique.count("rediger") == 3 and not etat["valide"]
+
+
+      def test_comparaison():
+          c = comparer()
+          assert c["équipe"][:2] == (1.0, 0) and c["agent unique"][1] == 3 and c["agent unique"][0] < 1
+          assert c["équipe"][2] > c["agent unique"][2]
+
+
+      TESTS = [test_analyste_ecarte_le_blog, test_deux_sources_concordantes, test_source_unique_non_officielle_ecartee,
+               test_boucle_de_relecture, test_note_complete_et_sans_erreur, test_boucle_bornee, test_comparaison]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      for nom, (couv, err, appels) in comparer().items():
+          print(f"{nom:<13} faits vérifiés couverts {couv:.0%}   chiffres erronés publiés {err}   appels par sujet {appels:.1f}")
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - Le gain décisif vient de l'**analyste** (vérification par croisement) et du **relecteur** (critères objectifs) : ce sont deux contrôles, qu'un agent unique pourrait aussi appliquer. L'organisation en équipe les rend explicites et testables séparément.
+      - L'équipe coûte trois fois plus d'appels. Pour une note publiée, la fiabilité justifie ce coût ; pour un usage interne rapide, un agent unique avec un filtre de sources pourrait suffire.
+      - Le test de boucle bornée remplace le rédacteur par un rédacteur défaillant : le graphe s'arrête après trois versions au lieu de tourner indéfiniment.

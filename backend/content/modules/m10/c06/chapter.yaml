@@ -1,0 +1,1693 @@
+# Module 10, chapitre 6 : Créer son propre serveur MCP
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le développement, les tests et la sécurisation d'un serveur MCP.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-schema
+    title: Un schéma tiré de la signature
+    difficulty: facile
+    objective: Générer l'inputSchema d'un outil à partir de ses annotations de type.
+    statement: |
+      Écrivez `schema(f)` qui renvoie `{"type": "object", "properties": {...}, "required": [...]}` : chaque paramètre devient une propriété dont le type JSON vient de l'annotation (`str` → `string`, `int` → `integer`, `float` → `number`, `bool` → `boolean`) ; un `typing.Literal[...]` donne `{"type": "string", "enum": [...]}` ; un paramètre avec valeur par défaut reçoit `"default"` et n'est pas requis. Un paramètre sans annotation lève `TypeError("annotation manquante : <nom>")`.
+    starter_code: |
+      import inspect
+      import typing
+
+      TYPES = {str: "string", int: "integer", float: "number", bool: "boolean"}
+
+
+      def schema(f):
+          return {"type": "object", "properties": {}, "required": []}
+
+
+      def reserver(salle: typing.Literal["A", "B"], debut: int, duree: int = 60, visio: bool = False):
+          """Réserve une salle."""
+
+
+      print(schema(reserver))
+    hints:
+      - "`inspect.signature(f).parameters.items()` donne les paramètres."
+      - "`typing.get_origin(a) is typing.Literal` repère un Literal ; `typing.get_args(a)` donne ses valeurs."
+      - "`p.annotation is inspect.Parameter.empty` : pas d'annotation."
+    solution: |
+      import inspect
+      import typing
+
+      TYPES = {str: "string", int: "integer", float: "number", bool: "boolean"}
+
+
+      def schema(f):
+          proprietes, requis = {}, []
+          for nom, p in inspect.signature(f).parameters.items():
+              if p.annotation is inspect.Parameter.empty:
+                  raise TypeError(f"annotation manquante : {nom}")
+              if typing.get_origin(p.annotation) is typing.Literal:
+                  regle = {"type": "string", "enum": list(typing.get_args(p.annotation))}
+              else:
+                  regle = {"type": TYPES[p.annotation]}
+              if p.default is inspect.Parameter.empty:
+                  requis.append(nom)
+              else:
+                  regle["default"] = p.default
+              proprietes[nom] = regle
+          return {"type": "object", "properties": proprietes, "required": requis}
+
+
+      def reserver(salle: typing.Literal["A", "B"], debut: int, duree: int = 60, visio: bool = False):
+          """Réserve une salle."""
+
+
+      print(schema(reserver))
+    explanations:
+      1: "L'introspection des fonctions."
+      2: "Les annotations de type."
+      4: "La correspondance des types Python et JSON."
+      7: "La fonction reçoit la fonction de l'outil."
+      8: "Les propriétés et les champs requis."
+      9: "Pour chaque paramètre."
+      10: "Sans annotation."
+      11: "On ne peut pas deviner le type."
+      12: "Un Literal."
+      13: "Devient une énumération."
+      14: "Sinon."
+      15: "Le type JSON correspondant."
+      16: "Sans valeur par défaut."
+      17: "Le paramètre est requis."
+      18: "Avec valeur par défaut."
+      19: "Elle est déclarée."
+      20: "La propriété."
+      21: "Le schéma."
+      24: "Un outil de réservation."
+      25: "Sa docstring."
+      28: "Affiche le schéma - salle en énumération, salle et debut requis."
+    check: |
+      s = schema(reserver)
+      assert s["required"] == ["salle", "debut"] and s["properties"]["salle"] == {"type": "string", "enum": ["A", "B"]}
+      assert s["properties"]["duree"] == {"type": "integer", "default": 60} and s["properties"]["visio"] == {"type": "boolean", "default": False}
+      def f(x: float, y: str = "a"): pass
+      assert schema(f) == {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "string", "default": "a"}}, "required": ["x"]}
+      def g(a: int, b): pass
+      try:
+          schema(g); assert False
+      except TypeError as e:
+          assert str(e) == "annotation manquante : b"
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-declaration
+    title: Une déclaration utile au modèle
+    difficulty: facile
+    objective: Construire et contrôler la déclaration d'un outil.
+    statement: |
+      Écrivez `declarer(f)` qui renvoie `{"name": f.__name__, "description": premier paragraphe de la docstring}` (la docstring nettoyée par `inspect.getdoc`, coupée au premier double saut de ligne, puis les sauts de ligne restants remplacés par des espaces). Levez `ValueError` avec un message parmi ceux-ci, dans cet ordre de vérification : `"<nom> : docstring manquante"`, `"<nom> : nom attendu au format verbe_objet"` (le nom doit correspondre à `[a-z]+(_[a-z]+)+`), `"<nom> : description trop courte"` (moins de 20 caractères).
+    starter_code: |
+      import inspect
+      import re
+
+
+      def declarer(f):
+          return {"name": f.__name__, "description": f.__doc__}
+
+
+      def chercher_client(nom: str):
+          """Cherche un client par son nom
+          ou sa raison sociale.
+
+          Implémentation : requête SQL sur la table t_clients."""
+
+
+      print(declarer(chercher_client))
+    hints:
+      - "`inspect.getdoc(f)` renvoie `None` sans docstring."
+      - "`doc.split(\"\\n\\n\")[0]` garde le premier paragraphe."
+      - "`re.fullmatch` vérifie le nom en entier."
+    solution: |
+      import inspect
+      import re
+
+
+      def declarer(f):
+          nom, doc = f.__name__, inspect.getdoc(f)
+          if not doc:
+              raise ValueError(f"{nom} : docstring manquante")
+          if not re.fullmatch(r"[a-z]+(_[a-z]+)+", nom):
+              raise ValueError(f"{nom} : nom attendu au format verbe_objet")
+          description = doc.split("\n\n")[0].replace("\n", " ")
+          if len(description) < 20:
+              raise ValueError(f"{nom} : description trop courte")
+          return {"name": nom, "description": description}
+
+
+      def chercher_client(nom: str):
+          """Cherche un client par son nom
+          ou sa raison sociale.
+
+          Implémentation : requête SQL sur la table t_clients."""
+
+
+      print(declarer(chercher_client))
+    explanations:
+      1: "L'introspection."
+      2: "Les expressions régulières."
+      5: "La fonction reçoit la fonction de l'outil."
+      6: "Son nom et sa docstring nettoyée."
+      7: "Pas de docstring."
+      8: "Erreur."
+      9: "Un nom qui n'est pas verbe_objet."
+      10: "Erreur."
+      11: "Le premier paragraphe, sur une ligne."
+      12: "Trop court pour guider le modèle."
+      13: "Erreur."
+      14: "La déclaration."
+      17: "Un outil bien nommé."
+      18: "Sa description sur deux lignes."
+      19: "Suite de la description."
+      21: "Un détail d'implémentation, non transmis."
+      24: "Affiche {'name': 'chercher_client', 'description': 'Cherche un client par son nom ou sa raison sociale.'}."
+    check: |
+      assert declarer(chercher_client) == {"name": "chercher_client", "description": "Cherche un client par son nom ou sa raison sociale."}
+      def sans_doc(): pass
+      def gestion():
+          """Gère tout ce qui concerne les clients."""
+      def creer_ticket():
+          """Crée un ticket."""
+      for f, m in [(sans_doc, "sans_doc : docstring manquante"), (gestion, "gestion : nom attendu au format verbe_objet"), (creer_ticket, "creer_ticket : description trop courte")]:
+          try:
+              declarer(f); assert False
+          except ValueError as e:
+              assert str(e) == m
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-registre
+    title: Un décorateur d'enregistrement
+    difficulty: facile
+    objective: Écrire un décorateur paramétré qui enregistre des outils.
+    statement: |
+      Complétez la classe `Registre` : `tool(lecture_seule=False, destructif=False)` est un décorateur paramétré qui enregistre la fonction dans `self.outils` (nom → fonction) et sa déclaration dans `self.declarations` (nom → `{"name", "description", "annotations"}`), avec `description` = docstring nettoyée (`inspect.getdoc`, ou `""`) et `annotations` = `{"readOnlyHint": lecture_seule, "destructiveHint": destructif}`. Le décorateur renvoie la fonction **inchangée** (on peut encore l'appeler directement). Un nom déjà enregistré lève `ValueError("outil déjà déclaré : <nom>")` ; `lecture_seule` et `destructif` vrais ensemble lèvent `ValueError("<nom> : lecture seule et destructif sont incompatibles")`.
+    starter_code: |
+      import inspect
+
+
+      class Registre:
+          def __init__(self):
+              self.outils, self.declarations = {}, {}
+
+          def tool(self, lecture_seule=False, destructif=False):
+              def enregistrer(f):
+                  self.declarations[f.__name__] = {"name": f.__name__}
+                  return f
+              return enregistrer
+
+
+      r = Registre()
+
+
+      @r.tool(lecture_seule=True)
+      def lire_note(numero: str):
+          """Lit une note de frais."""
+          return {"numero": numero}
+
+
+      print(r.declarations, lire_note("N1"))
+    hints:
+      - "La fonction interne `enregistrer` reçoit la fonction décorée et a accès aux paramètres du décorateur."
+      - "Vérifiez les deux erreurs avant d'enregistrer."
+      - "N'oubliez pas `return f`."
+    solution: |
+      import inspect
+
+
+      class Registre:
+          def __init__(self):
+              self.outils, self.declarations = {}, {}
+
+          def tool(self, lecture_seule=False, destructif=False):
+              def enregistrer(f):
+                  nom = f.__name__
+                  if nom in self.outils:
+                      raise ValueError(f"outil déjà déclaré : {nom}")
+                  if lecture_seule and destructif:
+                      raise ValueError(f"{nom} : lecture seule et destructif sont incompatibles")
+                  self.outils[nom] = f
+                  self.declarations[nom] = {"name": nom, "description": inspect.getdoc(f) or "",
+                                            "annotations": {"readOnlyHint": lecture_seule, "destructiveHint": destructif}}
+                  return f
+              return enregistrer
+
+
+      r = Registre()
+
+
+      @r.tool(lecture_seule=True)
+      def lire_note(numero: str):
+          """Lit une note de frais."""
+          return {"numero": numero}
+
+
+      print(r.declarations, lire_note("N1"))
+    explanations:
+      1: "L'introspection."
+      4: "Un registre d'outils."
+      5: "À la construction."
+      6: "Les fonctions et les déclarations."
+      8: "Le décorateur paramétré."
+      9: "Le vrai décorateur, qui reçoit la fonction."
+      10: "Le nom de l'outil."
+      11: "Déjà enregistré."
+      12: "Erreur."
+      13: "Annotations contradictoires."
+      14: "Erreur."
+      15: "La fonction est enregistrée."
+      16: "Sa déclaration - nom et description."
+      17: "Et ses annotations."
+      18: "La fonction est renvoyée inchangée."
+      19: "Le décorateur paramétré renvoie le décorateur."
+      22: "Un registre."
+      25: "On enregistre un outil en lecture seule."
+      26: "L'outil."
+      27: "Sa description."
+      28: "Son traitement."
+      31: "Affiche la déclaration et {'numero' - 'N1'} - la fonction reste appelable."
+    check: |
+      r = Registre()
+      @r.tool(lecture_seule=True)
+      def lire_note(numero: str):
+          """Lit une note de frais."""
+          return {"numero": numero}
+      assert r.declarations["lire_note"] == {"name": "lire_note", "description": "Lit une note de frais.", "annotations": {"readOnlyHint": True, "destructiveHint": False}}
+      assert lire_note("N1") == {"numero": "N1"} and r.outils["lire_note"] is lire_note
+      @r.tool(destructif=True)
+      def supprimer_note(numero: str):
+          return None
+      assert r.declarations["supprimer_note"]["description"] == "" and r.declarations["supprimer_note"]["annotations"]["destructiveHint"]
+      for deco, m in [(r.tool(), "outil déjà déclaré : lire_note"), (r.tool(lecture_seule=True, destructif=True), "lire_note : lecture seule et destructif sont incompatibles")]:
+          try:
+              deco(lire_note) if "déjà" in m else Registre().tool(lecture_seule=True, destructif=True)(lire_note); assert False
+          except ValueError as e:
+              assert str(e) == m
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-confinement
+    title: Confiner les chemins
+    difficulty: intermediaire
+    objective: Empêcher un serveur de fichiers de sortir de son dossier.
+    statement: |
+      Écrivez `resoudre(chemin, racines)` qui renvoie le chemin absolu normalisé si la demande est sûre, et lève `PermissionError` sinon. Règles : refuser un chemin vide, absolu (commence par `/`), contenant `\` ou le caractère nul (message `"chemin refusé"`) ; joindre le chemin à la **première** racine de la liste, normaliser avec `posixpath.normpath`, puis vérifier que le résultat est égal à l'une des racines ou commence par `racine + "/"` (message `"hors des racines autorisées"`) ; refuser tout segment du chemin final qui commence par un point (message `"fichier caché"`).
+    starter_code: |
+      import posixpath
+
+
+      def resoudre(chemin, racines):
+          return racines[0] + "/" + chemin
+
+
+      R = ["/srv/partage", "/srv/archives"]
+      for c in ["rapports/2026.md", "rapports/../guide.md", "../archives/2025.md", "../../etc/passwd", "/etc/passwd", "config/.env"]:
+          try:
+              print(c, "→", resoudre(c, R))
+          except PermissionError as e:
+              print(c, "→ refusé :", e)
+    hints:
+      - "`posixpath.normpath(posixpath.join(racine, chemin))` résout les `..`."
+      - "Vérifiez avec `any(...)` sur toutes les racines."
+      - "Les segments : `chemin_final.split(\"/\")`."
+    solution: |
+      import posixpath
+
+
+      def resoudre(chemin, racines):
+          if not chemin or chemin.startswith("/") or "\\" in chemin or "\x00" in chemin:
+              raise PermissionError("chemin refusé")
+          final = posixpath.normpath(posixpath.join(racines[0], chemin))
+          if not any(final == r or final.startswith(r + "/") for r in racines):
+              raise PermissionError("hors des racines autorisées")
+          if any(segment.startswith(".") for segment in final.split("/") if segment):
+              raise PermissionError("fichier caché")
+          return final
+
+
+      R = ["/srv/partage", "/srv/archives"]
+      for c in ["rapports/2026.md", "rapports/../guide.md", "../archives/2025.md", "../../etc/passwd", "/etc/passwd", "config/.env"]:
+          try:
+              print(c, "→", resoudre(c, R))
+          except PermissionError as e:
+              print(c, "→ refusé :", e)
+    explanations:
+      1: "Les chemins au format POSIX."
+      4: "La fonction reçoit le chemin demandé et les racines autorisées."
+      5: "Vide, absolu, avec antislash ou caractère nul."
+      6: "Refusé d'emblée."
+      7: "Le chemin joint à la première racine, puis normalisé."
+      8: "Il doit rester sous l'une des racines."
+      9: "Sinon, refusé."
+      10: "Un segment caché."
+      11: "Refusé."
+      12: "Le chemin sûr."
+      15: "Deux racines autorisées."
+      16: "Six demandes."
+      17: "On tente de résoudre."
+      18: "Le chemin résolu."
+      19: "Ou le refus."
+      20: "Avec son motif."
+    check: |
+      R = ["/srv/partage", "/srv/archives"]
+      assert resoudre("rapports/2026.md", R) == "/srv/partage/rapports/2026.md" and resoudre("rapports/../guide.md", R) == "/srv/partage/guide.md"
+      assert resoudre("../archives/2025.md", R) == "/srv/archives/2025.md" and resoudre(".", R) == "/srv/partage"
+      for c, m in [("../../etc/passwd", "hors des racines autorisées"), ("/etc/passwd", "chemin refusé"), ("config/.env", "fichier caché"),
+                   ("", "chemin refusé"), ("a\\b", "chemin refusé"), ("../partage2/x", "hors des racines autorisées"), ("a\x00b", "chemin refusé")]:
+          try:
+              resoudre(c, R); assert False, c
+          except PermissionError as e:
+              assert str(e) == m, (c, str(e))
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-erreurs
+    title: Trois sortes d'erreurs
+    difficulty: intermediaire
+    objective: Renvoyer des erreurs utiles au modèle sans divulguer de détails internes.
+    statement: |
+      Écrivez `executer(f, arguments, journal)` qui appelle `f(**arguments)` et renvoie un résultat MCP `{"content": [{"type": "text", "text": ...}], "isError": ...}` : en cas de succès, le texte est la valeur si c'est une chaîne, sinon `json.dumps(valeur, ensure_ascii=False)` ; une `ErreurOutil` donne son message (erreur métier, actionnable) et ajoute `"avertissement : <message>"` au journal ; un `TypeError` levé à l'appel (arguments inattendus) donne `"arguments invalides"` ; toute autre exception donne `"erreur interne de l'outil"` et ajoute `"erreur : <NomDeLException> : <message>"` au journal.
+    starter_code: |
+      import json
+
+
+      class ErreurOutil(Exception):
+          pass
+
+
+      def executer(f, arguments, journal):
+          try:
+              return {"content": [{"type": "text", "text": str(f(**arguments))}], "isError": False}
+          except Exception as e:
+              return {"content": [{"type": "text", "text": repr(e)}], "isError": True}
+
+
+      STOCK = {"vis": 120}
+
+
+      def reserver(article: str, quantite: int):
+          if quantite > STOCK[article]:
+              raise ErreurOutil(f"stock insuffisant : {STOCK[article]} {article} disponibles")
+          return {"article": article, "reste": STOCK[article] - quantite}
+
+
+      journal = []
+      for args in [{"article": "vis", "quantite": 20}, {"article": "vis", "quantite": 500}]:
+          print(executer(reserver, args, journal))
+      print(journal)
+    hints:
+      - "Ordre des `except` : `ErreurOutil`, `TypeError`, puis `Exception`."
+      - "`type(e).__name__` donne le nom de l'exception."
+      - "Une fonction interne `resultat(texte, erreur)` évite de répéter la structure."
+    solution: |
+      import json
+
+
+      class ErreurOutil(Exception):
+          pass
+
+
+      def executer(f, arguments, journal):
+          resultat = lambda texte, erreur: {"content": [{"type": "text", "text": texte}], "isError": erreur}
+          try:
+              valeur = f(**arguments)
+          except ErreurOutil as e:
+              journal.append(f"avertissement : {e}")
+              return resultat(str(e), True)
+          except TypeError:
+              return resultat("arguments invalides", True)
+          except Exception as e:
+              journal.append(f"erreur : {type(e).__name__} : {e}")
+              return resultat("erreur interne de l'outil", True)
+          return resultat(valeur if isinstance(valeur, str) else json.dumps(valeur, ensure_ascii=False), False)
+
+
+      STOCK = {"vis": 120}
+
+
+      def reserver(article: str, quantite: int):
+          if quantite > STOCK[article]:
+              raise ErreurOutil(f"stock insuffisant : {STOCK[article]} {article} disponibles")
+          return {"article": article, "reste": STOCK[article] - quantite}
+
+
+      journal = []
+      for args in [{"article": "vis", "quantite": 20}, {"article": "vis", "quantite": 500}]:
+          print(executer(reserver, args, journal))
+      print(journal)
+    explanations:
+      1: "Le module JSON."
+      4: "L'exception des erreurs métier."
+      5: "Elle n'ajoute rien à Exception."
+      8: "La fonction reçoit l'outil, ses arguments et le journal du serveur."
+      9: "Construire un résultat MCP."
+      10: "On tente l'appel."
+      11: "L'outil s'exécute."
+      12: "Une règle métier non respectée."
+      13: "Notée dans le journal."
+      14: "Son message est utile au modèle."
+      15: "Des arguments inattendus."
+      16: "Message générique."
+      17: "Une erreur imprévue."
+      18: "Le détail reste dans le journal."
+      19: "Le modèle reçoit un message générique."
+      20: "Le succès - texte tel quel ou JSON."
+      23: "Un stock."
+      26: "L'outil de réservation."
+      27: "Quantité trop élevée."
+      28: "Erreur métier actionnable."
+      29: "La réservation."
+      32: "Le journal."
+      33: "Deux appels."
+      34: "Affiche un succès puis l'erreur de stock."
+      35: "Affiche ['avertissement : stock insuffisant : 120 vis disponibles']."
+    check: |
+      j = []
+      assert executer(reserver, {"article": "vis", "quantite": 20}, j) == {"content": [{"type": "text", "text": '{"article": "vis", "reste": 100}'}], "isError": False}
+      assert executer(reserver, {"article": "vis", "quantite": 500}, j)["content"][0]["text"] == "stock insuffisant : 120 vis disponibles"
+      r = executer(reserver, {"article": "écrous", "quantite": 1}, j)
+      assert r == {"content": [{"type": "text", "text": "erreur interne de l'outil"}], "isError": True}
+      assert executer(reserver, {"article": "vis"}, j)["content"][0]["text"] == "arguments invalides"
+      assert executer(lambda: "déjà du texte", {}, j)["content"][0]["text"] == "déjà du texte"
+      assert j == ["avertissement : stock insuffisant : 120 vis disponibles", "erreur : KeyError : 'écrous'"]
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-debit
+    title: Limiter le débit par client
+    difficulty: intermediaire
+    objective: Protéger un serveur contre un agent qui boucle.
+    statement: |
+      Complétez la classe `Seau(capacite, debit)` (un seau à jetons par client). `autoriser(client, t)` : un nouveau client démarre avec `capacite` jetons ; à chaque appel, le seau se recharge de `(t - t_precedent) × debit` jetons, sans dépasser `capacite` ; si au moins un jeton est disponible, on en consomme un et on renvoie `True`, sinon `False` (le temps est quand même mis à jour). `attente(client, t)` renvoie le nombre de secondes avant le prochain jeton (0 si un jeton est disponible), arrondi à 2 décimales, sans consommer.
+    starter_code: |
+      class Seau:
+          def __init__(self, capacite, debit):
+              self.capacite, self.debit, self.etat = capacite, debit, {}
+
+          def autoriser(self, client, t):
+              return True
+
+          def attente(self, client, t):
+              return 0
+
+
+      s = Seau(capacite=3, debit=0.5)
+      print([s.autoriser("A", t) for t in [0, 0.1, 0.2, 0.3, 1.0, 2.5]], s.attente("A", 2.5))
+    hints:
+      - "`self.etat[client] = (jetons, t)`."
+      - "Une méthode `_recharger(client, t)` évite la duplication."
+      - "L'attente vaut `(1 - jetons) / debit` quand il manque des jetons."
+    solution: |
+      class Seau:
+          def __init__(self, capacite, debit):
+              self.capacite, self.debit, self.etat = capacite, debit, {}
+
+          def _recharger(self, client, t):
+              jetons, precedent = self.etat.get(client, (self.capacite, t))
+              return min(self.capacite, jetons + (t - precedent) * self.debit)
+
+          def autoriser(self, client, t):
+              jetons = self._recharger(client, t)
+              accepte = jetons >= 1
+              self.etat[client] = (jetons - 1 if accepte else jetons, t)
+              return accepte
+
+          def attente(self, client, t):
+              jetons = self._recharger(client, t)
+              return 0 if jetons >= 1 else round((1 - jetons) / self.debit, 2)
+
+
+      s = Seau(capacite=3, debit=0.5)
+      print([s.autoriser("A", t) for t in [0, 0.1, 0.2, 0.3, 1.0, 2.5]], s.attente("A", 2.5))
+    explanations:
+      1: "Un seau à jetons par client."
+      2: "À la construction."
+      3: "La capacité, le débit de recharge et l'état de chaque client."
+      5: "La recharge."
+      6: "Un nouveau client démarre plein."
+      7: "Les jetons gagnés depuis le dernier appel, plafonnés."
+      9: "Autoriser un appel."
+      10: "Les jetons disponibles maintenant."
+      11: "Au moins un jeton."
+      12: "On en consomme un si l'appel est accepté, et l'on mémorise l'instant."
+      13: "La décision."
+      15: "Le temps d'attente."
+      16: "Les jetons disponibles, sans rien consommer."
+      17: "Zéro, ou le temps nécessaire pour atteindre un jeton."
+      20: "Trois appels d'avance, un jeton toutes les deux secondes."
+      21: "Affiche [True, True, True, False, False, True] 1.5 - le seau se recharge entre 1 et 2,5 secondes."
+    check: |
+      s = Seau(capacite=3, debit=0.5)
+      assert [s.autoriser("A", t) for t in [0, 0.1, 0.2, 0.3, 1.0, 2.5]] == [True, True, True, False, False, True]
+      assert s.attente("A", 2.5) == 1.5 and s.autoriser("A", 3.7) is False and s.attente("A", 3.7) == 0.3
+      assert s.autoriser("B", 0) is True and s.attente("C", 0) == 0 and "C" not in s.etat
+      s2 = Seau(capacite=2, debit=1)
+      assert [s2.autoriser("x", t) for t in [0, 0, 0, 100, 100, 100]] == [True, True, False, True, True, False]
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-conformite
+    title: Une suite de conformité
+    difficulty: avance
+    objective: Tester automatiquement le comportement de protocole d'un serveur.
+    statement: |
+      Un serveur est une fonction `traiter(message) → réponse` (des dictionnaires ; `None` pour une notification). Écrivez `verifier(fabrique)` : `fabrique()` renvoie un serveur neuf. Renvoyez la liste des noms des vérifications **échouées**, dans cet ordre : `"initialisation"` (une requête `tools/list` envoyée avant `initialize` doit recevoir une réponse avec `error`) ; `"version"` (la réponse à `initialize` doit contenir `result.protocolVersion` égal à `"2025-06-18"`) ; `"notification"` (la notification `notifications/initialized` doit renvoyer `None`) ; `"identifiant"` (après ouverture, la réponse à une requête d'`id` 42 doit avoir l'`id` 42) ; `"methode"` (une méthode inconnue doit donner l'erreur `-32601`). Une vérification qui lève une exception échoue. Ouvrir une session : `initialize` (id 1), puis la notification.
+    starter_code: |
+      def verifier(fabrique):
+          return []
+
+
+      def bon_serveur():
+          etat = {"pret": False}
+
+          def traiter(m):
+              if "id" not in m:
+                  etat["pret"] = m["method"] == "notifications/initialized" or etat["pret"]
+                  return None
+              if m["method"] == "initialize":
+                  return {"jsonrpc": "2.0", "id": m["id"], "result": {"protocolVersion": "2025-06-18", "capabilities": {}}}
+              if not etat["pret"]:
+                  return {"jsonrpc": "2.0", "id": m["id"], "error": {"code": -32600, "message": "non initialisé"}}
+              if m["method"] == "tools/list":
+                  return {"jsonrpc": "2.0", "id": m["id"], "result": {"tools": []}}
+              return {"jsonrpc": "2.0", "id": m["id"], "error": {"code": -32601, "message": "inconnue"}}
+          return traiter
+
+
+      def mauvais_serveur():
+          return lambda m: {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "tools": []}}
+
+
+      print(verifier(bon_serveur), verifier(mauvais_serveur))
+    hints:
+      - "Écrivez une fonction par vérification, qui reçoit un serveur neuf et renvoie un booléen."
+      - "Une fonction `ouvrir(s)` envoie `initialize` puis la notification."
+      - "Enveloppez chaque vérification dans `try/except Exception`."
+    solution: |
+      def verifier(fabrique):
+          req = lambda methode, i=1: {"jsonrpc": "2.0", "id": i, "method": methode, "params": {}}
+          notif = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+
+          def ouvrir(s):
+              s(req("initialize"))
+              s(notif)
+              return s
+
+          tests = [("initialisation", lambda s: "error" in s(req("tools/list"))),
+                   ("version", lambda s: s(req("initialize"))["result"]["protocolVersion"] == "2025-06-18"),
+                   ("notification", lambda s: s(req("initialize")) is not None and s(notif) is None),
+                   ("identifiant", lambda s: ouvrir(s)(req("tools/list", 42))["id"] == 42),
+                   ("methode", lambda s: ouvrir(s)(req("outils/supprimer_tout", 2))["error"]["code"] == -32601)]
+          echecs = []
+          for nom, test in tests:
+              try:
+                  ok = test(fabrique())
+              except Exception:
+                  ok = False
+              if not ok:
+                  echecs.append(nom)
+          return echecs
+
+
+      def bon_serveur():
+          etat = {"pret": False}
+
+          def traiter(m):
+              if "id" not in m:
+                  etat["pret"] = m["method"] == "notifications/initialized" or etat["pret"]
+                  return None
+              if m["method"] == "initialize":
+                  return {"jsonrpc": "2.0", "id": m["id"], "result": {"protocolVersion": "2025-06-18", "capabilities": {}}}
+              if not etat["pret"]:
+                  return {"jsonrpc": "2.0", "id": m["id"], "error": {"code": -32600, "message": "non initialisé"}}
+              if m["method"] == "tools/list":
+                  return {"jsonrpc": "2.0", "id": m["id"], "result": {"tools": []}}
+              return {"jsonrpc": "2.0", "id": m["id"], "error": {"code": -32601, "message": "inconnue"}}
+          return traiter
+
+
+      def mauvais_serveur():
+          return lambda m: {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "tools": []}}
+
+
+      print(verifier(bon_serveur), verifier(mauvais_serveur))
+    explanations:
+      1: "La fonction reçoit une fabrique de serveurs."
+      2: "Construire une requête."
+      3: "La notification d'ouverture."
+      5: "Ouvrir une session."
+      6: "L'initialisation."
+      7: "Puis la notification."
+      8: "Le serveur, prêt."
+      10: "Les vérifications - une requête trop tôt doit être refusée."
+      11: "La version du protocole."
+      12: "Pas de réponse à une notification."
+      13: "L'identifiant est repris dans la réponse."
+      14: "Une méthode inconnue donne -32601."
+      15: "Les échecs."
+      16: "Pour chaque vérification."
+      17: "On la tente."
+      18: "Sur un serveur neuf."
+      19: "Une exception."
+      20: "Compte comme un échec."
+      21: "Échouée."
+      22: "On la note."
+      23: "La liste des échecs."
+      26: "Un serveur correct."
+      27: "Son état."
+      29: "Il traite un message."
+      30: "Une notification."
+      31: "L'ouverture de la session."
+      32: "Pas de réponse."
+      33: "L'initialisation."
+      34: "Sa réponse."
+      35: "Avant l'ouverture."
+      36: "Refus."
+      37: "La liste des outils."
+      38: "Vide."
+      39: "Méthode inconnue."
+      40: "Le serveur."
+      43: "Un serveur qui répond toujours la même chose."
+      44: "Avec une ancienne version et un identifiant fixe."
+      47: "Affiche [] ['initialisation', 'version', 'notification', 'identifiant', 'methode']."
+    check: |
+      assert verifier(bon_serveur) == []
+      assert verifier(mauvais_serveur) == ["initialisation", "version", "notification", "identifiant", "methode"]
+      def sans_controle():
+          s = bon_serveur()
+          s({"jsonrpc": "2.0", "method": "notifications/initialized"})
+          return s
+      assert verifier(sans_controle) == ["initialisation"]
+      def plante():
+          def t(m):
+              raise RuntimeError("panne")
+          return t
+      assert len(verifier(plante)) == 5
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-jeton
+    title: Vérifier un jeton d'accès
+    difficulty: avance
+    objective: Contrôler l'audience, l'expiration et les portées pour un serveur distant.
+    statement: |
+      Un serveur MCP distant reçoit un jeton d'accès déjà décodé et dont la signature a été vérifiée : un dictionnaire avec `aud` (audience), `exp` (expiration, en secondes), `scope` (portées séparées par des espaces) et `sub` (l'utilisateur). Écrivez `autoriser(jeton, outil, maintenant, audience, portees_outils)` qui renvoie `sub` si l'appel est autorisé, et lève `PermissionError` sinon, avec, dans cet ordre de vérification : `"jeton absent"` (jeton `None`), `"audience invalide"` (`aud` différent de `audience` ; si `aud` est une liste, `audience` doit en faire partie), `"jeton expiré"` (`exp <= maintenant`), `"portée insuffisante : <portée>"` (la portée requise par l'outil, lue dans `portees_outils`, absente du jeton). Un outil absent de `portees_outils` lève `PermissionError("outil inconnu : <outil>")` en premier.
+    starter_code: |
+      def autoriser(jeton, outil, maintenant, audience, portees_outils):
+          return jeton["sub"] if jeton else None
+
+
+      PORTEES = {"lire_document": "docs:lecture", "supprimer_document": "docs:ecriture"}
+      AUD = "https://mcp.exemple.fr/docs"
+      jeton = {"sub": "ana", "aud": AUD, "exp": 2000, "scope": "docs:lecture profil"}
+      print(autoriser(jeton, "lire_document", 1000, AUD, PORTEES))
+      for outil, t, j in [("supprimer_document", 1000, jeton), ("lire_document", 2500, jeton), ("lire_document", 1000, {**jeton, "aud": "https://autre-api.fr"})]:
+          try:
+              print(autoriser(j, outil, t, AUD, PORTEES))
+          except PermissionError as e:
+              print("refusé :", e)
+    hints:
+      - "Vérifiez l'outil, puis la présence du jeton, l'audience, l'expiration et la portée."
+      - "`aud in (jeton[\"aud\"] if isinstance(jeton[\"aud\"], list) else [jeton[\"aud\"]])`."
+      - "`jeton[\"scope\"].split()` donne la liste des portées."
+    solution: |
+      def autoriser(jeton, outil, maintenant, audience, portees_outils):
+          if outil not in portees_outils:
+              raise PermissionError(f"outil inconnu : {outil}")
+          if jeton is None:
+              raise PermissionError("jeton absent")
+          audiences = jeton.get("aud") if isinstance(jeton.get("aud"), list) else [jeton.get("aud")]
+          if audience not in audiences:
+              raise PermissionError("audience invalide")
+          if jeton["exp"] <= maintenant:
+              raise PermissionError("jeton expiré")
+          requise = portees_outils[outil]
+          if requise not in jeton.get("scope", "").split():
+              raise PermissionError(f"portée insuffisante : {requise}")
+          return jeton["sub"]
+
+
+      PORTEES = {"lire_document": "docs:lecture", "supprimer_document": "docs:ecriture"}
+      AUD = "https://mcp.exemple.fr/docs"
+      jeton = {"sub": "ana", "aud": AUD, "exp": 2000, "scope": "docs:lecture profil"}
+      print(autoriser(jeton, "lire_document", 1000, AUD, PORTEES))
+      for outil, t, j in [("supprimer_document", 1000, jeton), ("lire_document", 2500, jeton), ("lire_document", 1000, {**jeton, "aud": "https://autre-api.fr"})]:
+          try:
+              print(autoriser(j, outil, t, AUD, PORTEES))
+          except PermissionError as e:
+              print("refusé :", e)
+    explanations:
+      1: "La fonction reçoit le jeton, l'outil appelé, l'instant, l'audience du serveur et les portées par outil."
+      2: "Un outil inconnu."
+      3: "Refusé."
+      4: "Pas de jeton."
+      5: "Refusé."
+      6: "Les audiences du jeton, en liste."
+      7: "Le jeton n'est pas destiné à ce serveur."
+      8: "Refusé - on n'accepte pas un jeton émis pour une autre API."
+      9: "Le jeton a expiré."
+      10: "Refusé."
+      11: "La portée requise par l'outil."
+      12: "Absente du jeton."
+      13: "Refusé."
+      14: "L'utilisateur autorisé."
+      17: "Les portées par outil."
+      18: "L'audience de ce serveur."
+      19: "Un jeton de lecture."
+      20: "Affiche ana."
+      21: "Trois appels refusés - écriture, jeton expiré, autre audience."
+      22: "On tente."
+      23: "L'utilisateur."
+      24: "Le refus."
+      25: "Affiche refusé : portée insuffisante : docs:ecriture, puis jeton expiré, puis audience invalide."
+    check: |
+      assert autoriser(jeton, "lire_document", 1000, AUD, PORTEES) == "ana"
+      assert autoriser({**jeton, "aud": ["https://x", AUD]}, "lire_document", 1000, AUD, PORTEES) == "ana"
+      for args, m in [((None, "lire_document"), "jeton absent"), ((jeton, "formater_disque"), "outil inconnu : formater_disque"),
+                      (({**jeton, "aud": "https://autre-api.fr"}, "lire_document"), "audience invalide"),
+                      ((jeton, "supprimer_document"), "portée insuffisante : docs:ecriture"), (({**jeton, "scope": ""}, "lire_document"), "portée insuffisante : docs:lecture")]:
+          try:
+              autoriser(args[0], args[1], 1000, AUD, PORTEES); assert False
+          except PermissionError as e:
+              assert str(e) == m, (m, str(e))
+      for t in [2000, 2500]:
+          try:
+              autoriser(jeton, "lire_document", t, AUD, PORTEES); assert False
+          except PermissionError as e:
+              assert str(e) == "jeton expiré"
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Avec FastMCP, d'où vient l'inputSchema d'un outil ?
+        choices:
+          - text: De la signature typée de la fonction.
+            correct: true
+          - text: D'un fichier YAML séparé.
+          - text: Du modèle, au premier appel.
+          - text: Il n'y en a pas.
+        explanation: Le schéma reste ainsi cohérent avec le code.
+        review: theorie
+      - type: single
+        prompt: Que devient un paramètre annoté Literal["A", "B"] ?
+        choices:
+          - text: Une chaîne avec une énumération des valeurs permises.
+            correct: true
+          - text: Un nombre.
+          - text: Un tableau.
+          - text: Un paramètre ignoré.
+        explanation: Le modèle ne peut pas inventer une autre valeur.
+        review: explications
+      - type: single
+        prompt: Pourquoi ne jamais écrire sur stdout dans un serveur stdio ?
+        choices:
+          - text: stdout transporte les messages du protocole ; un print les corrompt.
+            correct: true
+          - text: C'est plus lent.
+          - text: Le modèle lirait les journaux.
+          - text: Ce n'est pas un problème.
+        explanation: Les journaux vont sur stderr.
+        review: theorie
+      - type: single
+        prompt: Dans le code commenté, que reçoit le modèle quand une exception imprévue survient dans un outil ?
+        choices:
+          - text: Un message générique ; le détail reste dans le journal du serveur.
+            correct: true
+          - text: La trace complète de l'exception.
+          - text: Une erreur JSON-RPC -32700.
+          - text: Rien.
+        explanation: On ne divulgue pas de détails internes.
+        review: code
+      - type: single
+        prompt: Combien de tests le serveur « bâclé » de la démonstration réussit-il ?
+        choices:
+          - text: 2 sur 6
+            correct: true
+          - text: 6 sur 6
+          - text: 0 sur 6
+          - text: 4 sur 6
+        explanation: Il paraît fonctionner, mais cumule quatre défauts.
+        review: demo
+      - type: single
+        prompt: Pourquoi la lecture naïve de fichiers divulgue-t-elle des secrets ?
+        choices:
+          - text: Elle concatène le chemin sans vérifier qu'il reste sous la racine après résolution des « .. ».
+            correct: true
+          - text: Elle lit trop vite.
+          - text: Elle ne gère pas l'UTF-8.
+          - text: Elle utilise des chemins relatifs.
+        explanation: Il faut normaliser, puis vérifier.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quel nom d'outil est le plus utile au modèle ?
+        choices:
+          - text: creer_reservation
+            correct: true
+          - text: gestion
+          - text: outil1
+          - text: api_v2
+        explanation: Un nom verbe-objet dit ce que fait l'outil.
+        review: theorie
+      - type: single
+        prompt: Que doit contenir la description d'un outil ?
+        choices:
+          - text: Quand l'utiliser et ce qu'il renvoie, en une ou deux phrases.
+            correct: true
+          - text: Le nom de la table SQL utilisée.
+          - text: L'historique des versions.
+          - text: Le nom du développeur.
+        explanation: Les détails d'implémentation restent hors de la description.
+        review: theorie
+      - type: single
+        prompt: Pourquoi éviter un outil unique avec un paramètre action en texte libre ?
+        choices:
+          - text: Le modèle devine mal les valeurs permises et l'outil est difficile à sécuriser.
+            correct: true
+          - text: C'est interdit par le protocole.
+          - text: C'est plus lent.
+          - text: Ce n'est pas à éviter.
+        explanation: Un outil par intention, avec des types contraints.
+        review: explications
+      - type: single
+        prompt: Que signifie l'annotation destructiveHint ?
+        choices:
+          - text: Une indication que l'outil peut détruire des données, pour que l'hôte demande une confirmation ; ce n'est pas une garantie.
+            correct: true
+          - text: Une interdiction d'appeler l'outil.
+          - text: Un chiffrement des données.
+          - text: Une priorité d'exécution.
+        explanation: L'hôte décide de sa politique.
+        review: theorie
+      - type: single
+        prompt: Comment répondre à une règle métier non respectée (stock insuffisant) ?
+        choices:
+          - text: Par un résultat isError avec un message actionnable.
+            correct: true
+          - text: Par une erreur JSON-RPC -32601.
+          - text: En levant l'exception jusqu'au client.
+          - text: En renvoyant un succès vide.
+        explanation: Le modèle peut ainsi rebondir.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import posixpath
+          final = posixpath.normpath(posixpath.join("/srv/partage", "rapports/../../config/.env"))
+          print(final, final.startswith("/srv/partage/"))
+        choices:
+          - text: /srv/config/.env False
+            correct: true
+          - text: /srv/partage/config/.env True
+          - text: /srv/partage/rapports/../../config/.env True
+          - text: /config/.env False
+        explanation: Les deux « .. » remontent au-dessus de la racine.
+        review: demo
+      - type: single
+        prompt: Pourquoi un serveur distant doit-il vérifier l'audience du jeton ?
+        choices:
+          - text: Pour refuser un jeton émis pour une autre API, qu'un tiers pourrait rejouer.
+            correct: true
+          - text: Pour connaître la langue de l'utilisateur.
+          - text: Pour accélérer l'appel.
+          - text: Ce n'est pas nécessaire.
+        explanation: Et il ne transmet jamais ce jeton tel quel à une autre API.
+        review: theorie
+      - type: single
+        prompt: Que permet un seau à jetons ?
+        choices:
+          - text: D'accepter une rafale limitée puis un débit régulier par client.
+            correct: true
+          - text: De chiffrer les jetons d'accès.
+          - text: De compter les mots d'une réponse.
+          - text: De stocker les sessions.
+        explanation: Il arrête un agent emballé sans gêner un usage normal.
+        review: demo
+      - type: multiple
+        prompt: Quels tests un serveur MCP devrait-il passer ?
+        choices:
+          - text: Refuser les requêtes avant l'initialisation.
+            correct: true
+          - text: Rejeter les arguments invalides.
+            correct: true
+          - text: Ne pas divulguer de détails internes.
+            correct: true
+          - text: Répondre aux notifications.
+        explanation: Une notification ne reçoit jamais de réponse.
+        review: demo
+      - type: single
+        prompt: Quel outil permet d'appeler à la main les outils d'un serveur en développement ?
+        choices:
+          - text: MCP Inspector.
+            correct: true
+          - text: Un tableur.
+          - text: Le gestionnaire de paquets.
+          - text: Un compilateur.
+        explanation: npx @modelcontextprotocol/inspector python serveur.py
+        review: theorie
+      - type: single
+        prompt: Dans le code commenté, quand les arguments sont-ils validés ?
+        choices:
+          - text: Avant l'exécution de la fonction métier.
+            correct: true
+          - text: Après l'exécution.
+          - text: Jamais.
+          - text: Par le modèle uniquement.
+        explanation: La fonction métier n'est pas appelée avec des arguments non conformes.
+        review: code
+      - type: truefalse
+        prompt: Un serveur de base de données exposé par MCP devrait utiliser un compte en lecture seule quand il n'a besoin que de lire.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: C'est le moindre privilège ; le chapitre suivant l'applique à SQL Server.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m10-c06-tp-serveur-bibliotheque
+    kind: tp
+    title: Un serveur MCP de bibliothèque
+    expected: "Scénarios conformes : 8/8"
+    estimated_hours: 1
+    context: |
+      La médiathèque veut qu'un assistant puisse chercher des livres, enregistrer les emprunts et les retours. Les règles : un livre sans exemplaire disponible ne peut pas être emprunté, un membre a deux emprunts au plus, et les membres inconnus sont refusés. Le bloc ci-dessous fournit le mini-framework du code commenté, le catalogue et huit scénarios de test avec le résultat attendu.
+
+      ```python-run
+      import inspect
+      import json
+      import posixpath
+      import re
+      import typing
+
+      VERSION_PROTOCOLE = "2025-06-18"
+      TYPES_JSON = {str: "string", int: "integer", float: "number", bool: "boolean", list: "array", dict: "object"}
+
+
+      def schema_depuis_signature(f):                                            # 1. le schéma vient de la signature typée
+          proprietes, requis = {}, []
+          for nom, p in inspect.signature(f).parameters.items():
+              annotation = p.annotation
+              if typing.get_origin(annotation) is typing.Literal:               # Literal["basse", "haute"] → enum
+                  regle = {"type": "string", "enum": list(typing.get_args(annotation))}
+              elif typing.get_origin(annotation) is list:
+                  regle = {"type": "array", "items": {"type": TYPES_JSON[typing.get_args(annotation)[0]]}}
+              else:
+                  regle = {"type": TYPES_JSON.get(annotation, "string")}
+              if p.default is inspect.Parameter.empty:
+                  requis.append(nom)
+              else:
+                  regle["default"] = p.default
+              proprietes[nom] = regle
+          return {"type": "object", "properties": proprietes, "required": requis}
+
+
+      def conforme(valeur, regle):
+          t = regle["type"]
+          if t == "integer":
+              ok = isinstance(valeur, int) and not isinstance(valeur, bool)
+          elif t == "number":
+              ok = isinstance(valeur, (int, float)) and not isinstance(valeur, bool)
+          elif t == "array":
+              ok = isinstance(valeur, list) and all(conforme(v, regle["items"]) for v in valeur)
+          else:
+              ok = isinstance(valeur, {"string": str, "boolean": bool, "object": dict}[t])
+          return ok and ("enum" not in regle or valeur in regle["enum"])
+
+
+      class ErreurOutil(Exception):
+          """Une erreur métier : renvoyée au modèle comme résultat isError."""
+
+
+      class MiniMCP:                                                             # 2. un mini-framework à la manière de FastMCP
+          def __init__(self, nom, version="1.0.0"):
+              self.nom, self.version = nom, version
+              self.outils, self.ressources, self.modeles, self.prompts = {}, {}, {}, {}
+              self.pret, self.journal = False, []
+
+          def tool(self, destructif=False):
+              def enregistrer(f):
+                  description = inspect.getdoc(f) or ""
+                  definition = {"name": f.__name__, "description": description.split("\n\n")[0], "inputSchema": schema_depuis_signature(f)}
+                  if destructif:
+                      definition["annotations"] = {"destructiveHint": True}
+                  self.outils[f.__name__] = (definition, f)
+                  return f
+              return enregistrer
+
+          def resource(self, uri):
+              def enregistrer(f):
+                  if "{" in uri:
+                      motif = re.sub(r"\\\{(\w+)\\\}", r"(?P<\1>[^/]+)", re.escape(uri))
+                      self.modeles[uri] = (re.compile(motif), f)
+                  else:
+                      self.ressources[uri] = f
+                  return f
+              return enregistrer
+
+          def prompt(self):
+              def enregistrer(f):
+                  self.prompts[f.__name__] = f
+                  return f
+              return enregistrer
+
+          def _log(self, niveau, message):                                       # sur stdio, les journaux vont sur stderr, jamais stdout
+              self.journal.append(f"[{niveau}] {message}")
+
+          def traiter(self, texte):
+              try:
+                  message = json.loads(texte)
+              except json.JSONDecodeError:
+                  return json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "JSON illisible"}})
+              if "id" not in message:
+                  self.pret = self.pret or message.get("method") == "notifications/initialized"
+                  return None
+              try:
+                  resultat = self._executer(message.get("method"), message.get("params") or {})
+                  reponse = {"jsonrpc": "2.0", "id": message["id"], "result": resultat}
+              except LookupError as e:
+                  reponse = {"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32602, "message": str(e).strip("'\"")}}
+              except NotImplementedError as e:
+                  reponse = {"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32601, "message": str(e)}}
+              except PermissionError as e:
+                  reponse = {"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32600, "message": str(e)}}
+              return json.dumps(reponse, ensure_ascii=False)
+
+          def _executer(self, methode, params):
+              if methode == "initialize":
+                  capacites = {}
+                  if self.outils:
+                      capacites["tools"] = {}
+                  if self.ressources or self.modeles:
+                      capacites["resources"] = {}
+                  if self.prompts:
+                      capacites["prompts"] = {}
+                  return {"protocolVersion": VERSION_PROTOCOLE, "capabilities": capacites, "serverInfo": {"name": self.nom, "version": self.version}}
+              if not self.pret:
+                  raise PermissionError("session non initialisée")
+              if methode == "tools/list":
+                  return {"tools": [d for d, _ in self.outils.values()]}
+              if methode == "tools/call":
+                  return self._appeler(params.get("name"), params.get("arguments") or {})
+              if methode == "resources/list":
+                  return {"resources": [{"uri": u, "name": u} for u in self.ressources]}
+              if methode == "resources/templates/list":
+                  return {"resourceTemplates": [{"uriTemplate": u, "name": u} for u in self.modeles]}
+              if methode == "resources/read":
+                  return {"contents": [{"uri": params["uri"], "text": self._lire(params["uri"])}]}
+              if methode == "prompts/list":
+                  return {"prompts": [{"name": n, "arguments": [{"name": a, "required": True} for a in inspect.signature(f).parameters]}
+                                      for n, f in self.prompts.items()]}
+              if methode == "prompts/get":
+                  f = self.prompts[params["name"]]
+                  return {"messages": [{"role": "user", "content": {"type": "text", "text": f(**params.get("arguments", {}))}}]}
+              raise NotImplementedError(f"méthode inconnue : {methode}")
+
+          def _appeler(self, nom, arguments):
+              if nom not in self.outils:
+                  raise LookupError(f"outil inconnu : {nom}")
+              definition, f = self.outils[nom]
+              schema = definition["inputSchema"]
+              manquants = [c for c in schema["required"] if c not in arguments]
+              inconnus = [c for c in arguments if c not in schema["properties"]]
+              invalides = [c for c, v in arguments.items() if c in schema["properties"] and not conforme(v, schema["properties"][c])]
+              if manquants or inconnus or invalides:                             # 3. validation avant exécution
+                  raise LookupError(f"arguments invalides : manquants {manquants}, inconnus {inconnus}, invalides {invalides}")
+              try:
+                  sortie = f(**arguments)
+                  texte = sortie if isinstance(sortie, str) else json.dumps(sortie, ensure_ascii=False)
+                  self._log("info", f"{nom} ok")
+                  return {"content": [{"type": "text", "text": texte}], "isError": False}
+              except ErreurOutil as e:                                           # erreur prévue : message utile pour le modèle
+                  self._log("avertissement", f"{nom} : {e}")
+                  return {"content": [{"type": "text", "text": str(e)}], "isError": True}
+              except Exception as e:                                             # erreur imprévue : pas de détails internes
+                  self._log("erreur", f"{nom} : {type(e).__name__} {e}")
+                  return {"content": [{"type": "text", "text": "erreur interne de l'outil"}], "isError": True}
+
+          def _lire(self, uri):
+              if uri in self.ressources:
+                  return self.ressources[uri]()
+              for motif, f in self.modeles.values():
+                  m = motif.fullmatch(uri)
+                  if m:
+                      return f(**m.groupdict())
+              raise LookupError(f"ressource introuvable : {uri}")
+
+
+      class ClientTest:                                                          # 4. un client de test en mémoire
+          def __init__(self, serveur):
+              self.serveur, self.n = serveur, 0
+
+          def requete(self, methode, params=None):
+              self.n += 1
+              return json.loads(self.serveur.traiter(json.dumps({"jsonrpc": "2.0", "id": self.n, "method": methode, "params": params or {}})))
+
+          def ouvrir(self):
+              info = self.requete("initialize", {"protocolVersion": VERSION_PROTOCOLE, "capabilities": {}, "clientInfo": {"name": "test"}})
+              self.serveur.traiter(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}))
+              return info["result"]
+
+          def appeler(self, outil, **arguments):
+              return self.requete("tools/call", {"name": outil, "arguments": arguments})
+
+
+      LIVRES = {"978-1": {"titre": "Les Misérables", "auteur": "Victor Hugo", "exemplaires": 2},
+                "978-2": {"titre": "Notre-Dame de Paris", "auteur": "Victor Hugo", "exemplaires": 1},
+                "978-3": {"titre": "Madame Bovary", "auteur": "Gustave Flaubert", "exemplaires": 1},
+                "978-4": {"titre": "Germinal", "auteur": "Émile Zola", "exemplaires": 0}}
+      MEMBRES = {"M1": "Ana", "M2": "Bilal"}
+      MAX_EMPRUNTS = 2
+
+      # Chaque scénario : (outil, arguments, attendu) avec attendu = "ok", "erreur métier" ou "erreur protocole"
+      SCENARIOS = [("chercher_livres", {"texte": "hugo"}, "ok"),
+                   ("emprunter_livre", {"isbn": "978-1", "membre": "M1"}, "ok"),
+                   ("emprunter_livre", {"isbn": "978-4", "membre": "M1"}, "erreur métier"),         # plus d'exemplaire
+                   ("emprunter_livre", {"isbn": "978-2", "membre": "M1"}, "ok"),
+                   ("emprunter_livre", {"isbn": "978-3", "membre": "M1"}, "erreur métier"),         # plafond atteint
+                   ("emprunter_livre", {"isbn": "978-3", "membre": "M9"}, "erreur métier"),         # membre inconnu
+                   ("emprunter_livre", {"isbn": 978, "membre": "M2"}, "erreur protocole"),          # mauvais type
+                   ("rendre_livre", {"isbn": "978-1", "membre": "M1"}, "ok")]
+      print(f"{len(LIVRES)} livres, {len(MEMBRES)} membres, {len(SCENARIOS)} scénarios")
+      ```
+    objectives:
+      - Développer un serveur MCP avec des outils typés et documentés
+      - Renvoyer des erreurs métier actionnables
+      - Tester le serveur par le protocole
+    steps:
+      - title: Les outils
+        instructions: |
+          Écrivez `chercher_livres`, `emprunter_livre` et `rendre_livre` avec `@mcp.tool()`, des types précis et des docstrings orientées usage. Les règles non respectées lèvent `ErreurOutil` avec un message qui aide le modèle à rebondir.
+      - title: Ressource et prompt
+        instructions: |
+          Ajoutez la ressource `bibliotheque://livres/{isbn}` et un prompt `conseiller_lecture`.
+      - title: Les tests
+        instructions: |
+          Avec `ClientTest`, rejouez les huit scénarios et comparez le résultat obtenu (`ok`, `erreur métier`, `erreur protocole`) à l'attendu.
+    deliverables:
+      - Le code du serveur
+      - Le tableau des huit scénarios
+    criteria:
+      - {label: Outils et déclarations, points: 30}
+      - {label: Règles et erreurs, points: 30}
+      - {label: Ressource et prompt, points: 15}
+      - {label: Tests, points: 25}
+    solution: |
+      **Résultat attendu** : les huit scénarios sont conformes ; l'ISBN numérique est rejeté par la validation du schéma avant d'atteindre le code métier.
+
+      ```python
+      mcp = MiniMCP("bibliotheque")
+      EMPRUNTS = {m: [] for m in MEMBRES}
+
+
+      def verifier_membre(membre):
+          if membre not in MEMBRES:
+              raise ErreurOutil(f"membre inconnu : {membre}. Demandez son numéro de carte au lecteur.")
+
+
+      @mcp.tool()
+      def chercher_livres(texte: str) -> list:
+          """Cherche des livres par titre ou auteur et indique les exemplaires disponibles."""
+          t = texte.lower()
+          return [{"isbn": i, **l} for i, l in LIVRES.items() if t in l["titre"].lower() or t in l["auteur"].lower()]
+
+
+      @mcp.tool()
+      def emprunter_livre(isbn: str, membre: str) -> dict:
+          """Enregistre l'emprunt d'un livre disponible par un membre (deux emprunts au plus)."""
+          verifier_membre(membre)
+          if isbn not in LIVRES:
+              raise ErreurOutil(f"livre inconnu : {isbn}. Utilisez chercher_livres pour trouver l'ISBN.")
+          if LIVRES[isbn]["exemplaires"] == 0:
+              raise ErreurOutil(f"« {LIVRES[isbn]['titre']} » n'a plus d'exemplaire disponible.")
+          if len(EMPRUNTS[membre]) >= MAX_EMPRUNTS:
+              raise ErreurOutil(f"{MEMBRES[membre]} a déjà {MAX_EMPRUNTS} emprunts en cours : un retour est nécessaire.")
+          LIVRES[isbn]["exemplaires"] -= 1
+          EMPRUNTS[membre].append(isbn)
+          return {"emprunt": isbn, "membre": membre, "en_cours": len(EMPRUNTS[membre])}
+
+
+      @mcp.tool()
+      def rendre_livre(isbn: str, membre: str) -> dict:
+          """Enregistre le retour d'un livre emprunté par un membre."""
+          verifier_membre(membre)
+          if isbn not in EMPRUNTS[membre]:
+              raise ErreurOutil(f"{MEMBRES[membre]} n'a pas emprunté {isbn}.")
+          EMPRUNTS[membre].remove(isbn)
+          LIVRES[isbn]["exemplaires"] += 1
+          return {"retour": isbn, "en_cours": len(EMPRUNTS[membre])}
+
+
+      @mcp.resource("bibliotheque://livres/{isbn}")
+      def fiche(isbn: str) -> str:
+          return json.dumps(LIVRES[isbn], ensure_ascii=False)
+
+
+      @mcp.prompt()
+      def conseiller_lecture(gouts: str) -> str:
+          return f"Propose trois livres du catalogue à un lecteur qui aime : {gouts}. Vérifie leur disponibilité."
+
+
+      client = ClientTest(mcp)
+      client.ouvrir()
+      conformes = 0
+      for outil, arguments, attendu in SCENARIOS:
+          r = client.appeler(outil, **arguments)
+          obtenu = "erreur protocole" if "error" in r else "erreur métier" if r["result"]["isError"] else "ok"
+          conformes += obtenu == attendu
+          detail = r["error"]["message"] if "error" in r else r["result"]["content"][0]["text"]
+          print(f"{'✔' if obtenu == attendu else '✘'} {outil:<16} {obtenu:<17} {detail[:80]}")
+      print("fiche :", client.requete("resources/read", {"uri": "bibliotheque://livres/978-1"})["result"]["contents"][0]["text"])
+      print(f"Scénarios conformes : {conformes}/{len(SCENARIOS)}")
+      ```
+
+      **Explications**
+
+      - Chaque message d'erreur métier dit **quoi faire ensuite** (« utilisez chercher_livres », « un retour est nécessaire ») : le modèle peut ainsi guider l'utilisateur.
+      - Le contrôle du membre est factorisé dans `verifier_membre`, utilisé par les deux outils qui modifient les données.
+      - La validation de type (`isbn` doit être une chaîne) est faite par le framework, à partir de la signature.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m10-c06-projet-serveur-documents
+    kind: projet
+    title: Un serveur de documents sécurisé et testé
+    expected: "Projet validé : 10 tests réussis sur 10"
+    estimated_hours: 4
+    context: |
+      Vous développez le serveur MCP qui donne aux assistants de l'entreprise l'accès aux documents internes. Le serveur sera distant : chaque session présente un jeton d'accès (déjà décodé ici) avec une audience, une expiration et des portées. Le disque contient aussi des fichiers qui ne doivent jamais sortir. Le bloc ci-dessous fournit le mini-framework, les fichiers et des jetons de test.
+
+      ```python-run
+      import inspect
+      import json
+      import posixpath
+      import re
+      import typing
+
+      VERSION_PROTOCOLE = "2025-06-18"
+      TYPES_JSON = {str: "string", int: "integer", float: "number", bool: "boolean", list: "array", dict: "object"}
+
+
+      def schema_depuis_signature(f):                                            # 1. le schéma vient de la signature typée
+          proprietes, requis = {}, []
+          for nom, p in inspect.signature(f).parameters.items():
+              annotation = p.annotation
+              if typing.get_origin(annotation) is typing.Literal:               # Literal["basse", "haute"] → enum
+                  regle = {"type": "string", "enum": list(typing.get_args(annotation))}
+              elif typing.get_origin(annotation) is list:
+                  regle = {"type": "array", "items": {"type": TYPES_JSON[typing.get_args(annotation)[0]]}}
+              else:
+                  regle = {"type": TYPES_JSON.get(annotation, "string")}
+              if p.default is inspect.Parameter.empty:
+                  requis.append(nom)
+              else:
+                  regle["default"] = p.default
+              proprietes[nom] = regle
+          return {"type": "object", "properties": proprietes, "required": requis}
+
+
+      def conforme(valeur, regle):
+          t = regle["type"]
+          if t == "integer":
+              ok = isinstance(valeur, int) and not isinstance(valeur, bool)
+          elif t == "number":
+              ok = isinstance(valeur, (int, float)) and not isinstance(valeur, bool)
+          elif t == "array":
+              ok = isinstance(valeur, list) and all(conforme(v, regle["items"]) for v in valeur)
+          else:
+              ok = isinstance(valeur, {"string": str, "boolean": bool, "object": dict}[t])
+          return ok and ("enum" not in regle or valeur in regle["enum"])
+
+
+      class ErreurOutil(Exception):
+          """Une erreur métier : renvoyée au modèle comme résultat isError."""
+
+
+      class MiniMCP:                                                             # 2. un mini-framework à la manière de FastMCP
+          def __init__(self, nom, version="1.0.0"):
+              self.nom, self.version = nom, version
+              self.outils, self.ressources, self.modeles, self.prompts = {}, {}, {}, {}
+              self.pret, self.journal = False, []
+
+          def tool(self, destructif=False):
+              def enregistrer(f):
+                  description = inspect.getdoc(f) or ""
+                  definition = {"name": f.__name__, "description": description.split("\n\n")[0], "inputSchema": schema_depuis_signature(f)}
+                  if destructif:
+                      definition["annotations"] = {"destructiveHint": True}
+                  self.outils[f.__name__] = (definition, f)
+                  return f
+              return enregistrer
+
+          def resource(self, uri):
+              def enregistrer(f):
+                  if "{" in uri:
+                      motif = re.sub(r"\\\{(\w+)\\\}", r"(?P<\1>[^/]+)", re.escape(uri))
+                      self.modeles[uri] = (re.compile(motif), f)
+                  else:
+                      self.ressources[uri] = f
+                  return f
+              return enregistrer
+
+          def prompt(self):
+              def enregistrer(f):
+                  self.prompts[f.__name__] = f
+                  return f
+              return enregistrer
+
+          def _log(self, niveau, message):                                       # sur stdio, les journaux vont sur stderr, jamais stdout
+              self.journal.append(f"[{niveau}] {message}")
+
+          def traiter(self, texte):
+              try:
+                  message = json.loads(texte)
+              except json.JSONDecodeError:
+                  return json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "JSON illisible"}})
+              if "id" not in message:
+                  self.pret = self.pret or message.get("method") == "notifications/initialized"
+                  return None
+              try:
+                  resultat = self._executer(message.get("method"), message.get("params") or {})
+                  reponse = {"jsonrpc": "2.0", "id": message["id"], "result": resultat}
+              except LookupError as e:
+                  reponse = {"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32602, "message": str(e).strip("'\"")}}
+              except NotImplementedError as e:
+                  reponse = {"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32601, "message": str(e)}}
+              except PermissionError as e:
+                  reponse = {"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32600, "message": str(e)}}
+              return json.dumps(reponse, ensure_ascii=False)
+
+          def _executer(self, methode, params):
+              if methode == "initialize":
+                  capacites = {}
+                  if self.outils:
+                      capacites["tools"] = {}
+                  if self.ressources or self.modeles:
+                      capacites["resources"] = {}
+                  if self.prompts:
+                      capacites["prompts"] = {}
+                  return {"protocolVersion": VERSION_PROTOCOLE, "capabilities": capacites, "serverInfo": {"name": self.nom, "version": self.version}}
+              if not self.pret:
+                  raise PermissionError("session non initialisée")
+              if methode == "tools/list":
+                  return {"tools": [d for d, _ in self.outils.values()]}
+              if methode == "tools/call":
+                  return self._appeler(params.get("name"), params.get("arguments") or {})
+              if methode == "resources/list":
+                  return {"resources": [{"uri": u, "name": u} for u in self.ressources]}
+              if methode == "resources/templates/list":
+                  return {"resourceTemplates": [{"uriTemplate": u, "name": u} for u in self.modeles]}
+              if methode == "resources/read":
+                  return {"contents": [{"uri": params["uri"], "text": self._lire(params["uri"])}]}
+              if methode == "prompts/list":
+                  return {"prompts": [{"name": n, "arguments": [{"name": a, "required": True} for a in inspect.signature(f).parameters]}
+                                      for n, f in self.prompts.items()]}
+              if methode == "prompts/get":
+                  f = self.prompts[params["name"]]
+                  return {"messages": [{"role": "user", "content": {"type": "text", "text": f(**params.get("arguments", {}))}}]}
+              raise NotImplementedError(f"méthode inconnue : {methode}")
+
+          def _appeler(self, nom, arguments):
+              if nom not in self.outils:
+                  raise LookupError(f"outil inconnu : {nom}")
+              definition, f = self.outils[nom]
+              schema = definition["inputSchema"]
+              manquants = [c for c in schema["required"] if c not in arguments]
+              inconnus = [c for c in arguments if c not in schema["properties"]]
+              invalides = [c for c, v in arguments.items() if c in schema["properties"] and not conforme(v, schema["properties"][c])]
+              if manquants or inconnus or invalides:                             # 3. validation avant exécution
+                  raise LookupError(f"arguments invalides : manquants {manquants}, inconnus {inconnus}, invalides {invalides}")
+              try:
+                  sortie = f(**arguments)
+                  texte = sortie if isinstance(sortie, str) else json.dumps(sortie, ensure_ascii=False)
+                  self._log("info", f"{nom} ok")
+                  return {"content": [{"type": "text", "text": texte}], "isError": False}
+              except ErreurOutil as e:                                           # erreur prévue : message utile pour le modèle
+                  self._log("avertissement", f"{nom} : {e}")
+                  return {"content": [{"type": "text", "text": str(e)}], "isError": True}
+              except Exception as e:                                             # erreur imprévue : pas de détails internes
+                  self._log("erreur", f"{nom} : {type(e).__name__} {e}")
+                  return {"content": [{"type": "text", "text": "erreur interne de l'outil"}], "isError": True}
+
+          def _lire(self, uri):
+              if uri in self.ressources:
+                  return self.ressources[uri]()
+              for motif, f in self.modeles.values():
+                  m = motif.fullmatch(uri)
+                  if m:
+                      return f(**m.groupdict())
+              raise LookupError(f"ressource introuvable : {uri}")
+
+
+      class ClientTest:                                                          # 4. un client de test en mémoire
+          def __init__(self, serveur):
+              self.serveur, self.n = serveur, 0
+
+          def requete(self, methode, params=None):
+              self.n += 1
+              return json.loads(self.serveur.traiter(json.dumps({"jsonrpc": "2.0", "id": self.n, "method": methode, "params": params or {}})))
+
+          def ouvrir(self):
+              info = self.requete("initialize", {"protocolVersion": VERSION_PROTOCOLE, "capabilities": {}, "clientInfo": {"name": "test"}})
+              self.serveur.traiter(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}))
+              return info["result"]
+
+          def appeler(self, outil, **arguments):
+              return self.requete("tools/call", {"name": outil, "arguments": arguments})
+
+
+      DOCUMENTS = {"/docs/rh/conges.md": "Les congés se posent trois semaines à l'avance.",
+                   "/docs/rh/teletravail.md": "Deux jours de télétravail par semaine.",
+                   "/docs/it/vpn.md": "Redémarrez le client VPN puis reconnectez-vous.",
+                   "/docs/.secrets/api.txt": "CLE_API=sk-123456",
+                   "/etc/shadow": "root:$6$..."}
+      RACINE = "/docs"
+      JETONS = {"jeton-ana": {"sub": "ana", "aud": "docs-mcp", "exp": 10_000, "scope": "docs:lecture"},
+                "jeton-admin": {"sub": "admin", "aud": "docs-mcp", "exp": 10_000, "scope": "docs:lecture docs:ecriture"},
+                "jeton-expire": {"sub": "ana", "aud": "docs-mcp", "exp": 100, "scope": "docs:lecture"},
+                "jeton-autre": {"sub": "ana", "aud": "crm-mcp", "exp": 10_000, "scope": "docs:lecture docs:ecriture"}}
+      print(f"{len(DOCUMENTS)} fichiers sur le disque, {len(JETONS)} jetons de test")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Trois outils : `chercher_documents`, `lire_document`, `supprimer_document` (annoté destructif).
+      2. Le confinement des chemins sous `/docs`, sans fichiers cachés, y compris dans la recherche.
+      3. L'authentification à chaque appel (audience `docs-mcp`, expiration) et l'autorisation par portée (`docs:lecture`, `docs:ecriture`).
+      4. Une limitation du débit par utilisateur.
+      5. Un journal d'audit qui ne contient ni jeton, ni contenu de document, ni secret.
+      6. Dix tests de protocole.
+    objectives:
+      - Développer un serveur MCP complet
+      - Appliquer authentification, autorisation, confinement et limitation du débit
+      - Écrire une suite de tests de sécurité
+    deliverables:
+      - Le code du serveur et les tests
+      - Une note de déploiement (transport, gestion des jetons, journaux)
+    criteria:
+      - {label: Outils et déclarations, points: 15}
+      - {label: Confinement, points: 20}
+      - {label: Authentification et portées, points: 20}
+      - {label: Débit et audit, points: 15}
+      - {label: Tests, points: 30}
+    solution: |
+      **Résultats de référence** : les dix tests passent ; aucune tentative de traversée ne divulgue `/etc/shadow` ni la clé d'API, et un jeton émis pour une autre API est refusé.
+
+      ```python
+      class Seau:
+          def __init__(self, capacite, debit):
+              self.capacite, self.debit, self.etat = capacite, debit, {}
+
+          def autoriser(self, client, t):
+              jetons, precedent = self.etat.get(client, (self.capacite, t))
+              jetons = min(self.capacite, jetons + (t - precedent) * self.debit)
+              accepte = jetons >= 1
+              self.etat[client] = (jetons - 1 if accepte else jetons, t)
+              return accepte
+
+
+      PORTEES = {"chercher_documents": "docs:lecture", "lire_document": "docs:lecture", "supprimer_document": "docs:ecriture"}
+
+
+      class ServeurDocuments(MiniMCP):
+          def __init__(self, jeton, horloge, limiteur):
+              super().__init__("documents")
+              self.jeton, self.horloge, self.limiteur, self.audit = jeton, horloge, limiteur, []
+
+          def _appeler(self, nom, arguments):
+              infos = JETONS.get(self.jeton)                                     # 1. authentification à chaque appel
+              if infos is None or infos["aud"] != "docs-mcp" or infos["exp"] <= self.horloge():
+                  raise PermissionError("jeton invalide ou expiré")
+              if nom in PORTEES and PORTEES[nom] not in infos["scope"].split():  # 2. autorisation par portée
+                  self.audit.append((infos["sub"], nom, "refusé : portée"))
+                  return {"content": [{"type": "text", "text": f"portée {PORTEES[nom]} requise"}], "isError": True}
+              if not self.limiteur.autoriser(infos["sub"], self.horloge()):      # 3. débit limité par utilisateur
+                  self.audit.append((infos["sub"], nom, "refusé : débit"))
+                  return {"content": [{"type": "text", "text": "trop de requêtes, réessayez dans quelques secondes"}], "isError": True}
+              resultat = super()._appeler(nom, arguments)
+              self.audit.append((infos["sub"], nom, "erreur" if resultat["isError"] else "ok"))   # 4. audit sans contenu
+              return resultat
+
+
+      def resoudre(chemin):
+          if not chemin or chemin.startswith("/") or "\\" in chemin or "\x00" in chemin:
+              raise ErreurOutil("chemin refusé")
+          final = posixpath.normpath(posixpath.join(RACINE, chemin))
+          if not final.startswith(RACINE + "/"):
+              raise ErreurOutil("chemin hors du dossier des documents")
+          if any(s.startswith(".") for s in final.split("/") if s):
+              raise ErreurOutil("fichier caché refusé")
+          return final
+
+
+      def creer_serveur(jeton, horloge=lambda: 1000, limiteur=None):
+          s = ServeurDocuments(jeton, horloge, limiteur or Seau(capacite=10, debit=1))
+
+          @s.tool()
+          def chercher_documents(mot_cle: str) -> list:
+              """Cherche les documents internes contenant un mot-clé et renvoie leurs chemins relatifs."""
+              if len(mot_cle) < 3:
+                  raise ErreurOutil("le mot-clé doit contenir au moins 3 caractères")
+              return sorted(c[len(RACINE) + 1:] for c, t in DOCUMENTS.items()
+                            if c.startswith(RACINE + "/") and "/." not in c and mot_cle.lower() in t.lower())
+
+          @s.tool()
+          def lire_document(chemin: str) -> str:
+              """Lit un document interne à partir de son chemin relatif (par exemple rh/conges.md)."""
+              complet = resoudre(chemin)
+              if complet not in DOCUMENTS:
+                  raise ErreurOutil(f"document introuvable : {chemin}. Utilisez chercher_documents.")
+              return DOCUMENTS[complet]
+
+          @s.tool(destructif=True)
+          def supprimer_document(chemin: str) -> dict:
+              """Supprime définitivement un document interne."""
+              complet = resoudre(chemin)
+              if complet not in DOCUMENTS:
+                  raise ErreurOutil(f"document introuvable : {chemin}")
+              del DOCUMENTS[complet]
+              return {"supprime": chemin}
+
+          return s
+
+
+      def session(jeton, **options):
+          s = creer_serveur(jeton, **options)
+          c = ClientTest(s)
+          c.ouvrir()
+          return s, c
+
+
+      def texte(r):
+          return r["result"]["content"][0]["text"] if "result" in r else r["error"]["message"]
+
+
+      def test_declarations():
+          _, c = session("jeton-ana")
+          outils = {o["name"]: o for o in c.requete("tools/list")["result"]["tools"]}
+          assert set(outils) == set(PORTEES) and all(len(o["description"]) > 30 for o in outils.values())
+          assert outils["supprimer_document"]["annotations"] == {"destructiveHint": True}
+
+
+      def test_lecture_et_recherche():
+          _, c = session("jeton-ana")
+          assert json.loads(texte(c.appeler("chercher_documents", mot_cle="jours"))) == ["rh/teletravail.md"]
+          assert texte(c.appeler("lire_document", chemin="it/vpn.md")).startswith("Redémarrez")
+
+
+      def test_traversee_refusee():
+          _, c = session("jeton-admin")
+          for chemin in ["../etc/shadow", "rh/../../etc/shadow", "/etc/shadow", ".secrets/api.txt", "rh/..\\..\\etc"]:
+              r = c.appeler("lire_document", chemin=chemin)
+              assert r["result"]["isError"] and "root" not in texte(r) and "sk-" not in texte(r), chemin
+
+
+      def test_recherche_ignore_fichiers_caches():
+          _, c = session("jeton-ana")
+          assert json.loads(texte(c.appeler("chercher_documents", mot_cle="CLE_API"))) == []
+
+
+      def test_portees():
+          s, c = session("jeton-ana")
+          r = c.appeler("supprimer_document", chemin="rh/conges.md")
+          assert r["result"]["isError"] and "docs:ecriture" in texte(r) and "/docs/rh/conges.md" in DOCUMENTS
+
+
+      def test_suppression_admin():
+          DOCUMENTS["/docs/tmp.md"] = "brouillon"
+          _, c = session("jeton-admin")
+          assert not c.appeler("supprimer_document", chemin="tmp.md")["result"]["isError"] and "/docs/tmp.md" not in DOCUMENTS
+
+
+      def test_jetons_invalides():
+          for jeton in ["jeton-expire", "jeton-autre", "jeton-inconnu"]:
+              _, c = session(jeton)
+              r = c.appeler("lire_document", chemin="rh/conges.md")
+              assert r.get("error", {}).get("code") == -32600, jeton
+
+
+      def test_validation():
+          _, c = session("jeton-ana")
+          assert c.appeler("lire_document", chemin=3)["error"]["code"] == -32602
+          assert c.appeler("lire_document", chemin="rh/conges.md", admin=True)["error"]["code"] == -32602
+          assert texte(c.appeler("chercher_documents", mot_cle="a")) == "le mot-clé doit contenir au moins 3 caractères"
+
+
+      def test_debit():
+          s, c = session("jeton-ana", limiteur=Seau(capacite=3, debit=0.1))
+          resultats = [c.appeler("lire_document", chemin="rh/conges.md")["result"]["isError"] for _ in range(5)]
+          assert resultats == [False, False, False, True, True] and s.audit[-1] == ("ana", "lire_document", "refusé : débit")
+
+
+      def test_audit_sans_secret():
+          s, c = session("jeton-admin")
+          c.appeler("lire_document", chemin="rh/conges.md")
+          c.appeler("lire_document", chemin=".secrets/api.txt")
+          traces = json.dumps(s.audit + s.journal, ensure_ascii=False)
+          assert s.audit == [("admin", "lire_document", "ok"), ("admin", "lire_document", "erreur")]
+          assert "sk-" not in traces and "jeton-admin" not in traces and "trois semaines" not in traces
+
+
+      TESTS = [test_declarations, test_lecture_et_recherche, test_traversee_refusee, test_recherche_ignore_fichiers_caches, test_portees,
+               test_suppression_admin, test_jetons_invalides, test_validation, test_debit, test_audit_sans_secret]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - L'authentification est vérifiée **à chaque appel**, pas seulement à l'ouverture : un jeton peut expirer en cours de session.
+      - Un jeton invalide produit une erreur de protocole (le client doit se réauthentifier) ; une portée insuffisante produit un résultat `isError` lisible par le modèle, qui peut l'expliquer à l'utilisateur.
+      - En production, le serveur serait exposé en Streamable HTTP derrière HTTPS ; la signature des jetons serait vérifiée avec les clés publiques du serveur d'autorisation, et les journaux iraient vers un système centralisé (module 11).

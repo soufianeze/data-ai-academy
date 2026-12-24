@@ -1,0 +1,1421 @@
+# Module 11, chapitre 2 : Docker
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les images, les couches, le Dockerfile optimisé et docker compose.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-lecture
+    title: Lire un Dockerfile
+    difficulty: facile
+    objective: Découper un Dockerfile en instructions.
+    statement: |
+      Écrivez `lire(texte)` qui renvoie la liste des couples `(INSTRUCTION, arguments)` : les lignes vides et les commentaires (`#` en début de ligne, après les espaces) sont ignorés ; une ligne qui finit par `\` continue sur la suivante (le `\` est remplacé par une espace) ; l'instruction est mise en majuscules ; les arguments ont leurs espaces multiples réduits à une seule.
+    starter_code: |
+      def lire(texte):
+          return [tuple(l.split(" ", 1)) for l in texte.splitlines() if l.strip()]
+
+
+      D = """
+      # image de base
+      from python:3.12-slim
+      WORKDIR /app
+      RUN apt-get update && \\
+          apt-get install -y curl   && \\
+          rm -rf /var/lib/apt/lists/*
+      COPY requirements.txt .
+      """
+      for i in lire(D):
+          print(i)
+    hints:
+      - "Accumulez les morceaux dans une variable tant que la ligne finit par `\\`."
+      - "`\" \".join(texte.split())` réduit les espaces."
+      - "`ligne.partition(\" \")` sépare l'instruction du reste."
+    solution: |
+      def lire(texte):
+          instructions, courante = [], ""
+          for ligne in texte.splitlines():
+              ligne = ligne.strip()
+              if not ligne or ligne.startswith("#"):
+                  continue
+              if ligne.endswith("\\"):
+                  courante += ligne[:-1] + " "
+                  continue
+              mot, _, reste = (courante + ligne).partition(" ")
+              instructions.append((mot.upper(), " ".join(reste.split())))
+              courante = ""
+          return instructions
+
+
+      D = """
+      # image de base
+      from python:3.12-slim
+      WORKDIR /app
+      RUN apt-get update && \\
+          apt-get install -y curl   && \\
+          rm -rf /var/lib/apt/lists/*
+      COPY requirements.txt .
+      """
+      for i in lire(D):
+          print(i)
+    explanations:
+      1: "La fonction reçoit le texte du Dockerfile."
+      2: "Les instructions et la ligne en cours d'assemblage."
+      3: "Ligne par ligne."
+      4: "Sans espaces autour."
+      5: "Ligne vide ou commentaire."
+      6: "On passe."
+      7: "La ligne continue sur la suivante."
+      8: "On garde le morceau, sans la barre oblique inverse."
+      9: "Ligne suivante."
+      10: "L'instruction complète, coupée au premier espace."
+      11: "L'instruction en majuscules, les arguments sans espaces multiples."
+      12: "On repart d'une ligne vide."
+      13: "Les instructions."
+      16: "Un Dockerfile avec un commentaire, une instruction en minuscules et une continuation."
+      17: "Un commentaire, ignoré."
+      18: "Une instruction en minuscules."
+      19: "Le dossier de travail."
+      20: "Un RUN qui continue sur la ligne suivante."
+      21: "Suite du RUN, avec des espaces en trop."
+      22: "Fin du RUN."
+      23: "Une copie."
+      24: "Fin du texte."
+      25: "Pour chaque instruction."
+      26: "Affiche quatre couples, dont le RUN sur une seule ligne."
+    check: |
+      r = lire(D)
+      assert r == [("FROM", "python:3.12-slim"), ("WORKDIR", "/app"), ("RUN", "apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*"), ("COPY", "requirements.txt .")]
+      assert lire("   # rien\n\n") == [] and lire("cmd [\"python\",   \"app.py\"]") == [("CMD", '["python", "app.py"]')]
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-contexte
+    title: Le contexte de construction
+    difficulty: facile
+    objective: Appliquer un .dockerignore et mesurer le contexte envoyé au moteur.
+    statement: |
+      Écrivez `contexte(fichiers, ignores)` : `fichiers` associe un chemin à sa taille en octets. Un chemin est exclu si l'un des motifs correspond, avec `fnmatch.fnmatch`, au chemin entier ou si le chemin commence par le motif suivi de `/` (le motif sans `/` final). Un motif qui commence par `!` ré-inclut ; le dernier motif applicable l'emporte. Renvoyez `(chemins_retenus_triés, taille_totale_en_Mo)` avec la taille divisée par 1 000 000 et arrondie à 1 décimale.
+    starter_code: |
+      import fnmatch
+
+
+      def contexte(fichiers, ignores):
+          return sorted(fichiers), round(sum(fichiers.values()) / 1e6, 1)
+
+
+      F = {"app/main.py": 8_000, "requirements.txt": 200, "data/ventes.csv": 80_000_000, ".git/pack": 40_000_000, ".env": 100,
+           "notebooks/eda.ipynb": 2_500_000, "data/exemple.csv": 50_000, "app/__pycache__/main.pyc": 9_000}
+      print(contexte(F, [".git", "data", "!data/exemple.csv", ".env", "*.ipynb", "**/__pycache__"]))
+    hints:
+      - "Écrivez d'abord `correspond(chemin, motif)`."
+      - "Parcourez tous les motifs pour chaque chemin et gardez le dernier verdict."
+      - "`**/__pycache__` avec `fnmatch` correspond à `app/__pycache__` (le `*` traverse les `/`)."
+    solution: |
+      import fnmatch
+
+
+      def correspond(chemin, motif):
+          motif = motif.rstrip("/")
+          return fnmatch.fnmatch(chemin, motif) or chemin.startswith(motif + "/") or \
+              any(fnmatch.fnmatch(chemin[:i], motif) for i in range(len(chemin)) if chemin[i] == "/")
+
+
+      def contexte(fichiers, ignores):
+          retenus = []
+          for chemin in fichiers:
+              exclu = False
+              for motif in ignores:
+                  if motif.startswith("!") and correspond(chemin, motif[1:]):
+                      exclu = False
+                  elif not motif.startswith("!") and correspond(chemin, motif):
+                      exclu = True
+              if not exclu:
+                  retenus.append(chemin)
+          return sorted(retenus), round(sum(fichiers[c] for c in retenus) / 1e6, 1)
+
+
+      F = {"app/main.py": 8_000, "requirements.txt": 200, "data/ventes.csv": 80_000_000, ".git/pack": 40_000_000, ".env": 100,
+           "notebooks/eda.ipynb": 2_500_000, "data/exemple.csv": 50_000, "app/__pycache__/main.pyc": 9_000}
+      print(contexte(F, [".git", "data", "!data/exemple.csv", ".env", "*.ipynb", "**/__pycache__"]))
+    explanations:
+      1: "La comparaison de motifs."
+      4: "Un motif s'applique-t-il à un chemin ?"
+      5: "Sans barre oblique finale."
+      6: "Le chemin entier correspond, ou il est sous le dossier désigné."
+      7: "Ou l'un de ses dossiers parents correspond au motif."
+      10: "La fonction reçoit les fichiers et les motifs."
+      11: "Les chemins retenus."
+      12: "Pour chaque fichier."
+      13: "Inclus par défaut."
+      14: "Chaque motif, dans l'ordre."
+      15: "Une ré-inclusion qui s'applique."
+      16: "Le fichier est réintégré."
+      17: "Une exclusion qui s'applique."
+      18: "Le fichier est exclu."
+      19: "Verdict final."
+      20: "Retenu."
+      21: "Les chemins triés et la taille en mégaoctets."
+      24: "Un projet avec des données, l'historique Git, un notebook et des fichiers compilés."
+      25: "Suite des fichiers."
+      26: "Affiche (['app/main.py', 'data/exemple.csv', 'requirements.txt'], 0.1)."
+    check: |
+      assert contexte(F, [".git", "data", "!data/exemple.csv", ".env", "*.ipynb", "**/__pycache__"]) == (["app/main.py", "data/exemple.csv", "requirements.txt"], 0.1)
+      assert contexte(F, [])[1] == 122.6 and contexte({"a/b/c.txt": 1}, ["a/"]) == ([], 0.0)
+      assert contexte({"x.log": 5, "y.log": 5}, ["*.log", "!x.log"]) == (["x.log"], 0.0)
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-cache
+    title: Quelles couches sont reconstruites ?
+    difficulty: facile
+    objective: Prévoir l'effet du cache de construction.
+    statement: |
+      Les instructions sont des chaînes (`"COPY requirements.txt ."`, `"RUN pip install …"`). Une instruction `COPY <source> <destination>` dépend des fichiers dont le chemin est égal à la source ou commence par `source + "/"` (la source `.` désigne tous les fichiers). Écrivez `reconstruites(instructions, avant, apres)` qui renvoie, pour chaque instruction, `"cache"` ou `"reconstruite"` : une instruction est reconstruite si elle est un `COPY` dont au moins un fichier concerné a changé (contenu différent, ajouté ou supprimé), **ou** si une instruction précédente a été reconstruite.
+    starter_code: |
+      def reconstruites(instructions, avant, apres):
+          return ["cache"] * len(instructions)
+
+
+      I = ["WORKDIR /app", "COPY requirements.txt .", "RUN pip install -r requirements.txt", "COPY app app", "COPY config.yaml ."]
+      v1 = {"requirements.txt": "pandas", "app/main.py": "v1", "app/outils.py": "o", "config.yaml": "c"}
+      v2 = dict(v1, **{"app/main.py": "v2"})
+      print(reconstruites(I, v1, v2))
+    hints:
+      - "Une fonction `concernes(source, fichiers)` renvoie les fichiers copiés."
+      - "Un booléen `invalide` passe à vrai dès la première couche reconstruite et y reste."
+      - "Comparez `{f: avant[f]}` et `{f: apres[f]}` restreints aux fichiers concernés."
+    solution: |
+      def reconstruites(instructions, avant, apres):
+          def concernes(source, fichiers):
+              return {f: c for f, c in fichiers.items() if source == "." or f == source or f.startswith(source + "/")}
+
+          etats, invalide = [], False
+          for instruction in instructions:
+              if instruction.startswith("COPY ") and not invalide:
+                  source = instruction.split()[1]
+                  invalide = concernes(source, avant) != concernes(source, apres)
+              etats.append("reconstruite" if invalide else "cache")
+          return etats
+
+
+      I = ["WORKDIR /app", "COPY requirements.txt .", "RUN pip install -r requirements.txt", "COPY app app", "COPY config.yaml ."]
+      v1 = {"requirements.txt": "pandas", "app/main.py": "v1", "app/outils.py": "o", "config.yaml": "c"}
+      v2 = dict(v1, **{"app/main.py": "v2"})
+      print(reconstruites(I, v1, v2))
+    explanations:
+      1: "La fonction reçoit les instructions et les fichiers avant et après."
+      2: "Les fichiers copiés par une source."
+      3: "Tous, le fichier lui-même ou le contenu du dossier."
+      5: "Les états, et l'invalidation en cascade."
+      6: "Pour chaque instruction."
+      7: "Une copie, tant que rien n'est encore invalidé."
+      8: "Sa source."
+      9: "Invalidée si les fichiers concernés ont changé."
+      10: "L'état de la couche."
+      11: "Les états."
+      14: "Cinq instructions."
+      15: "Les fichiers de départ."
+      16: "Seul app/main.py change."
+      17: "Affiche ['cache', 'cache', 'cache', 'reconstruite', 'reconstruite']."
+    check: |
+      assert reconstruites(I, v1, v2) == ["cache", "cache", "cache", "reconstruite", "reconstruite"]
+      v3 = dict(v1, **{"requirements.txt": "pandas\nnumpy"})
+      assert reconstruites(I, v1, v3) == ["cache", "reconstruite", "reconstruite", "reconstruite", "reconstruite"]
+      assert reconstruites(I, v1, dict(v1)) == ["cache"] * 5 and reconstruites(["COPY . .", "RUN x"], v1, dict(v1, nouveau="n")) == ["reconstruite"] * 2
+      assert reconstruites(I, v1, {k: v for k, v in v1.items() if k != "app/outils.py"})[3] == "reconstruite"
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-lint
+    title: Un linter de Dockerfile
+    difficulty: intermediaire
+    objective: Détecter les mauvaises pratiques d'un Dockerfile.
+    statement: |
+      Les instructions sont déjà lues : une liste de couples `(INSTRUCTION, arguments)`. Écrivez `lint(instructions)` qui renvoie la liste des codes de problème, sans doublon, dans l'ordre de leur première apparition en parcourant les instructions, puis les vérifications globales : `"DL-latest"` (un `FROM` dont l'image n'a pas de `:` ou finit par `:latest`) ; `"DL-secret"` (un `ENV` ou `ARG` dont le nom contient `PASSWORD`, `SECRET`, `TOKEN` ou `KEY`, casse quelconque) ; `"DL-apt"` (un `RUN` avec `apt-get install` sans `rm -rf /var/lib/apt/lists`) ; `"DL-pip"` (un `RUN` avec `pip install` sans `--no-cache-dir`) ; `"DL-cmd"` (un `CMD` ou `ENTRYPOINT` qui ne commence pas par `[`) ; puis globalement `"DL-root"` (aucun `USER`, ou le dernier `USER` vaut `root` ou `0`) et `"DL-add"` (au moins une instruction `ADD`, à remplacer par `COPY`).
+    starter_code: |
+      def lint(instructions):
+          return []
+
+
+      I = [("FROM", "python"), ("ENV", "DB_PASSWORD=secret"), ("ADD", ". /app"), ("RUN", "apt-get update && apt-get install -y gcc"),
+           ("RUN", "pip install -r requirements.txt"), ("RUN", "pip install pytest"), ("USER", "root"), ("CMD", "python app.py")]
+      print(lint(I))
+    hints:
+      - "Une liste `codes` et une fonction `ajouter(code)` qui ignore les doublons."
+      - "Le nom d'une variable : `arguments.split(\"=\")[0].split()[0]`."
+      - "Le dernier `USER` : `[a for i, a in instructions if i == \"USER\"]`."
+    solution: |
+      def lint(instructions):
+          codes = []
+          ajouter = lambda c: codes.append(c) if c not in codes else None
+          for instruction, args in instructions:
+              if instruction == "FROM":
+                  image = args.split()[0]
+                  if ":" not in image or image.endswith(":latest"):
+                      ajouter("DL-latest")
+              elif instruction in ("ENV", "ARG"):
+                  nom = args.split("=")[0].split()[0].upper()
+                  if any(m in nom for m in ("PASSWORD", "SECRET", "TOKEN", "KEY")):
+                      ajouter("DL-secret")
+              elif instruction == "RUN":
+                  if "apt-get install" in args and "rm -rf /var/lib/apt/lists" not in args:
+                      ajouter("DL-apt")
+                  if "pip install" in args and "--no-cache-dir" not in args:
+                      ajouter("DL-pip")
+              elif instruction in ("CMD", "ENTRYPOINT") and not args.startswith("["):
+                  ajouter("DL-cmd")
+          utilisateurs = [a.strip() for i, a in instructions if i == "USER"]
+          if not utilisateurs or utilisateurs[-1] in ("root", "0"):
+              ajouter("DL-root")
+          if any(i == "ADD" for i, _ in instructions):
+              ajouter("DL-add")
+          return codes
+
+
+      I = [("FROM", "python"), ("ENV", "DB_PASSWORD=secret"), ("ADD", ". /app"), ("RUN", "apt-get update && apt-get install -y gcc"),
+           ("RUN", "pip install -r requirements.txt"), ("RUN", "pip install pytest"), ("USER", "root"), ("CMD", "python app.py")]
+      print(lint(I))
+    explanations:
+      1: "La fonction reçoit les instructions."
+      2: "Les codes de problème."
+      3: "Ajouter un code une seule fois."
+      4: "Pour chaque instruction."
+      5: "L'image de base."
+      6: "Son nom."
+      7: "Sans version, ou latest."
+      8: "Problème."
+      9: "Une variable."
+      10: "Son nom, en majuscules."
+      11: "Il évoque un secret."
+      12: "Problème - il restera lisible dans l'image."
+      13: "Une commande."
+      14: "apt-get sans nettoyage des listes."
+      15: "Problème."
+      16: "pip qui garde son cache."
+      17: "Problème."
+      18: "Une commande de démarrage en forme shell."
+      19: "Problème."
+      20: "Les utilisateurs déclarés."
+      21: "Aucun, ou root à la fin."
+      22: "Problème."
+      23: "Une instruction ADD."
+      24: "Problème - COPY est plus prévisible."
+      25: "Les codes."
+      28: "Un Dockerfile qui cumule les défauts."
+      29: "Suite des instructions."
+      30: "Affiche ['DL-latest', 'DL-secret', 'DL-apt', 'DL-pip', 'DL-cmd', 'DL-root', 'DL-add']."
+    check: |
+      assert lint(I) == ["DL-latest", "DL-secret", "DL-apt", "DL-pip", "DL-cmd", "DL-root", "DL-add"]
+      bon = [("FROM", "python:3.12-slim AS base"), ("ARG", "VERSION=1"), ("RUN", "pip install --no-cache-dir x"), ("USER", "1000"), ("CMD", '["python", "a.py"]')]
+      assert lint(bon) == [] and lint([("FROM", "python:latest"), ("USER", "app")]) == ["DL-latest"]
+      assert lint([("FROM", "a:1"), ("ENV", "api_key valeur"), ("USER", "0")]) == ["DL-secret", "DL-root"]
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-ordre
+    title: L'ordre de démarrage
+    difficulty: intermediaire
+    objective: Trier des services selon leurs dépendances et détecter les cycles.
+    statement: |
+      `services` associe un nom de service à la liste de ses dépendances (`depends_on`). Écrivez `ordre(services)` : un ordre de démarrage où chaque service vient après ses dépendances ; à choix égal, l'ordre alphabétique (parcourez les services triés, et les dépendances de chacun triées, en profondeur). Levez `ValueError("dépendance inconnue : <service> → <dep>")` si une dépendance n'existe pas, et `ValueError("cycle : a → b → … → a")` en cas de cycle (le chemin du cycle, depuis le service où il commence).
+    starter_code: |
+      def ordre(services):
+          return sorted(services)
+
+
+      S = {"api": ["db", "cache"], "worker": ["api", "file"], "db": [], "cache": [], "file": [], "front": ["api"]}
+      print(ordre(S))
+    hints:
+      - "Un parcours en profondeur avec trois états : non visité, en cours, fait."
+      - "Gardez le chemin courant pour pouvoir afficher le cycle."
+      - "Le cycle commence à la première occurrence du service retrouvé dans le chemin."
+    solution: |
+      def ordre(services):
+          resultat, etat = [], {}
+
+          def visiter(nom, chemin):
+              if etat.get(nom) == "fait":
+                  return
+              if etat.get(nom) == "en cours":
+                  cycle = chemin[chemin.index(nom):] + [nom]
+                  raise ValueError("cycle : " + " → ".join(cycle))
+              etat[nom] = "en cours"
+              for dep in sorted(services[nom]):
+                  if dep not in services:
+                      raise ValueError(f"dépendance inconnue : {nom} → {dep}")
+                  visiter(dep, chemin + [nom])
+              etat[nom] = "fait"
+              resultat.append(nom)
+
+          for nom in sorted(services):
+              visiter(nom, [])
+          return resultat
+
+
+      S = {"api": ["db", "cache"], "worker": ["api", "file"], "db": [], "cache": [], "file": [], "front": ["api"]}
+      print(ordre(S))
+    explanations:
+      1: "La fonction reçoit les services et leurs dépendances."
+      2: "L'ordre et l'état de chaque service."
+      4: "Visiter un service."
+      5: "Déjà placé."
+      6: "Rien à faire."
+      7: "En cours de visite - on est revenu sur nos pas."
+      8: "Le cycle, depuis ce service."
+      9: "Erreur explicite."
+      10: "Visite en cours."
+      11: "Ses dépendances, dans l'ordre alphabétique."
+      12: "Une dépendance inexistante."
+      13: "Erreur."
+      14: "Elle doit démarrer avant."
+      15: "Visite terminée."
+      16: "Le service peut démarrer."
+      18: "Tous les services, dans l'ordre alphabétique."
+      19: "Visités."
+      20: "L'ordre."
+      23: "Six services."
+      24: "Affiche ['cache', 'db', 'api', 'file', 'front', 'worker']."
+    check: |
+      r = ordre(S)
+      assert r == ["cache", "db", "api", "file", "front", "worker"]
+      assert all(r.index(d) < r.index(s) for s, deps in S.items() for d in deps)
+      for svc, m in [({"a": ["b"], "b": ["c"], "c": ["a"]}, "cycle : a → b → c → a"), ({"x": ["y"], "y": ["y"]}, "cycle : y → y"), ({"a": ["z"]}, "dépendance inconnue : a → z")]:
+          try:
+              ordre(svc); assert False
+          except ValueError as e:
+              assert str(e) == m, str(e)
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-interpolation
+    title: Les variables de docker compose
+    difficulty: intermediaire
+    objective: Interpoler des variables avec valeurs par défaut et variables obligatoires.
+    statement: |
+      Écrivez `interpoler(texte, env)` qui remplace `${VAR}` (vide si absente), `${VAR:-défaut}` (le défaut si la variable est absente **ou vide**), `${VAR-défaut}` (le défaut seulement si elle est absente), `${VAR:?message}` (lève `ValueError("<VAR> : <message>")` si absente ou vide) et `$$` (un `$` littéral). Écrivez `lire_env(texte)` qui lit un fichier `.env` : lignes `CLE=valeur`, commentaires `#` et lignes vides ignorés, valeur sans les guillemets simples ou doubles qui l'entourent.
+    starter_code: |
+      import re
+
+
+      def interpoler(texte, env):
+          return texte
+
+
+      def lire_env(texte):
+          return {}
+
+
+      env = lire_env("# configuration locale\nDB_PASSWORD='s3cret'\nLOG_LEVEL=\nAPI_PORT=\"8000\"\n")
+      print(env)
+      print(interpoler("postgresql://app:${DB_PASSWORD:?obligatoire}@db/ventes niveau=${LOG_LEVEL:-info}/${LOG_LEVEL-info} port=${API_PORT} prix=$$5", env))
+    hints:
+      - "Une seule expression régulière : `\\$\\$|\\$\\{(\\w+)(?:(:-|-|:\\?)([^}]*))?\\}`."
+      - "Dans la fonction de remplacement, `m.group(0) == \"$$\"` traite le cas littéral."
+      - "Pour `lire_env`, `ligne.partition(\"=\")` puis retirez les guillemets si la valeur commence et finit par le même."
+    solution: |
+      import re
+
+
+      def interpoler(texte, env):
+          def remplacer(m):
+              if m.group(0) == "$$":
+                  return "$"
+              nom, op, arg = m.group(1), m.group(2), m.group(3)
+              valeur = env.get(nom)
+              if op == ":-":
+                  return valeur if valeur else arg
+              if op == "-":
+                  return valeur if valeur is not None else arg
+              if op == ":?":
+                  if not valeur:
+                      raise ValueError(f"{nom} : {arg}")
+                  return valeur
+              return valeur or ""
+          return re.sub(r"\$\$|\$\{(\w+)(?:(:-|-|:\?)([^}]*))?\}", remplacer, texte)
+
+
+      def lire_env(texte):
+          env = {}
+          for ligne in texte.splitlines():
+              ligne = ligne.strip()
+              if not ligne or ligne.startswith("#") or "=" not in ligne:
+                  continue
+              cle, _, valeur = ligne.partition("=")
+              if len(valeur) >= 2 and valeur[0] == valeur[-1] and valeur[0] in "'\"":
+                  valeur = valeur[1:-1]
+              env[cle.strip()] = valeur
+          return env
+
+
+      env = lire_env("# configuration locale\nDB_PASSWORD='s3cret'\nLOG_LEVEL=\nAPI_PORT=\"8000\"\n")
+      print(env)
+      print(interpoler("postgresql://app:${DB_PASSWORD:?obligatoire}@db/ventes niveau=${LOG_LEVEL:-info}/${LOG_LEVEL-info} port=${API_PORT} prix=$$5", env))
+    explanations:
+      1: "Les expressions régulières."
+      4: "La fonction reçoit le texte et les variables."
+      5: "Remplacer une occurrence."
+      6: "Un dollar doublé."
+      7: "Devient un dollar littéral."
+      8: "Le nom, l'opérateur et son argument."
+      9: "La valeur, None si absente."
+      10: "Défaut si absente ou vide."
+      11: "La valeur ou le défaut."
+      12: "Défaut seulement si absente."
+      13: "Une variable vide reste vide."
+      14: "Variable obligatoire."
+      15: "Absente ou vide."
+      16: "Erreur explicite."
+      17: "Sa valeur."
+      18: "Sans opérateur - vide si absente."
+      19: "Toutes les occurrences remplacées."
+      22: "Lire un fichier .env."
+      23: "Les variables."
+      24: "Ligne par ligne."
+      25: "Sans espaces autour."
+      26: "Ligne vide, commentaire ou ligne sans affectation."
+      27: "On passe."
+      28: "La clé et la valeur."
+      29: "Une valeur entourée de guillemets identiques."
+      30: "Sans ses guillemets."
+      31: "Enregistrée."
+      32: "Les variables."
+      35: "Trois variables, dont une vide."
+      36: "Affiche {'DB_PASSWORD': 's3cret', 'LOG_LEVEL': '', 'API_PORT': '8000'}."
+      37: "Affiche l'URL avec le mot de passe, niveau=info/, port=8000 et prix=$5."
+    check: |
+      assert env == {"DB_PASSWORD": "s3cret", "LOG_LEVEL": "", "API_PORT": "8000"}
+      assert interpoler("${LOG_LEVEL:-info}/${LOG_LEVEL-info}/${ABSENT-x}/${ABSENT}/$$", env) == "info//x//$"
+      try:
+          interpoler("${LOG_LEVEL:?niveau requis}", env); assert False
+      except ValueError as e:
+          assert str(e) == "LOG_LEVEL : niveau requis"
+      assert lire_env("A=\"b'\nC = d\nsans_egal\n#X=1") == {"A": "\"b'", "C": " d"}
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-ports
+    title: Vérifier les ports publiés
+    difficulty: avance
+    objective: Analyser les publications de ports et détecter les conflits.
+    statement: |
+      Une publication de port peut s'écrire `"8000"` (port du conteneur seul : port de l'hôte aléatoire), `"8000:80"`, `"127.0.0.1:8000:80"` ou avec un protocole `"/udp"` (par défaut `tcp`). Écrivez `analyser(port)` qui renvoie `(ip, port_hote, port_conteneur, protocole)` avec `ip = "0.0.0.0"` et `port_hote = None` quand ils sont absents ; levez `ValueError("port invalide : <texte>")` si un numéro n'est pas un entier de 1 à 65535. Écrivez `conflits(services)` (`services` : nom → liste de publications) qui renvoie la liste triée des messages `"<port>/<protocole> : <svc1>, <svc2>"` pour chaque port de l'hôte publié par plusieurs services (services triés), sachant que `0.0.0.0` entre en conflit avec toute autre adresse, et que deux adresses précises différentes ne sont pas en conflit.
+    starter_code: |
+      def analyser(port):
+          return ("0.0.0.0", None, 0, "tcp")
+
+
+      def conflits(services):
+          return []
+
+
+      print(analyser("127.0.0.1:8000:80/udp"), analyser("5432"))
+      S = {"api": ["8000:8000"], "doc": ["127.0.0.1:8000:80"], "admin": ["127.0.0.2:9000:80"], "metrics": ["127.0.0.3:9000:9090"], "dns": ["53:53/udp", "53:53"]}
+      print(conflits(S))
+    hints:
+      - "Séparez d'abord le protocole avec `partition(\"/\")`, puis les parties avec `split(\":\")`."
+      - "Une fonction `numero(texte)` valide un port."
+      - "Comparez les publications deux à deux, par (port de l'hôte, protocole)."
+    solution: |
+      def analyser(port):
+          texte, _, protocole = port.partition("/")
+          parties = texte.split(":")
+
+          def numero(valeur):
+              if not valeur.isdigit() or not 1 <= int(valeur) <= 65535:
+                  raise ValueError(f"port invalide : {port}")
+              return int(valeur)
+
+          if len(parties) == 1:
+              return ("0.0.0.0", None, numero(parties[0]), protocole or "tcp")
+          if len(parties) == 2:
+              return ("0.0.0.0", numero(parties[0]), numero(parties[1]), protocole or "tcp")
+          if len(parties) == 3:
+              return (parties[0], numero(parties[1]), numero(parties[2]), protocole or "tcp")
+          raise ValueError(f"port invalide : {port}")
+
+
+      def conflits(services):
+          publications = [(svc, analyser(p)) for svc in services for p in services[svc]]
+          trouves = {}
+          for i, (s1, (ip1, h1, _, pr1)) in enumerate(publications):
+              for s2, (ip2, h2, _, pr2) in publications[i + 1:]:
+                  if h1 is not None and h1 == h2 and pr1 == pr2 and s1 != s2 and (ip1 == ip2 or "0.0.0.0" in (ip1, ip2)):
+                      trouves.setdefault(f"{h1}/{pr1}", set()).update({s1, s2})
+          return sorted(f"{cle} : {', '.join(sorted(svcs))}" for cle, svcs in trouves.items())
+
+
+      print(analyser("127.0.0.1:8000:80/udp"), analyser("5432"))
+      S = {"api": ["8000:8000"], "doc": ["127.0.0.1:8000:80"], "admin": ["127.0.0.2:9000:80"], "metrics": ["127.0.0.3:9000:9090"], "dns": ["53:53/udp", "53:53"]}
+      print(conflits(S))
+    explanations:
+      1: "La fonction reçoit une publication de port."
+      2: "Le texte et le protocole."
+      3: "Les parties séparées par deux-points."
+      5: "Valider un numéro de port."
+      6: "Pas un entier entre 1 et 65535."
+      7: "Erreur."
+      8: "Le numéro."
+      10: "Port du conteneur seul."
+      11: "Port de l'hôte attribué au hasard."
+      12: "Hôte et conteneur."
+      13: "Sur toutes les adresses."
+      14: "Adresse, hôte et conteneur."
+      15: "Sur une adresse précise."
+      16: "Trop de parties."
+      19: "Les conflits entre services."
+      20: "Toutes les publications analysées."
+      21: "Les conflits trouvés."
+      22: "Chaque publication."
+      23: "Comparée aux suivantes."
+      24: "Même port et protocole, services différents, adresses qui se recouvrent."
+      25: "Conflit noté."
+      26: "Les messages triés."
+      29: "Affiche ('127.0.0.1', 8000, 80, 'udp') ('0.0.0.0', None, 5432, 'tcp')."
+      30: "Cinq services."
+      31: "Affiche ['8000/tcp : api, doc'] - les adresses précises différentes ne se gênent pas, et udp et tcp non plus."
+    check: |
+      assert analyser("127.0.0.1:8000:80/udp") == ("127.0.0.1", 8000, 80, "udp") and analyser("5432") == ("0.0.0.0", None, 5432, "tcp")
+      assert analyser("8080:80") == ("0.0.0.0", 8080, 80, "tcp")
+      for p in ["70000:80", "abc", "1:2:3:4", "0:80"]:
+          try:
+              analyser(p); assert False, p
+          except ValueError as e:
+              assert str(e) == f"port invalide : {p}"
+      assert conflits(S) == ["8000/tcp : api, doc"]
+      assert conflits({"a": ["80:80"], "b": ["80:8080"], "c": ["80:9090"], "d": ["80"]}) == ["80/tcp : a, b, c"]
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-volumes
+    title: Volumes nommés, montages et volumes anonymes
+    difficulty: avance
+    objective: Classer les montages d'un fichier compose et repérer les erreurs.
+    statement: |
+      Un montage s'écrit `"source:cible"` ou `"source:cible:ro"`, ou seulement `"cible"`. Écrivez `classer(montage)` qui renvoie `(type, source, cible, lecture_seule)` : `"anonyme"` s'il n'y a qu'une cible (source `None`) ; `"dossier"` (bind mount) si la source commence par `.`, `/` ou `~` ; sinon `"nommé"`. Écrivez `verifier(services, volumes_declares)` qui renvoie la liste triée des problèmes : `"<svc> : volume <nom> non déclaré"` pour un volume nommé absent de `volumes_declares` ; `"<svc> : volume anonyme <cible> (données perdues au prochain down)"` ; `"<svc> : <source> monté en écriture"` pour un montage de dossier dont la source commence par `/` (dossier système de l'hôte) et qui n'est pas en lecture seule ; et `"volume <nom> déclaré mais inutilisé"`.
+    starter_code: |
+      def classer(montage):
+          return ("nommé", None, montage, False)
+
+
+      def verifier(services, volumes_declares):
+          return []
+
+
+      services = {"db": ["donnees-pg:/var/lib/postgresql/data"], "api": ["./app:/app/app:ro", "/var/run/docker.sock:/var/run/docker.sock"],
+                  "cache": ["/data"], "ml": ["modeles:/modeles:ro", "./notebooks:/notebooks"]}
+      print(classer("./app:/app/app:ro"), classer("/data"))
+      for p in verifier(services, {"donnees-pg", "sauvegardes"}):
+          print(p)
+    hints:
+      - "`parties = montage.split(\":\")` : une, deux ou trois parties."
+      - "Accumulez les volumes nommés utilisés pour détecter les volumes inutilisés."
+      - "Triez la liste complète à la fin."
+    solution: |
+      def classer(montage):
+          parties = montage.split(":")
+          if len(parties) == 1:
+              return ("anonyme", None, parties[0], False)
+          source, cible = parties[0], parties[1]
+          lecture_seule = len(parties) == 3 and parties[2] == "ro"
+          genre = "dossier" if source.startswith((".", "/", "~")) else "nommé"
+          return (genre, source, cible, lecture_seule)
+
+
+      def verifier(services, volumes_declares):
+          problemes, utilises = [], set()
+          for svc, montages in services.items():
+              for m in montages:
+                  genre, source, cible, ro = classer(m)
+                  if genre == "nommé":
+                      utilises.add(source)
+                      if source not in volumes_declares:
+                          problemes.append(f"{svc} : volume {source} non déclaré")
+                  elif genre == "anonyme":
+                      problemes.append(f"{svc} : volume anonyme {cible} (données perdues au prochain down)")
+                  elif source.startswith("/") and not ro:
+                      problemes.append(f"{svc} : {source} monté en écriture")
+          problemes += [f"volume {v} déclaré mais inutilisé" for v in volumes_declares - utilises]
+          return sorted(problemes)
+
+
+      services = {"db": ["donnees-pg:/var/lib/postgresql/data"], "api": ["./app:/app/app:ro", "/var/run/docker.sock:/var/run/docker.sock"],
+                  "cache": ["/data"], "ml": ["modeles:/modeles:ro", "./notebooks:/notebooks"]}
+      print(classer("./app:/app/app:ro"), classer("/data"))
+      for p in verifier(services, {"donnees-pg", "sauvegardes"}):
+          print(p)
+    explanations:
+      1: "La fonction reçoit un montage."
+      2: "Ses parties."
+      3: "Une seule - la cible."
+      4: "Volume anonyme."
+      5: "La source et la cible."
+      6: "Lecture seule si l'option ro est présente."
+      7: "Un chemin désigne un dossier de l'hôte, sinon c'est un volume nommé."
+      8: "Le montage classé."
+      11: "La fonction reçoit les montages par service et les volumes déclarés."
+      12: "Les problèmes et les volumes utilisés."
+      13: "Pour chaque service."
+      14: "Pour chaque montage."
+      15: "Son type."
+      16: "Un volume nommé."
+      17: "Il est utilisé."
+      18: "Non déclaré."
+      19: "Problème."
+      20: "Un volume anonyme."
+      21: "Ses données ne survivront pas."
+      22: "Un dossier système de l'hôte en écriture."
+      23: "Problème de sécurité."
+      24: "Les volumes déclarés jamais utilisés."
+      25: "La liste triée."
+      28: "Quatre services, dont un qui monte le socket Docker."
+      29: "Un volume anonyme et un volume nommé non déclaré."
+      30: "Affiche ('dossier', './app', '/app/app', True) ('anonyme', None, '/data', False)."
+      31: "Pour chaque problème."
+      32: "Affiche quatre problèmes."
+    check: |
+      assert classer("./app:/app/app:ro") == ("dossier", "./app", "/app/app", True) and classer("/data") == ("anonyme", None, "/data", False)
+      assert classer("donnees:/d") == ("nommé", "donnees", "/d", False) and classer("~/x:/x:rw")[0] == "dossier"
+      assert verifier(services, {"donnees-pg", "sauvegardes"}) == ["api : /var/run/docker.sock monté en écriture", "cache : volume anonyme /data (données perdues au prochain down)",
+                                                                  "ml : volume modeles non déclaré", "volume sauvegardes déclaré mais inutilisé"]
+      assert verifier({"a": ["/etc/config:/c:ro", "v:/v"]}, {"v"}) == []
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quelle est la différence entre une image et un conteneur ?
+        choices:
+          - text: L'image est un modèle en lecture seule ; le conteneur en est une instance en cours d'exécution.
+            correct: true
+          - text: Ce sont deux noms de la même chose.
+          - text: Le conteneur est une machine virtuelle complète.
+          - text: L'image contient les données de production.
+        explanation: On peut lancer plusieurs conteneurs à partir d'une même image.
+        review: theorie
+      - type: single
+        prompt: Pourquoi copier requirements.txt avant le code de l'application ?
+        choices:
+          - text: Pour que l'installation des dépendances reste en cache quand seul le code change.
+            correct: true
+          - text: Parce que Docker l'exige.
+          - text: Pour réduire la taille de l'image.
+          - text: Pour exécuter les tests.
+        explanation: Une couche modifiée invalide toutes les suivantes.
+        review: theorie
+      - type: single
+        prompt: Pourquoi préférer la forme JSON de CMD ?
+        choices:
+          - text: Pour que l'application soit le processus principal et reçoive le signal d'arrêt.
+            correct: true
+          - text: Pour que l'image soit plus légère.
+          - text: Parce que la forme shell est interdite.
+          - text: Pour activer le cache.
+        explanation: En forme shell, /bin/sh ne transmet pas SIGTERM.
+        review: explications
+      - type: single
+        prompt: Dans le code commenté, que coûte une ligne de code modifiée avec le Dockerfile naïf ?
+        choices:
+          - text: La réinstallation complète des dépendances, environ 26 secondes.
+            correct: true
+          - text: Rien, tout est en cache.
+          - text: 0,2 seconde.
+          - text: La reconstruction de l'image de base.
+        explanation: COPY . invalide le cache de l'installation.
+        review: code
+      - type: single
+        prompt: Que gagne-t-on avec une construction multi-étapes ?
+        choices:
+          - text: Une image finale sans les outils de compilation, plus légère et plus sûre.
+            correct: true
+          - text: Une construction toujours plus rapide.
+          - text: Des conteneurs qui partagent leurs fichiers.
+          - text: Un volume persistant.
+        explanation: Seul le résultat de la première étape est copié.
+        review: demo
+      - type: single
+        prompt: Que devient le contenu d'un volume nommé après docker compose down puis up ?
+        choices:
+          - text: Il est conservé.
+            correct: true
+          - text: Il est effacé.
+          - text: Il est copié dans l'image.
+          - text: Il est envoyé sur le registre.
+        explanation: Seul down -v supprime les volumes.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Pourquoi un conteneur démarre-t-il beaucoup plus vite qu'une machine virtuelle ?
+        choices:
+          - text: Il partage le noyau de l'hôte au lieu de démarrer un système complet.
+            correct: true
+          - text: Il n'a pas de système de fichiers.
+          - text: Il est compilé à l'avance.
+          - text: Il ne contient pas de Python.
+        explanation: Un conteneur est un processus isolé.
+        review: theorie
+      - type: single
+        prompt: À quoi sert le fichier .dockerignore ?
+        choices:
+          - text: À exclure du contexte de construction les fichiers inutiles ou sensibles.
+            correct: true
+          - text: À ignorer des erreurs de construction.
+          - text: À lister les images à supprimer.
+          - text: À désactiver le cache.
+        explanation: .git, data/, .env, tests/…
+        review: theorie
+      - type: single
+        prompt: Pourquoi ne jamais mettre un mot de passe dans ENV ou ARG ?
+        choices:
+          - text: Il reste lisible dans l'image, par exemple avec docker history.
+            correct: true
+          - text: Parce que Docker le chiffre mal.
+          - text: Parce que les variables sont limitées en taille.
+          - text: Ce n'est pas un problème.
+        explanation: On injecte les secrets à l'exécution.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          couches = ["FROM", "COPY requirements", "RUN pip", "COPY app"]
+          modifiee = 1
+          print(["cache" if i < modifiee else "reconstruite" for i in range(len(couches))])
+        choices:
+          - text: "['cache', 'reconstruite', 'reconstruite', 'reconstruite']"
+            correct: true
+          - text: "['cache', 'reconstruite', 'cache', 'cache']"
+          - text: "['reconstruite', 'reconstruite', 'reconstruite', 'reconstruite']"
+          - text: "['cache', 'cache', 'cache', 'reconstruite']"
+        explanation: Toutes les couches après celle qui change sont reconstruites.
+        review: explications
+      - type: single
+        prompt: Quelle image de base convient le mieux à une API Python en production ?
+        choices:
+          - text: python:3.12-slim
+            correct: true
+          - text: python
+          - text: python:latest
+          - text: ubuntu:latest
+        explanation: Légère et de version précise.
+        review: theorie
+      - type: single
+        prompt: Pourquoi ajouter USER 1000 dans un Dockerfile ?
+        choices:
+          - text: Pour que l'application ne tourne pas en root dans le conteneur.
+            correct: true
+          - text: Pour limiter la mémoire.
+          - text: Pour publier le port 1000.
+          - text: Pour accélérer la construction.
+        explanation: En cas de faille, l'intrus a moins de droits.
+        review: code
+      - type: single
+        prompt: Comment l'API joint-elle la base PostgreSQL dans un même fichier compose ?
+        choices:
+          - text: Par le nom du service, par exemple db:5432.
+            correct: true
+          - text: Par l'adresse IP de l'hôte.
+          - text: Par localhost:5432.
+          - text: Par un volume partagé.
+        explanation: Compose crée un réseau où les noms de services sont résolus.
+        review: theorie
+      - type: single
+        prompt: Que signifie depends_on avec condition service_healthy ?
+        choices:
+          - text: Le service attend que sa dépendance réussisse son healthcheck.
+            correct: true
+          - text: Le service redémarre s'il est malade.
+          - text: La dépendance est optionnelle.
+          - text: Les deux services partagent un volume.
+        explanation: La dépendance doit déclarer un healthcheck.
+        review: demo
+      - type: single
+        prompt: Que fait ${DB_PASSWORD:?à définir} dans un fichier compose ?
+        choices:
+          - text: Il arrête le démarrage si la variable est absente ou vide.
+            correct: true
+          - text: Il met « à définir » comme mot de passe.
+          - text: Il génère un mot de passe aléatoire.
+          - text: Il chiffre la variable.
+        explanation: ${VAR:-défaut} fournirait une valeur par défaut.
+        review: explications
+      - type: single
+        prompt: Pourquoi un volume anonyme pose-t-il problème pour une base de données ?
+        choices:
+          - text: Il est difficile à retrouver et ses données risquent d'être perdues lors de la recréation.
+            correct: true
+          - text: Il est plus lent.
+          - text: Il est interdit par PostgreSQL.
+          - text: Il n'est pas chiffré.
+        explanation: On utilise un volume nommé déclaré.
+        review: theorie
+      - type: multiple
+        prompt: Quelles pratiques réduisent la taille d'une image ?
+        choices:
+          - text: Une image de base slim.
+            correct: true
+          - text: pip install --no-cache-dir.
+            correct: true
+          - text: Une construction multi-étapes.
+            correct: true
+          - text: Ajouter USER 1000.
+        explanation: USER améliore la sécurité, pas la taille.
+        review: demo
+      - type: truefalse
+        prompt: Monter le socket Docker (/var/run/docker.sock) dans un conteneur lui donne en pratique le contrôle de l'hôte.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Il peut lancer des conteneurs privilégiés ; à éviter sauf nécessité absolue.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m11-c02-tp-dockerfile-optimise
+    kind: tp
+    title: Le Dockerfile d'une API de prédiction, optimisé et mesuré
+    expected: "Image optimisée : 390 Mo (79 % de moins), reconstruction en 0.2 s, lint : rien à signaler"
+    estimated_hours: 1
+    context: |
+      L'API de prévision est livrée avec un Dockerfile écrit à la hâte : image énorme, reconstructions lentes, secret dans l'image, conteneur en root. Vous allez le réécrire et mesurer le gain avec le constructeur simulé du code commenté. Le bloc ci-dessous fournit la bibliothèque, un linter, le contexte du projet et le Dockerfile actuel.
+
+      ```python-run
+      import fnmatch
+      import hashlib
+      import re
+
+      IMAGES_DE_BASE = {"python:3.12": 1020, "python:3.12-slim": 130, "python:3.12-alpine": 52}          # tailles en Mo
+      PAQUETS_PIP = {"fastapi": 14, "uvicorn": 8, "pydantic": 9, "pandas": 72, "numpy": 38, "scikit-learn": 46, "scipy": 105,
+                     "joblib": 2, "requests": 2, "pytest": 6, "black": 12, "mlflow": 160}
+      PAQUETS_APT = {"build-essential": 240, "curl": 6, "git": 45, "libpq-dev": 12, "gcc": 160}
+
+
+      def lire_dockerfile(texte):                                                # 1. les instructions, continuations de ligne comprises
+          instructions, courante = [], ""
+          for ligne in texte.splitlines():
+              ligne = ligne.strip()
+              if not ligne or ligne.startswith("#"):
+                  continue
+              if ligne.endswith("\\"):
+                  courante += ligne[:-1] + " "
+                  continue
+              courante += ligne
+              mot, _, reste = courante.partition(" ")
+              instructions.append((mot.upper(), " ".join(reste.split())))
+              courante = ""
+          return instructions
+
+
+      def fichiers_copies(source, contexte, ignores=()):                        # COPY : les fichiers concernés, hors .dockerignore
+          retenus = {}
+          for chemin, contenu in contexte.items():
+              if any(fnmatch.fnmatch(chemin, m) or chemin.startswith(m.rstrip("/") + "/") for m in ignores):
+                  continue
+              if source == "." or chemin == source or fnmatch.fnmatch(chemin, source) or chemin.startswith(source.rstrip("/") + "/"):
+                  retenus[chemin] = contenu
+          return retenus
+
+
+      def cout_run(commande, contexte_pip):                                      # 2. un modèle simple de la taille et de la durée d'un RUN
+          taille = 0
+          if "pip install" in commande:
+              paquets = re.findall(r"[a-z][a-z0-9-]*", contexte_pip) if "-r " in commande else []
+              paquets += [p for p in re.findall(r"[a-z][a-z0-9-]*", commande.split("pip install", 1)[1]) if p in PAQUETS_PIP]
+              taille += sum(PAQUETS_PIP.get(p, 3) for p in set(paquets) if p in PAQUETS_PIP)
+              if "--no-cache-dir" not in commande:
+                  taille *= 1.4                                                  # le cache de pip reste dans la couche
+          if "apt-get install" in commande:
+              paquets = re.findall(r"[a-z][a-z0-9-]*", commande.split("apt-get install", 1)[1])
+              taille += sum(PAQUETS_APT.get(p, 0) for p in paquets) + (0 if "rm -rf /var/lib/apt/lists" in commande else 40)
+          return round(taille), round(taille / 8 + 1, 1)                         # Mo, secondes
+
+
+      class Constructeur:
+          """Construit des images couche par couche, avec un cache : une couche est réutilisée si sa clé n'a pas changé."""
+
+          def __init__(self):
+              self.cache = {}                                                    # clé de couche → (taille, durée)
+
+          def construire(self, dockerfile, contexte, ignores=()):
+              etapes, nom_etape, couches, parent, journal = {}, None, [], "", []
+              for instruction, args in lire_dockerfile(dockerfile):
+                  if instruction == "FROM":                                      # 3. FROM démarre une étape (multi-étapes)
+                      image, _, alias = args.partition(" AS ")
+                      nom_etape, parent = alias.strip() or f"etape{len(etapes)}", image
+                      couches = [("FROM", image, IMAGES_DE_BASE.get(image, 0), 0.0, True)] if image not in etapes else list(etapes[image])
+                      etapes[nom_etape] = couches
+                      continue
+                  contenu = ""
+                  if instruction == "COPY":
+                      options = dict(re.findall(r"--(\w+)=(\S+)", args))
+                      source = re.sub(r"--\w+=\S+\s*", "", args).split()[0]
+                      if "from" in options:                                      # COPY --from : seulement les paquets installés à l'autre étape
+                          contenu = f"artefacts de {options['from']}"
+                          taille, duree = sum(c[2] for c in etapes[options["from"]][1:] if c[0] == "RUN" and "pip install" in c[1]), 0.5
+                      else:
+                          copies = fichiers_copies(source, contexte, ignores)
+                          contenu = "".join(f"{k}:{v}" for k, v in sorted(copies.items()))
+                          taille, duree = round(sum(len(v) for v in copies.values()) / 1e6, 1), 0.2
+                  elif instruction == "RUN":
+                      taille, duree = cout_run(args, contexte.get("requirements.txt", ""))
+                  else:
+                      taille, duree = 0, 0.0
+                  cle = hashlib.sha256(f"{parent}|{instruction} {args}|{contenu}".encode()).hexdigest()[:12]
+                  en_cache = cle in self.cache                                   # 4. le cache : même parent, même instruction, mêmes fichiers
+                  if en_cache:
+                      taille, duree_reelle = self.cache[cle][0], 0.0
+                  else:
+                      self.cache[cle], duree_reelle = (taille, duree), duree
+                  couches.append((instruction, args, taille, duree_reelle, en_cache))
+                  parent = cle
+              finale = etapes[nom_etape]
+              return {"couches": finale, "taille": round(sum(c[2] for c in finale)), "duree": round(sum(c[3] for e in etapes.values() for c in e[1:]), 1)}
+
+
+      def afficher(resultat):
+          for instruction, args, taille, duree, en_cache in resultat["couches"]:
+              etat = "cache" if en_cache and instruction != "FROM" else f"{duree:>4.1f} s" if instruction != "FROM" else "base"
+              print(f"   {instruction:<7} {args[:48]:<48} {taille:>7.1f} Mo  {etat}")
+          print(f"   → image de {resultat['taille']} Mo, construite en {resultat['duree']} s")
+
+
+      def lint(dockerfile):
+          instructions, remarques = lire_dockerfile(dockerfile), []
+          for i, a in instructions:
+              if i == "FROM" and (":" not in a.split()[0] or a.split()[0].endswith(":latest")):
+                  remarques.append("image de base sans version précise")
+              if i == "RUN" and "pip install" in a and "--no-cache-dir" not in a:
+                  remarques.append("pip install sans --no-cache-dir")
+              if i == "RUN" and "apt-get install" in a and "rm -rf /var/lib/apt/lists" not in a:
+                  remarques.append("listes apt non nettoyées")
+              if i in ("ENV", "ARG") and re.search(r"PASSWORD|SECRET|TOKEN|KEY", a.split("=")[0], re.I):
+                  remarques.append(f"secret dans {i}")
+              if i == "CMD" and not a.startswith("["):
+                  remarques.append("CMD en forme shell")
+          if "USER" not in [i for i, _ in instructions]:
+              remarques.append("aucun USER")
+          return remarques
+
+
+      CONTEXTE = {"requirements.txt": "fastapi\nuvicorn\npydantic\npandas\nscikit-learn\nscipy\njoblib\n",
+                  "app/main.py": "from fastapi import FastAPI\n" + "# routes\n" * 300, "app/schemas.py": "# schémas\n" * 80,
+                  "modeles/prevision.joblib": "x" * 4_000_000, "data/historique.parquet": "x" * 150_000_000,
+                  "notebooks/exploration.ipynb": "x" * 6_000_000, ".git/objects/pack": "x" * 60_000_000, ".env": "DB_PASSWORD=...",
+                  "tests/test_api.py": "def test(): ...\n"}
+      ACTUEL = """
+      FROM python:3.12
+      COPY . /srv
+      WORKDIR /srv
+      RUN apt-get update && apt-get install -y build-essential
+      RUN pip install -r requirements.txt
+      ENV API_KEY=a-remplacer
+      CMD uvicorn app.main:app --host 0.0.0.0 --port 8000
+      """
+      print("Dockerfile actuel : lint →", lint(ACTUEL))
+      ```
+    objectives:
+      - Écrire un Dockerfile multi-étapes optimisé
+      - Écrire un .dockerignore adapté
+      - Mesurer taille, temps de construction et effet du cache
+    steps:
+      - title: Le diagnostic
+        instructions: |
+          Construisez l'image actuelle deux fois (avant et après une modification de `app/main.py`) et lisez la liste des couches : d'où vient la taille ? pourquoi la reconstruction est-elle si lente ?
+      - title: Le nouveau Dockerfile
+        instructions: |
+          Écrivez un Dockerfile multi-étapes à partir de `python:3.12-slim`, avec les dépendances avant le code, `USER`, la forme JSON de `CMD`, et un `.dockerignore`. Le secret disparaît de l'image : il sera injecté à l'exécution.
+      - title: La mesure
+        instructions: |
+          Comparez les deux versions dans un tableau (taille, première construction, reconstruction après un correctif, remarques du linter).
+    deliverables:
+      - Le Dockerfile et le .dockerignore
+      - Le tableau comparatif
+    criteria:
+      - {label: Diagnostic, points: 20}
+      - {label: Dockerfile multi-étapes, points: 35}
+      - {label: .dockerignore, points: 15}
+      - {label: Mesures, points: 30}
+    solution: |
+      **Résultat attendu** : l'image passe de 1 878 Mo à 390 Mo, une reconstruction après un correctif prend 0,2 seconde au lieu de 82, et le linter n'a plus rien à signaler.
+
+      ```python
+      OPTIMISE = """
+      FROM python:3.12-slim AS construction
+      RUN apt-get update && apt-get install -y build-essential && rm -rf /var/lib/apt/lists/*
+      COPY requirements.txt .
+      RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+      FROM python:3.12-slim
+      WORKDIR /srv
+      COPY --from=construction /install /usr/local
+      COPY modeles/ modeles/
+      COPY app/ app/
+      USER 1000
+      EXPOSE 8000
+      CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+      """
+      DOCKERIGNORE = [".git", ".env", "data/", "notebooks/", "tests/", "**/__pycache__", "*.pyc"]
+
+
+      def mesurer(dockerfile, ignores):
+          c = Constructeur()
+          premiere = c.construire(dockerfile, CONTEXTE, ignores)
+          modifie = dict(CONTEXTE, **{"app/main.py": CONTEXTE["app/main.py"] + "# correctif\n"})
+          seconde = c.construire(dockerfile, modifie, ignores)
+          return premiere, seconde
+
+
+      avant, avant_bis = mesurer(ACTUEL, [])
+      apres, apres_bis = mesurer(OPTIMISE, DOCKERIGNORE)
+      print("Dockerfile actuel :")
+      afficher(avant)
+      print("Dockerfile optimisé :")
+      afficher(apres)
+      lignes = [("taille de l'image (Mo)", avant["taille"], apres["taille"]), ("première construction (s)", avant["duree"], apres["duree"]),
+                ("reconstruction après un correctif (s)", avant_bis["duree"], apres_bis["duree"]),
+                ("remarques du linter", len(lint(ACTUEL)), len(lint(OPTIMISE)))]
+      print(" " * 38 + f"{'actuel':>9}{'optimisé':>10}")
+      for libelle, a, b in lignes:
+          print(f"{libelle:<38}{a:>9}{b:>10}")
+      gain = round(100 * (1 - apres["taille"] / avant["taille"]))
+      print(f"Image optimisée : {apres['taille']} Mo ({gain} % de moins), reconstruction en {apres_bis['duree']} s, lint : {lint(OPTIMISE) or 'rien à signaler'}")
+      ```
+
+      **Explications**
+
+      - Le contexte actuel embarque 150 Mo de données, 60 Mo d'historique Git, un notebook et le fichier `.env` : le `.dockerignore` les écarte.
+      - Les outils de compilation restent dans l'étape `construction` : l'image finale ne contient que les paquets installés, le modèle et le code.
+      - Le modèle (`modeles/`) est copié **avant** le code : il change moins souvent. Pour des modèles qui évoluent chaque semaine, on préférera le charger au démarrage depuis le registre de modèles (chapitre 3).
+      - Les tailles viennent d'un modèle simplifié ; sur votre machine, `docker images` et `docker history` donneront les valeurs réelles.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m11-c02-projet-validateur-compose
+    kind: projet
+    title: Un validateur de fichiers docker compose
+    expected: "Projet validé : 9 tests réussis sur 9"
+    estimated_hours: 4
+    context: |
+      Votre équipe déploie plusieurs piles docker compose. Les erreurs se répètent : secrets en clair, images `latest`, healthchecks oubliés, ports en conflit, volumes anonymes. Vous allez écrire un validateur qui les détecte avant le déploiement. Le bloc ci-dessous fournit la bibliothèque et deux fichiers compose (sous forme de dictionnaires, comme après `yaml.safe_load`) : l'un correct, l'autre fautif.
+
+      ```python-run
+      import fnmatch
+      import hashlib
+      import re
+
+      IMAGES_DE_BASE = {"python:3.12": 1020, "python:3.12-slim": 130, "python:3.12-alpine": 52}          # tailles en Mo
+      PAQUETS_PIP = {"fastapi": 14, "uvicorn": 8, "pydantic": 9, "pandas": 72, "numpy": 38, "scikit-learn": 46, "scipy": 105,
+                     "joblib": 2, "requests": 2, "pytest": 6, "black": 12, "mlflow": 160}
+      PAQUETS_APT = {"build-essential": 240, "curl": 6, "git": 45, "libpq-dev": 12, "gcc": 160}
+
+
+      def lire_dockerfile(texte):                                                # 1. les instructions, continuations de ligne comprises
+          instructions, courante = [], ""
+          for ligne in texte.splitlines():
+              ligne = ligne.strip()
+              if not ligne or ligne.startswith("#"):
+                  continue
+              if ligne.endswith("\\"):
+                  courante += ligne[:-1] + " "
+                  continue
+              courante += ligne
+              mot, _, reste = courante.partition(" ")
+              instructions.append((mot.upper(), " ".join(reste.split())))
+              courante = ""
+          return instructions
+
+
+      def fichiers_copies(source, contexte, ignores=()):                        # COPY : les fichiers concernés, hors .dockerignore
+          retenus = {}
+          for chemin, contenu in contexte.items():
+              if any(fnmatch.fnmatch(chemin, m) or chemin.startswith(m.rstrip("/") + "/") for m in ignores):
+                  continue
+              if source == "." or chemin == source or fnmatch.fnmatch(chemin, source) or chemin.startswith(source.rstrip("/") + "/"):
+                  retenus[chemin] = contenu
+          return retenus
+
+
+      def cout_run(commande, contexte_pip):                                      # 2. un modèle simple de la taille et de la durée d'un RUN
+          taille = 0
+          if "pip install" in commande:
+              paquets = re.findall(r"[a-z][a-z0-9-]*", contexte_pip) if "-r " in commande else []
+              paquets += [p for p in re.findall(r"[a-z][a-z0-9-]*", commande.split("pip install", 1)[1]) if p in PAQUETS_PIP]
+              taille += sum(PAQUETS_PIP.get(p, 3) for p in set(paquets) if p in PAQUETS_PIP)
+              if "--no-cache-dir" not in commande:
+                  taille *= 1.4                                                  # le cache de pip reste dans la couche
+          if "apt-get install" in commande:
+              paquets = re.findall(r"[a-z][a-z0-9-]*", commande.split("apt-get install", 1)[1])
+              taille += sum(PAQUETS_APT.get(p, 0) for p in paquets) + (0 if "rm -rf /var/lib/apt/lists" in commande else 40)
+          return round(taille), round(taille / 8 + 1, 1)                         # Mo, secondes
+
+
+      class Constructeur:
+          """Construit des images couche par couche, avec un cache : une couche est réutilisée si sa clé n'a pas changé."""
+
+          def __init__(self):
+              self.cache = {}                                                    # clé de couche → (taille, durée)
+
+          def construire(self, dockerfile, contexte, ignores=()):
+              etapes, nom_etape, couches, parent, journal = {}, None, [], "", []
+              for instruction, args in lire_dockerfile(dockerfile):
+                  if instruction == "FROM":                                      # 3. FROM démarre une étape (multi-étapes)
+                      image, _, alias = args.partition(" AS ")
+                      nom_etape, parent = alias.strip() or f"etape{len(etapes)}", image
+                      couches = [("FROM", image, IMAGES_DE_BASE.get(image, 0), 0.0, True)] if image not in etapes else list(etapes[image])
+                      etapes[nom_etape] = couches
+                      continue
+                  contenu = ""
+                  if instruction == "COPY":
+                      options = dict(re.findall(r"--(\w+)=(\S+)", args))
+                      source = re.sub(r"--\w+=\S+\s*", "", args).split()[0]
+                      if "from" in options:                                      # COPY --from : seulement les paquets installés à l'autre étape
+                          contenu = f"artefacts de {options['from']}"
+                          taille, duree = sum(c[2] for c in etapes[options["from"]][1:] if c[0] == "RUN" and "pip install" in c[1]), 0.5
+                      else:
+                          copies = fichiers_copies(source, contexte, ignores)
+                          contenu = "".join(f"{k}:{v}" for k, v in sorted(copies.items()))
+                          taille, duree = round(sum(len(v) for v in copies.values()) / 1e6, 1), 0.2
+                  elif instruction == "RUN":
+                      taille, duree = cout_run(args, contexte.get("requirements.txt", ""))
+                  else:
+                      taille, duree = 0, 0.0
+                  cle = hashlib.sha256(f"{parent}|{instruction} {args}|{contenu}".encode()).hexdigest()[:12]
+                  en_cache = cle in self.cache                                   # 4. le cache : même parent, même instruction, mêmes fichiers
+                  if en_cache:
+                      taille, duree_reelle = self.cache[cle][0], 0.0
+                  else:
+                      self.cache[cle], duree_reelle = (taille, duree), duree
+                  couches.append((instruction, args, taille, duree_reelle, en_cache))
+                  parent = cle
+              finale = etapes[nom_etape]
+              return {"couches": finale, "taille": round(sum(c[2] for c in finale)), "duree": round(sum(c[3] for e in etapes.values() for c in e[1:]), 1)}
+
+
+      def afficher(resultat):
+          for instruction, args, taille, duree, en_cache in resultat["couches"]:
+              etat = "cache" if en_cache and instruction != "FROM" else f"{duree:>4.1f} s" if instruction != "FROM" else "base"
+              print(f"   {instruction:<7} {args[:48]:<48} {taille:>7.1f} Mo  {etat}")
+          print(f"   → image de {resultat['taille']} Mo, construite en {resultat['duree']} s")
+
+
+      # Les fichiers compose sont donnés sous forme de dictionnaires Python (ce que renverrait yaml.safe_load).
+      COMPOSE_CORRECT = {
+          "services": {
+              "api": {"build": ".", "image": "prevision-api:1.4.2", "ports": ["8000:8000"], "restart": "unless-stopped",
+                      "environment": {"DATABASE_URL": "postgresql://app:${DB_PASSWORD:?obligatoire}@db:5432/ventes", "LOG_LEVEL": "${LOG_LEVEL:-info}"},
+                      "depends_on": {"db": {"condition": "service_healthy"}}, "healthcheck": {"test": ["CMD", "curl", "-f", "http://localhost:8000/sante"]}},
+              "db": {"image": "postgres:16", "restart": "unless-stopped", "environment": {"POSTGRES_PASSWORD": "${DB_PASSWORD:?obligatoire}"},
+                     "volumes": ["donnees-pg:/var/lib/postgresql/data"], "healthcheck": {"test": ["CMD", "pg_isready"]}},
+              "worker": {"image": "prevision-api:1.4.2", "command": "python -m app.worker", "restart": "unless-stopped",
+                         "depends_on": {"db": {"condition": "service_healthy"}, "api": {"condition": "service_started"}}},
+          },
+          "volumes": {"donnees-pg": {}},
+      }
+      COMPOSE_FAUTIF = {
+          "services": {
+              "api": {"build": ".", "ports": ["8000:8000"], "environment": {"DATABASE_URL": "postgresql://app:motdepasse@db:5432/ventes",
+                                                                           "SECRET_KEY": "${SECRET_KEY}"},
+                      "depends_on": {"db": {"condition": "service_healthy"}, "file": {"condition": "service_started"}}},
+              "db": {"image": "postgres", "environment": {"POSTGRES_PASSWORD": "postgres"}, "volumes": ["/var/lib/postgresql/data"]},
+              "admin": {"image": "dpage/pgadmin4:latest", "ports": ["8000:80"], "depends_on": {"api": {"condition": "service_started"}}},
+              "cache": {"ports": ["6379:6379"], "depends_on": {"worker": {"condition": "service_started"}}},
+              "worker": {"image": "prevision-api:1.4.2", "depends_on": {"cache": {"condition": "service_started"}}, "volumes": ["modeles:/modeles"]},
+          },
+          "volumes": {"donnees": {}},
+      }
+      ENV_LOCAL = {"DB_PASSWORD": "s3cret-local"}
+      print(f"deux fichiers compose : {len(COMPOSE_CORRECT['services'])} et {len(COMPOSE_FAUTIF['services'])} services")
+      ```
+
+      **Fonctionnalités attendues** : une fonction `valider(compose, env, production=True)` qui renvoie la liste des problèmes :
+
+      1. service sans image ni build, image sans version précise ;
+      2. dépendance inexistante, attente de santé d'un service sans healthcheck, cycle de dépendances ;
+      3. secret en clair (nom de variable ou identifiants dans une URL), variable obligatoire absente, secret vide ;
+      4. volume anonyme, volume nommé non déclaré, volume déclaré mais inutilisé ;
+      5. port de l'hôte publié par plusieurs services ;
+      6. en production, service sans politique de redémarrage ;
+      7. neuf tests.
+    objectives:
+      - Formaliser les bonnes pratiques de docker compose
+      - Détecter les erreurs de configuration avant le déploiement
+      - Tester un outil de validation
+    deliverables:
+      - Le code du validateur et les tests
+      - Le rapport sur le fichier fautif et sa version corrigée
+    criteria:
+      - {label: Structure et images, points: 15}
+      - {label: Dépendances, points: 20}
+      - {label: Secrets et variables, points: 20}
+      - {label: Volumes et ports, points: 20}
+      - {label: Tests, points: 25}
+    solution: |
+      **Résultats de référence** : le fichier correct ne produit aucun problème ; le fichier fautif en produit 18 ; les neuf tests passent.
+
+      ```python
+      SECRET = re.compile(r"PASSWORD|SECRET|TOKEN|KEY", re.I)
+
+
+      def interpoler(valeur, env):
+          def remplacer(m):
+              nom, op, arg = m.group(1), m.group(2), m.group(3)
+              if env.get(nom):
+                  return env[nom]
+              if op == ":-":
+                  return arg
+              if op == ":?":
+                  raise ValueError(f"variable {nom} obligatoire")
+              return ""
+          return re.sub(r"\$\{(\w+)(?:(:-|:\?)([^}]*))?\}", remplacer, valeur)
+
+
+      def ordre(services):
+          resultat, etat = [], {}
+
+          def visiter(nom, chemin):
+              if etat.get(nom) == "fait":
+                  return
+              if etat.get(nom) == "en cours":
+                  raise ValueError("cycle : " + " → ".join(chemin[chemin.index(nom):] + [nom]))
+              etat[nom] = "en cours"
+              for dep in sorted(services[nom].get("depends_on", {})):
+                  if dep in services:
+                      visiter(dep, chemin + [nom])
+              etat[nom] = "fait"
+              resultat.append(nom)
+
+          for nom in sorted(services):
+              visiter(nom, [])
+          return resultat
+
+
+      def valider(compose, env, production=True):
+          services, problemes = compose["services"], []
+          declares, utilises, ports = set(compose.get("volumes", {})), set(), {}
+          for nom in sorted(services):
+              s = services[nom]
+              if "image" not in s and "build" not in s:                          # 1. structure
+                  problemes.append(f"{nom} : ni image ni build")
+              image = s.get("image", "")
+              if image and (":" not in image or image.endswith(":latest")):
+                  problemes.append(f"{nom} : image sans version précise ({image})")
+              for dep, options in sorted(s.get("depends_on", {}).items()):       # 2. dépendances
+                  if dep not in services:
+                      problemes.append(f"{nom} : dépend de {dep}, qui n'existe pas")
+                  elif options.get("condition") == "service_healthy" and "healthcheck" not in services[dep]:
+                      problemes.append(f"{nom} : attend que {dep} soit sain, mais {dep} n'a pas de healthcheck")
+              for cle, valeur in sorted(s.get("environment", {}).items()):       # 3. secrets et variables
+                  if "${" not in valeur and (SECRET.search(cle) or re.search(r"://[^:/@]+:[^@$]+@", valeur)):
+                      problemes.append(f"{nom} : secret en clair dans {cle}")
+                  try:
+                      if interpoler(valeur, env) == "" and SECRET.search(cle):
+                          problemes.append(f"{nom} : {cle} vide (utilisez ${{{cle}:?message}})")
+                  except ValueError as e:
+                      problemes.append(f"{nom} : {e}")
+              for montage in s.get("volumes", []):                               # 4. volumes
+                  parties = montage.split(":")
+                  if len(parties) == 1:
+                      problemes.append(f"{nom} : volume anonyme {parties[0]}")
+                  elif not parties[0].startswith((".", "/", "~")):
+                      utilises.add(parties[0])
+                      if parties[0] not in declares:
+                          problemes.append(f"{nom} : volume {parties[0]} non déclaré")
+              for p in s.get("ports", []):                                       # 5. ports
+                  hote = p.split(":")[-2] if ":" in p else None
+                  if hote:
+                      ports.setdefault(hote, []).append(nom)
+              if production and "restart" not in s:
+                  problemes.append(f"{nom} : aucune politique de redémarrage")
+          problemes += [f"port {p} publié par {', '.join(sorted(svcs))}" for p, svcs in sorted(ports.items()) if len(svcs) > 1]
+          problemes += [f"volume {v} déclaré mais inutilisé" for v in sorted(declares - utilises)]
+          try:
+              ordre(services)
+          except ValueError as e:
+              problemes.append(str(e))
+          return problemes
+
+
+      def test_compose_correct():
+          assert valider(COMPOSE_CORRECT, ENV_LOCAL) == []
+
+
+      def test_ordre_correct():
+          assert ordre(COMPOSE_CORRECT["services"]) == ["db", "api", "worker"]
+
+
+      def test_variable_obligatoire():
+          assert "api : variable DB_PASSWORD obligatoire" in valider(COMPOSE_CORRECT, {})
+
+
+      def test_structure_et_images():
+          p = valider(COMPOSE_FAUTIF, ENV_LOCAL)
+          assert "cache : ni image ni build" in p and "db : image sans version précise (postgres)" in p
+          assert "admin : image sans version précise (dpage/pgadmin4:latest)" in p
+
+
+      def test_dependances():
+          p = valider(COMPOSE_FAUTIF, ENV_LOCAL)
+          assert "api : dépend de file, qui n'existe pas" in p and "api : attend que db soit sain, mais db n'a pas de healthcheck" in p
+
+
+      def test_secrets():
+          p = valider(COMPOSE_FAUTIF, ENV_LOCAL)
+          assert "api : secret en clair dans DATABASE_URL" in p and "db : secret en clair dans POSTGRES_PASSWORD" in p
+          assert "api : SECRET_KEY vide (utilisez ${SECRET_KEY:?message})" in p
+
+
+      def test_volumes_et_ports():
+          p = valider(COMPOSE_FAUTIF, ENV_LOCAL)
+          assert "db : volume anonyme /var/lib/postgresql/data" in p and "worker : volume modeles non déclaré" in p
+          assert "volume donnees déclaré mais inutilisé" in p and "port 8000 publié par admin, api" in p
+
+
+      def test_cycle():
+          assert "cycle : cache → worker → cache" in valider(COMPOSE_FAUTIF, ENV_LOCAL)
+
+
+      def test_mode_developpement():
+          p = valider(COMPOSE_FAUTIF, ENV_LOCAL, production=False)
+          assert not any("redémarrage" in x for x in p) and any("redémarrage" in x for x in valider(COMPOSE_FAUTIF, ENV_LOCAL))
+
+
+      TESTS = [test_compose_correct, test_ordre_correct, test_variable_obligatoire, test_structure_et_images, test_dependances,
+               test_secrets, test_volumes_et_ports, test_cycle, test_mode_developpement]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      rapport = valider(COMPOSE_FAUTIF, ENV_LOCAL)
+      print(f"fichier fautif : {len(rapport)} problèmes")
+      for p in rapport:
+          print("  -", p)
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - Un validateur de ce type s'exécute dans l'intégration continue (chapitre 4) à chaque modification d'un fichier compose : les erreurs sont trouvées en revue, pas en production.
+      - La détection des secrets est heuristique : un nom de variable ou une URL avec identifiants. Des outils dédiés (gitleaks, trufflehog) vont plus loin, sur tout le dépôt.
+      - `docker compose config` valide la syntaxe et affiche le fichier interpolé ; il ne juge pas les bonnes pratiques, d'où l'intérêt d'un validateur maison ou d'outils comme `dclint`.

@@ -1,0 +1,1515 @@
+# Module 11, chapitre 1 : Git et GitHub
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les commits, les branches, la fusion à trois voies et les pull requests.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-objet
+    title: L'identifiant d'un objet Git
+    difficulty: facile
+    objective: Calculer un identifiant comme Git et l'abréger sans ambiguïté.
+    statement: |
+      Écrivez `hash_objet(type_objet, contenu)` : le SHA-1 hexadécimal de `f"{type_objet} {taille}\0{contenu}"` encodé en UTF-8, où `taille` est la longueur **en octets** du contenu encodé. Écrivez `abreger(sha, connus, minimum=4)` : le plus court préfixe de `sha` (d'au moins `minimum` caractères) qui n'est le préfixe d'aucun autre identifiant de l'ensemble `connus`.
+    starter_code: |
+      import hashlib
+
+
+      def hash_objet(type_objet, contenu):
+          return hashlib.sha1(contenu.encode()).hexdigest()
+
+
+      def abreger(sha, connus, minimum=4):
+          return sha[:minimum]
+
+
+      print(hash_objet("blob", "hello\n"))
+      print(hash_objet("blob", "été\n"))
+      print(abreger("ab12cd", {"ab12cd", "ab12ff", "99aa00"}))
+    hints:
+      - "`len(contenu.encode())` compte les octets : « é » en occupe deux."
+      - "Pour `abreger`, essayez les longueurs croissantes à partir de `minimum`."
+      - "`any(autre.startswith(prefixe) for autre in connus if autre != sha)`."
+    solution: |
+      import hashlib
+
+
+      def hash_objet(type_objet, contenu):
+          donnees = contenu.encode()
+          return hashlib.sha1(f"{type_objet} {len(donnees)}\0".encode() + donnees).hexdigest()
+
+
+      def abreger(sha, connus, minimum=4):
+          for n in range(minimum, len(sha) + 1):
+              prefixe = sha[:n]
+              if not any(autre.startswith(prefixe) for autre in connus if autre != sha):
+                  return prefixe
+          return sha
+
+
+      print(hash_objet("blob", "hello\n"))
+      print(hash_objet("blob", "été\n"))
+      print(abreger("ab12cd", {"ab12cd", "ab12ff", "99aa00"}))
+    explanations:
+      1: "Les fonctions de hachage."
+      4: "La fonction reçoit le type et le contenu."
+      5: "Le contenu en octets."
+      6: "L'en-tête avec la taille en octets, puis le contenu, haché en SHA-1."
+      9: "Abréger un identifiant."
+      10: "Des préfixes de plus en plus longs."
+      11: "Le préfixe de longueur n."
+      12: "Aucun autre identifiant ne commence ainsi."
+      13: "Il est sans ambiguïté."
+      14: "Au pire, l'identifiant complet."
+      17: "Affiche ce013625030ba8dba906f756967f9e9ca394464a, comme git hash-object."
+      18: "Les accents comptent pour deux octets."
+      19: "Affiche ab12c."
+    check: |
+      assert hash_objet("blob", "hello\n") == "ce013625030ba8dba906f756967f9e9ca394464a"
+      assert hash_objet("blob", "") == "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+      import hashlib as _h
+      assert hash_objet("blob", "été\n") == _h.sha1("blob 6\0été\n".encode()).hexdigest() != _h.sha1("blob 4\0été\n".encode()).hexdigest()
+      assert abreger("ab12cd", {"ab12cd", "ab12ff", "99aa00"}) == "ab12c" and abreger("99aa00", {"ab12cd", "99aa00"}) == "99aa"
+      assert abreger("ab", {"ab", "abc"}, minimum=1) == "ab"
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-statut
+    title: Ce que dit git status
+    difficulty: facile
+    objective: Comparer copie de travail, index et dernier commit.
+    statement: |
+      Les trois zones sont des dictionnaires fichier → contenu : `travail`, `index` et `commit` (le dernier commit). Écrivez `statut(travail, index, commit)` qui renvoie un dictionnaire de listes triées : `"à valider"` (fichiers dont la version de l'index diffère du commit, y compris ajoutés ou supprimés de l'index), `"non indexés"` (fichiers suivis, c'est-à-dire présents dans l'index, dont la copie de travail diffère de l'index ou a été supprimée), `"non suivis"` (présents dans la copie de travail, absents de l'index).
+    starter_code: |
+      def statut(travail, index, commit):
+          return {"à valider": [], "non indexés": [], "non suivis": sorted(travail)}
+
+
+      commit = {"app.py": "v1", "README.md": "doc", "vieux.py": "x"}
+      index = {"app.py": "v2", "README.md": "doc", "config.py": "c"}
+      travail = {"app.py": "v3", "config.py": "c", "notes.txt": "brouillon"}
+      print(statut(travail, index, commit))
+    hints:
+      - "L'union `set(index) | set(commit)` couvre ajouts et suppressions."
+      - "`index.get(f) != commit.get(f)` détecte une différence, y compris une absence."
+      - "Un fichier suivi absent de la copie de travail a été supprimé."
+    solution: |
+      def statut(travail, index, commit):
+          a_valider = sorted(f for f in set(index) | set(commit) if index.get(f) != commit.get(f))
+          non_indexes = sorted(f for f in index if travail.get(f) != index[f])
+          non_suivis = sorted(f for f in travail if f not in index)
+          return {"à valider": a_valider, "non indexés": non_indexes, "non suivis": non_suivis}
+
+
+      commit = {"app.py": "v1", "README.md": "doc", "vieux.py": "x"}
+      index = {"app.py": "v2", "README.md": "doc", "config.py": "c"}
+      travail = {"app.py": "v3", "config.py": "c", "notes.txt": "brouillon"}
+      print(statut(travail, index, commit))
+    explanations:
+      1: "La fonction reçoit les trois zones."
+      2: "L'index diffère du dernier commit - fichiers modifiés, ajoutés ou retirés."
+      3: "La copie de travail diffère de l'index, ou le fichier a été supprimé."
+      4: "Des fichiers que Git ne suit pas."
+      5: "Les trois listes."
+      8: "Le dernier commit."
+      9: "L'index - app.py modifié, config.py ajouté, vieux.py retiré."
+      10: "La copie de travail - app.py encore modifié, README.md supprimé, notes.txt nouveau."
+      11: "Affiche à valider : app.py, config.py, vieux.py ; non indexés : README.md, app.py ; non suivis : notes.txt."
+    check: |
+      assert statut(travail, index, commit) == {"à valider": ["app.py", "config.py", "vieux.py"], "non indexés": ["README.md", "app.py"], "non suivis": ["notes.txt"]}
+      propre = {"a": "1"}
+      assert statut(propre, dict(propre), dict(propre)) == {"à valider": [], "non indexés": [], "non suivis": []}
+      assert statut({}, {}, {"a": "1"}) == {"à valider": ["a"], "non indexés": [], "non suivis": []}
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-messages
+    title: Des messages de commit conventionnels
+    difficulty: facile
+    objective: Vérifier le format Conventional Commits et en déduire la version suivante.
+    statement: |
+      Écrivez `analyser(message)` qui renvoie `(type, portee, rupture)` pour un message au format `type(portée)!: description` où le type est l'un de `feat fix docs test refactor perf ci chore`, la portée (lettres minuscules, chiffres, tirets) et le `!` sont facultatifs, et la description fait de 5 à 72 caractères ; la portée vaut `None` si elle est absente ; `rupture` est vrai si `!` est présent. Levez `ValueError("message non conventionnel")` sinon. Écrivez `version_suivante(version, messages)` (versionnage sémantique `majeur.mineur.correctif`) : une rupture incrémente le majeur, sinon un `feat` le mineur, sinon un `fix` ou `perf` le correctif, sinon la version ne change pas ; les numéros inférieurs repartent à 0.
+    starter_code: |
+      import re
+
+
+      def analyser(message):
+          return (message.split(":")[0], None, False)
+
+
+      def version_suivante(version, messages):
+          return version
+
+
+      print(analyser("feat(api): seuil de décision configurable"))
+      print(version_suivante("1.4.2", ["fix: arrondi des montants", "docs: guide d'installation", "feat(api): pagination des résultats"]))
+    hints:
+      - "Le motif : `(feat|fix|...)(?:\\(([a-z0-9-]+)\\))?(!)?: (.{5,72})`."
+      - "`re.fullmatch` exige que tout le message corresponde."
+      - "Analysez tous les messages, puis choisissez l'incrément le plus fort."
+    solution: |
+      import re
+
+      MOTIF = re.compile(r"(feat|fix|docs|test|refactor|perf|ci|chore)(?:\(([a-z0-9-]+)\))?(!)?: (.{5,72})")
+
+
+      def analyser(message):
+          m = MOTIF.fullmatch(message)
+          if not m:
+              raise ValueError("message non conventionnel")
+          return (m.group(1), m.group(2), m.group(3) == "!")
+
+
+      def version_suivante(version, messages):
+          majeur, mineur, correctif = map(int, version.split("."))
+          analyses = [analyser(m) for m in messages]
+          if any(rupture for _, _, rupture in analyses):
+              return f"{majeur + 1}.0.0"
+          if any(t == "feat" for t, _, _ in analyses):
+              return f"{majeur}.{mineur + 1}.0"
+          if any(t in ("fix", "perf") for t, _, _ in analyses):
+              return f"{majeur}.{mineur}.{correctif + 1}"
+          return version
+
+
+      print(analyser("feat(api): seuil de décision configurable"))
+      print(version_suivante("1.4.2", ["fix: arrondi des montants", "docs: guide d'installation", "feat(api): pagination des résultats"]))
+    explanations:
+      1: "Les expressions régulières."
+      3: "Type, portée facultative, point d'exclamation facultatif, description."
+      6: "La fonction reçoit un message."
+      7: "Le message doit correspondre entièrement."
+      8: "Sinon."
+      9: "Erreur."
+      10: "Le type, la portée et la rupture."
+      13: "La version suivante."
+      14: "Les trois numéros."
+      15: "Tous les messages analysés."
+      16: "Une rupture de compatibilité."
+      17: "Nouvelle version majeure."
+      18: "Une nouvelle fonctionnalité."
+      19: "Nouvelle version mineure."
+      20: "Une correction."
+      21: "Nouveau correctif."
+      22: "Rien qui change le comportement."
+      25: "Affiche ('feat', 'api', False)."
+      26: "Affiche 1.5.0."
+    check: |
+      assert analyser("feat(api): seuil de décision configurable") == ("feat", "api", False) and analyser("fix!: change le format") == ("fix", None, True)
+      for m in ["wip", "Feat: ajout", "feat: oui", "feat(API): seuil configurable", "feat:sans espace ici"]:
+          try:
+              analyser(m); assert False, m
+          except ValueError as e:
+              assert str(e) == "message non conventionnel"
+      assert version_suivante("1.4.2", ["fix: arrondi des montants", "feat(api): pagination"]) == "1.5.0"
+      assert version_suivante("1.4.2", ["fix: arrondi des montants"]) == "1.4.3" and version_suivante("1.4.2", ["docs: guide complet"]) == "1.4.2"
+      assert version_suivante("1.4.2", ["feat(api)!: nouveau format", "fix: autre chose"]) == "2.0.0"
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-ignore
+    title: Un .gitignore pour un projet de données
+    difficulty: intermediaire
+    objective: Appliquer des règles d'exclusion avec motifs, dossiers et négations.
+    statement: |
+      Écrivez `ignore(chemin, regles)` qui dit si un chemin (avec des `/`) est ignoré. Les règles sont lues dans l'ordre, la **dernière** qui s'applique l'emporte. Une ligne vide ou qui commence par `#` est ignorée. Une règle qui commence par `!` ré-inclut. Une règle qui finit par `/` désigne un dossier : elle s'applique si l'un des dossiers du chemin (pas le nom final) correspond. Sinon, une règle qui contient un `/` est comparée au chemin entier (après avoir retiré un `/` initial), et une règle sans `/` est comparée à chaque segment du chemin. Les comparaisons utilisent `fnmatch.fnmatchcase`.
+    starter_code: |
+      import fnmatch
+
+
+      def ignore(chemin, regles):
+          return False
+
+
+      REGLES = ["# environnements", ".env", ".venv/", "__pycache__/", "", "data/", "*.parquet", "!exemples/*.parquet", "/models/*.joblib"]
+      for c in [".env", "src/.env", "data/brut/ventes.csv", "exemples/petit.parquet", "src/gros.parquet", "models/v1.joblib", "src/models/v1.joblib", "src/app.py"]:
+          print(c, ignore(c, REGLES))
+    hints:
+      - "`segments = chemin.split(\"/\")` ; les dossiers sont `segments[:-1]`."
+      - "Parcourez toutes les règles et mémorisez le dernier verdict applicable."
+      - "`regle.lstrip(\"/\")` retire le `/` initial."
+    solution: |
+      import fnmatch
+
+
+      def ignore(chemin, regles):
+          segments = chemin.split("/")
+          verdict = False
+          for regle in regles:
+              regle = regle.strip()
+              if not regle or regle.startswith("#"):
+                  continue
+              negation = regle.startswith("!")
+              motif = regle[1:] if negation else regle
+              if motif.endswith("/"):
+                  correspond = any(fnmatch.fnmatchcase(s, motif[:-1]) for s in segments[:-1])
+              elif "/" in motif:
+                  correspond = fnmatch.fnmatchcase(chemin, motif.lstrip("/"))
+              else:
+                  correspond = any(fnmatch.fnmatchcase(s, motif) for s in segments)
+              if correspond:
+                  verdict = not negation
+          return verdict
+
+
+      REGLES = ["# environnements", ".env", ".venv/", "__pycache__/", "", "data/", "*.parquet", "!exemples/*.parquet", "/models/*.joblib"]
+      for c in [".env", "src/.env", "data/brut/ventes.csv", "exemples/petit.parquet", "src/gros.parquet", "models/v1.joblib", "src/models/v1.joblib", "src/app.py"]:
+          print(c, ignore(c, REGLES))
+    explanations:
+      1: "La comparaison de motifs de fichiers."
+      4: "La fonction reçoit le chemin et les règles."
+      5: "Les segments du chemin."
+      6: "Non ignoré par défaut."
+      7: "Pour chaque règle, dans l'ordre."
+      8: "Sans espaces autour."
+      9: "Ligne vide ou commentaire."
+      10: "On passe."
+      11: "Une règle de ré-inclusion."
+      12: "Le motif sans le point d'exclamation."
+      13: "Un dossier."
+      14: "L'un des dossiers du chemin correspond."
+      15: "Un motif avec un chemin."
+      16: "Comparé au chemin entier."
+      17: "Un motif simple."
+      18: "Comparé à chaque segment."
+      19: "La règle s'applique."
+      20: "Elle fixe le verdict, jusqu'à une règle suivante."
+      21: "Le verdict final."
+      24: "Les règles d'un projet de données."
+      25: "Huit chemins."
+      26: "Affiche True, True, True, False, True, True, False, False."
+    check: |
+      attendus = {".env": True, "src/.env": True, "data/brut/ventes.csv": True, "exemples/petit.parquet": False, "src/gros.parquet": True,
+                  "models/v1.joblib": True, "src/models/v1.joblib": False, "src/app.py": False, ".venv/lib/x.py": True, "data": False, "a/__pycache__/m.pyc": True}
+      for c, v in attendus.items():
+          assert ignore(c, REGLES) is v, c
+      assert ignore("x.log", ["*.log", "!x.log", "x.*"]) is True and ignore("x.log", []) is False
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-base
+    title: L'ancêtre commun
+    difficulty: intermediaire
+    objective: Trouver la base de fusion et le type de fusion.
+    statement: |
+      Un historique est un dictionnaire commit → liste de parents. Écrivez `ancetres(historique, c)` (l'ensemble de `c` et de tous ses ancêtres), `base_de_fusion(historique, a, b, dates)` (parmi les ancêtres communs, celui de date la plus grande ; `None` s'il n'y en a pas) et `type_fusion(historique, nous, eux, dates)` qui renvoie `"déjà à jour"` si `eux` est un ancêtre de `nous`, `"avance rapide"` si `nous` est un ancêtre de `eux`, `"fusion à trois voies"` s'il existe une base commune, et `"historiques sans rapport"` sinon.
+    starter_code: |
+      def ancetres(historique, c):
+          return {c}
+
+
+      def base_de_fusion(historique, a, b, dates):
+          return None
+
+
+      def type_fusion(historique, nous, eux, dates):
+          return "fusion à trois voies"
+
+
+      H = {"A": [], "B": ["A"], "C": ["B"], "D": ["B"], "E": ["C", "D"], "F": ["D"], "X": []}
+      DATES = {"A": 1, "B": 2, "C": 3, "D": 4, "E": 5, "F": 6, "X": 7}
+      print(sorted(ancetres(H, "E")), base_de_fusion(H, "E", "F", DATES), type_fusion(H, "C", "E", DATES), type_fusion(H, "E", "F", DATES))
+    hints:
+      - "Un parcours avec une pile : on ajoute les parents des commits non encore vus."
+      - "Les ancêtres communs : l'intersection des deux ensembles."
+      - "`max(communs, key=dates.get)`."
+    solution: |
+      def ancetres(historique, c):
+          vus, pile = set(), [c]
+          while pile:
+              x = pile.pop()
+              if x not in vus:
+                  vus.add(x)
+                  pile.extend(historique[x])
+          return vus
+
+
+      def base_de_fusion(historique, a, b, dates):
+          communs = ancetres(historique, a) & ancetres(historique, b)
+          return max(communs, key=dates.get) if communs else None
+
+
+      def type_fusion(historique, nous, eux, dates):
+          if eux in ancetres(historique, nous):
+              return "déjà à jour"
+          if nous in ancetres(historique, eux):
+              return "avance rapide"
+          return "fusion à trois voies" if base_de_fusion(historique, nous, eux, dates) else "historiques sans rapport"
+
+
+      H = {"A": [], "B": ["A"], "C": ["B"], "D": ["B"], "E": ["C", "D"], "F": ["D"], "X": []}
+      DATES = {"A": 1, "B": 2, "C": 3, "D": 4, "E": 5, "F": 6, "X": 7}
+      print(sorted(ancetres(H, "E")), base_de_fusion(H, "E", "F", DATES), type_fusion(H, "C", "E", DATES), type_fusion(H, "E", "F", DATES))
+    explanations:
+      1: "Les ancêtres d'un commit."
+      2: "Les commits vus et ceux à visiter."
+      3: "Tant qu'il en reste."
+      4: "Le suivant."
+      5: "Pas encore vu."
+      6: "On le note."
+      7: "Ses parents sont à visiter."
+      8: "Le commit et tous ses ancêtres."
+      11: "La base de fusion."
+      12: "Les ancêtres communs."
+      13: "Le plus récent."
+      16: "Le type de fusion."
+      17: "Leur branche est déjà contenue dans la nôtre."
+      18: "Rien à faire."
+      19: "Notre branche est contenue dans la leur."
+      20: "On avance le pointeur."
+      21: "Sinon, fusion avec la base, ou historiques sans ancêtre commun."
+      24: "Un historique avec un commit de fusion E."
+      25: "Les dates."
+      26: "Affiche ['A', 'B', 'C', 'D', 'E'] D avance rapide fusion à trois voies."
+    check: |
+      assert ancetres(H, "E") == {"A", "B", "C", "D", "E"} and ancetres(H, "A") == {"A"}
+      assert base_de_fusion(H, "E", "F", DATES) == "D" and base_de_fusion(H, "C", "D", DATES) == "B" and base_de_fusion(H, "C", "X", DATES) is None
+      assert [type_fusion(H, *p, DATES) for p in [("E", "C"), ("C", "E"), ("E", "F"), ("F", "X")]] == ["déjà à jour", "avance rapide", "fusion à trois voies", "historiques sans rapport"]
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-fichiers
+    title: La fusion fichier par fichier
+    difficulty: intermediaire
+    objective: Appliquer la règle des trois voies aux fichiers d'un commit.
+    statement: |
+      Écrivez `fusionner_arbres(base, nous, eux)` : chaque argument associe un nom de fichier à son contenu (un fichier absent est supprimé ou pas encore créé). Pour chaque fichier présent dans au moins une version, choisissez : notre version si `nous == eux` ou si `eux == base` ; leur version si `nous == base` ; sinon c'est un conflit. Renvoyez `(arbre_fusionné, conflits)` : l'arbre ne contient que les fichiers dont la version retenue existe (un conflit garde **notre** version, si elle existe), et `conflits` est la liste triée des fichiers en conflit.
+    starter_code: |
+      def fusionner_arbres(base, nous, eux):
+          return dict(nous), []
+
+
+      base = {"app.py": "v1", "README.md": "doc", "vieux.py": "x", "config.py": "c1"}
+      nous = {"app.py": "v2", "README.md": "doc", "config.py": "c2"}
+      eux = {"app.py": "v1", "README.md": "doc v2", "vieux.py": "x", "tests.py": "t", "config.py": "c3"}
+      print(fusionner_arbres(base, nous, eux))
+    hints:
+      - "Parcourez `sorted(set(base) | set(nous) | set(eux))`."
+      - "`dict.get` renvoie `None` pour un fichier absent : la règle s'applique aussi aux suppressions."
+      - "N'ajoutez un fichier à l'arbre que si la version retenue n'est pas `None`."
+    solution: |
+      def fusionner_arbres(base, nous, eux):
+          arbre, conflits = {}, []
+          for f in sorted(set(base) | set(nous) | set(eux)):
+              b, n, e = base.get(f), nous.get(f), eux.get(f)
+              if n == e or e == b:
+                  retenu = n
+              elif n == b:
+                  retenu = e
+              else:
+                  retenu = n
+                  conflits.append(f)
+              if retenu is not None:
+                  arbre[f] = retenu
+          return arbre, conflits
+
+
+      base = {"app.py": "v1", "README.md": "doc", "vieux.py": "x", "config.py": "c1"}
+      nous = {"app.py": "v2", "README.md": "doc", "config.py": "c2"}
+      eux = {"app.py": "v1", "README.md": "doc v2", "vieux.py": "x", "tests.py": "t", "config.py": "c3"}
+      print(fusionner_arbres(base, nous, eux))
+    explanations:
+      1: "La fonction reçoit les trois versions de l'arbre."
+      2: "L'arbre fusionné et les conflits."
+      3: "Pour chaque fichier présent quelque part."
+      4: "Ses trois versions, None si absent."
+      5: "Même version des deux côtés, ou eux n'ont rien changé."
+      6: "Notre version."
+      7: "Nous n'avons rien changé."
+      8: "Leur version."
+      9: "Les deux ont changé différemment."
+      10: "On garde la nôtre en attendant l'arbitrage."
+      11: "Conflit."
+      12: "La version retenue existe."
+      13: "Elle entre dans l'arbre."
+      14: "L'arbre et les conflits."
+      17: "La base."
+      18: "Nous - app.py modifié, vieux.py supprimé, config.py modifié."
+      19: "Eux - README.md modifié, tests.py ajouté, config.py modifié autrement."
+      20: "Affiche l'arbre fusionné et ['config.py']."
+    check: |
+      arbre, conflits = fusionner_arbres(base, nous, eux)
+      assert arbre == {"README.md": "doc v2", "app.py": "v2", "config.py": "c2", "tests.py": "t"} and conflits == ["config.py"]
+      assert fusionner_arbres({"a": "1"}, {}, {"a": "2"}) == ({}, ["a"]) and fusionner_arbres({}, {"a": "1"}, {"a": "1"}) == ({"a": "1"}, [])
+      assert fusionner_arbres({}, {"a": "1"}, {"a": "2"}) == ({"a": "1"}, ["a"])
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-lignes
+    title: La fusion ligne à ligne
+    difficulty: avance
+    objective: Fusionner deux versions d'un fichier et produire des marqueurs de conflit.
+    statement: |
+      Écrivez `fusionner_lignes(base, nous, eux, branche)` pour trois listes de lignes **de même longueur** : chaque ligne suit la règle des trois voies. Des lignes consécutives en conflit forment **un seul** bloc : `"<<<<<<< HEAD"`, nos lignes, `"======="`, leurs lignes, `">>>>>>> <branche>"`. Renvoyez `(lignes, nombre_de_blocs)`. Levez `ValueError("longueurs différentes")` si les trois listes n'ont pas la même longueur.
+    starter_code: |
+      def fusionner_lignes(base, nous, eux, branche):
+          return list(nous), 0
+
+
+      base = ["SEUIL = 0.5", "MODELE = 'regression'", "ARBRES = 100", "VERSION = 1"]
+      nous = ["SEUIL = 0.5", "MODELE = 'boosting'", "ARBRES = 300", "VERSION = 2"]
+      eux = ["SEUIL = 0.7", "MODELE = 'foret'", "ARBRES = 500", "VERSION = 1"]
+      lignes, blocs = fusionner_lignes(base, nous, eux, "fonction/modele")
+      print("\n".join(lignes), "\nblocs :", blocs)
+    hints:
+      - "Une fonction `conflit(i)` dit si la ligne i est en conflit."
+      - "Avec un indice `i` et une boucle `while`, avancez `j` tant que les lignes sont en conflit."
+      - "Ajoutez le bloc entier, puis reprenez à `j`."
+    solution: |
+      def fusionner_lignes(base, nous, eux, branche):
+          if not len(base) == len(nous) == len(eux):
+              raise ValueError("longueurs différentes")
+          conflit = lambda i: nous[i] != eux[i] and eux[i] != base[i] and nous[i] != base[i]
+          sortie, blocs, i = [], 0, 0
+          while i < len(base):
+              if not conflit(i):
+                  sortie.append(eux[i] if nous[i] == base[i] else nous[i])
+                  i += 1
+                  continue
+              j = i
+              while j < len(base) and conflit(j):
+                  j += 1
+              sortie += ["<<<<<<< HEAD", *nous[i:j], "=======", *eux[i:j], f">>>>>>> {branche}"]
+              blocs, i = blocs + 1, j
+          return sortie, blocs
+
+
+      base = ["SEUIL = 0.5", "MODELE = 'regression'", "ARBRES = 100", "VERSION = 1"]
+      nous = ["SEUIL = 0.5", "MODELE = 'boosting'", "ARBRES = 300", "VERSION = 2"]
+      eux = ["SEUIL = 0.7", "MODELE = 'foret'", "ARBRES = 500", "VERSION = 1"]
+      lignes, blocs = fusionner_lignes(base, nous, eux, "fonction/modele")
+      print("\n".join(lignes), "\nblocs :", blocs)
+    explanations:
+      1: "La fonction reçoit les trois versions et le nom de leur branche."
+      2: "Les longueurs doivent être égales."
+      3: "Sinon, erreur."
+      4: "Une ligne est en conflit si les trois versions diffèrent."
+      5: "La sortie, le nombre de blocs et la position."
+      6: "Ligne par ligne."
+      7: "Pas de conflit."
+      8: "Leur version si nous n'avons rien changé, sinon la nôtre."
+      9: "Ligne suivante."
+      10: "On continue."
+      11: "Début d'un bloc en conflit."
+      12: "Tant que les lignes suivantes sont aussi en conflit."
+      13: "On étend le bloc."
+      14: "Le bloc avec ses marqueurs."
+      15: "Un bloc de plus, et l'on reprend après."
+      16: "Les lignes et le nombre de blocs."
+      19: "La base."
+      20: "Notre version."
+      21: "Leur version."
+      22: "La fusion."
+      23: "Affiche le seuil de leur côté, un bloc de deux lignes en conflit, notre version, et blocs - 1."
+    check: |
+      lignes, blocs = fusionner_lignes(base, nous, eux, "fonction/modele")
+      assert blocs == 1 and lignes == ["SEUIL = 0.7", "<<<<<<< HEAD", "MODELE = 'boosting'", "ARBRES = 300", "=======", "MODELE = 'foret'", "ARBRES = 500", ">>>>>>> fonction/modele", "VERSION = 2"]
+      l, n = fusionner_lignes(["a", "b", "c"], ["x", "b", "y"], ["z", "b", "w"], "br")
+      assert n == 2 and l.count("=======") == 2 and l[4] == ">>>>>>> br" and l[5] == "b"
+      assert fusionner_lignes(["a"], ["a"], ["a"], "br") == (["a"], 0)
+      try:
+          fusionner_lignes(["a"], ["a", "b"], ["a"], "br"); assert False
+      except ValueError as e:
+          assert str(e) == "longueurs différentes"
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-precommit
+    title: Un hook de pré-commit
+    difficulty: avance
+    objective: Bloquer les secrets, les gros fichiers et les marqueurs de conflit avant le commit.
+    statement: |
+      Écrivez `pre_commit(fichiers, max_octets=1_000_000)` : `fichiers` associe un chemin au contenu indexé (une chaîne). Renvoyez la liste des problèmes, fichier par fichier dans l'ordre alphabétique et, pour chaque fichier, dans cet ordre : `"<chemin> : fichier de secrets"` si le nom final est `.env` ou finit par `.pem` ou `.key` ; `"<chemin> : secret probable ligne <n>"` pour chaque ligne (numérotée à partir de 1) qui contient `sk-` suivi d'au moins 16 caractères alphanumériques, ou une affectation `api_key`, `password` ou `secret` (casse quelconque, suivie d'espaces facultatifs, de `=` ou `:`, puis d'une valeur entre guillemets d'au moins 8 caractères) ; `"<chemin> : marqueur de conflit ligne <n>"` pour chaque ligne qui commence par `<<<<<<<`, `=======` ou `>>>>>>>` ; `"<chemin> : fichier trop gros (<taille> octets)"` si sa taille en octets UTF-8 dépasse `max_octets`.
+    starter_code: |
+      import re
+
+
+      def pre_commit(fichiers, max_octets=1_000_000):
+          return []
+
+
+      fichiers = {"app/config.py": "import os\nAPI_KEY = os.environ['API_KEY']\npassword = 'motdepasse-secret'\n",
+                  "app/model.py": "<<<<<<< HEAD\nMODELE = 'boosting'\n=======\nMODELE = 'foret'\n>>>>>>> fonction/modele\n",
+                  ".env": "DB_URL=postgres://...", "data/ventes.csv": "x" * 2_000_001, "README.md": "Clé de test : sk-abc"}
+      for p in pre_commit(fichiers):
+          print(p)
+    hints:
+      - "`chemin.rsplit(\"/\", 1)[-1]` donne le nom final."
+      - "Le motif des affectations : `(api_key|password|secret)\\s*[=:]\\s*['\"][^'\"]{8,}['\"]` avec `re.I`."
+      - "`enumerate(contenu.splitlines(), 1)` numérote les lignes."
+    solution: |
+      import re
+
+      CLE = re.compile(r"sk-[A-Za-z0-9]{16,}")
+      AFFECTATION = re.compile(r"(api_key|password|secret)\s*[=:]\s*['\"][^'\"]{8,}['\"]", re.I)
+
+
+      def pre_commit(fichiers, max_octets=1_000_000):
+          problemes = []
+          for chemin in sorted(fichiers):
+              contenu, nom = fichiers[chemin], chemin.rsplit("/", 1)[-1]
+              if nom == ".env" or nom.endswith((".pem", ".key")):
+                  problemes.append(f"{chemin} : fichier de secrets")
+              lignes = list(enumerate(contenu.splitlines(), 1))
+              problemes += [f"{chemin} : secret probable ligne {n}" for n, l in lignes if CLE.search(l) or AFFECTATION.search(l)]
+              problemes += [f"{chemin} : marqueur de conflit ligne {n}" for n, l in lignes if l.startswith(("<<<<<<<", "=======", ">>>>>>>"))]
+              taille = len(contenu.encode())
+              if taille > max_octets:
+                  problemes.append(f"{chemin} : fichier trop gros ({taille} octets)")
+          return problemes
+
+
+      fichiers = {"app/config.py": "import os\nAPI_KEY = os.environ['API_KEY']\npassword = 'motdepasse-secret'\n",
+                  "app/model.py": "<<<<<<< HEAD\nMODELE = 'boosting'\n=======\nMODELE = 'foret'\n>>>>>>> fonction/modele\n",
+                  ".env": "DB_URL=postgres://...", "data/ventes.csv": "x" * 2_000_001, "README.md": "Clé de test : sk-abc"}
+      for p in pre_commit(fichiers):
+          print(p)
+    explanations:
+      1: "Les expressions régulières."
+      3: "Une clé d'API au format sk-."
+      4: "Une affectation d'une valeur secrète entre guillemets."
+      7: "La fonction reçoit les fichiers indexés."
+      8: "Les problèmes trouvés."
+      9: "Fichier par fichier, dans l'ordre alphabétique."
+      10: "Son contenu et son nom final."
+      11: "Un fichier de secrets."
+      12: "Problème."
+      13: "Les lignes numérotées."
+      14: "Les lignes qui contiennent un secret."
+      15: "Les marqueurs de conflit oubliés."
+      16: "La taille en octets."
+      17: "Trop gros pour Git."
+      18: "Problème."
+      19: "Tous les problèmes."
+      22: "Une lecture correcte de variable d'environnement, puis un mot de passe en clair."
+      23: "Une résolution de conflit oubliée."
+      24: "Un fichier .env, des données volumineuses, et une clé trop courte pour être réelle."
+      25: "Pour chaque problème."
+      26: "Affiche six problèmes - la clé du README est trop courte pour être signalée."
+    check: |
+      attendu = [".env : fichier de secrets", "app/config.py : secret probable ligne 3", "app/model.py : marqueur de conflit ligne 1",
+                 "app/model.py : marqueur de conflit ligne 3", "app/model.py : marqueur de conflit ligne 5", "data/ventes.csv : fichier trop gros (2000001 octets)"]
+      assert pre_commit(fichiers) == attendu
+      assert pre_commit({"a.py": "x = 'sk-" + "A" * 20 + "'", "certs/serveur.pem": "", "b.py": "Secret: 'court'"}) == ["a.py : secret probable ligne 1", "certs/serveur.pem : fichier de secrets"]
+      assert pre_commit({"a.txt": "é" * 6}, max_octets=10) == ["a.txt : fichier trop gros (12 octets)"]
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: À quoi sert l'index (staging) ?
+        choices:
+          - text: À composer précisément le prochain commit.
+            correct: true
+          - text: À stocker les branches distantes.
+          - text: À sauvegarder automatiquement le travail.
+          - text: À lister les fichiers ignorés.
+        explanation: git add place une modification dans l'index ; git commit valide l'index.
+        review: theorie
+      - type: single
+        prompt: Qu'est-ce qu'une branche pour Git ?
+        choices:
+          - text: Un simple pointeur vers un commit.
+            correct: true
+          - text: Une copie complète du dépôt.
+          - text: Un dossier séparé.
+          - text: Un serveur distant.
+        explanation: Créer une branche ne coûte presque rien.
+        review: theorie
+      - type: single
+        prompt: Pourquoi deux fichiers au contenu identique ont-ils le même identifiant ?
+        choices:
+          - text: Parce que l'identifiant est le SHA-1 du contenu.
+            correct: true
+          - text: Parce qu'ils ont le même nom.
+          - text: Par hasard.
+          - text: Parce qu'ils sont dans le même dossier.
+        explanation: Git ne stocke donc qu'une fois un même contenu.
+        review: explications
+      - type: single
+        prompt: Dans le code commenté, pourquoi le commit est-il refusé après la seconde fusion ?
+        choices:
+          - text: Parce que des marqueurs de conflit subsistent dans le fichier.
+            correct: true
+          - text: Parce que la branche n'existe pas.
+          - text: Parce que l'index est vide.
+          - text: Parce que l'auteur est inconnu.
+        explanation: Il faut d'abord résoudre le conflit.
+        review: code
+      - type: single
+        prompt: Que se passe-t-il quand on change le message du premier commit d'un historique ?
+        choices:
+          - text: Les identifiants de tous les commits suivants changent.
+            correct: true
+          - text: Seul le premier identifiant change.
+          - text: Rien ne change.
+          - text: Git refuse.
+        explanation: Chaque commit contient l'identifiant de son parent.
+        review: demo
+      - type: single
+        prompt: Que doit-on faire d'une clé d'API poussée par erreur sur GitHub ?
+        choices:
+          - text: La révoquer immédiatement, car elle reste dans l'historique.
+            correct: true
+          - text: Supprimer le fichier dans un nouveau commit, cela suffit.
+          - text: Renommer le fichier.
+          - text: Rien si le dépôt est privé.
+        explanation: Elle a pu être copiée ; seule la révocation la neutralise.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle commande montre les modifications indexées par rapport au dernier commit ?
+        choices:
+          - text: git diff --staged
+            correct: true
+          - text: git diff
+          - text: git log
+          - text: git status --short
+        explanation: git diff seul compare la copie de travail à l'index.
+        review: theorie
+      - type: single
+        prompt: Que contient un commit ?
+        choices:
+          - text: Un arbre, ses parents, un auteur, une date et un message.
+            correct: true
+          - text: Uniquement les lignes modifiées.
+          - text: Une copie compressée du disque.
+          - text: Le nom de la branche.
+        explanation: L'arbre décrit l'état complet des fichiers.
+        review: theorie
+      - type: single
+        prompt: Quand une fusion est-elle une avance rapide ?
+        choices:
+          - text: Quand notre branche est un ancêtre de la branche fusionnée.
+            correct: true
+          - text: Quand les deux branches ont divergé.
+          - text: Quand il y a un conflit.
+          - text: Jamais.
+        explanation: Il suffit de déplacer le pointeur.
+        review: theorie
+      - type: single
+        prompt: Base « 0.5 », notre branche « 0.5 », leur branche « 0.7 ». Que donne la fusion ?
+        choices:
+          - text: "0.7"
+            correct: true
+          - text: "0.5"
+          - text: Un conflit
+          - text: Les deux valeurs
+        explanation: Seuls eux ont modifié la ligne.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          historique = {"A": [], "B": ["A"], "C": ["B"], "D": ["B"]}
+          def ancetres(c):
+              return {c}.union(*[ancetres(p) for p in historique[c]])
+          print(sorted(ancetres("C") & ancetres("D")))
+        choices:
+          - text: "['A', 'B']"
+            correct: true
+          - text: "['B']"
+          - text: "['A', 'B', 'C', 'D']"
+          - text: "[]"
+        explanation: La base de fusion est le plus récent des ancêtres communs, B.
+        review: explications
+      - type: single
+        prompt: Pourquoi ne faut-il pas rebaser une branche déjà partagée ?
+        choices:
+          - text: Le rebase réécrit les identifiants des commits, ce qui casse le travail des collègues.
+            correct: true
+          - text: Le rebase supprime les fichiers.
+          - text: Le rebase est interdit sur GitHub.
+          - text: Le rebase crée des conflits à chaque fois.
+        explanation: On rebase seulement ses branches locales.
+        review: theorie
+      - type: single
+        prompt: Quel message de commit respecte Conventional Commits ?
+        choices:
+          - text: "fix(api): arrondi des montants"
+            correct: true
+          - text: correction
+          - text: "Fix: Arrondi"
+          - text: "wip"
+        explanation: type(portée) suivi de deux-points et d'une description.
+        review: theorie
+      - type: multiple
+        prompt: Que ne faut-il pas versionner dans Git ?
+        choices:
+          - text: Le fichier .env avec les secrets.
+            correct: true
+          - text: Les jeux de données volumineux.
+            correct: true
+          - text: Les modèles entraînés.
+            correct: true
+          - text: Le code des tests.
+        explanation: Les tests sont au contraire indispensables.
+        review: theorie
+      - type: single
+        prompt: Que fait git revert ?
+        choices:
+          - text: Il crée un nouveau commit qui annule les changements d'un commit, sans réécrire l'historique.
+            correct: true
+          - text: Il supprime le commit de l'historique.
+          - text: Il revient à la version précédente de tous les fichiers.
+          - text: Il annule le dernier git add.
+        explanation: C'est la façon sûre d'annuler sur une branche partagée.
+        review: code
+      - type: single
+        prompt: À quoi sert une pull request ?
+        choices:
+          - text: À proposer une branche à la revue et aux contrôles automatiques avant de la fusionner.
+            correct: true
+          - text: À télécharger un dépôt.
+          - text: À créer une branche.
+          - text: À supprimer un commit.
+        explanation: Elle porte la discussion et l'historique des décisions.
+        review: theorie
+      - type: single
+        prompt: Pourquoi limiter la taille d'une pull request ?
+        choices:
+          - text: Une petite pull request se relit vraiment ; une énorme est approuvée sans être comprise.
+            correct: true
+          - text: GitHub refuse les grosses pull requests.
+          - text: Pour économiser de l'espace disque.
+          - text: Ce n'est pas utile.
+        explanation: Quelques centaines de lignes au plus.
+        review: demo
+      - type: truefalse
+        prompt: Supprimer un fichier .env dans un nouveau commit le retire de l'historique du dépôt.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Il reste dans les commits précédents ; il faut révoquer les secrets.
+        review: demo
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m11-c01-tp-historique-collaboration
+    kind: tp
+    title: Reconstituer un historique de collaboration
+    expected: "Historique : 8 commits, 2 fusions, 1 conflit résolu"
+    estimated_hours: 0.75
+    context: |
+      Ana et Bilal travaillent sur le pipeline de prévision des ventes. Vous allez rejouer leur semaine avec `MiniGit` : branches, fusions et un conflit à trancher. Le bloc ci-dessous fournit la bibliothèque du code commenté et le scénario.
+
+      ```python-run
+      import difflib
+      import hashlib
+      import json
+      import re
+
+
+      class ErreurGit(Exception):
+          pass
+
+
+      class MiniGit:
+          """Un Git miniature : objets adressés par leur contenu, index, branches, fusion à trois voies."""
+
+          def __init__(self):
+              self.objets = {}                                                   # 1. la base d'objets : sha → (type, contenu)
+              self.branches, self.HEAD = {"main": None}, "main"                  # une branche n'est qu'un nom qui pointe sur un commit
+              self.travail, self.index = {}, {}                                  # copie de travail (fichier → texte), index (fichier → sha)
+              self.fusion_en_cours, self.horloge = None, 0
+
+          def _stocker(self, type_objet, contenu):                               # 2. le sha-1 est calculé comme le vrai Git
+              donnees = f"{type_objet} {len(contenu.encode())}\0{contenu}".encode()
+              sha = hashlib.sha1(donnees).hexdigest()
+              self.objets[sha] = (type_objet, contenu)
+              return sha
+
+          def _lire(self, sha):
+              return self.objets[sha][1]
+
+          def commit_courant(self):
+              return self.branches[self.HEAD]
+
+          def arbre(self, commit):                                               # fichier → sha du blob, pour un commit
+              if commit is None:
+                  return {}
+              return json.loads(self._lire(json.loads(self._lire(commit))["arbre"]))
+
+          def ecrire(self, fichier, texte):
+              self.travail[fichier] = texte
+
+          def supprimer(self, fichier):
+              self.travail.pop(fichier, None)
+
+          def add(self, *fichiers):                                              # 3. indexer : stocker le blob, noter son sha
+              for f in fichiers or list(self.travail) + [f for f in self.index if f not in self.travail]:
+                  if f in self.travail:
+                      self.index[f] = self._stocker("blob", self.travail[f])
+                  else:
+                      self.index.pop(f, None)
+
+          def status(self):
+              dernier = self.arbre(self.commit_courant())
+              sha_travail = {f: hashlib.sha1(f"blob {len(t.encode())}\0{t}".encode()).hexdigest() for f, t in self.travail.items()}
+              return {"indexés": sorted(f for f in set(self.index) | set(dernier) if self.index.get(f) != dernier.get(f)),
+                      "modifiés": sorted(f for f in self.index if f in sha_travail and sha_travail[f] != self.index[f]
+                                         or f not in self.travail),
+                      "non suivis": sorted(f for f in self.travail if f not in self.index)}
+
+          def commit(self, message, auteur="Ana"):                               # 4. un commit : un arbre, des parents, un message
+              if self.fusion_en_cours and any("<<<<<<<" in self.travail.get(f, "") for f in self.index):
+                  raise ErreurGit("conflits non résolus")
+              parents = [p for p in [self.commit_courant(), self.fusion_en_cours] if p]
+              if not self.fusion_en_cours and self.index == self.arbre(self.commit_courant()):
+                  raise ErreurGit("rien à valider")
+              self.horloge += 1
+              arbre = self._stocker("tree", json.dumps(self.index, sort_keys=True))
+              sha = self._stocker("commit", json.dumps({"arbre": arbre, "parents": parents, "auteur": auteur,
+                                                        "date": self.horloge, "message": message}, ensure_ascii=False))
+              self.branches[self.HEAD], self.fusion_en_cours = sha, None
+              return sha
+
+          def info(self, commit):
+              return json.loads(self._lire(commit))
+
+          def log(self):
+              commit, lignes = self.commit_courant(), []
+              while commit:
+                  c = self.info(commit)
+                  lignes.append(f"{commit[:7]} {c['message']}" + (" (fusion)" if len(c["parents"]) > 1 else ""))
+                  commit = c["parents"][0] if c["parents"] else None
+              return lignes
+
+          def branch(self, nom):
+              if nom in self.branches:
+                  raise ErreurGit(f"la branche {nom} existe déjà")
+              self.branches[nom] = self.commit_courant()
+
+          def checkout(self, nom):                                               # 5. changer de branche : restaurer l'arbre du commit
+              st = self.status()
+              if st["indexés"] or st["modifiés"]:
+                  raise ErreurGit("modifications non validées : validez-les ou mettez-les de côté")
+              self.HEAD = nom
+              self.index = self.arbre(self.branches[nom])
+              self.travail = {f: self._lire(sha) for f, sha in self.index.items()}
+
+          def ancetres(self, commit):
+              vus, pile = set(), [commit]
+              while pile:
+                  c = pile.pop()
+                  if c and c not in vus:
+                      vus.add(c)
+                      pile.extend(self.info(c)["parents"])
+              return vus
+
+          def base_de_fusion(self, a, b):                                        # 6. l'ancêtre commun le plus récent
+              communs = self.ancetres(a) & self.ancetres(b)
+              return max(communs, key=lambda c: self.info(c)["date"]) if communs else None
+
+          def diff(self, avant, apres, nom="fichier"):
+              return "".join(difflib.unified_diff(avant.splitlines(True), apres.splitlines(True), f"a/{nom}", f"b/{nom}"))
+
+          def merge(self, branche):                                              # 7. fusion : avance rapide ou fusion à trois voies
+              ours, theirs = self.commit_courant(), self.branches[branche]
+              base = self.base_de_fusion(ours, theirs)
+              if base == theirs:
+                  return "déjà à jour"
+              if base == ours:
+                  self.branches[self.HEAD] = theirs
+                  self.index = self.arbre(theirs)
+                  self.travail = {f: self._lire(s) for f, s in self.index.items()}
+                  return "avance rapide"
+              A, O, T = self.arbre(base), self.arbre(ours), self.arbre(theirs)
+              conflits = []
+              for f in sorted(set(A) | set(O) | set(T)):
+                  a, o, t = A.get(f), O.get(f), T.get(f)
+                  if o == t or t == a:
+                      choix = o
+                  elif o == a:
+                      choix = t
+                  else:                                                          # modifié des deux côtés : fusion ligne à ligne
+                      texte, conflit = fusion_lignes(self._lire(a) if a else "", self._lire(o) if o else "",
+                                                     self._lire(t) if t else "", branche)
+                      choix = self._stocker("blob", texte)
+                      if conflit:
+                          conflits.append(f)
+                  if choix is None:
+                      self.index.pop(f, None)
+                      self.travail.pop(f, None)
+                  else:
+                      self.index[f] = choix
+                      self.travail[f] = self._lire(choix)
+              self.fusion_en_cours = theirs
+              if conflits:
+                  return f"conflit dans : {', '.join(conflits)}"
+              self.commit(f"Fusion de la branche {branche}")
+              return "fusion réussie"
+
+
+      def fusion_lignes(base, ours, theirs, nom_branche):
+          """Fusion à trois voies par blocs (à la manière de diff3) : chaque côté est comparé à la base."""
+          b, o, t = base.splitlines(), ours.splitlines(), theirs.splitlines()
+
+          def blocs(autre, cote):                                                # les zones de la base modifiées par un côté
+              return [(i1, i2, autre[j1:j2], cote) for op, i1, i2, j1, j2
+                      in difflib.SequenceMatcher(None, b, autre, autojunk=False).get_opcodes() if op != "equal"]
+
+          def version(groupe, cote, debut, fin):                                 # la zone [debut, fin) de la base, vue par un côté
+              sortie, p = [], debut
+              for i1, i2, remplacement, c in groupe:
+                  if c == cote:
+                      sortie += b[p:i1] + remplacement
+                      p = i2
+              return sortie + b[p:fin]
+
+          tous = sorted(blocs(o, "o") + blocs(t, "t"), key=lambda h: (h[0], h[1]))
+          sortie, conflit, pos, k = [], False, 0, 0
+          while k < len(tous):
+              debut, fin, groupe = tous[k][0], tous[k][1], [tous[k]]
+              k += 1
+              while k < len(tous) and (tous[k][0] < fin or tous[k][0] == debut):  # zones qui se chevauchent : on les traite ensemble
+                  fin = max(fin, tous[k][1])
+                  groupe.append(tous[k])
+                  k += 1
+              sortie += b[pos:debut]
+              zb, zo, zt = b[debut:fin], version(groupe, "o", debut, fin), version(groupe, "t", debut, fin)
+              if zo == zt or zt == zb:
+                  sortie += zo
+              elif zo == zb:
+                  sortie += zt
+              else:
+                  sortie += ["<<<<<<< HEAD", *zo, "=======", *zt, f">>>>>>> {nom_branche}"]
+                  conflit = True
+              pos = fin
+          sortie += b[pos:]
+          return ("\n".join(sortie) + "\n" if sortie else ""), conflit
+
+
+      # ---------------------------------------------------------------------------- le scénario de l'équipe
+      VERSION_INITIALE = {"README.md": "# Prévision des ventes\n",
+                          "pipeline.py": "SOURCE = 'ventes.csv'\nFENETRE = 7\nMODELE = 'moyenne'\nSORTIE = 'previsions.csv'\n"}
+      SCENARIO = """
+      1. Ana crée le dépôt avec VERSION_INITIALE (commit « chore: structure initiale »).
+      2. Ana crée la branche fonction/tests, ajoute tests/test_pipeline.py, valide (« test: fenêtre glissante »), puis fusionne dans main.
+      3. Bilal crée fonction/fenetre depuis main et passe FENETRE à 14 (« feat(pipeline): fenêtre de 14 jours »).
+      4. Pendant ce temps, Ana change SORTIE en 'previsions.parquet' sur main (« feat(pipeline): sortie parquet »).
+      5. Fusion de fonction/fenetre dans main.
+      6. Bilal crée fonction/modele depuis main et passe MODELE à 'prophet' ; Ana passe MODELE à 'sarima' sur main.
+      7. Fusion de fonction/modele : l'équipe tranche pour 'sarima'.
+      """
+      print(SCENARIO)
+      ```
+    objectives:
+      - Enchaîner commits, branches et fusions
+      - Distinguer avance rapide, fusion à trois voies et conflit
+      - Résoudre un conflit et vérifier l'historique
+    steps:
+      - title: Les branches
+        instructions: |
+          Rejouez les étapes 1 à 5 du scénario, avec les messages de commit indiqués. Notez le type de chaque fusion.
+      - title: Le conflit
+        instructions: |
+          Rejouez les étapes 6 et 7. Affichez le fichier en conflit, résolvez-le comme l'équipe l'a décidé, puis validez la fusion.
+      - title: Le bilan
+        instructions: |
+          Affichez l'historique et le fichier final, puis comptez les commits accessibles depuis `main`, les commits de fusion et les conflits résolus.
+    deliverables:
+      - Le code du scénario
+      - L'historique final commenté
+    criteria:
+      - {label: Commits et branches, points: 30}
+      - {label: Fusions, points: 30}
+      - {label: Résolution du conflit, points: 25}
+      - {label: Bilan, points: 15}
+    solution: |
+      **Résultat attendu** : la première fusion est une avance rapide, la deuxième une fusion à trois voies réussie (lignes différentes), la troisième un conflit sur la ligne `MODELE`. L'historique compte 8 commits dont 2 commits de fusion.
+
+      ```python
+      depot = MiniGit()
+      for f, t in VERSION_INITIALE.items():
+          depot.ecrire(f, t)
+      depot.add()
+      depot.commit("chore: structure initiale", "Ana")
+
+      depot.branch("fonction/tests")                                             # étape 2
+      depot.checkout("fonction/tests")
+      depot.ecrire("tests/test_pipeline.py", "def test_fenetre():\n    assert FENETRE > 0\n")
+      depot.add()
+      depot.commit("test: fenêtre glissante", "Ana")
+      depot.checkout("main")
+      resultats = {"fonction/tests": depot.merge("fonction/tests")}
+
+      depot.branch("fonction/fenetre")                                           # étape 3
+      depot.checkout("fonction/fenetre")
+      depot.ecrire("pipeline.py", depot.travail["pipeline.py"].replace("FENETRE = 7", "FENETRE = 14"))
+      depot.add()
+      depot.commit("feat(pipeline): fenêtre de 14 jours", "Bilal")
+
+      depot.checkout("main")                                                     # étape 4
+      depot.ecrire("pipeline.py", depot.travail["pipeline.py"].replace("'previsions.csv'", "'previsions.parquet'"))
+      depot.add()
+      depot.commit("feat(pipeline): sortie parquet", "Ana")
+      resultats["fonction/fenetre"] = depot.merge("fonction/fenetre")            # étape 5
+
+      depot.branch("fonction/modele")                                            # étape 6
+      depot.checkout("fonction/modele")
+      depot.ecrire("pipeline.py", depot.travail["pipeline.py"].replace("'moyenne'", "'prophet'"))
+      depot.add()
+      depot.commit("feat(modele): prophet", "Bilal")
+      depot.checkout("main")
+      depot.ecrire("pipeline.py", depot.travail["pipeline.py"].replace("'moyenne'", "'sarima'"))
+      depot.add()
+      depot.commit("feat(modele): sarima", "Ana")
+      resultats["fonction/modele"] = depot.merge("fonction/modele")              # étape 7
+      conflits_resolus = 0
+      if resultats["fonction/modele"].startswith("conflit"):
+          print(depot.travail["pipeline.py"])
+          depot.ecrire("pipeline.py", "SOURCE = 'ventes.csv'\nFENETRE = 14\nMODELE = 'sarima'\nSORTIE = 'previsions.parquet'\n")
+          depot.add("pipeline.py")
+          depot.commit("Fusion de fonction/modele : l'équipe garde sarima", "Ana")
+          conflits_resolus += 1
+
+      for branche, r in resultats.items():
+          print(f"fusion de {branche:<17} : {r}")
+      print("\n".join(depot.log()))
+      print(depot.travail["pipeline.py"])
+      commits = [s for s, (t, _) in depot.objets.items() if t == "commit" and s in depot.ancetres(depot.commit_courant())]
+      fusions = sum(len(depot.info(c)["parents"]) > 1 for c in commits)
+      print(f"Historique : {len(commits)} commits, {fusions} fusions, {conflits_resolus} conflit résolu")
+      ```
+
+      **Explications**
+
+      - Après l'avance rapide, `main` pointe simplement sur le commit de la branche `fonction/tests` : aucun commit de fusion n'est créé.
+      - La fenêtre (ligne 2) et la sortie (ligne 4) ont été modifiées sur des lignes différentes : la fusion à trois voies les combine sans intervention.
+      - `log` ne suit que le premier parent : les commits de Bilal sur ses branches n'y figurent pas, mais ils restent accessibles (`ancetres`). Avec le vrai Git, `git log --graph --all` les affiche.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m11-c01-projet-minigit-avance
+    kind: projet
+    title: Des commandes avancées pour MiniGit
+    expected: "Projet validé : 8 tests réussis sur 8"
+    estimated_hours: 3
+    context: |
+      Pour bien comprendre les commandes de Git qui inquiètent souvent (annuler, rejouer, mettre de côté, retrouver l'auteur d'une ligne), vous allez les implémenter dans `MiniGit`. Le bloc ci-dessous fournit la bibliothèque et un dépôt d'exemple de trois commits.
+
+      ```python-run
+      import difflib
+      import hashlib
+      import json
+      import re
+
+
+      class ErreurGit(Exception):
+          pass
+
+
+      class MiniGit:
+          """Un Git miniature : objets adressés par leur contenu, index, branches, fusion à trois voies."""
+
+          def __init__(self):
+              self.objets = {}                                                   # 1. la base d'objets : sha → (type, contenu)
+              self.branches, self.HEAD = {"main": None}, "main"                  # une branche n'est qu'un nom qui pointe sur un commit
+              self.travail, self.index = {}, {}                                  # copie de travail (fichier → texte), index (fichier → sha)
+              self.fusion_en_cours, self.horloge = None, 0
+
+          def _stocker(self, type_objet, contenu):                               # 2. le sha-1 est calculé comme le vrai Git
+              donnees = f"{type_objet} {len(contenu.encode())}\0{contenu}".encode()
+              sha = hashlib.sha1(donnees).hexdigest()
+              self.objets[sha] = (type_objet, contenu)
+              return sha
+
+          def _lire(self, sha):
+              return self.objets[sha][1]
+
+          def commit_courant(self):
+              return self.branches[self.HEAD]
+
+          def arbre(self, commit):                                               # fichier → sha du blob, pour un commit
+              if commit is None:
+                  return {}
+              return json.loads(self._lire(json.loads(self._lire(commit))["arbre"]))
+
+          def ecrire(self, fichier, texte):
+              self.travail[fichier] = texte
+
+          def supprimer(self, fichier):
+              self.travail.pop(fichier, None)
+
+          def add(self, *fichiers):                                              # 3. indexer : stocker le blob, noter son sha
+              for f in fichiers or list(self.travail) + [f for f in self.index if f not in self.travail]:
+                  if f in self.travail:
+                      self.index[f] = self._stocker("blob", self.travail[f])
+                  else:
+                      self.index.pop(f, None)
+
+          def status(self):
+              dernier = self.arbre(self.commit_courant())
+              sha_travail = {f: hashlib.sha1(f"blob {len(t.encode())}\0{t}".encode()).hexdigest() for f, t in self.travail.items()}
+              return {"indexés": sorted(f for f in set(self.index) | set(dernier) if self.index.get(f) != dernier.get(f)),
+                      "modifiés": sorted(f for f in self.index if f in sha_travail and sha_travail[f] != self.index[f]
+                                         or f not in self.travail),
+                      "non suivis": sorted(f for f in self.travail if f not in self.index)}
+
+          def commit(self, message, auteur="Ana"):                               # 4. un commit : un arbre, des parents, un message
+              if self.fusion_en_cours and any("<<<<<<<" in self.travail.get(f, "") for f in self.index):
+                  raise ErreurGit("conflits non résolus")
+              parents = [p for p in [self.commit_courant(), self.fusion_en_cours] if p]
+              if not self.fusion_en_cours and self.index == self.arbre(self.commit_courant()):
+                  raise ErreurGit("rien à valider")
+              self.horloge += 1
+              arbre = self._stocker("tree", json.dumps(self.index, sort_keys=True))
+              sha = self._stocker("commit", json.dumps({"arbre": arbre, "parents": parents, "auteur": auteur,
+                                                        "date": self.horloge, "message": message}, ensure_ascii=False))
+              self.branches[self.HEAD], self.fusion_en_cours = sha, None
+              return sha
+
+          def info(self, commit):
+              return json.loads(self._lire(commit))
+
+          def log(self):
+              commit, lignes = self.commit_courant(), []
+              while commit:
+                  c = self.info(commit)
+                  lignes.append(f"{commit[:7]} {c['message']}" + (" (fusion)" if len(c["parents"]) > 1 else ""))
+                  commit = c["parents"][0] if c["parents"] else None
+              return lignes
+
+          def branch(self, nom):
+              if nom in self.branches:
+                  raise ErreurGit(f"la branche {nom} existe déjà")
+              self.branches[nom] = self.commit_courant()
+
+          def checkout(self, nom):                                               # 5. changer de branche : restaurer l'arbre du commit
+              st = self.status()
+              if st["indexés"] or st["modifiés"]:
+                  raise ErreurGit("modifications non validées : validez-les ou mettez-les de côté")
+              self.HEAD = nom
+              self.index = self.arbre(self.branches[nom])
+              self.travail = {f: self._lire(sha) for f, sha in self.index.items()}
+
+          def ancetres(self, commit):
+              vus, pile = set(), [commit]
+              while pile:
+                  c = pile.pop()
+                  if c and c not in vus:
+                      vus.add(c)
+                      pile.extend(self.info(c)["parents"])
+              return vus
+
+          def base_de_fusion(self, a, b):                                        # 6. l'ancêtre commun le plus récent
+              communs = self.ancetres(a) & self.ancetres(b)
+              return max(communs, key=lambda c: self.info(c)["date"]) if communs else None
+
+          def diff(self, avant, apres, nom="fichier"):
+              return "".join(difflib.unified_diff(avant.splitlines(True), apres.splitlines(True), f"a/{nom}", f"b/{nom}"))
+
+          def merge(self, branche):                                              # 7. fusion : avance rapide ou fusion à trois voies
+              ours, theirs = self.commit_courant(), self.branches[branche]
+              base = self.base_de_fusion(ours, theirs)
+              if base == theirs:
+                  return "déjà à jour"
+              if base == ours:
+                  self.branches[self.HEAD] = theirs
+                  self.index = self.arbre(theirs)
+                  self.travail = {f: self._lire(s) for f, s in self.index.items()}
+                  return "avance rapide"
+              A, O, T = self.arbre(base), self.arbre(ours), self.arbre(theirs)
+              conflits = []
+              for f in sorted(set(A) | set(O) | set(T)):
+                  a, o, t = A.get(f), O.get(f), T.get(f)
+                  if o == t or t == a:
+                      choix = o
+                  elif o == a:
+                      choix = t
+                  else:                                                          # modifié des deux côtés : fusion ligne à ligne
+                      texte, conflit = fusion_lignes(self._lire(a) if a else "", self._lire(o) if o else "",
+                                                     self._lire(t) if t else "", branche)
+                      choix = self._stocker("blob", texte)
+                      if conflit:
+                          conflits.append(f)
+                  if choix is None:
+                      self.index.pop(f, None)
+                      self.travail.pop(f, None)
+                  else:
+                      self.index[f] = choix
+                      self.travail[f] = self._lire(choix)
+              self.fusion_en_cours = theirs
+              if conflits:
+                  return f"conflit dans : {', '.join(conflits)}"
+              self.commit(f"Fusion de la branche {branche}")
+              return "fusion réussie"
+
+
+      def fusion_lignes(base, ours, theirs, nom_branche):
+          """Fusion à trois voies par blocs (à la manière de diff3) : chaque côté est comparé à la base."""
+          b, o, t = base.splitlines(), ours.splitlines(), theirs.splitlines()
+
+          def blocs(autre, cote):                                                # les zones de la base modifiées par un côté
+              return [(i1, i2, autre[j1:j2], cote) for op, i1, i2, j1, j2
+                      in difflib.SequenceMatcher(None, b, autre, autojunk=False).get_opcodes() if op != "equal"]
+
+          def version(groupe, cote, debut, fin):                                 # la zone [debut, fin) de la base, vue par un côté
+              sortie, p = [], debut
+              for i1, i2, remplacement, c in groupe:
+                  if c == cote:
+                      sortie += b[p:i1] + remplacement
+                      p = i2
+              return sortie + b[p:fin]
+
+          tous = sorted(blocs(o, "o") + blocs(t, "t"), key=lambda h: (h[0], h[1]))
+          sortie, conflit, pos, k = [], False, 0, 0
+          while k < len(tous):
+              debut, fin, groupe = tous[k][0], tous[k][1], [tous[k]]
+              k += 1
+              while k < len(tous) and (tous[k][0] < fin or tous[k][0] == debut):  # zones qui se chevauchent : on les traite ensemble
+                  fin = max(fin, tous[k][1])
+                  groupe.append(tous[k])
+                  k += 1
+              sortie += b[pos:debut]
+              zb, zo, zt = b[debut:fin], version(groupe, "o", debut, fin), version(groupe, "t", debut, fin)
+              if zo == zt or zt == zb:
+                  sortie += zo
+              elif zo == zb:
+                  sortie += zt
+              else:
+                  sortie += ["<<<<<<< HEAD", *zo, "=======", *zt, f">>>>>>> {nom_branche}"]
+                  conflit = True
+              pos = fin
+          sortie += b[pos:]
+          return ("\n".join(sortie) + "\n" if sortie else ""), conflit
+
+
+      def depot_exemple(classe):
+          """Un dépôt de trois commits sur main et une branche correctif."""
+          d = classe()
+          d.ecrire("calcul.py", "def tva(x):\n    return x * 0.2\n\ndef ttc(x):\n    return x + tva(x)\n")
+          d.add()
+          d.commit("feat: calcul de TVA", "Ana")
+          d.ecrire("calcul.py", d.travail["calcul.py"] + "\ndef remise(x):\n    return x * 0.9\n")
+          d.add()
+          d.commit("feat: remise de 10 %", "Bilal")
+          d.ecrire("calcul.py", d.travail["calcul.py"].replace("0.2", "0.25"))
+          d.add()
+          d.commit("fix: taux de TVA erroné", "Chloé")
+          return d
+
+
+      print("dépôt d'exemple : 3 commits (Ana, Bilal, Chloé)")
+      ```
+
+      **Fonctionnalités attendues** : une classe `MiniGitPlus` avec
+
+      1. `tag(nom, commit)` et `resoudre(ref)` (étiquette, branche ou identifiant) ;
+      2. `revert(ref)` : un nouveau commit qui annule un commit, même ancien ;
+      3. `cherry_pick(ref)` : rejouer un commit sur la branche courante ;
+      4. `stash()` et `stash_pop()` ;
+      5. `blame(fichier)` : l'auteur et le commit de chaque ligne ;
+      6. huit tests.
+    objectives:
+      - Comprendre revert, cherry-pick, stash et blame
+      - Réutiliser la fusion à trois voies
+      - Tester des opérations sur un historique
+    deliverables:
+      - Le code de MiniGitPlus et les tests
+      - Une fiche « quelle commande pour annuler quoi ? »
+    criteria:
+      - {label: Tag et résolution des références, points: 10}
+      - {label: Revert et cherry-pick, points: 30}
+      - {label: Stash, points: 15}
+      - {label: Blame, points: 25}
+      - {label: Tests, points: 20}
+    solution: |
+      **Résultats de référence** : les huit tests passent ; `blame` attribue la ligne du taux à Chloé et la fonction de remise à Bilal.
+
+      ```python
+      class MiniGitPlus(MiniGit):
+          def __init__(self):
+              super().__init__()
+              self.tags, self.reserve = {}, []
+
+          def tag(self, nom, commit=None):                                       # 1. une étiquette immuable sur un commit
+              if nom in self.tags:
+                  raise ErreurGit(f"l'étiquette {nom} existe déjà")
+              self.tags[nom] = commit or self.commit_courant()
+
+          def resoudre(self, ref):
+              return self.tags.get(ref) or self.branches.get(ref) or ref
+
+          def _appliquer(self, base, theirs, message):                           # fusion à trois voies de « base → theirs » sur HEAD
+              A, O, T = self.arbre(base), self.arbre(self.commit_courant()), self.arbre(theirs)
+              conflits = []
+              for f in sorted(set(A) | set(O) | set(T)):
+                  a, o, t = A.get(f), O.get(f), T.get(f)
+                  if o == t or t == a:
+                      choix = o
+                  elif o == a:
+                      choix = t
+                  else:
+                      texte, conflit = fusion_lignes(self._lire(a) if a else "", self._lire(o) if o else "", self._lire(t) if t else "", message)
+                      choix = self._stocker("blob", texte)
+                      conflits += [f] if conflit else []
+                  if choix is None:
+                      self.index.pop(f, None)
+                      self.travail.pop(f, None)
+                  else:
+                      self.index[f], self.travail[f] = choix, self._lire(choix)
+              if conflits:
+                  return f"conflit dans : {', '.join(conflits)}"
+              self.commit(message)
+              return "ok"
+
+          def revert(self, ref):                                                 # 2. annuler un commit par un nouveau commit
+              commit = self.resoudre(ref)
+              parent = self.info(commit)["parents"][0]
+              return self._appliquer(commit, parent, f"Revert « {self.info(commit)['message']} »")
+
+          def cherry_pick(self, ref):                                            # 3. rejouer un commit sur la branche courante
+              commit = self.resoudre(ref)
+              parent = self.info(commit)["parents"][0] if self.info(commit)["parents"] else None
+              return self._appliquer(parent, commit, self.info(commit)["message"])
+
+          def stash(self):                                                       # 4. mettre de côté les modifications
+              self.reserve.append((dict(self.travail), dict(self.index)))
+              self.index = self.arbre(self.commit_courant())
+              self.travail = {f: self._lire(s) for f, s in self.index.items()}
+
+          def stash_pop(self):
+              if not self.reserve:
+                  raise ErreurGit("rien à restaurer")
+              self.travail, self.index = self.reserve.pop()
+
+          def blame(self, fichier):                                              # 5. qui a écrit chaque ligne ?
+              chaine, c = [], self.commit_courant()
+              while c:
+                  chaine.append(c)
+                  parents = self.info(c)["parents"]
+                  c = parents[0] if parents else None
+              attribution = []                                                   # (ligne, commit)
+              for c in reversed(chaine):
+                  arbre = self.arbre(c)
+                  if fichier not in arbre:
+                      attribution = []
+                      continue
+                  nouvelles = self._lire(arbre[fichier]).splitlines()
+                  anciennes = [l for l, _ in attribution]
+                  suivante = []
+                  for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, anciennes, nouvelles, autojunk=False).get_opcodes():
+                      if op == "equal":
+                          suivante += attribution[i1:i2]
+                      else:
+                          suivante += [(l, c) for l in nouvelles[j1:j2]]
+                  attribution = suivante
+              return [(self.info(c)["auteur"], c[:7], l) for l, c in attribution]
+
+
+      def test_tag():
+          d = depot_exemple(MiniGitPlus)
+          d.tag("v1.0")
+          assert d.resoudre("v1.0") == d.commit_courant()
+          try:
+              d.tag("v1.0"); assert False
+          except ErreurGit:
+              pass
+
+
+      def test_revert_simple():
+          d = depot_exemple(MiniGitPlus)
+          assert d.revert("main") == "ok"
+          assert "0.2\n" in d.travail["calcul.py"] and "0.25" not in d.travail["calcul.py"] and "remise" in d.travail["calcul.py"]
+          assert d.log()[0].endswith("Revert « fix: taux de TVA erroné »")
+
+
+      def test_revert_ancien_commit():
+          d = depot_exemple(MiniGitPlus)
+          remise = d.info(d.commit_courant())["parents"][0]
+          assert d.revert(remise) == "ok"                                        # le correctif ultérieur est conservé
+          assert "remise" not in d.travail["calcul.py"] and "0.25" in d.travail["calcul.py"]
+
+
+      def test_cherry_pick():
+          d = depot_exemple(MiniGitPlus)
+          correctif = d.commit_courant()
+          premier = d.info(d.info(correctif)["parents"][0])["parents"][0]
+          d.branches["maintenance"] = premier
+          d.checkout("maintenance")
+          d.tag("v1.0", premier)
+          assert d.cherry_pick(correctif) == "ok"
+          assert "0.25" in d.travail["calcul.py"] and "remise" not in d.travail["calcul.py"]
+
+
+      def test_stash():
+          d = depot_exemple(MiniGitPlus)
+          d.ecrire("calcul.py", "brouillon\n")
+          try:
+              d.checkout("main"); assert False
+          except ErreurGit:
+              pass
+          d.stash()
+          assert "def tva" in d.travail["calcul.py"] and d.status()["modifiés"] == []
+          d.stash_pop()
+          assert d.travail["calcul.py"] == "brouillon\n"
+
+
+      def test_blame():
+          d = depot_exemple(MiniGitPlus)
+          auteurs = [a for a, _, _ in d.blame("calcul.py")]
+          lignes = [l for _, _, l in d.blame("calcul.py")]
+          assert auteurs[lignes.index("    return x * 0.25")] == "Chloé" and auteurs[lignes.index("def remise(x):")] == "Bilal"
+          assert auteurs[0] == "Ana" and len(lignes) == len(d.travail["calcul.py"].splitlines())
+
+
+      def test_blame_apres_fusion():
+          d = depot_exemple(MiniGitPlus)
+          d.branch("doc")
+          d.checkout("doc")
+          d.ecrire("calcul.py", "# Calculs de prix\n" + d.travail["calcul.py"])
+          d.add()
+          d.commit("docs: en-tête", "Dan")
+          d.checkout("main")
+          assert d.merge("doc") == "avance rapide"
+          assert d.blame("calcul.py")[0][0] == "Dan" and d.blame("calcul.py")[1][0] == "Ana"
+
+
+      def test_historique_infalsifiable():
+          d1, d2 = depot_exemple(MiniGitPlus), depot_exemple(MiniGitPlus)
+          assert d1.commit_courant() == d2.commit_courant()
+          d2.revert("main")
+          assert d1.commit_courant() != d2.commit_courant() and d1.commit_courant() in d2.ancetres(d2.commit_courant())
+
+
+      TESTS = [test_tag, test_revert_simple, test_revert_ancien_commit, test_cherry_pick, test_stash, test_blame,
+               test_blame_apres_fusion, test_historique_infalsifiable]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      d = depot_exemple(MiniGitPlus)
+      for auteur, sha, ligne in d.blame("calcul.py"):
+          print(f"{sha} {auteur:<6} | {ligne}")
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - `revert` et `cherry_pick` sont deux applications de la même fusion à trois voies : annuler un commit, c'est appliquer le passage « commit → parent » ; le rejouer, c'est appliquer « parent → commit ». C'est exactement ce que fait Git.
+      - `revert` ne réécrit rien : il ajoute un commit. C'est la seule façon propre d'annuler sur une branche partagée, contrairement à `reset` suivi d'un `push --force`.
+      - `blame` suit les lignes de version en version avec `difflib` ; le vrai Git sait en plus suivre une ligne déplacée d'un fichier à l'autre (`git blame -C`).

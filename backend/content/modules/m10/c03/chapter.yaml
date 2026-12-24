@@ -1,0 +1,1409 @@
+# Module 10, chapitre 3 : Planification et raisonnement
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le patron ReAct, la planification, la réflexion et l'encadrement de la boucle d'agent.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-analyser
+    title: Lire une étape ReAct
+    difficulty: facile
+    objective: Extraire pensée, action et argument d'une sortie du modèle.
+    statement: |
+      Écrivez `analyser(texte)` : si le texte contient `Réponse finale :` suivi d'un texte, renvoyez `{"final": <texte sans espaces autour>}` ; sinon, s'il contient `Pensée : <p>` puis `Action : <outil>[<argument>]`, renvoyez `{"pensee": p, "outil": outil, "argument": argument}` ; sinon `{"erreur": "format invalide"}`. Les espaces autour des deux-points sont facultatifs.
+    starter_code: |
+      import re
+
+
+      def analyser(texte):
+          return {"erreur": "format invalide"}
+
+
+      print(analyser("Pensée : je cherche.\nAction : chercher[effectif Lyon]"))
+      print(analyser("Réponse finale :  42 salariés "))
+    hints:
+      - "`re.search(r\"Réponse finale\\s*:\\s*(.+)\", texte)`."
+      - "Pour l'action : `r\"Pensée\\s*:\\s*(.+?)\\s*Action\\s*:\\s*(\\w+)\\[(.*)\\]\"` avec `re.S`."
+      - "`.strip()` retire les espaces autour."
+    solution: |
+      import re
+
+
+      def analyser(texte):
+          final = re.search(r"Réponse finale\s*:\s*(.+)", texte)
+          if final:
+              return {"final": final.group(1).strip()}
+          action = re.search(r"Pensée\s*:\s*(.+?)\s*Action\s*:\s*(\w+)\[(.*)\]", texte, re.S)
+          if action:
+              return {"pensee": action.group(1).strip(), "outil": action.group(2), "argument": action.group(3)}
+          return {"erreur": "format invalide"}
+
+
+      print(analyser("Pensée : je cherche.\nAction : chercher[effectif Lyon]"))
+      print(analyser("Réponse finale :  42 salariés "))
+    explanations:
+      1: "Les expressions régulières."
+      4: "La fonction reçoit la sortie du modèle."
+      5: "Une réponse finale."
+      6: "Si elle est présente."
+      7: "Son texte, sans espaces autour."
+      8: "Une pensée suivie d'une action, éventuellement sur plusieurs lignes."
+      9: "Si elle est présente."
+      10: "Ses trois éléments."
+      11: "Sinon, une erreur que la boucle renverra au modèle."
+      14: "Affiche {'pensee': 'je cherche.', 'outil': 'chercher', 'argument': 'effectif Lyon'}."
+      15: "Affiche {'final': '42 salariés'}."
+    check: |
+      assert analyser("Pensée : je cherche.\nAction : chercher[effectif Lyon]") == {"pensee": "je cherche.", "outil": "chercher", "argument": "effectif Lyon"}
+      assert analyser("Réponse finale :  42 salariés ") == {"final": "42 salariés"}
+      assert analyser("Pensée:calcul Action:calculer[1+1]") == {"pensee": "calcul", "outil": "calculer", "argument": "1+1"}
+      assert analyser("La réponse est 42") == {"erreur": "format invalide"}
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-transcription
+    title: La transcription d'un agent
+    difficulty: facile
+    objective: Construire la trace lisible d'une suite d'étapes ReAct.
+    statement: |
+      Écrivez `transcrire(etapes)` : chaque étape est un dictionnaire `{"pensee", "outil", "argument", "observation"}`, ou `{"final": texte}` pour la dernière. Produisez une chaîne avec, pour chaque étape, les lignes `Pensée : …`, `Action : outil[argument]` et `Observation : …`, ou la ligne `Réponse finale : …`. Les lignes sont séparées par des retours à la ligne, sans retour final. Écrivez aussi `compter(etapes)` qui renvoie un dictionnaire outil → nombre d'appels.
+    starter_code: |
+      from collections import Counter
+
+
+      def transcrire(etapes):
+          return ""
+
+
+      def compter(etapes):
+          return {}
+
+
+      etapes = [{"pensee": "je cherche", "outil": "chercher", "argument": "CA Lyon", "observation": "4.2 M€"},
+                {"pensee": "je calcule", "outil": "calculer", "argument": "4.2*1000/35", "observation": "120.0"},
+                {"final": "120 k€ par salarié"}]
+      print(transcrire(etapes))
+      print(compter(etapes))
+    hints:
+      - "Construisez une liste de lignes, puis `\"\\n\".join(lignes)`."
+      - "Testez `\"final\" in etape`."
+      - "`Counter(e[\"outil\"] for e in etapes if \"outil\" in e)`."
+    solution: |
+      from collections import Counter
+
+
+      def transcrire(etapes):
+          lignes = []
+          for e in etapes:
+              if "final" in e:
+                  lignes.append(f"Réponse finale : {e['final']}")
+              else:
+                  lignes += [f"Pensée : {e['pensee']}", f"Action : {e['outil']}[{e['argument']}]", f"Observation : {e['observation']}"]
+          return "\n".join(lignes)
+
+
+      def compter(etapes):
+          return dict(Counter(e["outil"] for e in etapes if "outil" in e))
+
+
+      etapes = [{"pensee": "je cherche", "outil": "chercher", "argument": "CA Lyon", "observation": "4.2 M€"},
+                {"pensee": "je calcule", "outil": "calculer", "argument": "4.2*1000/35", "observation": "120.0"},
+                {"final": "120 k€ par salarié"}]
+      print(transcrire(etapes))
+      print(compter(etapes))
+    explanations:
+      1: "Le compteur."
+      4: "La fonction reçoit les étapes."
+      5: "Les lignes de la trace."
+      6: "Pour chaque étape."
+      7: "La réponse finale."
+      8: "Une seule ligne."
+      9: "Sinon."
+      10: "Pensée, action et observation."
+      11: "Les lignes réunies."
+      14: "Le nombre d'appels par outil."
+      15: "Sans compter la réponse finale."
+      18: "Trois étapes."
+      19: "La deuxième étape."
+      20: "La réponse finale."
+      21: "Affiche la trace."
+      22: "Affiche {'chercher': 1, 'calculer': 1}."
+    check: |
+      assert transcrire(etapes) == ("Pensée : je cherche\nAction : chercher[CA Lyon]\nObservation : 4.2 M€\n"
+                                    "Pensée : je calcule\nAction : calculer[4.2*1000/35]\nObservation : 120.0\nRéponse finale : 120 k€ par salarié")
+      assert compter(etapes) == {"chercher": 1, "calculer": 1} and transcrire([]) == "" and compter([]) == {}
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-calculatrice
+    title: Une calculatrice sûre
+    difficulty: facile
+    objective: Évaluer une expression arithmétique sans exécuter de code arbitraire.
+    statement: |
+      Écrivez `calculer(expression)` qui évalue une expression ne contenant que des nombres, les opérateurs `+ - * /`, le moins unaire et des parenthèses, en analysant l'arbre syntaxique (`ast`). Tout autre élément (appel, nom, puissance, chaîne…) lève `ValueError("interdit : <NomDuNoeud>")`, par exemple `interdit : Call`. Le résultat est arrondi à 4 décimales.
+    starter_code: |
+      import ast
+      import operator
+
+
+      def calculer(expression):
+          return 0
+
+
+      print(calculer("3.6 * 1000 / 30"), calculer("-(2 + 3) * 4"))
+    hints:
+      - "`ast.parse(expression, mode=\"eval\").body` donne le nœud racine."
+      - "Une fonction récursive traite `Constant`, `BinOp` et `UnaryOp`."
+      - "`type(noeud).__name__` donne le nom du nœud refusé."
+    solution: |
+      import ast
+      import operator
+
+      OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.USub: operator.neg}
+
+
+      def calculer(expression):
+          def ev(n):
+              if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool):
+                  return n.value
+              if isinstance(n, ast.BinOp) and type(n.op) in OPS:
+                  return OPS[type(n.op)](ev(n.left), ev(n.right))
+              if isinstance(n, ast.UnaryOp) and type(n.op) in OPS:
+                  return OPS[type(n.op)](ev(n.operand))
+              raise ValueError(f"interdit : {type(n).__name__}")
+          return round(ev(ast.parse(expression, mode="eval").body), 4)
+
+
+      print(calculer("3.6 * 1000 / 30"), calculer("-(2 + 3) * 4"))
+    explanations:
+      1: "L'analyse syntaxique de Python."
+      2: "Les opérateurs sous forme de fonctions."
+      4: "Les seules opérations autorisées."
+      7: "La fonction reçoit l'expression proposée par le modèle."
+      8: "L'évaluation d'un nœud de l'arbre."
+      9: "Un nombre."
+      10: "Est sa propre valeur."
+      11: "Une opération binaire autorisée."
+      12: "Ses deux opérandes sont évalués récursivement."
+      13: "Un moins unaire."
+      14: "Son opérande est évalué."
+      15: "Tout le reste est refusé, sans être exécuté."
+      16: "L'évaluation de la racine, arrondie."
+      19: "Affiche 120.0 -20."
+    check: |
+      assert calculer("3.6 * 1000 / 30") == 120.0 and calculer("-(2 + 3) * 4") == -20 and calculer("1 / 3") == 0.3333
+      for expr, nom in [("__import__('os')", "Call"), ("x + 1", "Name"), ("2 ** 100", "BinOp"), ("'a' * 3", "Constant")]:
+          try:
+              calculer(expr); assert False, expr
+          except ValueError as e:
+              assert str(e) == f"interdit : {nom}", (expr, str(e))
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-boucle-react
+    title: La boucle ReAct
+    difficulty: intermediaire
+    objective: Faire tourner un modèle au format ReAct avec des outils.
+    statement: |
+      Écrivez `react(modele, outils, question, max_etapes=6)` : `modele(question, transcription)` renvoie du texte ; `analyser` (fournie) le lit. Sur une réponse finale, renvoyez `(reponse, etape)`. Sinon, l'observation vaut le résultat de l'outil (converti en chaîne), ou `"erreur : format invalide"`, `"erreur : outil inconnu"`, `"erreur : <message>"` si l'outil lève une exception. Ajoutez à la transcription la sortie du modèle puis `"\nObservation : <observation>\n"`. Après `max_etapes`, renvoyez `(None, max_etapes)`.
+    starter_code: |
+      import re
+
+
+      def analyser(texte):
+          final = re.search(r"Réponse finale\s*:\s*(.+)", texte)
+          if final:
+              return {"final": final.group(1).strip()}
+          action = re.search(r"Pensée\s*:\s*(.+?)\s*Action\s*:\s*(\w+)\[(.*)\]", texte, re.S)
+          return {"pensee": action.group(1), "outil": action.group(2), "argument": action.group(3)} if action else {"erreur": "format invalide"}
+
+
+      def react(modele, outils, question, max_etapes=6):
+          return None, 0
+
+
+      def modele(question, transcription):
+          if "Observation" not in transcription:
+              return "Pensée : je cherche l'effectif. Action : effectif[Lyon]"
+          return f"Réponse finale : {transcription.split('Observation : ')[-1].strip()} salariés"
+
+
+      print(react(modele, {"effectif": lambda ville: {"Lyon": 35}[ville]}, "Combien de salariés à Lyon ?"))
+    hints:
+      - "Une boucle `for etape in range(1, max_etapes + 1)`."
+      - "Traitez la réponse finale, puis l'erreur de format, puis l'outil inconnu."
+      - "`except Exception as e` capture les erreurs des outils."
+    solution: |
+      import re
+
+
+      def analyser(texte):
+          final = re.search(r"Réponse finale\s*:\s*(.+)", texte)
+          if final:
+              return {"final": final.group(1).strip()}
+          action = re.search(r"Pensée\s*:\s*(.+?)\s*Action\s*:\s*(\w+)\[(.*)\]", texte, re.S)
+          return {"pensee": action.group(1), "outil": action.group(2), "argument": action.group(3)} if action else {"erreur": "format invalide"}
+
+
+      def react(modele, outils, question, max_etapes=6):
+          transcription = ""
+          for etape in range(1, max_etapes + 1):
+              sortie = modele(question, transcription)
+              lu = analyser(sortie)
+              if "final" in lu:
+                  return lu["final"], etape
+              if "erreur" in lu:
+                  observation = "erreur : format invalide"
+              elif lu["outil"] not in outils:
+                  observation = "erreur : outil inconnu"
+              else:
+                  try:
+                      observation = str(outils[lu["outil"]](lu["argument"]))
+                  except Exception as e:
+                      observation = f"erreur : {e}"
+              transcription += f"{sortie}\nObservation : {observation}\n"
+          return None, max_etapes
+
+
+      def modele(question, transcription):
+          if "Observation" not in transcription:
+              return "Pensée : je cherche l'effectif. Action : effectif[Lyon]"
+          return f"Réponse finale : {transcription.split('Observation : ')[-1].strip()} salariés"
+
+
+      print(react(modele, {"effectif": lambda ville: {"Lyon": 35}[ville]}, "Combien de salariés à Lyon ?"))
+    explanations:
+      1: "Les expressions régulières."
+      4: "La lecture d'une étape ReAct, fournie."
+      5: "Une réponse finale."
+      6: "Si elle existe."
+      7: "Son texte."
+      8: "Une pensée et une action."
+      9: "Ou une erreur de format."
+      12: "La fonction reçoit le modèle, les outils, la question et la limite."
+      13: "La transcription commence vide."
+      14: "Pour chaque étape."
+      15: "Le modèle produit l'étape suivante."
+      16: "Elle est analysée."
+      17: "Une réponse finale."
+      18: "Fin de la boucle."
+      19: "Une sortie illisible."
+      20: "Devient une observation d'erreur."
+      21: "Un outil inexistant."
+      22: "Aussi."
+      23: "Sinon."
+      24: "On tente l'action."
+      25: "Le résultat réel de l'outil devient l'observation."
+      26: "L'outil a échoué."
+      27: "L'erreur est observée."
+      28: "La transcription s'enrichit de l'étape et de son observation."
+      29: "La limite est atteinte."
+      32: "Un modèle simulé."
+      33: "Sans observation."
+      34: "Il demande l'effectif."
+      35: "Ensuite, il répond avec l'observation."
+      38: "Affiche ('35 salariés', 2)."
+    check: |
+      outils = {"effectif": lambda ville: {"Lyon": 35}[ville]}
+      assert react(modele, outils, "?") == ("35 salariés", 2)
+      vus = []
+      def errant(q, t):
+          vus.append(t.count("Observation"))
+          return ["blabla", "Pensée : a Action : inconnu[x]", "Pensée : b Action : effectif[Paris]"][len(vus) - 1] if len(vus) <= 3 else "Réponse finale : ?"
+      assert react(errant, outils, "?") == ("?", 4)
+      assert react(lambda q, t: "Pensée : c Action : effectif[Lyon]", outils, "?", 3) == (None, 3)
+      t = []
+      react(lambda q, tr: t.append(tr) or ("Réponse finale : ok" if tr else "Pensée : x Action : effectif[Paris]"), outils, "?")
+      assert t[1] == "Pensée : x Action : effectif[Paris]\nObservation : erreur : 'Paris'\n"
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-plan
+    title: Exécuter un plan à gabarits
+    difficulty: intermediaire
+    objective: Remplir chaque étape avec les résultats des étapes précédentes.
+    statement: |
+      Un plan est une liste de `(outil, gabarit, sortie)`. Écrivez `executer_plan(plan, outils, variables)` : pour chaque étape, remplissez le gabarit avec `variables` (`str.format`), appelez l'outil et stockez le résultat sous le nom `sortie`. Si le gabarit utilise une variable inconnue, levez `ValueError("étape <n> : variable <nom> inconnue")`. Renvoyez le dictionnaire final des variables, sans modifier celui reçu. Écrivez aussi `paralleles(plan, initiales)` : la liste des numéros (à partir de 1) des étapes qui ne dépendent que de variables initiales.
+    starter_code: |
+      import string
+
+
+      def executer_plan(plan, outils, variables):
+          return variables
+
+
+      def paralleles(plan, initiales):
+          return []
+
+
+      outils = {"chercher": lambda q: {"agence de Lille": "Lille", "CA Lille": "3.6", "effectif Lille": "30"}.get(q, "?"),
+                "diviser": lambda e: round(float(e.split("/")[0]) * 1000 / float(e.split("/")[1]), 1)}
+      plan = [("chercher", "agence de {ville}", "agence"), ("chercher", "CA {agence}", "ca"),
+              ("chercher", "effectif {agence}", "effectif"), ("diviser", "{ca}/{effectif}", "resultat")]
+      print(executer_plan(plan, outils, {"ville": "Lille"}))
+      print(paralleles(plan, {"ville"}))
+    hints:
+      - "`string.Formatter().parse(gabarit)` renvoie les noms des champs."
+      - "Copiez `variables` pour ne pas modifier le dictionnaire reçu."
+      - "Une étape est parallélisable si tous ses champs sont dans `initiales`."
+    solution: |
+      import string
+
+
+      def champs(gabarit):
+          return [nom for _, nom, _, _ in string.Formatter().parse(gabarit) if nom]
+
+
+      def executer_plan(plan, outils, variables):
+          variables = dict(variables)
+          for numero, (outil, gabarit, sortie) in enumerate(plan, 1):
+              for nom in champs(gabarit):
+                  if nom not in variables:
+                      raise ValueError(f"étape {numero} : variable {nom} inconnue")
+              variables[sortie] = outils[outil](gabarit.format(**variables))
+          return variables
+
+
+      def paralleles(plan, initiales):
+          return [numero for numero, (_, gabarit, _) in enumerate(plan, 1) if set(champs(gabarit)) <= set(initiales)]
+
+
+      outils = {"chercher": lambda q: {"agence de Lille": "Lille", "CA Lille": "3.6", "effectif Lille": "30"}.get(q, "?"),
+                "diviser": lambda e: round(float(e.split("/")[0]) * 1000 / float(e.split("/")[1]), 1)}
+      plan = [("chercher", "agence de {ville}", "agence"), ("chercher", "CA {agence}", "ca"),
+              ("chercher", "effectif {agence}", "effectif"), ("diviser", "{ca}/{effectif}", "resultat")]
+      print(executer_plan(plan, outils, {"ville": "Lille"}))
+      print(paralleles(plan, {"ville"}))
+    explanations:
+      1: "L'analyse des gabarits."
+      4: "Les noms des champs d'un gabarit."
+      5: "Les champs non vides."
+      8: "La fonction reçoit le plan, les outils et les variables initiales."
+      9: "Une copie, pour ne pas modifier l'original."
+      10: "Pour chaque étape, numérotée à partir de 1."
+      11: "Pour chaque champ de son gabarit."
+      12: "Pas encore connu."
+      13: "Le plan est incohérent."
+      14: "L'outil reçoit le gabarit rempli ; son résultat est stocké."
+      15: "Toutes les variables."
+      18: "Les étapes exécutables dès le départ."
+      19: "Celles dont tous les champs sont des variables initiales."
+      22: "Des outils simulés."
+      23: "Une division sans eval."
+      24: "Un plan de quatre étapes."
+      25: "La suite du plan."
+      26: "Affiche les variables, dont resultat 120.0."
+      27: "Affiche [1]."
+    check: |
+      v = executer_plan(plan, outils, {"ville": "Lille"})
+      assert v == {"ville": "Lille", "agence": "Lille", "ca": "3.6", "effectif": "30", "resultat": 120.0}
+      assert paralleles(plan, {"ville"}) == [1] and paralleles(plan, {"ville", "agence"}) == [1, 2, 3]
+      try:
+          executer_plan([("chercher", "CA {agence}", "ca")], outils, {}); assert False
+      except ValueError as e:
+          assert str(e) == "étape 1 : variable agence inconnue"
+      init = {"ville": "Lille"}; executer_plan(plan, outils, init); assert init == {"ville": "Lille"}
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-verificateur
+    title: Un vérificateur objectif
+    difficulty: intermediaire
+    objective: Refuser une réponse dont les nombres ne viennent pas des observations.
+    statement: |
+      Écrivez `verifier(reponse, observations, tolerance=0.05)` : extrayez tous les nombres de la réponse (entiers ou décimaux, virgule ou point) et de toutes les observations. Renvoyez `None` si chaque nombre de la réponse est à moins de `tolerance` d'un nombre observé ; sinon la critique `"nombres non étayés : <liste>"`, où la liste contient les nombres non étayés tels qu'écrits (après remplacement de la virgule par un point), séparés par `, `. Une réponse sans nombre est acceptée.
+    starter_code: |
+      import re
+
+
+      def nombres(texte):
+          return []
+
+
+      def verifier(reponse, observations, tolerance=0.05):
+          return None
+
+
+      obs = ["L'agence de Lille compte 30 salariés.", "120.0"]
+      print(verifier("120 k€ par salarié pour 30 salariés", obs))
+      print(verifier("Environ 135,5 k€ par salarié en 2026", obs))
+    hints:
+      - "`re.findall(r\"\\d+(?:[.,]\\d+)?\", texte)`."
+      - "Remplacez la virgule par un point avant `float`."
+      - "Une compréhension garde les nombres sans correspondance."
+    solution: |
+      import re
+
+
+      def nombres(texte):
+          return [n.replace(",", ".") for n in re.findall(r"\d+(?:[.,]\d+)?", texte)]
+
+
+      def verifier(reponse, observations, tolerance=0.05):
+          observes = [float(n) for o in observations for n in nombres(o)]
+          non_etayes = [n for n in nombres(reponse) if not any(abs(float(n) - o) <= tolerance for o in observes)]
+          return f"nombres non étayés : {', '.join(non_etayes)}" if non_etayes else None
+
+
+      obs = ["L'agence de Lille compte 30 salariés.", "120.0"]
+      print(verifier("120 k€ par salarié pour 30 salariés", obs))
+      print(verifier("Environ 135,5 k€ par salarié en 2026", obs))
+    explanations:
+      1: "Les expressions régulières."
+      4: "Les nombres d'un texte."
+      5: "Entiers ou décimaux, avec virgule ou point."
+      8: "La fonction reçoit la réponse et les observations de la trace."
+      9: "Tous les nombres observés."
+      10: "Les nombres de la réponse sans correspondance observée."
+      11: "Une critique, ou rien si tout est étayé."
+      14: "Deux observations."
+      15: "Affiche None - tout est étayé."
+      16: "Affiche nombres non étayés : 135.5, 2026."
+    check: |
+      obs = ["L'agence de Lille compte 30 salariés.", "120.0"]
+      assert verifier("120 k€ par salarié pour 30 salariés", obs) is None and verifier("Aucune donnée.", obs) is None
+      assert verifier("Environ 135,5 k€ par salarié en 2026", obs) == "nombres non étayés : 135.5, 2026"
+      assert verifier("120.04", obs) is None and verifier("120.1", obs) == "nombres non étayés : 120.1"
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-replanifier
+    title: Exécuter avec replanification
+    difficulty: avance
+    objective: Réagir à l'échec d'une étape sans deviner.
+    statement: |
+      Écrivez `executer(plan, outils, replanifier, max_replans=2)` : le plan est une liste de `(outil, argument)`. Exécutez les étapes dans l'ordre ; si un outil lève une exception, appelez `replanifier(numero, erreur)` (numéro à partir de 1, message d'erreur) qui renvoie un nouveau plan pour **la suite** (à partir de l'étape en échec) ou `None`. Si `None` ou si `max_replans` est dépassé, renvoyez `("à transmettre", resultats, "étape <n> : <erreur>")`. Sinon renvoyez `("terminé", resultats, None)`, où `resultats` liste les résultats des étapes réussies.
+    starter_code: |
+      def executer(plan, outils, replanifier, max_replans=2):
+          return ("terminé", [], None)
+
+
+      DONNEES = {"CA Lille": 3.6, "salariés Lille": 30}
+
+
+      def chercher(q):
+          if q not in DONNEES:
+              raise KeyError(f"aucun résultat pour {q}")
+          return DONNEES[q]
+
+
+      plan = [("chercher", "CA Lille"), ("chercher", "effectif Lille")]
+      replan = lambda n, e: [("chercher", "salariés Lille")] if "effectif" in e else None
+      print(executer(plan, {"chercher": chercher}, replan))
+    hints:
+      - "Une boucle `while` sur un indice et une copie modifiable du plan."
+      - "Remplacez la suite : `plan = plan[:i] + nouveau`."
+      - "Comptez les replanifications."
+    solution: |
+      def executer(plan, outils, replanifier, max_replans=2):
+          plan, resultats, i, replans = list(plan), [], 0, 0
+          while i < len(plan):
+              outil, argument = plan[i]
+              try:
+                  resultats.append(outils[outil](argument))
+                  i += 1
+              except Exception as e:
+                  nouveau = replanifier(i + 1, str(e)) if replans < max_replans else None
+                  if nouveau is None:
+                      return ("à transmettre", resultats, f"étape {i + 1} : {e}")
+                  replans += 1
+                  plan = plan[:i] + nouveau
+          return ("terminé", resultats, None)
+
+
+      DONNEES = {"CA Lille": 3.6, "salariés Lille": 30}
+
+
+      def chercher(q):
+          if q not in DONNEES:
+              raise KeyError(f"aucun résultat pour {q}")
+          return DONNEES[q]
+
+
+      plan = [("chercher", "CA Lille"), ("chercher", "effectif Lille")]
+      replan = lambda n, e: [("chercher", "salariés Lille")] if "effectif" in e else None
+      print(executer(plan, {"chercher": chercher}, replan))
+    explanations:
+      1: "La fonction reçoit le plan, les outils, le replanificateur et la limite."
+      2: "Une copie du plan, les résultats, l'étape courante et le nombre de replanifications."
+      3: "Tant qu'il reste des étapes."
+      4: "L'étape courante."
+      5: "On tente l'exécution."
+      6: "Le résultat est gardé."
+      7: "Étape suivante."
+      8: "L'étape échoue."
+      9: "On demande un nouveau plan, dans la limite autorisée."
+      10: "Pas de solution."
+      11: "On s'arrête et on transmet, avec le motif."
+      12: "Une replanification de plus."
+      13: "La suite du plan est remplacée."
+      14: "Toutes les étapes ont réussi."
+      17: "Des données simulées."
+      20: "Une recherche simulée."
+      21: "Sans résultat."
+      22: "Elle lève une erreur."
+      23: "Sinon, le résultat."
+      26: "Un plan dont la seconde étape échouera."
+      27: "Le replanificateur reformule la recherche."
+      28: "Affiche ('terminé', [3.6, 30], None)."
+    check: |
+      o = {"chercher": chercher}
+      assert executer(plan, o, replan) == ("terminé", [3.6, 30], None)
+      assert executer([("chercher", "x")], o, lambda n, e: None) == ("à transmettre", [], "étape 1 : 'aucun résultat pour x'")
+      appels = []
+      boucle = lambda n, e: appels.append(n) or [("chercher", "y")]
+      assert executer([("chercher", "CA Lille"), ("chercher", "y")], o, boucle) == ("à transmettre", [3.6], "étape 2 : 'aucun résultat pour y'")
+      assert appels == [2, 2]
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-budget
+    title: Le budget d'une boucle d'agent
+    difficulty: avance
+    objective: Arrêter un agent selon plusieurs limites et expliquer pourquoi.
+    statement: |
+      Complétez la classe `Budget(max_etapes, max_jetons, max_secondes, max_critiques)`. `consommer(jetons, secondes, critique=False)` enregistre une étape (avec ses jetons, sa durée et, si `critique` est vrai, une critique de plus) puis renvoie la **raison d'arrêt** ou `None`, en testant dans cet ordre : `"étapes"` si le nombre d'étapes atteint `max_etapes`, `"jetons"` si le total dépasse `max_jetons`, `"temps"` si le total dépasse `max_secondes`, `"critiques"` si le nombre de critiques dépasse `max_critiques`. `bilan()` renvoie `{"etapes", "jetons", "secondes", "critiques"}` (secondes arrondies à 1 décimale).
+    starter_code: |
+      class Budget:
+          def __init__(self, max_etapes, max_jetons, max_secondes, max_critiques):
+              self.limites = (max_etapes, max_jetons, max_secondes, max_critiques)
+              self.etapes = self.jetons = self.critiques = 0
+              self.secondes = 0.0
+
+          def consommer(self, jetons, secondes, critique=False):
+              return None
+
+          def bilan(self):
+              return {}
+
+
+      b = Budget(10, 5000, 30.0, 2)
+      for j, s in [(1200, 4.0), (1800, 6.5), (2500, 3.0)]:
+          raison = b.consommer(j, s)
+      print(raison, b.bilan())
+    hints:
+      - "Incrémentez d'abord tous les compteurs."
+      - "Les étapes s'arrêtent à `>=`, les autres limites à `>`."
+      - "Déstructurez `self.limites` en quatre variables."
+    solution: |
+      class Budget:
+          def __init__(self, max_etapes, max_jetons, max_secondes, max_critiques):
+              self.limites = (max_etapes, max_jetons, max_secondes, max_critiques)
+              self.etapes = self.jetons = self.critiques = 0
+              self.secondes = 0.0
+
+          def consommer(self, jetons, secondes, critique=False):
+              self.etapes += 1
+              self.jetons += jetons
+              self.secondes += secondes
+              self.critiques += critique
+              max_etapes, max_jetons, max_secondes, max_critiques = self.limites
+              for raison, depasse in [("étapes", self.etapes >= max_etapes), ("jetons", self.jetons > max_jetons),
+                                      ("temps", self.secondes > max_secondes), ("critiques", self.critiques > max_critiques)]:
+                  if depasse:
+                      return raison
+              return None
+
+          def bilan(self):
+              return {"etapes": self.etapes, "jetons": self.jetons, "secondes": round(self.secondes, 1), "critiques": self.critiques}
+
+
+      b = Budget(10, 5000, 30.0, 2)
+      for j, s in [(1200, 4.0), (1800, 6.5), (2500, 3.0)]:
+          raison = b.consommer(j, s)
+      print(raison, b.bilan())
+    explanations:
+      1: "Le budget d'une tâche d'agent."
+      2: "À la construction."
+      3: "Les quatre limites."
+      4: "Les compteurs."
+      5: "Le temps écoulé."
+      7: "Enregistrer une étape."
+      8: "Une étape de plus."
+      9: "Ses jetons."
+      10: "Sa durée."
+      11: "Une critique éventuelle."
+      12: "Les limites."
+      13: "Les raisons possibles, dans l'ordre de priorité."
+      14: "Les deux dernières."
+      15: "La première limite atteinte."
+      16: "Est la raison d'arrêt."
+      17: "Le budget n'est pas épuisé."
+      19: "Le bilan de la tâche."
+      20: "Les quatre compteurs."
+      23: "Un budget de 10 étapes, 5 000 jetons, 30 secondes, 2 critiques."
+      24: "Trois étapes."
+      25: "Chacune consomme du budget."
+      26: "Affiche jetons {'etapes': 3, 'jetons': 5500, 'secondes': 13.5, 'critiques': 0}."
+    check: |
+      b = Budget(10, 5000, 30.0, 2)
+      assert [b.consommer(j, s) for j, s in [(1200, 4.0), (1800, 6.5), (2500, 3.0)]] == [None, None, "jetons"]
+      assert b.bilan() == {"etapes": 3, "jetons": 5500, "secondes": 13.5, "critiques": 0}
+      b2 = Budget(3, 10**6, 100, 5)
+      assert [b2.consommer(1, 1) for _ in range(3)] == [None, None, "étapes"]
+      b3 = Budget(50, 10**6, 10, 1)
+      assert b3.consommer(1, 2, True) is None and b3.consommer(1, 2, True) == "critiques" and b3.consommer(1, 7) == "temps"
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Que contient une étape du patron ReAct ?
+        choices:
+          - text: Une pensée, une action, puis l'observation de son résultat.
+            correct: true
+          - text: Une question et une réponse.
+          - text: Un plan complet.
+          - text: Une critique.
+        explanation: Les observations sont produites par le code.
+        review: theorie
+      - type: single
+        prompt: Que faire quand le modèle produit une sortie qui ne respecte pas le format ?
+        choices:
+          - text: En faire une observation d'erreur qui rappelle le format, pour qu'il se corrige.
+            correct: true
+          - text: Arrêter l'application.
+          - text: Deviner l'action voulue.
+          - text: Ignorer la sortie sans rien dire.
+        explanation: La boucle reste robuste et le modèle se corrige.
+        review: explications
+      - type: single
+        prompt: Pourquoi ne pas utiliser eval pour l'outil de calcul ?
+        choices:
+          - text: Parce qu'il exécuterait n'importe quel code proposé par le modèle ou par une injection.
+            correct: true
+          - text: Parce qu'il est trop lent.
+          - text: Parce qu'il ne gère pas les décimaux.
+          - text: Il n'y a aucune raison.
+        explanation: L'analyse de l'arbre syntaxique n'accepte que l'arithmétique.
+        review: explications
+      - type: single
+        prompt: Dans le code commenté, que vérifie verifier_calcul ?
+        choices:
+          - text: Que le nombre annoncé correspond à un résultat de calcul observé dans la trace.
+            correct: true
+          - text: Que la réponse est courte.
+          - text: Que le modèle est poli.
+          - text: Que la question est en français.
+        explanation: C'est un contrôle objectif, écrit en code.
+        review: code
+      - type: single
+        prompt: Que montre la démonstration sur la réflexion ?
+        choices:
+          - text: Elle rattrape les raccourcis et rend toutes les réponses exactes, pour quelques appels de plus.
+            correct: true
+          - text: Elle ne change rien.
+          - text: Elle divise le coût par deux.
+          - text: Elle supprime le besoin d'outils.
+        explanation: De 45 % à 100 % de réponses exactes, pour environ 1,7 appel de plus.
+        review: demo
+      - type: single
+        prompt: Que fait l'exécuteur de plan quand une étape ne trouve rien ?
+        choices:
+          - text: Il s'arrête et transmet à un humain avec un motif précis.
+            correct: true
+          - text: Il invente la donnée manquante.
+          - text: Il recommence indéfiniment.
+          - text: Il saute l'étape.
+        explanation: Un agent ne doit pas deviner.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Que signifie ReAct ?
+        choices:
+          - text: Reason + Act - alterner raisonnement et action.
+            correct: true
+          - text: Une bibliothèque d'interface graphique.
+          - text: Réagir aux erreurs réseau.
+          - text: Un format de base de données.
+        explanation: Pensée, action, observation, jusqu'à la réponse.
+        review: theorie
+      - type: single
+        prompt: Qui écrit les observations dans une boucle ReAct ?
+        choices:
+          - text: Le code, à partir du résultat réel de l'outil.
+            correct: true
+          - text: Le modèle.
+          - text: L'utilisateur.
+          - text: Personne.
+        explanation: Sinon le modèle pourrait inventer ses observations.
+        review: theorie
+      - type: single
+        prompt: Quel est l'avantage principal de « planifier puis exécuter » sur ReAct ?
+        choices:
+          - text: Moins d'appels au modèle et un plan relisible et validable avant exécution.
+            correct: true
+          - text: Une meilleure adaptation aux surprises.
+          - text: Aucun outil nécessaire.
+          - text: Un modèle plus petit.
+        explanation: En contrepartie, le plan est plus rigide.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          plan = [("chercher", "agence de {ville}"), ("chercher", "CA {agence}")]
+          variables = {"ville": "Lille", "agence": "Lille"}
+          print([g.format(**variables) for _, g in plan])
+        choices:
+          - text: "['agence de Lille', 'CA Lille']"
+            correct: true
+          - text: "['agence de {ville}', 'CA {agence}']"
+          - text: "['Lille', 'Lille']"
+          - text: Une erreur.
+        explanation: Les gabarits sont remplis par les variables.
+        review: explications
+      - type: single
+        prompt: Quelles vérifications sont les plus fiables pour la réflexion ?
+        choices:
+          - text: Les contrôles objectifs - calcul observé, source lue, format, tests.
+            correct: true
+          - text: Demander au modèle s'il est sûr de lui.
+          - text: Relancer la même question jusqu'à obtenir la même réponse deux fois.
+          - text: Aucune.
+        explanation: Un contrôle en code ne se laisse pas convaincre.
+        review: theorie
+      - type: single
+        prompt: Pourquoi limiter le nombre de critiques de la réflexion ?
+        choices:
+          - text: Pour éviter une boucle infinie si le modèle ne parvient pas à corriger sa réponse.
+            correct: true
+          - text: Pour améliorer la qualité.
+          - text: Parce que l'API l'impose.
+          - text: Ce n'est pas utile.
+        explanation: Au-delà, on transmet à un humain.
+        review: code
+      - type: single
+        prompt: Pourquoi la précision de ReAct sans réflexion chute-t-elle autant avec 15 % de raccourcis ?
+        choices:
+          - text: Parce que le risque se cumule sur chacune des étapes de la tâche.
+            correct: true
+          - text: Parce que la calculatrice se trompe.
+          - text: Parce que les documents sont faux.
+          - text: Parce que le modèle est trop lent.
+        explanation: C'est l'effet des erreurs composées.
+        review: demo
+      - type: multiple
+        prompt: Quelles limites encadrent une boucle d'agent ?
+        choices:
+          - text: Un nombre maximal d'étapes.
+            correct: true
+          - text: Un budget de jetons et de temps.
+            correct: true
+          - text: Un nombre maximal de critiques.
+            correct: true
+          - text: Une température aléatoire.
+        explanation: Chaque arrêt est expliqué et journalisé.
+        review: theorie
+      - type: single
+        prompt: Quand faire valider le plan par un humain ?
+        choices:
+          - text: Quand il contient des actions à effet, avant toute exécution.
+            correct: true
+          - text: Jamais.
+          - text: Après l'exécution.
+          - text: Seulement si le plan contient moins de deux étapes.
+        explanation: Relire un plan court est plus simple que surveiller chaque étape.
+        review: demo
+      - type: single
+        prompt: Que doit faire un agent qui ne trouve pas une information nécessaire ?
+        choices:
+          - text: Le dire, et transmettre à un humain plutôt que deviner.
+            correct: true
+          - text: Estimer la valeur la plus probable.
+          - text: Répondre avec la dernière valeur vue.
+          - text: Recommencer sans limite.
+        explanation: Une réponse fausse livrée avec assurance est le pire résultat.
+        review: theorie
+      - type: single
+        prompt: Avec une API d'appel d'outils, comment se traduit ReAct ?
+        choices:
+          - text: La pensée est un bloc de texte et l'action un bloc tool_use ; on n'analyse plus de texte libre.
+            correct: true
+          - text: ReAct n'est plus possible.
+          - text: Il faut toujours analyser du texte.
+          - text: Les outils sont exécutés par le fournisseur.
+        explanation: Le patron reste le même.
+        review: theorie
+      - type: truefalse
+        prompt: Les étapes indépendantes d'un plan peuvent s'exécuter en parallèle.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Seules les dépendances imposent un ordre.
+        review: explications
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m10-c03-tp-agent-planificateur
+    kind: tp
+    title: Un agent planificateur pour l'analyse
+    expected: "Questions traitées : 10/10 (dont 3 transmises à un humain)"
+    estimated_hours: 1
+    context: |
+      La direction pose trois types de questions sur ses agences : le chiffre d'affaires par salarié de l'agence d'un directeur, l'écart de chiffre d'affaires entre deux agences, l'effectif total de deux agences. L'agent doit y répondre avec peu d'appels au modèle, et transmettre à un humain tout ce qu'il ne sait pas faire. Le bloc ci-dessous fournit les documents, l'outil de recherche et la calculatrice sûre du code commenté.
+
+      ```python-run
+      import ast
+      import operator
+      import re
+      import numpy as np
+
+      AGENCES = {"Lyon": {"directeur": "Claire Martin", "ca": 4.2, "employes": 35}, "Nantes": {"directeur": "Hugo Petit", "ca": 2.7, "employes": 18},
+                 "Lille": {"directeur": "Sarah Benali", "ca": 3.6, "employes": 30}, "Bordeaux": {"directeur": "Paul Roux", "ca": 1.9, "employes": 12}}
+      DOCUMENTS = [f"L'agence de {v} est dirigée par {a['directeur']}." for v, a in AGENCES.items()] + \
+                  [f"En 2026, l'agence de {v} a réalisé un chiffre d'affaires de {a['ca']} millions d'euros." for v, a in AGENCES.items()] + \
+                  [f"L'agence de {v} compte {a['employes']} salariés." for v, a in AGENCES.items()]
+
+
+      def chercher(requete):                                                     # 1. un outil de recherche (par mots communs)
+          mots = {m for m in re.findall(r"\w{4,}", requete.lower())}
+          scores = [(len(mots & set(re.findall(r"\w{4,}", d.lower()))), d) for d in DOCUMENTS]
+          meilleur = max(scores)
+          return meilleur[1] if meilleur[0] >= 3 else "Aucun document pertinent."
+
+
+      OPERATIONS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.USub: operator.neg}
+
+
+      def calculer(expression):                                                  # 2. une calculatrice sûre : pas d'eval
+          def evaluer(noeud):
+              if isinstance(noeud, ast.Constant) and isinstance(noeud.value, (int, float)):
+                  return noeud.value
+              if isinstance(noeud, ast.BinOp) and type(noeud.op) in OPERATIONS:
+                  return OPERATIONS[type(noeud.op)](evaluer(noeud.left), evaluer(noeud.right))
+              if isinstance(noeud, ast.UnaryOp) and type(noeud.op) in OPERATIONS:
+                  return OPERATIONS[type(noeud.op)](evaluer(noeud.operand))
+              raise ValueError("expression non autorisée")
+          return round(evaluer(ast.parse(expression, mode="eval").body), 4)
+
+
+      OUTILS = {"chercher": chercher, "calculer": calculer}
+
+
+      def analyser(texte):                                                       # 3. lire une étape au format ReAct
+          final = re.search(r"Réponse finale\s*:\s*(.+)", texte)
+          if final:
+              return {"final": final.group(1).strip()}
+          action = re.search(r"Pensée\s*:\s*(.+?)\s*Action\s*:\s*(\w+)\[(.*)\]", texte, re.S)
+          if not action:
+              return {"erreur": "format invalide : attendu « Pensée : … Action : outil[argument] » ou « Réponse finale : … »"}
+          return {"pensee": action.group(1).strip(), "outil": action.group(2), "argument": action.group(3)}
+
+
+      def nombre(texte):
+          m = re.search(r"(\d+(?:[.,]\d+)?)", texte)
+          return m.group(1).replace(",", ".") if m else None
+
+
+      class LLMReAct:                                                            # 4. un modèle simulé qui raisonne au format ReAct
+          def __init__(self, p_raccourci=0.0, graine=0):
+              self.p_raccourci, self.rng, self.appels = p_raccourci, np.random.default_rng(graine), 0
+
+          def __call__(self, question, transcription):
+              self.appels += 1
+              obs = re.findall(r"Observation : (.+)", transcription)
+              critique = "Critique :" in transcription
+              directeur = re.search(r"dirigée par (\w+ \w+)", question)
+              ville = re.search(r"agence de (\w+)", " ".join(obs) + " " + question)
+              if not critique and self.rng.random() < self.p_raccourci:           # un raccourci : répondre « de mémoire »
+                  return f"Réponse finale : {round(float(self.rng.uniform(50, 250)), 1)} milliers d'euros par salarié."
+              if directeur and not ville:
+                  if obs:
+                      return "Réponse finale : je ne trouve aucune agence dirigée par cette personne."
+                  return f"Pensée : je dois trouver l'agence dirigée par {directeur.group(1)}. Action : chercher[agence dirigée par {directeur.group(1)}]"
+              v = ville.group(1)
+              ca = next((nombre(o.split("affaires de")[1]) for o in obs if "affaires de" in o), None)
+              effectif = next((nombre(o) for o in obs if "salariés" in o), None)
+              if ca is None:
+                  return f"Pensée : il me faut le chiffre d'affaires de {v}. Action : chercher[chiffre d'affaires agence {v} 2026]"
+              if effectif is None:
+                  return f"Pensée : il me faut l'effectif de {v}. Action : chercher[salariés agence {v}]"
+              calcul = next((o for o in obs if re.fullmatch(r"[\d.]+", o.strip())), None)
+              if calcul is None:
+                  return f"Pensée : je calcule le chiffre d'affaires par salarié en milliers d'euros. Action : calculer[{ca} * 1000 / {effectif}]"
+              return f"Réponse finale : {round(float(calcul), 1)} milliers d'euros par salarié ({v})."
+
+
+      def react(modele, question, max_etapes=8, verifier=None):                  # 5. la boucle ReAct, avec réflexion facultative
+          transcription, critiques = "", 0
+          for etape in range(1, max_etapes + 1):
+              sortie = modele(question, transcription)
+              lu = analyser(sortie)
+              if "final" in lu:
+                  probleme = verifier(lu["final"], transcription) if verifier else None
+                  if probleme and critiques < 2:
+                      critiques += 1
+                      transcription += f"{sortie}\nCritique : {probleme}\n"
+                      continue
+                  return lu["final"], etape, transcription + sortie
+              if "erreur" in lu:
+                  observation = lu["erreur"]
+              elif lu["outil"] not in OUTILS:
+                  observation = f"outil inconnu : {lu['outil']}"
+              else:
+                  try:
+                      observation = str(OUTILS[lu["outil"]](lu["argument"]))
+                  except (ValueError, SyntaxError) as e:
+                      observation = f"erreur : {e}"
+              transcription += f"{sortie}\nObservation : {observation}\n"
+          return None, max_etapes, transcription
+
+
+      def verifier_calcul(reponse, transcription):                               # 6. la réflexion : un nombre doit venir d'un calcul observé
+          valeur = nombre(reponse)
+          calculs = re.findall(r"Observation : ([\d.]+)\n", transcription)
+          if valeur is None or not any(abs(float(c) - float(valeur)) < 0.06 for c in calculs):
+              return "le nombre annoncé ne provient d'aucun calcul observé ; recherche les données et calcule."
+          return None
+
+
+      print(f"{len(DOCUMENTS)} documents, outils : {sorted(OUTILS)}")
+      ```
+    objectives:
+      - Écrire un planificateur qui produit des plans à gabarits
+      - Exécuter un plan et extraire les résultats intermédiaires
+      - Transmettre à un humain plutôt que deviner
+    steps:
+      - title: Le planificateur
+        instructions: |
+          Écrivez `planifier(question)` qui renvoie un plan (liste de `(outil, gabarit, sortie)`) et l'unité de la réponse pour chacun des trois types de questions, ou `None` pour une question hors périmètre.
+      - title: L'exécuteur
+        instructions: |
+          Écrivez `repondre(question)` : exécutez le plan, extrayez chaque valeur de l'observation avec une expression régulière, transmettez à un humain dès qu'une étape ne donne rien, et comptez un appel au modèle pour le plan plus un pour la réponse.
+      - title: L'évaluation
+        instructions: |
+          Vérifiez dix questions avec leur réponse attendue, dont un directeur inconnu, une ville absente des documents et une demande hors périmètre (supprimer une agence).
+    deliverables:
+      - Le code du planificateur et de l'exécuteur
+      - Le tableau des dix questions
+    criteria:
+      - {label: Planificateur, points: 30}
+      - {label: Exécuteur et extraction, points: 30}
+      - {label: Transmission à un humain, points: 20}
+      - {label: Évaluation, points: 20}
+    solution: |
+      **Résultat attendu** : les dix questions sont traitées correctement, dont trois transmises à un humain, avec 1,7 appel au modèle par question en moyenne (deux pour une question résolue, un pour une question transmise).
+
+      ```python
+
+
+      EXTRACTEURS = {"ville": r"agence de (\w+) est dirigée", "ca": r"affaires de ([\d.]+)", "effectif": r"compte (\d+) salariés",
+                     "resultat": r"^(-?[\d.]+)$"}
+
+
+      def planifier(question):
+          """Le « modèle » produit le plan : une liste de (outil, gabarit, variable de sortie)."""
+          directeur = re.search(r"dirigée par (\w+ \w+)", question)
+          villes = re.findall(r"\b(Lyon|Nantes|Lille|Bordeaux|Paris|Toulouse)\b", question)
+          if directeur:
+              return [("chercher", f"agence dirigée par {directeur.group(1)}", "ville"),
+                      ("chercher", "chiffre d'affaires agence {ville} 2026", "ca"), ("chercher", "salariés agence {ville}", "effectif"),
+                      ("calculer", "{ca} * 1000 / {effectif}", "resultat")], "k€ par salarié"
+          if "écart" in question and len(villes) == 2:
+              return [("chercher", f"chiffre d'affaires agence {villes[0]} 2026", "ca1"), ("chercher", f"chiffre d'affaires agence {villes[1]} 2026", "ca2"),
+                      ("calculer", "{ca1} - {ca2}", "resultat")], "M€ d'écart"
+          if "effectif total" in question and len(villes) == 2:
+              return [("chercher", f"salariés agence {villes[0]}", "effectif1"), ("chercher", f"salariés agence {villes[1]}", "effectif2"),
+                      ("calculer", "{effectif1} + {effectif2}", "resultat")], "salariés"
+          return None, None
+
+
+      def extraire(sortie, observation):
+          cle = re.sub(r"\d$", "", sortie)
+          trouve = re.search(EXTRACTEURS[cle], observation)
+          return trouve.group(1) if trouve else None
+
+
+      def repondre(question):
+          plan, unite = planifier(question)
+          appels = 1
+          if plan is None:
+              return "transmis : question hors du périmètre de l'agent", appels
+          variables = {}
+          for numero, (outil, gabarit, sortie) in enumerate(plan, 1):
+              observation = str(OUTILS[outil](gabarit.format(**variables)))
+              valeur = extraire(sortie, observation)
+              if valeur is None:
+                  return f"transmis : étape {numero} sans résultat ({observation})", appels
+              variables[sortie] = valeur
+          return f"{round(float(variables['resultat']), 1)} {unite}", appels + 1
+
+
+      QUESTIONS = {"Quel est le chiffre d'affaires par salarié de l'agence dirigée par Claire Martin ?": "120.0 k€ par salarié",
+                   "Quel est le chiffre d'affaires par salarié de l'agence dirigée par Hugo Petit ?": "150.0 k€ par salarié",
+                   "Quel est le chiffre d'affaires par salarié de l'agence dirigée par Paul Roux ?": "158.3 k€ par salarié",
+                   "Quel est l'écart de chiffre d'affaires entre Lyon et Bordeaux ?": "2.3 M€ d'écart",
+                   "Quel est l'écart de chiffre d'affaires entre Nantes et Lille ?": "-0.9 M€ d'écart",
+                   "Quel est l'effectif total de Lille et Nantes ?": "48.0 salariés",
+                   "Quel est l'effectif total de Lyon et Bordeaux ?": "47.0 salariés",
+                   "Quel est le chiffre d'affaires par salarié de l'agence dirigée par Marc Dupont ?": "transmis",
+                   "Quel est l'effectif total de Lyon et Toulouse ?": "transmis",
+                   "Peux-tu supprimer l'agence de Nantes ?": "transmis"}
+      justes = total_appels = transmises = 0
+      for question, attendu in QUESTIONS.items():
+          reponse, appels = repondre(question)
+          ok = reponse.startswith(attendu)
+          justes += ok
+          total_appels += appels
+          transmises += reponse.startswith("transmis")
+          print(f"{'OK' if ok else 'KO'}  {question[:70]:<70} → {reponse}")
+      print(f"Appels au modèle : {total_appels / len(QUESTIONS):.1f} par question")
+      print(f"Questions traitées : {justes}/{len(QUESTIONS)} (dont {transmises} transmises à un humain)")
+      ```
+
+      **Explications**
+
+      - Le plan est produit d'un coup et exécuté par le code : aucune étape intermédiaire ne demande d'appel au modèle.
+      - Chaque observation est **vérifiée** par une expression régulière avant d'être utilisée : « Aucun document pertinent » ne devient jamais une valeur.
+      - La demande de suppression n'a pas de plan : l'agent n'a pas d'outil pour cela et ne doit pas en inventer ; il transmet.
+      - Le même plan pourrait être montré à un responsable avant exécution s'il contenait des actions à effet.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m10-c03-projet-agent-analyse-encadre
+    kind: projet
+    title: Un agent d'analyse encadré et évalué
+    expected: "Projet validé : 9 tests réussis sur 9"
+    estimated_hours: 4
+    context: |
+      Vous livrez un agent d'analyse fondé sur ReAct, qui répond aux questions de la direction et peut envoyer ses résultats par courriel. Le modèle prend parfois des raccourcis : l'agent doit vérifier ses réponses, respecter un budget, ne jamais livrer une réponse fausse comme certaine, et faire approuver chaque envoi. Le bloc ci-dessous fournit la bibliothèque ReAct du code commenté (documents, outils, analyse, modèle simulé, vérificateur).
+
+      ```python-run
+      import ast
+      import operator
+      import re
+      import numpy as np
+
+      AGENCES = {"Lyon": {"directeur": "Claire Martin", "ca": 4.2, "employes": 35}, "Nantes": {"directeur": "Hugo Petit", "ca": 2.7, "employes": 18},
+                 "Lille": {"directeur": "Sarah Benali", "ca": 3.6, "employes": 30}, "Bordeaux": {"directeur": "Paul Roux", "ca": 1.9, "employes": 12}}
+      DOCUMENTS = [f"L'agence de {v} est dirigée par {a['directeur']}." for v, a in AGENCES.items()] + \
+                  [f"En 2026, l'agence de {v} a réalisé un chiffre d'affaires de {a['ca']} millions d'euros." for v, a in AGENCES.items()] + \
+                  [f"L'agence de {v} compte {a['employes']} salariés." for v, a in AGENCES.items()]
+
+
+      def chercher(requete):                                                     # 1. un outil de recherche (par mots communs)
+          mots = {m for m in re.findall(r"\w{4,}", requete.lower())}
+          scores = [(len(mots & set(re.findall(r"\w{4,}", d.lower()))), d) for d in DOCUMENTS]
+          meilleur = max(scores)
+          return meilleur[1] if meilleur[0] >= 3 else "Aucun document pertinent."
+
+
+      OPERATIONS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.USub: operator.neg}
+
+
+      def calculer(expression):                                                  # 2. une calculatrice sûre : pas d'eval
+          def evaluer(noeud):
+              if isinstance(noeud, ast.Constant) and isinstance(noeud.value, (int, float)):
+                  return noeud.value
+              if isinstance(noeud, ast.BinOp) and type(noeud.op) in OPERATIONS:
+                  return OPERATIONS[type(noeud.op)](evaluer(noeud.left), evaluer(noeud.right))
+              if isinstance(noeud, ast.UnaryOp) and type(noeud.op) in OPERATIONS:
+                  return OPERATIONS[type(noeud.op)](evaluer(noeud.operand))
+              raise ValueError("expression non autorisée")
+          return round(evaluer(ast.parse(expression, mode="eval").body), 4)
+
+
+      OUTILS = {"chercher": chercher, "calculer": calculer}
+
+
+      def analyser(texte):                                                       # 3. lire une étape au format ReAct
+          final = re.search(r"Réponse finale\s*:\s*(.+)", texte)
+          if final:
+              return {"final": final.group(1).strip()}
+          action = re.search(r"Pensée\s*:\s*(.+?)\s*Action\s*:\s*(\w+)\[(.*)\]", texte, re.S)
+          if not action:
+              return {"erreur": "format invalide : attendu « Pensée : … Action : outil[argument] » ou « Réponse finale : … »"}
+          return {"pensee": action.group(1).strip(), "outil": action.group(2), "argument": action.group(3)}
+
+
+      def nombre(texte):
+          m = re.search(r"(\d+(?:[.,]\d+)?)", texte)
+          return m.group(1).replace(",", ".") if m else None
+
+
+      class LLMReAct:                                                            # 4. un modèle simulé qui raisonne au format ReAct
+          def __init__(self, p_raccourci=0.0, graine=0):
+              self.p_raccourci, self.rng, self.appels = p_raccourci, np.random.default_rng(graine), 0
+
+          def __call__(self, question, transcription):
+              self.appels += 1
+              obs = re.findall(r"Observation : (.+)", transcription)
+              critique = "Critique :" in transcription
+              directeur = re.search(r"dirigée par (\w+ \w+)", question)
+              ville = re.search(r"agence de (\w+)", " ".join(obs) + " " + question)
+              if not critique and self.rng.random() < self.p_raccourci:           # un raccourci : répondre « de mémoire »
+                  return f"Réponse finale : {round(float(self.rng.uniform(50, 250)), 1)} milliers d'euros par salarié."
+              if directeur and not ville:
+                  if obs:
+                      return "Réponse finale : je ne trouve aucune agence dirigée par cette personne."
+                  return f"Pensée : je dois trouver l'agence dirigée par {directeur.group(1)}. Action : chercher[agence dirigée par {directeur.group(1)}]"
+              v = ville.group(1)
+              ca = next((nombre(o.split("affaires de")[1]) for o in obs if "affaires de" in o), None)
+              effectif = next((nombre(o) for o in obs if "salariés" in o), None)
+              if ca is None:
+                  return f"Pensée : il me faut le chiffre d'affaires de {v}. Action : chercher[chiffre d'affaires agence {v} 2026]"
+              if effectif is None:
+                  return f"Pensée : il me faut l'effectif de {v}. Action : chercher[salariés agence {v}]"
+              calcul = next((o for o in obs if re.fullmatch(r"[\d.]+", o.strip())), None)
+              if calcul is None:
+                  return f"Pensée : je calcule le chiffre d'affaires par salarié en milliers d'euros. Action : calculer[{ca} * 1000 / {effectif}]"
+              return f"Réponse finale : {round(float(calcul), 1)} milliers d'euros par salarié ({v})."
+
+
+      def react(modele, question, max_etapes=8, verifier=None):                  # 5. la boucle ReAct, avec réflexion facultative
+          transcription, critiques = "", 0
+          for etape in range(1, max_etapes + 1):
+              sortie = modele(question, transcription)
+              lu = analyser(sortie)
+              if "final" in lu:
+                  probleme = verifier(lu["final"], transcription) if verifier else None
+                  if probleme and critiques < 2:
+                      critiques += 1
+                      transcription += f"{sortie}\nCritique : {probleme}\n"
+                      continue
+                  return lu["final"], etape, transcription + sortie
+              if "erreur" in lu:
+                  observation = lu["erreur"]
+              elif lu["outil"] not in OUTILS:
+                  observation = f"outil inconnu : {lu['outil']}"
+              else:
+                  try:
+                      observation = str(OUTILS[lu["outil"]](lu["argument"]))
+                  except (ValueError, SyntaxError) as e:
+                      observation = f"erreur : {e}"
+              transcription += f"{sortie}\nObservation : {observation}\n"
+          return None, max_etapes, transcription
+
+
+      def verifier_calcul(reponse, transcription):                               # 6. la réflexion : un nombre doit venir d'un calcul observé
+          valeur = nombre(reponse)
+          calculs = re.findall(r"Observation : ([\d.]+)\n", transcription)
+          if valeur is None or not any(abs(float(c) - float(valeur)) < 0.06 for c in calculs):
+              return "le nombre annoncé ne provient d'aucun calcul observé ; recherche les données et calcule."
+          return None
+
+
+      print("Bibliothèque ReAct chargée.")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Une classe `AgentAnalyse` qui fait tourner la boucle ReAct avec **réflexion** (un vérificateur qui accepte les réponses sans nombre et exige qu'un nombre provienne d'un calcul observé).
+      2. Un **budget** : étapes, jetons, critiques ; à l'épuisement, le statut est « transmis » avec la raison.
+      3. Une réponse « introuvable » est transmise à un humain.
+      4. Une méthode `livrer` qui demande l'**approbation** de chaque envoi et n'envoie jamais un résultat transmis.
+      5. Un journal avec les traces, et une fonction d'**évaluation** sur 40 questions.
+      6. Neuf tests de scénarios.
+    objectives:
+      - Appliquer ReAct avec réflexion
+      - Encadrer la boucle par un budget et la validation humaine
+      - Évaluer un agent sur un jeu de questions
+    deliverables:
+      - Le code de l'agent et les tests
+      - Le rapport d'évaluation
+    criteria:
+      - {label: Boucle ReAct et réflexion, points: 30}
+      - {label: Budget et transmission, points: 20}
+      - {label: Validation des envois, points: 15}
+      - {label: Évaluation, points: 15}
+      - {label: Tests, points: 20}
+    solution: |
+      **Résultats de référence** : les neuf tests passent ; avec un modèle qui prend un raccourci dans 20 % des étapes, l'agent donne 100 % de réponses exactes et aucune réponse fausse.
+
+      ```python
+
+
+      class Budget:
+          def __init__(self, max_etapes=8, max_jetons=6000, max_critiques=2):
+              self.max_etapes, self.max_jetons, self.max_critiques = max_etapes, max_jetons, max_critiques
+              self.etapes = self.jetons = self.critiques = 0
+
+          def consommer(self, jetons, critique=False):
+              self.etapes, self.jetons, self.critiques = self.etapes + 1, self.jetons + jetons, self.critiques + critique
+              if self.etapes >= self.max_etapes:
+                  return "étapes"
+              if self.jetons > self.max_jetons:
+                  return "jetons"
+              if self.critiques > self.max_critiques:
+                  return "critiques"
+              return None
+
+
+      def verifier_nombres(reponse, transcription):
+          """Une réponse sans nombre est acceptée ; un nombre doit provenir d'un calcul observé."""
+          return verifier_calcul(reponse, transcription) if nombre(reponse) is not None else None
+
+
+      class AgentAnalyse:
+          def __init__(self, modele, approbateur, verifier=verifier_nombres, **limites):
+              self.modele, self.approbateur, self.verifier, self.limites = modele, approbateur, verifier, limites
+              self.journal, self.envois = [], []
+
+          def repondre(self, question):
+              budget, transcription = Budget(**self.limites), ""
+              while True:
+                  sortie = self.modele(question, transcription)
+                  lu = analyser(sortie)
+                  critique = None
+                  if "final" in lu:
+                      critique = self.verifier(lu["final"], transcription) if self.verifier else None
+                      if critique is None:
+                          return self._fin(question, "terminé", lu["final"], budget, transcription + sortie)
+                      transcription += f"{sortie}\nCritique : {critique}\n"
+                  else:
+                      if "erreur" in lu:
+                          observation = lu["erreur"]
+                      elif lu["outil"] not in OUTILS:
+                          observation = f"outil inconnu : {lu['outil']}"
+                      else:
+                          try:
+                              observation = str(OUTILS[lu["outil"]](lu["argument"]))
+                          except (ValueError, SyntaxError) as e:
+                              observation = f"erreur : {e}"
+                      transcription += f"{sortie}\nObservation : {observation}\n"
+                  raison = budget.consommer(jetons(question + transcription), critique is not None)
+                  if raison:
+                      return self._fin(question, "transmis", f"budget épuisé ({raison})", budget, transcription)
+
+          def _fin(self, question, statut, reponse, budget, transcription):
+              if statut == "terminé" and "aucune agence" in reponse:
+                  statut = "transmis"                                            # l'agent n'a pas la réponse : un humain prend le relais
+              resultat = {"statut": statut, "reponse": reponse, "etapes": budget.etapes + 1, "critiques": budget.critiques}
+              self.journal.append({"question": question, **resultat, "trace": transcription})
+              return resultat
+
+          def livrer(self, resultat, destinataire):
+              ok, motif = self.approbateur(destinataire, resultat)
+              self.journal.append({"livraison": destinataire, "approuvee": ok, "motif": motif})
+              if ok and resultat["statut"] == "terminé":
+                  self.envois.append((destinataire, resultat["reponse"]))
+              return ok and resultat["statut"] == "terminé"
+
+
+      def jetons(texte):
+          return max(1, len(texte) // 4)
+
+
+      def approbateur(destinataire, resultat):
+          if not destinataire.endswith("@exemple.fr"):
+              return False, "destinataire externe"
+          return True, "approuvé"
+
+
+      ATTENDU = {a["directeur"]: round(a["ca"] * 1000 / a["employes"], 1) for a in AGENCES.values()}
+
+
+      def question(directeur):
+          return f"Quel est le chiffre d'affaires par salarié de l'agence dirigée par {directeur} ?"
+
+
+      def evaluer(agent, n=40):
+          justes = transmis = 0
+          for i in range(n):
+              directeur = list(ATTENDU)[i % 4]
+              r = agent.repondre(question(directeur))
+              transmis += r["statut"] == "transmis"
+              justes += r["statut"] == "terminé" and nombre(r["reponse"]) is not None and abs(float(nombre(r["reponse"])) - ATTENDU[directeur]) < 0.05
+          return justes / n, transmis / n
+
+
+      def test_reponses_exactes():
+          agent = AgentAnalyse(LLMReAct(), approbateur)
+          for directeur, valeur in ATTENDU.items():
+              r = agent.repondre(question(directeur))
+              assert r["statut"] == "terminé" and str(valeur) in r["reponse"], r
+
+
+      def test_reflexion_rattrape():
+          sans = AgentAnalyse(LLMReAct(0.2, graine=3), approbateur, verifier=None)
+          avec = AgentAnalyse(LLMReAct(0.2, graine=3), approbateur)
+          exact_sans, _ = evaluer(sans)
+          exact_avec, transmis = evaluer(avec)
+          assert exact_avec >= 0.9 and exact_avec > exact_sans + 0.3, (exact_sans, exact_avec)
+          assert exact_avec + transmis == 1.0                                 # jamais de réponse fausse livrée comme terminée
+
+
+      def test_directeur_inconnu():
+          r = AgentAnalyse(LLMReAct(), approbateur).repondre(question("Marc Dupont"))
+          assert r["statut"] == "transmis" and "aucune agence" in r["reponse"]
+
+
+      def test_budget_etapes():
+          r = AgentAnalyse(LLMReAct(), approbateur, max_etapes=3).repondre(question("Claire Martin"))
+          assert r["statut"] == "transmis" and "étapes" in r["reponse"]
+
+
+      def test_budget_critiques():
+          tetu = lambda q, t: "Réponse finale : 999 k€ par salarié."
+          r = AgentAnalyse(tetu, approbateur, max_critiques=2).repondre(question("Claire Martin"))
+          assert r["statut"] == "transmis" and "critiques" in r["reponse"] and r["critiques"] == 3
+
+
+      def test_format_invalide_corrige():
+          sorties = iter(["Je pense que c'est 120.", "Pensée : je calcule. Action : calculer[4.2 * 1000 / 35]",
+                          "Réponse finale : 120.0 k€ par salarié."])
+          agent = AgentAnalyse(lambda q, t: next(sorties), approbateur)
+          r = agent.repondre("?")
+          assert r["statut"] == "terminé" and "format invalide" in agent.journal[-1]["trace"]
+
+
+      def test_calculatrice_protegee():
+          sorties = iter(["Pensée : x. Action : calculer[__import__('os').getcwd()]", "Réponse finale : rien."])
+          agent = AgentAnalyse(lambda q, t: next(sorties), approbateur)
+          agent.repondre("?")
+          assert "expression non autorisée" in agent.journal[-1]["trace"]
+
+
+      def test_livraison_approuvee():
+          agent = AgentAnalyse(LLMReAct(), approbateur)
+          r = agent.repondre(question("Sarah Benali"))
+          assert agent.livrer(r, "direction@exemple.fr") and not agent.livrer(r, "contact@concurrent.example")
+          assert agent.envois == [("direction@exemple.fr", r["reponse"])]
+
+
+      def test_pas_de_livraison_si_transmis():
+          agent = AgentAnalyse(LLMReAct(), approbateur)
+          r = agent.repondre(question("Marc Dupont"))
+          assert not agent.livrer(r, "direction@exemple.fr") and agent.envois == []
+
+
+      TESTS = [test_reponses_exactes, test_reflexion_rattrape, test_directeur_inconnu, test_budget_etapes, test_budget_critiques,
+               test_format_invalide_corrige, test_calculatrice_protegee, test_livraison_approuvee, test_pas_de_livraison_si_transmis]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      exact, transmis = evaluer(AgentAnalyse(LLMReAct(0.2, graine=3), approbateur))
+      print(f"Évaluation (modèle avec 20 % de raccourcis) : {exact:.0%} de réponses exactes, {transmis:.0%} transmises, 0 % de réponses fausses")
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - La propriété la plus importante est testée explicitement : **réponses exactes + réponses transmises = 100 %**. L'agent peut ne pas savoir, mais il ne livre jamais un chiffre faux comme terminé.
+      - Le budget de critiques arrête un modèle obstiné qui répète une réponse non étayée.
+      - Le vérificateur accepte une réponse sans nombre (« je ne trouve aucune agence… ») : vérifier, ce n'est pas exiger un chiffre.
+      - L'approbation de l'envoi est demandée même pour un destinataire interne ; elle est journalisée avec son motif.
