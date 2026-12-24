@@ -1,0 +1,972 @@
+# Module 4, chapitre 2 : Traitement des valeurs manquantes
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les mécanismes de valeurs manquantes et les méthodes d'imputation.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-sentinelles
+    title: Démasquer les valeurs sentinelles
+    difficulty: facile
+    objective: Convertir les codes d'absence en vraies valeurs manquantes.
+    statement: |
+      Dans `enquete`, l'âge vaut `-1` ou `999` quand il est inconnu, et la ville vaut `""`, `"N/A"` ou `"?"`. Construisez `propre`, une copie où ces codes sont remplacés par `NaN` (âge) et `None` (ville), puis `nb_manquants` : le dictionnaire `{colonne: nombre de valeurs manquantes}` de `propre`.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      enquete = pd.DataFrame({
+          "age": [25, -1, 41, 999, 33, 58, -1],
+          "ville": ["Rabat", "", "Fès", "N/A", "?", "Tanger", "Rabat"],
+      })
+
+      propre = None
+      nb_manquants = None
+      print(propre, nb_manquants)
+    hints:
+      - "`propre = enquete.copy()` pour ne pas modifier l'original."
+      - "`propre[\"age\"].replace({-1: np.nan, 999: np.nan})`."
+      - "`propre.isna().sum().to_dict()`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      enquete = pd.DataFrame({
+          "age": [25, -1, 41, 999, 33, 58, -1],
+          "ville": ["Rabat", "", "Fès", "N/A", "?", "Tanger", "Rabat"],
+      })
+
+      propre = enquete.copy()
+      propre["age"] = propre["age"].replace({-1: np.nan, 999: np.nan})
+      propre["ville"] = propre["ville"].replace({"": None, "N/A": None, "?": None})
+      nb_manquants = propre.isna().sum().to_dict()
+      print(propre, nb_manquants)
+    explanations:
+      1: "Import de NumPy, pour la valeur NaN."
+      2: "Import de pandas."
+      4: "Les réponses brutes d'une enquête."
+      5: "Des âges avec deux codes d'absence."
+      6: "Des villes avec trois codes d'absence."
+      7: "Fin du DataFrame."
+      9: "Une copie pour garder les données brutes intactes."
+      10: "Les âges codés -1 ou 999 deviennent des valeurs manquantes."
+      11: "Les codes textuels deviennent des valeurs manquantes."
+      12: "Le décompte des valeurs manquantes par colonne."
+      13: "Affiche 3 âges et 3 villes manquants."
+    check: |
+      assert propre is not None, "Construisez propre."
+      assert nb_manquants == {"age": 3, "ville": 3}, f"nb_manquants vaut {nb_manquants}."
+      assert propre["age"].max() == 58, "Il reste un code 999 dans l'âge."
+      assert (enquete["age"] == -1).sum() == 2, "Ne modifiez pas enquete : travaillez sur une copie."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-suppression
+    title: Le coût d'une suppression
+    difficulty: facile
+    objective: Mesurer ce que l'on perd en supprimant lignes ou colonnes.
+    statement: |
+      À partir de `capteurs`, calculez :
+
+      - `lignes_completes` : le nombre de lignes sans aucune valeur manquante ;
+      - `perte_pct` : le pourcentage de lignes perdues avec `dropna()`, arrondi à 1 décimale ;
+      - `colonnes_gardees` : la liste des colonnes ayant **au plus 50 %** de valeurs manquantes.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      capteurs = pd.DataFrame({
+          "temperature": [21.5, 22.0, np.nan, 23.1, 22.8, np.nan, 21.9, 22.4],
+          "humidite": [45, np.nan, 50, 52, np.nan, 48, 47, 46],
+          "co2": [410, 415, 420, np.nan, 430, 425, 418, 422],
+          "bruit": [np.nan, np.nan, 55, np.nan, np.nan, 60, np.nan, np.nan],
+      })
+
+      lignes_completes = None
+      perte_pct = None
+      colonnes_gardees = None
+      print(lignes_completes, perte_pct, colonnes_gardees)
+    hints:
+      - "`len(capteurs.dropna())`."
+      - "`round(100 * (1 - lignes_completes / len(capteurs)), 1)`."
+      - "`list(capteurs.columns[capteurs.isna().mean() <= 0.5])`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      capteurs = pd.DataFrame({
+          "temperature": [21.5, 22.0, np.nan, 23.1, 22.8, np.nan, 21.9, 22.4],
+          "humidite": [45, np.nan, 50, 52, np.nan, 48, 47, 46],
+          "co2": [410, 415, 420, np.nan, 430, 425, 418, 422],
+          "bruit": [np.nan, np.nan, 55, np.nan, np.nan, 60, np.nan, np.nan],
+      })
+
+      lignes_completes = len(capteurs.dropna())
+      perte_pct = round(100 * (1 - lignes_completes / len(capteurs)), 1)
+      colonnes_gardees = list(capteurs.columns[capteurs.isna().mean() <= 0.5])
+      print(lignes_completes, perte_pct, colonnes_gardees)
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Huit relevés de quatre capteurs."
+      5: "Deux températures manquantes."
+      6: "Deux humidités manquantes."
+      7: "Un CO2 manquant."
+      8: "Un capteur de bruit presque toujours absent."
+      9: "Fin du DataFrame."
+      11: "Aucune ligne n'est complète, à cause du capteur de bruit."
+      12: "Supprimer les lignes incomplètes ferait perdre 100 % des données."
+      13: "On garde les colonnes à moitié remplies au moins."
+      14: "Affiche 0, 100.0 et les trois premiers capteurs."
+    check: |
+      assert lignes_completes == 0, f"lignes_completes vaut {lignes_completes}."
+      assert perte_pct == 100.0, f"perte_pct vaut {perte_pct}."
+      assert colonnes_gardees == ["temperature", "humidite", "co2"], f"colonnes_gardees : {colonnes_gardees}."
+      assert len(capteurs[colonnes_gardees].dropna()) == 3, "Sans la colonne bruit, il reste 3 lignes complètes."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-imputation-simple
+    title: Une imputation simple par type
+    difficulty: facile
+    objective: Imputer les colonnes numériques et catégorielles avec la bonne méthode.
+    statement: |
+      Construisez `rempli`, une copie de `clients` où :
+
+      - les colonnes **numériques** manquantes sont remplacées par leur **médiane** ;
+      - les colonnes **texte** manquantes sont remplacées par `"non renseigné"`.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      clients = pd.DataFrame({
+          "age": [34, np.nan, 51, 28, np.nan, 45],
+          "panier": [120.0, 85.5, np.nan, 300.0, 95.0, 1800.0],
+          "canal": ["web", None, "magasin", "web", "web", None],
+      })
+
+      rempli = None
+      print(rempli)
+    hints:
+      - "`rempli = clients.copy()` puis une boucle sur les colonnes."
+      - "`pd.api.types.is_numeric_dtype(rempli[col])` distingue les types."
+      - "`rempli[col] = rempli[col].fillna(rempli[col].median())`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      clients = pd.DataFrame({
+          "age": [34, np.nan, 51, 28, np.nan, 45],
+          "panier": [120.0, 85.5, np.nan, 300.0, 95.0, 1800.0],
+          "canal": ["web", None, "magasin", "web", "web", None],
+      })
+
+      rempli = clients.copy()
+      for col in rempli.columns:
+          if pd.api.types.is_numeric_dtype(rempli[col]):
+              rempli[col] = rempli[col].fillna(rempli[col].median())
+          else:
+              rempli[col] = rempli[col].fillna("non renseigné")
+      print(rempli)
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Six clients avec des trous."
+      5: "Deux âges manquants."
+      6: "Un panier manquant et une valeur extrême de 1 800."
+      7: "Deux canaux manquants."
+      8: "Fin du DataFrame."
+      10: "Une copie à remplir."
+      11: "Pour chaque colonne."
+      12: "Une colonne numérique."
+      13: "La médiane résiste à la valeur extrême, contrairement à la moyenne."
+      14: "Une colonne texte."
+      15: "Une modalité explicite conserve l'information que la valeur manquait."
+      16: "Affiche le tableau complet, avec un panier imputé à 120."
+    check: |
+      assert rempli is not None and rempli.isna().sum().sum() == 0, "Il reste des valeurs manquantes."
+      assert rempli.loc[1, "age"] == 39.5 and rempli.loc[4, "age"] == 39.5, f"Âges imputés : {rempli.loc[[1, 4], 'age'].tolist()}."
+      assert rempli.loc[2, "panier"] == 120.0, f"Panier imputé : {rempli.loc[2, 'panier']} (la médiane vaut 120)."
+      assert rempli["canal"].tolist() == ["web", "non renseigné", "magasin", "web", "web", "non renseigné"]
+      assert clients.isna().sum().sum() == 5, "Ne modifiez pas clients."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-par-groupe
+    title: Une imputation par groupe
+    difficulty: intermediaire
+    objective: Imputer avec la médiane du groupe et prévoir les groupes vides.
+    statement: |
+      Écrivez la fonction `imputer_par_groupe(df, colonne, groupe)` qui renvoie une **Series** où chaque valeur manquante de `colonne` est remplacée par la **médiane de son groupe**. Si un groupe n'a aucune valeur observée, utilisez la médiane globale de la colonne.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      biens = pd.DataFrame({
+          "quartier": ["Agdal", "Agdal", "Agdal", "Hassan", "Hassan", "Souissi", "Souissi", "Yacoub El Mansour"],
+          "prix_m2": [16000, np.nan, 17000, 14000, np.nan, 21000, np.nan, np.nan],
+      })
+
+
+      def imputer_par_groupe(df, colonne, groupe):
+          return df[colonne]
+
+
+      print(imputer_par_groupe(biens, "prix_m2", "quartier"))
+    hints:
+      - "`df.groupby(groupe)[colonne].transform(\"median\")` donne la médiane du groupe de chaque ligne."
+      - "Un groupe sans valeur observée donne NaN : complétez avec `.fillna(df[colonne].median())`."
+      - "Enfin : `df[colonne].fillna(medianes)`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      biens = pd.DataFrame({
+          "quartier": ["Agdal", "Agdal", "Agdal", "Hassan", "Hassan", "Souissi", "Souissi", "Yacoub El Mansour"],
+          "prix_m2": [16000, np.nan, 17000, 14000, np.nan, 21000, np.nan, np.nan],
+      })
+
+
+      def imputer_par_groupe(df, colonne, groupe):
+          medianes = df.groupby(groupe)[colonne].transform("median")
+          medianes = medianes.fillna(df[colonne].median())
+          return df[colonne].fillna(medianes)
+
+
+      print(imputer_par_groupe(biens, "prix_m2", "quartier"))
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Des biens dans quatre quartiers de Rabat."
+      5: "Le quartier de chaque bien."
+      6: "Le prix au m², manquant pour quatre biens."
+      7: "Fin du DataFrame."
+      10: "La fonction reçoit le tableau, la colonne à compléter et la variable de groupe."
+      11: "Pour chaque ligne, la médiane de son groupe."
+      12: "Un quartier sans aucune valeur reçoit la médiane globale."
+      13: "Seules les valeurs manquantes sont remplacées."
+      16: "Affiche 16 500 pour Agdal, 14 000 pour Hassan, 21 000 pour Souissi et 16 500 pour Yacoub El Mansour."
+    check: |
+      r = imputer_par_groupe(biens, "prix_m2", "quartier")
+      assert r.tolist() == [16000, 16500, 17000, 14000, 14000, 21000, 21000, 16500], f"Obtenu : {r.tolist()}."
+      assert biens["prix_m2"].isna().sum() == 4, "Ne modifiez pas le DataFrame d'origine."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-mecanisme
+    title: Le mécanisme est-il MCAR ?
+    difficulty: intermediaire
+    objective: Explorer le mécanisme d'absence en comparant les groupes.
+    statement: |
+      Dans `salaries`, le salaire est parfois manquant. Comparez l'**âge** des lignes avec et sans salaire :
+
+      - `ecart_age` : âge moyen des lignes **sans** salaire moins âge moyen des lignes **avec** salaire ;
+      - `p_valeur` : la p-valeur du test de Welch comparant les deux groupes ;
+      - `mcar_plausible` : `True` si p ≥ 0,05 (aucune différence détectée), sinon `False`.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+      from scipy import stats
+
+      rng = np.random.default_rng(14)
+      n = 1200
+      salaries = pd.DataFrame({"age": rng.integers(20, 64, n)})
+      salaries["salaire"] = 5000 + 300 * (salaries["age"] - 20) + rng.normal(0, 2000, n)
+      salaries.loc[rng.random(n) < np.where(salaries["age"] > 50, 0.35, 0.08), "salaire"] = np.nan
+
+      ecart_age = None
+      p_valeur = None
+      mcar_plausible = None
+      print(ecart_age, p_valeur, mcar_plausible)
+    hints:
+      - "`manque = salaries[\"salaire\"].isna()`."
+      - "`salaries.loc[manque, \"age\"]` et `salaries.loc[~manque, \"age\"]` sont les deux groupes."
+      - "`stats.ttest_ind(a, b, equal_var=False).pvalue`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+      from scipy import stats
+
+      rng = np.random.default_rng(14)
+      n = 1200
+      salaries = pd.DataFrame({"age": rng.integers(20, 64, n)})
+      salaries["salaire"] = 5000 + 300 * (salaries["age"] - 20) + rng.normal(0, 2000, n)
+      salaries.loc[rng.random(n) < np.where(salaries["age"] > 50, 0.35, 0.08), "salaire"] = np.nan
+
+      manque = salaries["salaire"].isna()
+      sans, avec = salaries.loc[manque, "age"], salaries.loc[~manque, "age"]
+      ecart_age = sans.mean() - avec.mean()
+      p_valeur = stats.ttest_ind(sans, avec, equal_var=False).pvalue
+      mcar_plausible = bool(p_valeur >= 0.05)
+      print(ecart_age, p_valeur, mcar_plausible)
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      3: "Les tests statistiques de SciPy."
+      5: "Générateur reproductible."
+      6: "Mille deux cents salariés."
+      7: "Leur âge."
+      8: "Le salaire augmente avec l'âge."
+      9: "Les plus de 50 ans omettent plus souvent leur salaire."
+      11: "Le masque des salaires manquants."
+      12: "Les âges des deux groupes."
+      13: "Les lignes sans salaire sont nettement plus âgées."
+      14: "Le test confirme que la différence n'est pas due au hasard."
+      15: "L'hypothèse MCAR est rejetée ; le mécanisme est au moins MAR."
+      16: "Affiche un écart de plusieurs années, une p-valeur minuscule et False."
+    check: |
+      from scipy import stats
+      m = salaries["salaire"].isna()
+      ref = salaries.loc[m, "age"].mean() - salaries.loc[~m, "age"].mean()
+      assert ecart_age is not None and abs(ecart_age - ref) < 1e-9, f"ecart_age vaut {ecart_age}."
+      assert abs(p_valeur - stats.ttest_ind(salaries.loc[m, "age"], salaries.loc[~m, "age"], equal_var=False).pvalue) < 1e-12, f"p_valeur vaut {p_valeur}."
+      assert mcar_plausible is False or mcar_plausible == False, f"mcar_plausible vaut {mcar_plausible}."
+      assert mcar_plausible is not None
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-indicateurs
+    title: Imputer en gardant la trace
+    difficulty: intermediaire
+    objective: Ajouter des indicateurs de valeur manquante avant d'imputer.
+    statement: |
+      Écrivez la fonction `preparer(df)` qui renvoie un **nouveau** DataFrame où, pour chaque colonne numérique contenant au moins une valeur manquante :
+
+      1. une colonne `<nom>_manquant` (booléens) est ajoutée **à la fin** du tableau, dans l'ordre des colonnes d'origine ;
+      2. les valeurs manquantes sont remplacées par la médiane de la colonne.
+
+      Les colonnes sans valeur manquante restent inchangées et ne reçoivent pas d'indicateur.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      demandes = pd.DataFrame({
+          "revenu": [9000, np.nan, 15000, 12000, np.nan],
+          "anciennete": [3, 10, np.nan, 6, 1],
+          "montant": [20000, 50000, 35000, 15000, 40000],
+      })
+
+
+      def preparer(df):
+          return df.copy()
+
+
+      print(preparer(demandes))
+    hints:
+      - "Commencez par `resultat = df.copy()`."
+      - "Pour chaque colonne numérique avec `df[col].isna().any()` : `resultat[col + \"_manquant\"] = df[col].isna()`."
+      - "Puis `resultat[col] = df[col].fillna(df[col].median())`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      demandes = pd.DataFrame({
+          "revenu": [9000, np.nan, 15000, 12000, np.nan],
+          "anciennete": [3, 10, np.nan, 6, 1],
+          "montant": [20000, 50000, 35000, 15000, 40000],
+      })
+
+
+      def preparer(df):
+          resultat = df.copy()
+          for col in df.columns:
+              if pd.api.types.is_numeric_dtype(df[col]) and df[col].isna().any():
+                  resultat[col + "_manquant"] = df[col].isna()
+                  resultat[col] = df[col].fillna(df[col].median())
+          return resultat
+
+
+      print(preparer(demandes))
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Cinq demandes de crédit."
+      5: "Deux revenus manquants."
+      6: "Une ancienneté manquante."
+      7: "Un montant toujours renseigné."
+      8: "Fin du DataFrame."
+      11: "La fonction reçoit un DataFrame."
+      12: "Une copie pour ne pas modifier l'original."
+      13: "Pour chaque colonne."
+      14: "Seules les colonnes numériques incomplètes sont traitées."
+      15: "L'indicateur garde la trace de l'absence."
+      16: "Puis la colonne est complétée par sa médiane."
+      17: "Renvoie le tableau préparé."
+      20: "Affiche deux indicateurs ajoutés et aucune valeur manquante."
+    check: |
+      r = preparer(demandes)
+      assert list(r.columns) == ["revenu", "anciennete", "montant", "revenu_manquant", "anciennete_manquant"], f"Colonnes : {list(r.columns)}."
+      assert r.isna().sum().sum() == 0, "Il reste des valeurs manquantes."
+      assert r["revenu"].tolist() == [9000, 12000, 15000, 12000, 12000], f"revenu : {r['revenu'].tolist()}."
+      assert r["anciennete"].tolist() == [3, 10, 4.5, 6, 1], f"anciennete : {r['anciennete'].tolist()}."
+      assert r["revenu_manquant"].tolist() == [False, True, False, False, True]
+      assert demandes.isna().sum().sum() == 3, "Ne modifiez pas le DataFrame d'origine."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-trous-courts
+    title: Ne combler que les trous courts
+    difficulty: avance
+    objective: Interpoler une série temporelle sans inventer de longues périodes.
+    statement: |
+      Écrivez la fonction `combler(serie, max_trou)` qui interpole linéairement les valeurs manquantes d'une série, **uniquement** pour les trous (suites consécutives de NaN) de longueur **inférieure ou égale** à `max_trou` et situés **entre deux valeurs observées**. Les trous plus longs, ainsi que ceux du début et de la fin, restent manquants.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      debit = pd.Series([np.nan, 10.0, np.nan, 14.0, np.nan, np.nan, np.nan, np.nan, 30.0, np.nan, np.nan, 36.0, np.nan])
+
+
+      def combler(serie, max_trou):
+          return serie
+
+
+      print(combler(debit, 2).tolist())
+    hints:
+      - "Identifiez les trous : `manque = serie.isna()` et `bloc = (manque != manque.shift()).cumsum()` numérote les suites consécutives."
+      - "`taille = manque.groupby(bloc).transform(\"sum\")` donne la longueur du trou de chaque NaN."
+      - "Interpolez tout avec `serie.interpolate(limit_area=\"inside\")`, puis remettez NaN là où `manque & (taille > max_trou)`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      debit = pd.Series([np.nan, 10.0, np.nan, 14.0, np.nan, np.nan, np.nan, np.nan, 30.0, np.nan, np.nan, 36.0, np.nan])
+
+
+      def combler(serie, max_trou):
+          manque = serie.isna()
+          bloc = (manque != manque.shift()).cumsum()
+          taille = manque.groupby(bloc).transform("sum")
+          interpole = serie.interpolate(limit_area="inside")
+          return interpole.mask(manque & (taille > max_trou))
+
+
+      print(combler(debit, 2).tolist())
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Un débit mesuré avec des trous de longueurs variées."
+      7: "La fonction reçoit la série et la longueur maximale des trous à combler."
+      8: "Le masque des valeurs manquantes."
+      9: "Un nouveau numéro à chaque changement entre présent et manquant, ce qui identifie les suites consécutives."
+      10: "Pour chaque position, la longueur de la suite de manquants à laquelle elle appartient."
+      11: "L'interpolation de tous les trous situés entre deux valeurs observées."
+      12: "Les trous trop longs redeviennent manquants."
+      15: "Le trou d'une valeur et celui de deux valeurs sont comblés, celui de quatre valeurs et les extrémités restent vides."
+    check: |
+      import math
+      r = combler(debit, 2).tolist()
+      attendu = [None, 10.0, 12.0, 14.0, None, None, None, None, 30.0, 32.0, 34.0, 36.0, None]
+      ok = all((a is None and math.isnan(b)) or (a is not None and abs(a - b) < 1e-9) for a, b in zip(attendu, r))
+      assert ok, f"Obtenu : {r}."
+      r4 = combler(debit, 4).tolist()
+      assert abs(r4[5] - 20.4) < 1e-9 and math.isnan(r4[0]) and math.isnan(r4[-1]), f"Avec max_trou = 4 : {r4}."
+      assert debit.isna().sum() == 9, "Ne modifiez pas la série d'origine."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-evaluation
+    title: Choisir une méthode en la mesurant
+    difficulty: avance
+    objective: Comparer objectivement des méthodes d'imputation sur des trous simulés.
+    statement: |
+      Écrivez la fonction `evaluer(complet, masque, methodes)` :
+
+      - `complet` : une Series sans valeur manquante ;
+      - `masque` : une Series de booléens indiquant les valeurs à effacer ;
+      - `methodes` : un dictionnaire `{nom: fonction}`, chaque fonction recevant la Series **trouée** et renvoyant la Series **imputée**.
+
+      Elle renvoie une Series de l'**erreur absolue moyenne** de chaque méthode sur les seules valeurs effacées, triée par ordre croissant.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(23)
+      jours = pd.date_range("2025-01-01", periods=365)
+      ventes = pd.Series(200 + 80 * np.sin(2 * np.pi * jours.day_of_year / 365) + rng.normal(0, 10, 365), index=jours)
+      masque = pd.Series(rng.random(365) < 0.15, index=jours)
+      methodes = {
+          "moyenne": lambda s: s.fillna(s.mean()),
+          "report": lambda s: s.ffill().bfill(),
+          "interpolation": lambda s: s.interpolate().bfill().ffill(),
+      }
+
+
+      def evaluer(complet, masque, methodes):
+          return pd.Series(dtype=float)
+
+
+      print(evaluer(ventes, masque, methodes))
+    hints:
+      - "La série trouée : `troue = complet.mask(masque)`."
+      - "Pour chaque méthode : `impute = f(troue)` puis `(impute[masque] - complet[masque]).abs().mean()`."
+      - "`pd.Series(erreurs).sort_values()`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(23)
+      jours = pd.date_range("2025-01-01", periods=365)
+      ventes = pd.Series(200 + 80 * np.sin(2 * np.pi * jours.day_of_year / 365) + rng.normal(0, 10, 365), index=jours)
+      masque = pd.Series(rng.random(365) < 0.15, index=jours)
+      methodes = {
+          "moyenne": lambda s: s.fillna(s.mean()),
+          "report": lambda s: s.ffill().bfill(),
+          "interpolation": lambda s: s.interpolate().bfill().ffill(),
+      }
+
+
+      def evaluer(complet, masque, methodes):
+          troue = complet.mask(masque)
+          erreurs = {}
+          for nom, f in methodes.items():
+              impute = f(troue)
+              erreurs[nom] = (impute[masque] - complet[masque]).abs().mean()
+          return pd.Series(erreurs).sort_values()
+
+
+      print(evaluer(ventes, masque, methodes))
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Générateur reproductible."
+      5: "Une année de jours."
+      6: "Des ventes saisonnières avec du bruit."
+      7: "Environ 15 % des jours seront effacés."
+      8: "Les trois méthodes comparées."
+      9: "Remplacer par la moyenne de l'année."
+      10: "Reporter la dernière valeur connue."
+      11: "Interpoler entre les valeurs voisines."
+      12: "Fin du dictionnaire."
+      15: "La fonction reçoit les vraies valeurs, le masque et les méthodes."
+      16: "Les valeurs du masque sont effacées."
+      17: "Le dictionnaire des erreurs."
+      18: "Pour chaque méthode."
+      19: "La série imputée par cette méthode."
+      20: "L'erreur moyenne, mesurée uniquement là où l'on connaît la vérité."
+      21: "Les méthodes de la meilleure à la moins bonne."
+      24: "Affiche l'interpolation en tête et la moyenne, qui ignore la saisonnalité, en dernier."
+    check: |
+      import pandas as pd
+      r = evaluer(ventes, masque, methodes)
+      assert isinstance(r, pd.Series) and len(r) == 3, "Renvoyez une Series de 3 erreurs."
+      assert list(r.index) == ["interpolation", "report", "moyenne"], f"Ordre : {list(r.index)}."
+      ref = (ventes.mask(masque).fillna(ventes.mask(masque).mean())[masque] - ventes[masque]).abs().mean()
+      assert abs(r["moyenne"] - ref) < 1e-9, f"Erreur de la moyenne : {r['moyenne']} au lieu de {ref}."
+      assert ventes.isna().sum() == 0, "Ne modifiez pas la série complète."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Un système enregistre l'âge inconnu sous la forme 999. Que faire avant toute analyse ?
+        choices:
+          - text: Remplacer 999 par une valeur manquante (NaN).
+            correct: true
+          - text: Laisser 999, pandas le gère.
+          - text: Remplacer 999 par 0.
+          - text: Supprimer la colonne.
+        explanation: Sinon, toutes les statistiques sur l'âge sont faussées.
+        review: theorie
+      - type: single
+        prompt: Les jeunes renseignent moins souvent leur revenu. De quel mécanisme s'agit-il ?
+        choices:
+          - text: MAR, l'absence dépend d'une autre variable observée (l'âge).
+            correct: true
+          - text: MCAR
+          - text: MNAR
+          - text: Aucun
+        explanation: L'âge étant connu, on peut s'en servir pour corriger.
+        review: theorie
+      - type: single
+        prompt: Les personnes très endettées refusent d'indiquer leur dette. De quel mécanisme s'agit-il ?
+        choices:
+          - text: MNAR, l'absence dépend de la valeur manquante elle-même.
+            correct: true
+          - text: MCAR
+          - text: MAR
+          - text: Aucun
+        explanation: Aucune méthode automatique ne corrige complètement ce biais.
+        review: theorie
+      - type: single
+        prompt: Quel effet a l'imputation par la moyenne sur la dispersion d'une variable ?
+        choices:
+          - text: Elle réduit artificiellement l'écart-type.
+            correct: true
+          - text: Elle l'augmente.
+          - text: Elle ne change rien.
+          - text: Elle le rend négatif.
+        explanation: Toutes les valeurs imputées sont identiques et au centre.
+        review: explications
+      - type: single
+        prompt: Quelle méthode pour combler un trou de 2 heures dans une série de températures ?
+        choices:
+          - text: L'interpolation
+            correct: true
+          - text: Le mode
+          - text: La valeur 0
+          - text: La suppression de la colonne
+        explanation: La température évolue continûment.
+        review: explications
+      - type: single
+        prompt: Pourquoi ajouter une colonne « était manquant » ?
+        choices:
+          - text: Parce que l'absence elle-même peut être informative.
+            correct: true
+          - text: Pour augmenter la taille du tableau.
+          - text: Parce que scikit-learn l'exige.
+          - text: Pour remplacer l'imputation.
+        explanation: Le modèle peut ainsi utiliser le fait que la valeur manquait.
+        review: explications
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Dans quel cas la suppression des lignes incomplètes ne biaise-t-elle pas les résultats ?
+        choices:
+          - text: Quand le mécanisme est MCAR.
+            correct: true
+          - text: Quand le mécanisme est MNAR.
+          - text: Toujours.
+          - text: Jamais.
+        explanation: Les lignes restantes sont alors un échantillon aléatoire des lignes complètes.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          import pandas as pd
+          s = pd.Series([1.0, np.nan, np.nan, 4.0])
+          print(s.interpolate().tolist())
+        choices:
+          - text: "`[1.0, 2.0, 3.0, 4.0]`"
+            correct: true
+          - text: "`[1.0, 1.0, 1.0, 4.0]`"
+          - text: "`[1.0, 2.5, 2.5, 4.0]`"
+          - text: "`[1.0, nan, nan, 4.0]`"
+        explanation: L'interpolation linéaire répartit l'écart régulièrement.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          import pandas as pd
+          s = pd.Series([5.0, np.nan, np.nan, 8.0])
+          print(s.ffill().tolist())
+        choices:
+          - text: "`[5.0, 5.0, 5.0, 8.0]`"
+            correct: true
+          - text: "`[5.0, 8.0, 8.0, 8.0]`"
+          - text: "`[5.0, 6.0, 7.0, 8.0]`"
+          - text: "`[5.0, 6.5, 6.5, 8.0]`"
+        explanation: ffill reporte la dernière valeur connue.
+        review: explications
+      - type: single
+        prompt: Pourquoi préférer la médiane à la moyenne pour imputer des montants d'achat ?
+        choices:
+          - text: Parce qu'elle n'est pas tirée vers le haut par les valeurs extrêmes.
+            correct: true
+          - text: Parce qu'elle est toujours plus grande.
+          - text: Parce qu'elle conserve l'écart-type.
+          - text: Parce qu'elle est plus rapide à calculer.
+        explanation: Les montants sont généralement très asymétriques.
+        review: theorie
+      - type: single
+        prompt: Comment explorer si des valeurs manquantes sont MCAR ?
+        choices:
+          - text: Comparer les autres variables entre les lignes avec et sans valeur manquante.
+            correct: true
+          - text: Compter les valeurs manquantes.
+          - text: Calculer la moyenne de la colonne.
+          - text: Supprimer les lignes et regarder le résultat.
+        explanation: Une différence nette exclut le mécanisme MCAR.
+        review: theorie
+      - type: single
+        prompt: 10 colonnes indépendantes ont chacune 10 % de valeurs manquantes. Quelle part de lignes reste après dropna ?
+        choices:
+          - text: Environ 35 %
+            correct: true
+          - text: 90 %
+          - text: 0 %
+          - text: 10 %
+        explanation: 0,9¹⁰ ≈ 0,35.
+        review: explications
+      - type: single
+        prompt: Que fait `df.groupby("ville")["loyer"].transform("median")` ?
+        choices:
+          - text: Elle renvoie pour chaque ligne la médiane du loyer de sa ville.
+            correct: true
+          - text: Elle renvoie une valeur par ville.
+          - text: Elle remplace tous les loyers par la médiane globale.
+          - text: Elle supprime les loyers manquants.
+        explanation: transform conserve la forme d'origine, ce qui permet de l'utiliser dans fillna.
+        review: code
+      - type: single
+        prompt: Où apprendre les médianes d'imputation dans un projet de machine learning ?
+        choices:
+          - text: Sur les données d'entraînement uniquement, puis les appliquer au test.
+            correct: true
+          - text: Sur toutes les données réunies.
+          - text: Sur les données de test.
+          - text: Sur la variable cible.
+        explanation: Sinon, l'information du test fuit dans le modèle.
+        review: code
+      - type: single
+        prompt: Pourquoi faut-il standardiser les variables avant un KNNImputer ?
+        choices:
+          - text: Parce que les distances seraient dominées par les variables à grande échelle.
+            correct: true
+          - text: Parce que KNNImputer refuse les grands nombres.
+          - text: Pour supprimer les valeurs manquantes.
+          - text: Ce n'est jamais nécessaire.
+        explanation: Une surface en m² écraserait un nombre de pièces.
+        review: demo
+      - type: single
+        prompt: L'imputation par la moyenne d'une variable y corrélée à x a quel effet ?
+        choices:
+          - text: Elle affaiblit la corrélation entre x et y.
+            correct: true
+          - text: Elle renforce la corrélation.
+          - text: Elle n'a aucun effet.
+          - text: Elle rend la corrélation négative.
+        explanation: Les valeurs imputées ne suivent pas la relation.
+        review: demo
+      - type: multiple
+        prompt: Quelles sont de bonnes pratiques face aux valeurs manquantes ?
+        choices:
+          - text: Documenter chaque décision de traitement
+            correct: true
+          - text: Comparer les distributions avant et après imputation
+            correct: true
+          - text: Ajouter un indicateur quand l'absence peut être informative
+            correct: true
+          - text: Imputer la variable cible avant d'entraîner le modèle
+        explanation: On n'impute jamais la cible.
+        review: theorie
+      - type: truefalse
+        prompt: Une imputation bien choisie permet toujours de corriger complètement un mécanisme MNAR.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: L'information qui expliquerait l'absence n'est pas dans les données observées.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m04-c02-tp-patients
+    kind: tp
+    title: Le nettoyage d'une base de patients
+    expected: "Cholestérol moyen après imputation :"
+    estimated_hours: 2
+    context: |
+      Un centre de santé veut étudier les facteurs de risque cardiovasculaire de ses patients. L'extraction de son logiciel contient de nombreuses valeurs manquantes, codées de plusieurs façons (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(31)
+      n = 2500
+      age = rng.integers(25, 85, n)
+      sexe = rng.choice(["F", "H"], n)
+      imc = np.round(rng.normal(26, 4.5, n) + 0.04 * (age - 50), 1)
+      tension = np.round(110 + 0.6 * age + 0.8 * (imc - 26) + rng.normal(0, 10, n))
+      cholesterol = np.round(1.6 + 0.012 * age + 0.03 * (imc - 26) + rng.normal(0, 0.3, n), 2)   # g/L
+      fumeur = rng.random(n) < 0.25
+      patients = pd.DataFrame({"age": age, "sexe": sexe, "imc": imc, "tension": tension,
+                               "cholesterol": cholesterol, "fumeur": np.where(fumeur, "oui", "non")})
+      vrai_cholesterol = patients["cholesterol"].copy()
+      patients.loc[rng.random(n) < np.where(age < 40, 0.55, 0.15), "cholesterol"] = np.nan       # bilans moins prescrits aux jeunes
+      patients.loc[rng.random(n) < 0.08, "tension"] = 0                                           # code « non mesuré »
+      patients.loc[rng.random(n) < 0.05, "imc"] = -1
+      patients.loc[rng.random(n) < 0.1, "fumeur"] = "?"
+      print(patients.head())
+      ```
+    objectives:
+      - Repérer les valeurs manquantes déguisées
+      - Diagnostiquer le mécanisme d'absence
+      - Choisir, appliquer et évaluer une imputation
+    steps:
+      - title: Repérage
+        instructions: |
+          Convertissez les codes d'absence en valeurs manquantes (tension à 0, IMC à -1, fumeur « ? ») et dressez le bilan des manquants par colonne.
+      - title: Mécanisme
+        instructions: |
+          Comparez l'âge des patients avec et sans cholestérol (moyennes et test de Welch). Que conclure sur le mécanisme ?
+      - title: Imputation
+        instructions: |
+          Comparez trois méthodes pour le cholestérol : médiane globale, médiane par tranche d'âge de 10 ans, `IterativeImputer` sur âge, IMC et tension. Imputez aussi la tension et l'IMC.
+      - title: Impact
+        instructions: |
+          Comparez la moyenne et l'écart-type du cholestérol avant imputation (valeurs présentes), après chaque méthode, et (exceptionnellement, puisque les données sont simulées) la vraie moyenne `vrai_cholesterol`.
+      - title: Documentation
+        instructions: |
+          Rédigez le tableau de traitement : colonne, nombre de valeurs manquantes, mécanisme supposé, méthode, justification.
+    deliverables:
+      - Le notebook de nettoyage
+      - Le tableau de traitement des valeurs manquantes
+    criteria:
+      - {label: Repérage complet des valeurs déguisées, points: 20}
+      - {label: Diagnostic du mécanisme, points: 25}
+      - {label: Imputation et comparaison des méthodes, points: 35}
+      - {label: Documentation, points: 20}
+    solution: |
+      **Résultat attendu** : les patients sans cholestérol sont nettement plus jeunes (mécanisme MAR lié à l'âge). La moyenne des seules valeurs présentes **surestime** le cholestérol moyen ; la médiane globale ne corrige rien, alors que l'imputation par tranche d'âge et l'imputation itérative ramènent la moyenne au plus près de la vraie valeur.
+
+      ```python
+      from scipy import stats
+      from sklearn.experimental import enable_iterative_imputer  # noqa: F401
+      from sklearn.impute import IterativeImputer
+
+      propre = patients.copy()
+      propre["tension"] = propre["tension"].replace(0, np.nan)
+      propre["imc"] = propre["imc"].replace(-1, np.nan)
+      propre["fumeur"] = propre["fumeur"].replace("?", None)
+      print(propre.isna().sum())
+
+      manque = propre["cholesterol"].isna()
+      print(f"Âge moyen : sans cholestérol {propre.loc[manque, 'age'].mean():.1f}, avec {propre.loc[~manque, 'age'].mean():.1f}")
+      print("p =", stats.ttest_ind(propre.loc[manque, "age"], propre.loc[~manque, "age"], equal_var=False).pvalue)
+
+      tranche = (propre["age"] // 10) * 10
+      mediane = propre["cholesterol"].fillna(propre["cholesterol"].median())
+      par_age = propre["cholesterol"].fillna(propre.groupby(tranche)["cholesterol"].transform("median"))
+      colonnes = ["age", "imc", "tension", "cholesterol"]
+      iteratif = pd.DataFrame(IterativeImputer(random_state=0).fit_transform(propre[colonnes]), columns=colonnes)
+
+      for nom, s in [("valeurs présentes", propre["cholesterol"].dropna()), ("médiane globale", mediane),
+                     ("médiane par âge", par_age), ("itérative", iteratif["cholesterol"]), ("vraie valeur", vrai_cholesterol)]:
+          print(f"{nom:<18} moyenne {s.mean():.3f} g/L | écart-type {s.std():.3f}")
+      for nom, s in [("médiane globale", mediane), ("médiane par âge", par_age), ("itérative", iteratif["cholesterol"])]:
+          print(f"{nom:<18} erreur moyenne sur les valeurs imputées : {(s[manque] - vrai_cholesterol[manque]).abs().mean():.3f}")
+
+      propre[["imc", "tension"]] = iteratif[["imc", "tension"]].round(1)
+      propre["cholesterol"] = iteratif["cholesterol"].round(2)
+      propre["fumeur"] = propre["fumeur"].fillna("non renseigné")
+      print(f"Cholestérol moyen après imputation : {propre['cholesterol'].mean():.3f} g/L")
+      ```
+
+      **Explications**
+
+      - La tension à 0 et l'IMC à -1 sont physiologiquement impossibles : ce sont des codes « non mesuré ».
+      - Le statut fumeur est imputé par une modalité explicite : deviner un comportement serait hasardeux.
+      - L'imputation itérative exploite les liens entre âge, IMC, tension et cholestérol ; on vérifie qu'elle ne réduit pas trop l'écart-type.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m04-c02-projet-capteurs
+    kind: projet
+    title: Les relevés d'un réseau de capteurs de qualité de l'air
+    expected: "Capteur le plus incomplet :"
+    estimated_hours: 3
+    context: |
+      Une agglomération a installé 6 capteurs de particules fines (PM2,5, en µg/m³) qui envoient une mesure par heure. Les données de mars présentent des coupures de transmission, des pannes et des valeurs sentinelles. Le service environnement veut publier des moyennes journalières fiables (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(64)
+      heures = pd.date_range("2025-03-01", "2025-03-31 23:00", freq="h")
+      niveau = {"Centre": 28, "Port": 35, "Université": 18, "Zone industrielle": 42, "Parc": 12, "Gare": 30}
+      cycle = 1 + 0.35 * np.sin(2 * np.pi * (heures.hour - 6) / 24)
+      releves = pd.DataFrame(index=heures)
+      for capteur, base in niveau.items():
+          releves[capteur] = np.round(base * cycle * rng.lognormal(0, 0.15, len(heures)), 1)
+      for capteur in niveau:                                            # coupures courtes aléatoires
+          releves.loc[rng.random(len(heures)) < 0.04, capteur] = np.nan
+      releves.loc["2025-03-12":"2025-03-15", "Port"] = np.nan          # panne de 4 jours
+      releves.loc["2025-03-20 08:00":"2025-03-20 11:00", "Gare"] = -999.0
+      pic = releves["Zone industrielle"] > 60
+      releves.loc[pic & (rng.random(len(heures)) < 0.6), "Zone industrielle"] = np.nan   # saturation lors des pics
+      print(releves.head())
+      print(releves.describe().round(1))
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Le **repérage** : valeurs sentinelles, taux de manquants par capteur, carte des manquants dans le temps, longueur des trous.
+      2. Le **diagnostic** : les manquants de la zone industrielle sont-ils aléatoires ? Comparez les niveaux des autres capteurs aux heures avec et sans mesure.
+      3. Une **stratégie** documentée : interpolation des trous courts (≤ 3 h), traitement des longues pannes (ne pas inventer 4 jours de mesures), cas de la zone industrielle.
+      4. L'**évaluation** des méthodes : effacez artificiellement 10 % des valeurs observées d'un capteur complet et comparez interpolation, moyenne de la même heure et régression sur les capteurs voisins.
+      5. Les **moyennes journalières** publiées, avec une règle de complétude (par exemple au moins 18 heures mesurées ou interpolées par jour) et un indicateur de qualité.
+      6. Une **note** pour le service environnement : fiabilité des moyennes, limites (MNAR de la zone industrielle), recommandations techniques.
+
+      **Bonus** : utilisez `KNNImputer` sur les 6 capteurs (en traitant chaque heure comme une ligne) et comparez.
+    objectives:
+      - Traiter des valeurs manquantes dans des séries temporelles multiples
+      - Distinguer trous courts, pannes longues et absences non aléatoires
+      - Produire des indicateurs publiés avec une règle de qualité
+    deliverables:
+      - Le notebook complet
+      - La note pour le service environnement (deux pages)
+    criteria:
+      - {label: Repérage et diagnostic, points: 25}
+      - {label: Stratégie justifiée et évaluée, points: 35}
+      - {label: Moyennes journalières et règle de qualité, points: 20}
+      - {label: Note et limites, points: 20}
+    solution: |
+      **Résultats de référence** : le capteur du port est le plus incomplet (panne de 4 jours). Les manquants de la zone industrielle surviennent lors des pics de pollution : ils sont **MNAR**, et toute moyenne calculée sans correction **sous-estime** la pollution de cette zone. Quand la zone industrielle ne mesure pas, les autres capteurs sont plus pollués (environ 27 µg/m³ contre 24) : ses absences coïncident avec les épisodes de pollution. Pour les trous courts, la moyenne de la même heure fait un peu mieux que l'interpolation (environ 1,4 contre 1,6 µg/m³ d'erreur) ; les deux restent très acceptables. Avec la règle des 18 heures, le port n'a que 27 jours publiables sur 31.
+
+      ```python
+      import matplotlib.pyplot as plt
+
+      propre = releves.replace(-999.0, np.nan)
+      taux = propre.isna().mean().sort_values(ascending=False)
+      print((100 * taux).round(1))
+      plt.imshow(propre.isna().T, aspect="auto", cmap="Greys", interpolation="none")
+      plt.yticks(range(propre.shape[1]), propre.columns)
+      plt.show()
+
+      manque_zi = propre["Zone industrielle"].isna()
+      autres = propre.drop(columns="Zone industrielle").mean(axis=1)
+      print(f"Niveau moyen des autres capteurs : {autres[manque_zi].mean():.1f} quand la zone industrielle manque, "
+            f"{autres[~manque_zi].mean():.1f} sinon")
+
+      def combler(serie, max_trou):
+          manque = serie.isna()
+          bloc = (manque != manque.shift()).cumsum()
+          taille = manque.groupby(bloc).transform("sum")
+          return serie.interpolate(limit_area="inside").mask(manque & (taille > max_trou))
+
+      complet = propre["Parc"].interpolate().bfill()
+      test = pd.Series(np.random.default_rng(0).random(len(complet)) < 0.1, index=complet.index)
+      troue = complet.mask(test)
+      candidats = {
+          "interpolation": troue.interpolate().bfill(),
+          "même heure": troue.fillna(troue.groupby(troue.index.hour).transform("mean")),
+      }
+      for nom, s in candidats.items():
+          print(f"{nom:<14} erreur moyenne {(s[test] - complet[test]).abs().mean():.2f} µg/m³")
+
+      comble = propre.apply(combler, max_trou=3)
+      journalier = comble.resample("D").mean()
+      couverture = comble.notna().resample("D").sum()
+      publie = journalier.where(couverture >= 18).round(1)
+      print(publie.notna().sum().rename("jours publiables"))
+      print("Capteur le plus incomplet :", taux.idxmax())
+      ```
+
+      **Points d'attention**
+
+      - Les -999 sont des valeurs sentinelles à convertir avant tout calcul (sinon la moyenne du jour est négative).
+      - Une panne de 4 jours ne s'interpole pas : ces jours sont déclarés « non disponibles » plutôt qu'inventés.
+      - Pour la zone industrielle, aucune imputation ne retrouve les pics perdus : on le signale dans la note et l'on recommande un capteur à plus grande plage de mesure.

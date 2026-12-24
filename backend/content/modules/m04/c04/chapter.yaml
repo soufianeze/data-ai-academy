@@ -1,0 +1,901 @@
+# Module 4, chapitre 4 : Feature Engineering
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur l'encodage, la transformation et la création de variables.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-one-hot
+    title: Un encodage one-hot
+    difficulty: facile
+    objective: Transformer une variable catégorielle en colonnes indicatrices.
+    statement: |
+      Construisez `X` : le DataFrame `ventes` dans lequel la colonne `canal` est remplacée par des colonnes indicatrices (entiers 0/1) préfixées par `canal`, **sans** la première modalité par ordre alphabétique (`drop_first=True`).
+    starter_code: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "montant": [120, 85, 300, 45, 210],
+          "canal": ["web", "magasin", "téléphone", "web", "magasin"],
+      })
+
+      X = None
+      print(X)
+    hints:
+      - "`pd.get_dummies(ventes, columns=[\"canal\"], ...)` remplace la colonne par ses indicatrices."
+      - "Ajoutez `drop_first=True` et `dtype=int`."
+      - "Les modalités triées sont magasin, téléphone, web : la colonne `canal_magasin` disparaît."
+    solution: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "montant": [120, 85, 300, 45, 210],
+          "canal": ["web", "magasin", "téléphone", "web", "magasin"],
+      })
+
+      X = pd.get_dummies(ventes, columns=["canal"], drop_first=True, dtype=int)
+      print(X)
+    explanations:
+      1: "Import de pandas."
+      3: "Cinq ventes."
+      4: "Le montant de chaque vente."
+      5: "Le canal, une variable catégorielle sans ordre."
+      6: "Fin du DataFrame."
+      8: "Une colonne 0/1 par canal, sauf le premier qui sert de référence."
+      9: "Affiche le montant et les colonnes canal_téléphone et canal_web."
+    check: |
+      assert X is not None and list(X.columns) == ["montant", "canal_téléphone", "canal_web"], f"Colonnes : {list(X.columns) if X is not None else None}."
+      assert X["canal_web"].tolist() == [1, 0, 0, 1, 0]
+      assert X["canal_téléphone"].tolist() == [0, 0, 1, 0, 0]
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-ordinal
+    title: Un encodage ordinal
+    difficulty: facile
+    objective: Encoder une catégorie ordonnée en respectant son ordre.
+    statement: |
+      Les niveaux de diplôme de `candidats` sont ordonnés : `bac` < `licence` < `master` < `doctorat`. Ajoutez une colonne `niveau_code` valant 0, 1, 2 ou 3 selon cet ordre.
+    starter_code: |
+      import pandas as pd
+
+      candidats = pd.DataFrame({"nom": ["Aya", "Hamza", "Rim", "Ilyas", "Sara"],
+                                "diplome": ["master", "bac", "doctorat", "licence", "master"]})
+
+      print(candidats)
+    hints:
+      - "Définissez la liste ordonnée `ORDRE = [\"bac\", \"licence\", \"master\", \"doctorat\"]`."
+      - "Le dictionnaire `{niveau: i for i, niveau in enumerate(ORDRE)}` associe chaque niveau à son rang."
+      - "`candidats[\"diplome\"].map(...)`."
+    solution: |
+      import pandas as pd
+
+      candidats = pd.DataFrame({"nom": ["Aya", "Hamza", "Rim", "Ilyas", "Sara"],
+                                "diplome": ["master", "bac", "doctorat", "licence", "master"]})
+
+      ORDRE = ["bac", "licence", "master", "doctorat"]
+      candidats["niveau_code"] = candidats["diplome"].map({niveau: i for i, niveau in enumerate(ORDRE)})
+      print(candidats)
+    explanations:
+      1: "Import de pandas."
+      3: "Cinq candidats et leur diplôme."
+      4: "La suite du DataFrame."
+      6: "Les niveaux dans leur ordre réel."
+      7: "Chaque niveau reçoit son rang, ce qui conserve l'ordre."
+      8: "Affiche les codes 2, 0, 3, 1 et 2."
+    check: |
+      assert "niveau_code" in candidats.columns, "Ajoutez la colonne niveau_code."
+      assert candidats["niveau_code"].tolist() == [2, 0, 3, 1, 2], f"Codes : {candidats['niveau_code'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-dates
+    title: Des variables à partir d'une date
+    difficulty: facile
+    objective: Extraire des composantes et des durées d'une date.
+    statement: |
+      Ajoutez à `abonnements` les colonnes :
+
+      - `mois` : le mois de la date d'inscription ;
+      - `jour_semaine` : le jour de la semaine (0 = lundi) ;
+      - `week_end` : `True` si l'inscription a eu lieu un samedi ou un dimanche ;
+      - `anciennete_jours` : le nombre de jours entre l'inscription et `REFERENCE`.
+    starter_code: |
+      import pandas as pd
+
+      REFERENCE = pd.Timestamp("2025-12-31")
+      abonnements = pd.DataFrame({"inscription": pd.to_datetime(["2025-01-04", "2025-03-17", "2025-07-27", "2025-12-01"])})
+
+      print(abonnements)
+    hints:
+      - "`abonnements[\"inscription\"].dt.month` et `.dt.day_of_week`."
+      - "`week_end` : `jour_semaine >= 5`."
+      - "`(REFERENCE - abonnements[\"inscription\"]).dt.days`."
+    solution: |
+      import pandas as pd
+
+      REFERENCE = pd.Timestamp("2025-12-31")
+      abonnements = pd.DataFrame({"inscription": pd.to_datetime(["2025-01-04", "2025-03-17", "2025-07-27", "2025-12-01"])})
+
+      abonnements["mois"] = abonnements["inscription"].dt.month
+      abonnements["jour_semaine"] = abonnements["inscription"].dt.day_of_week
+      abonnements["week_end"] = abonnements["jour_semaine"] >= 5
+      abonnements["anciennete_jours"] = (REFERENCE - abonnements["inscription"]).dt.days
+      print(abonnements)
+    explanations:
+      1: "Import de pandas."
+      3: "La date à laquelle on calcule l'ancienneté."
+      4: "Quatre dates d'inscription."
+      6: "Le mois, de 1 à 12."
+      7: "Le jour de la semaine, de 0 (lundi) à 6 (dimanche)."
+      8: "Samedi et dimanche correspondent à 5 et 6."
+      9: "L'écart en jours avec la date de référence."
+      10: "Affiche les nouvelles colonnes."
+    check: |
+      manquantes = [c for c in ["mois", "jour_semaine", "week_end", "anciennete_jours"] if c not in abonnements.columns]
+      assert not manquantes, f"Colonnes à ajouter : {manquantes}."
+      assert abonnements["mois"].tolist() == [1, 3, 7, 12], f"mois : {abonnements['mois'].tolist()}."
+      assert abonnements["jour_semaine"].tolist() == [5, 0, 6, 0], f"jour_semaine : {abonnements['jour_semaine'].tolist()}."
+      assert abonnements["week_end"].tolist() == [True, False, True, False]
+      assert abonnements["anciennete_jours"].tolist() == [361, 289, 157, 30], f"anciennete_jours : {abonnements['anciennete_jours'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-standardiser
+    title: Standardiser sans fuite
+    difficulty: intermediaire
+    objective: Apprendre les paramètres d'une transformation sur l'entraînement uniquement.
+    statement: |
+      Écrivez deux fonctions :
+
+      - `apprendre(x)` : renvoie le tuple `(moyenne, ecart_type)` d'un tableau (écart-type avec `ddof=1`) ;
+      - `standardiser(x, parametres)` : renvoie `(x - moyenne) / ecart_type` avec des paramètres **déjà appris**.
+
+      Puis calculez `test_std` : les données `test` standardisées avec les paramètres appris sur `entrainement`.
+    starter_code: |
+      import numpy as np
+
+      entrainement = np.array([10.0, 12.0, 14.0, 16.0, 18.0])
+      test = np.array([11.0, 20.0, 8.0])
+
+
+      def apprendre(x):
+          return 0.0, 1.0
+
+
+      def standardiser(x, parametres):
+          return x
+
+
+      test_std = None
+      print(test_std)
+    hints:
+      - "`return x.mean(), x.std(ddof=1)`."
+      - "`moyenne, ecart = parametres` puis `(x - moyenne) / ecart`."
+      - "`test_std = standardiser(test, apprendre(entrainement))`."
+    solution: |
+      import numpy as np
+
+      entrainement = np.array([10.0, 12.0, 14.0, 16.0, 18.0])
+      test = np.array([11.0, 20.0, 8.0])
+
+
+      def apprendre(x):
+          return x.mean(), x.std(ddof=1)
+
+
+      def standardiser(x, parametres):
+          moyenne, ecart = parametres
+          return (x - moyenne) / ecart
+
+
+      test_std = standardiser(test, apprendre(entrainement))
+      print(test_std)
+    explanations:
+      1: "Import de NumPy."
+      3: "Les données d'entraînement."
+      4: "De nouvelles données à transformer."
+      7: "La fonction qui apprend les paramètres."
+      8: "La moyenne et l'écart-type de l'entraînement."
+      11: "La fonction qui applique des paramètres connus."
+      12: "Décomposition des paramètres."
+      13: "La transformation, identique pour toutes les données."
+      16: "Les données de test sont transformées avec les paramètres de l'entraînement, jamais avec les leurs."
+      17: "Affiche environ [-0.95, 1.90, -1.90]."
+    check: |
+      import numpy as np
+      m, e = apprendre(entrainement)
+      assert m == 14.0 and abs(e - np.sqrt(10)) < 1e-12, f"Paramètres appris : {(m, e)}."
+      assert test_std is not None and np.allclose(test_std, (test - 14) / np.sqrt(10)), f"test_std vaut {test_std} ; utilisez les paramètres de l'entraînement."
+      assert np.allclose(standardiser(np.array([5.0]), (3.0, 2.0)), [1.0])
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-cyclique
+    title: Un encodage cyclique
+    difficulty: intermediaire
+    objective: Représenter une variable cyclique par un sinus et un cosinus.
+    statement: |
+      Écrivez la fonction `encoder_cyclique(valeurs, periode)` qui renvoie un DataFrame à deux colonnes `sin` et `cos` égales à $\sin(2\pi v / \text{période})$ et $\cos(2\pi v / \text{période})$.
+
+      Calculez ensuite `distance_dec_jan` : la distance euclidienne entre l'encodage du mois 12 et celui du mois 1 (période 12), et `distance_jan_fev` entre les mois 1 et 2.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+
+      def encoder_cyclique(valeurs, periode):
+          return pd.DataFrame({"sin": valeurs, "cos": valeurs})
+
+
+      mois = encoder_cyclique(np.arange(1, 13), 12)
+      distance_dec_jan = None
+      distance_jan_fev = None
+      print(distance_dec_jan, distance_jan_fev)
+    hints:
+      - "`angle = 2 * np.pi * np.asarray(valeurs) / periode`."
+      - "Les lignes 0 et 11 de `mois` correspondent à janvier et décembre."
+      - "`np.hypot(mois.loc[11, \"sin\"] - mois.loc[0, \"sin\"], mois.loc[11, \"cos\"] - mois.loc[0, \"cos\"])`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+
+      def encoder_cyclique(valeurs, periode):
+          angle = 2 * np.pi * np.asarray(valeurs) / periode
+          return pd.DataFrame({"sin": np.sin(angle), "cos": np.cos(angle)})
+
+
+      mois = encoder_cyclique(np.arange(1, 13), 12)
+      distance_dec_jan = np.hypot(mois.loc[11, "sin"] - mois.loc[0, "sin"], mois.loc[11, "cos"] - mois.loc[0, "cos"])
+      distance_jan_fev = np.hypot(mois.loc[1, "sin"] - mois.loc[0, "sin"], mois.loc[1, "cos"] - mois.loc[0, "cos"])
+      print(distance_dec_jan, distance_jan_fev)
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      5: "La fonction reçoit les valeurs et la longueur du cycle."
+      6: "Chaque valeur devient un angle sur le cercle."
+      7: "Ses coordonnées sur le cercle."
+      10: "L'encodage des douze mois."
+      11: "La distance entre décembre et janvier."
+      12: "La distance entre janvier et février."
+      13: "Affiche deux distances égales, environ 0.52."
+    check: |
+      import numpy as np
+      e = encoder_cyclique([0, 6, 3], 12)
+      assert list(e.columns) == ["sin", "cos"], "Colonnes attendues : sin et cos."
+      assert np.allclose(e["sin"], [0, 0, 1], atol=1e-12) and np.allclose(e["cos"], [1, -1, 0], atol=1e-12), "Encodage incorrect."
+      assert distance_dec_jan is not None and abs(distance_dec_jan - distance_jan_fev) < 1e-12, "Décembre et janvier doivent être aussi proches que janvier et février."
+      assert abs(distance_jan_fev - 2 * np.sin(np.pi / 12)) < 1e-12
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-target-encoding
+    title: Un encodage par la cible lissé
+    difficulty: intermediaire
+    objective: Encoder une catégorie par la moyenne de la cible, sans fuite et avec lissage.
+    statement: |
+      Écrivez la fonction `encoder_cible(train, test, colonne, cible, m=10)` qui renvoie une Series (index de `test`) où chaque modalité de `test[colonne]` est remplacée par :
+
+      $$\frac{n \times \bar{y}_{modalité} + m \times \bar{y}_{global}}{n + m}$$
+
+      avec $n$ et $\bar{y}_{modalité}$ calculés **sur `train` uniquement**, et $\bar{y}_{global}$ la moyenne de la cible sur `train`. Une modalité absente de `train` reçoit $\bar{y}_{global}$.
+    starter_code: |
+      import pandas as pd
+
+      train = pd.DataFrame({"ville": ["A"] * 30 + ["B"] * 10 + ["C"] * 2,
+                            "achat": [1] * 12 + [0] * 18 + [1] * 8 + [0] * 2 + [1, 1]})
+      test = pd.DataFrame({"ville": ["A", "B", "C", "D"]})
+
+
+      def encoder_cible(train, test, colonne, cible, m=10):
+          return pd.Series(0.0, index=test.index)
+
+
+      print(encoder_cible(train, test, "ville", "achat"))
+    hints:
+      - "`stats = train.groupby(colonne)[cible].agg([\"mean\", \"count\"])` et `globale = train[cible].mean()`."
+      - "`lisse = (stats[\"count\"] * stats[\"mean\"] + m * globale) / (stats[\"count\"] + m)`."
+      - "`test[colonne].map(lisse).fillna(globale)`."
+    solution: |
+      import pandas as pd
+
+      train = pd.DataFrame({"ville": ["A"] * 30 + ["B"] * 10 + ["C"] * 2,
+                            "achat": [1] * 12 + [0] * 18 + [1] * 8 + [0] * 2 + [1, 1]})
+      test = pd.DataFrame({"ville": ["A", "B", "C", "D"]})
+
+
+      def encoder_cible(train, test, colonne, cible, m=10):
+          globale = train[cible].mean()
+          stats = train.groupby(colonne)[cible].agg(["mean", "count"])
+          lisse = (stats["count"] * stats["mean"] + m * globale) / (stats["count"] + m)
+          return test[colonne].map(lisse).fillna(globale)
+
+
+      print(encoder_cible(train, test, "ville", "achat"))
+    explanations:
+      1: "Import de pandas."
+      3: "Des données d'entraînement avec trois villes d'effectifs très différents."
+      4: "La cible, achat ou non."
+      5: "Les données à encoder, dont une ville jamais vue."
+      8: "La fonction reçoit les deux tableaux, la colonne à encoder et la cible."
+      9: "Le taux d'achat global de l'entraînement."
+      10: "Le taux et l'effectif de chaque modalité dans l'entraînement."
+      11: "Le taux est tiré vers la moyenne globale, d'autant plus que la modalité est rare."
+      12: "Une modalité inconnue reçoit le taux global."
+      15: "Affiche environ 0.42, 0.62, 0.59 et 0.52."
+    check: |
+      r = encoder_cible(train, test, "ville", "achat")
+      g = 22 / 42
+      attendu = [(30 * 0.4 + 10 * g) / 40, (10 * 0.8 + 10 * g) / 20, (2 * 1.0 + 10 * g) / 12, g]
+      assert list(r.index) == list(test.index), "La Series doit avoir l'index de test."
+      assert all(abs(a - b) < 1e-12 for a, b in zip(r, attendu)), f"Obtenu {r.round(4).tolist()}."
+      r0 = encoder_cible(train, test, "ville", "achat", m=0)
+      assert abs(r0[0] - 0.4) < 1e-12 and abs(r0[2] - 1.0) < 1e-12, "Avec m = 0, on retrouve les taux bruts."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-rfm
+    title: Des variables RFM
+    difficulty: avance
+    objective: Agréger des transactions en variables par client.
+    statement: |
+      Écrivez la fonction `rfm(transactions, reference)` qui renvoie un DataFrame indexé par `client`, trié par client, avec les colonnes :
+
+      - `recence` : nombre de jours entre le dernier achat et `reference` ;
+      - `frequence` : nombre d'achats ;
+      - `montant` : somme des montants ;
+      - `panier_moyen` : `montant / frequence`.
+
+      Seules les transactions **antérieures** à `reference` (strictement) sont prises en compte.
+    starter_code: |
+      import pandas as pd
+
+      transactions = pd.DataFrame({
+          "client": [1, 2, 1, 3, 2, 1, 3],
+          "date": pd.to_datetime(["2025-01-10", "2025-02-01", "2025-03-15", "2025-03-20", "2025-04-01", "2025-04-05", "2025-04-10"]),
+          "montant": [200.0, 50.0, 120.0, 900.0, 80.0, 60.0, 30.0],
+      })
+
+
+      def rfm(transactions, reference):
+          return pd.DataFrame()
+
+
+      print(rfm(transactions, pd.Timestamp("2025-04-08")))
+    hints:
+      - "Filtrez : `passe = transactions[transactions[\"date\"] < reference]`."
+      - "`passe.groupby(\"client\").agg(derniere=(\"date\", \"max\"), frequence=(\"date\", \"size\"), montant=(\"montant\", \"sum\"))`."
+      - "`(reference - r[\"derniere\"]).dt.days`, puis supprimez la colonne intermédiaire."
+    solution: |
+      import pandas as pd
+
+      transactions = pd.DataFrame({
+          "client": [1, 2, 1, 3, 2, 1, 3],
+          "date": pd.to_datetime(["2025-01-10", "2025-02-01", "2025-03-15", "2025-03-20", "2025-04-01", "2025-04-05", "2025-04-10"]),
+          "montant": [200.0, 50.0, 120.0, 900.0, 80.0, 60.0, 30.0],
+      })
+
+
+      def rfm(transactions, reference):
+          passe = transactions[transactions["date"] < reference]
+          r = passe.groupby("client").agg(derniere=("date", "max"), frequence=("date", "size"),
+                                          montant=("montant", "sum"))
+          r["recence"] = (reference - r["derniere"]).dt.days
+          r["panier_moyen"] = r["montant"] / r["frequence"]
+          return r[["recence", "frequence", "montant", "panier_moyen"]].sort_index()
+
+
+      print(rfm(transactions, pd.Timestamp("2025-04-08")))
+    explanations:
+      1: "Import de pandas."
+      3: "Sept transactions de trois clients."
+      4: "Le client de chaque transaction."
+      5: "Les dates d'achat."
+      6: "Les montants."
+      7: "Fin du DataFrame."
+      10: "La fonction reçoit les transactions et la date de référence."
+      11: "Seul le passé est utilisé, pour éviter toute fuite."
+      12: "Dernier achat, nombre d'achats et montant total par client."
+      13: "La suite de l'agrégation."
+      14: "La récence en jours."
+      15: "Le panier moyen."
+      16: "Les quatre colonnes demandées, triées par client."
+      19: "Affiche une ligne par client ; l'achat du client 3 du 10 avril est ignoré."
+    check: |
+      import pandas as pd
+      r = rfm(transactions, pd.Timestamp("2025-04-08"))
+      assert list(r.columns) == ["recence", "frequence", "montant", "panier_moyen"], f"Colonnes : {list(r.columns)}."
+      assert list(r.index) == [1, 2, 3]
+      assert r.loc[1].tolist() == [3, 3, 380.0, 380.0 / 3], f"Client 1 : {r.loc[1].tolist()}."
+      assert r.loc[3].tolist() == [19, 1, 900.0, 900.0], f"Client 3 : {r.loc[3].tolist()} (l'achat du 10 avril est postérieur)."
+      assert r.loc[2, "recence"] == 7
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-decalages
+    title: Des décalages et des moyennes passées
+    difficulty: avance
+    objective: Construire des variables de séries temporelles sans fuite.
+    statement: |
+      Écrivez la fonction `variables_temporelles(serie, decalages, fenetre)` qui renvoie un DataFrame (même index que `serie`) contenant :
+
+      - une colonne `lag_k` pour chaque `k` de `decalages` : la valeur `k` périodes plus tôt ;
+      - une colonne `moy_passee` : la moyenne des `fenetre` valeurs **précédentes** (sans la valeur courante).
+    starter_code: |
+      import pandas as pd
+
+      ventes = pd.Series([10, 12, 11, 15, 14, 18, 17, 20], index=pd.date_range("2025-06-01", periods=8))
+
+
+      def variables_temporelles(serie, decalages, fenetre):
+          return pd.DataFrame(index=serie.index)
+
+
+      print(variables_temporelles(ventes, [1, 7], 3))
+    hints:
+      - "`serie.shift(k)` décale la série de k périodes vers le futur."
+      - "La moyenne passée : `serie.shift(1).rolling(fenetre).mean()`."
+      - "Construisez un dictionnaire de colonnes puis `pd.DataFrame(colonnes, index=serie.index)`."
+    solution: |
+      import pandas as pd
+
+      ventes = pd.Series([10, 12, 11, 15, 14, 18, 17, 20], index=pd.date_range("2025-06-01", periods=8))
+
+
+      def variables_temporelles(serie, decalages, fenetre):
+          colonnes = {f"lag_{k}": serie.shift(k) for k in decalages}
+          colonnes["moy_passee"] = serie.shift(1).rolling(fenetre).mean()
+          return pd.DataFrame(colonnes, index=serie.index)
+
+
+      print(variables_temporelles(ventes, [1, 7], 3))
+    explanations:
+      1: "Import de pandas."
+      3: "Huit jours de ventes."
+      6: "La fonction reçoit la série, les décalages voulus et la taille de la fenêtre."
+      7: "Une colonne par décalage, avec la valeur observée k jours plus tôt."
+      8: "Le décalage d'un jour garantit que la moyenne n'inclut pas le jour à prédire."
+      9: "Le tableau des variables, aligné sur la série."
+      12: "Affiche lag_1, lag_7 et la moyenne des trois jours précédents."
+    check: |
+      import math
+      r = variables_temporelles(ventes, [1, 7], 3)
+      assert list(r.columns) == ["lag_1", "lag_7", "moy_passee"], f"Colonnes : {list(r.columns)}."
+      assert r["lag_1"].iloc[3] == 11 and r["lag_7"].iloc[7] == 10, "Décalages incorrects."
+      assert math.isnan(r["moy_passee"].iloc[2]) and r["moy_passee"].iloc[3] == 11, f"moy_passee : {r['moy_passee'].tolist()} (elle ne doit pas inclure le jour courant)."
+      assert abs(r["moy_passee"].iloc[7] - (14 + 18 + 17) / 3) < 1e-12
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Pourquoi ne pas coder des villes par 0, 1, 2, 3 pour un modèle linéaire ?
+        choices:
+          - text: Parce que cela introduit un ordre et des écarts artificiels entre les villes.
+            correct: true
+          - text: Parce que les modèles refusent les entiers.
+          - text: Parce que cela prend trop de mémoire.
+          - text: C'est la méthode recommandée.
+        explanation: Le one-hot est adapté aux catégories sans ordre.
+        review: theorie
+      - type: single
+        prompt: Quel encodage pour une variable « satisfaction » valant faible, moyenne, élevée ?
+        choices:
+          - text: Un encodage ordinal 0, 1, 2
+            correct: true
+          - text: Un encodage par la fréquence
+          - text: Aucun encodage
+          - text: Un encodage aléatoire
+        explanation: Les modalités sont ordonnées.
+        review: theorie
+      - type: single
+        prompt: Quel est le principal risque de l'encodage par la cible ?
+        choices:
+          - text: Une fuite de données, chaque ligne contribuant à sa propre valeur encodée.
+            correct: true
+          - text: Il crée trop de colonnes.
+          - text: Il ne fonctionne pas avec des nombres.
+          - text: Il supprime les modalités rares.
+        explanation: On le calcule hors échantillon et avec un lissage.
+        review: explications
+      - type: single
+        prompt: Pourquoi encoder l'heure par un sinus et un cosinus ?
+        choices:
+          - text: Pour que 23 h et 0 h soient proches, comme dans la réalité.
+            correct: true
+          - text: Pour réduire le nombre de colonnes.
+          - text: Pour obtenir des valeurs entières.
+          - text: Parce que les modèles ne comprennent pas les heures.
+        explanation: L'encodage place les heures sur un cercle.
+        review: theorie
+      - type: single
+        prompt: Quels modèles ont besoin de variables standardisées ?
+        choices:
+          - text: Ceux fondés sur des distances ou des gradients, comme les k plus proches voisins.
+            correct: true
+          - text: Les arbres de décision.
+          - text: Les forêts aléatoires.
+          - text: Aucun.
+        explanation: Les arbres sont insensibles aux changements d'échelle.
+        review: demo
+      - type: single
+        prompt: Que signifient les lettres RFM ?
+        choices:
+          - text: Récence, Fréquence, Montant
+            correct: true
+          - text: Revenu, Fidélité, Marge
+          - text: Rang, Facteur, Moyenne
+          - text: Retour, Flux, Mesure
+        explanation: Trois agrégations classiques du comportement d'achat.
+        review: explications
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          df = pd.DataFrame({"couleur": ["rouge", "bleu", "rouge"]})
+          print(list(pd.get_dummies(df, dtype=int).columns))
+        choices:
+          - text: "`['couleur_bleu', 'couleur_rouge']`"
+            correct: true
+          - text: "`['couleur']`"
+          - text: "`['rouge', 'bleu']`"
+          - text: "`['couleur_rouge', 'couleur_bleu']`"
+        explanation: get_dummies crée une colonne par modalité, triées et préfixées par le nom de la colonne.
+        review: theorie
+      - type: single
+        prompt: Pourquoi appliquer un logarithme à une variable de revenus ?
+        choices:
+          - text: Pour réduire son asymétrie et l'influence des très hauts revenus.
+            correct: true
+          - text: Pour la rendre négative.
+          - text: Pour supprimer les valeurs manquantes.
+          - text: Pour la transformer en catégorie.
+        explanation: np.log1p gère aussi les valeurs nulles.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          s = pd.Series([5, 7, 9])
+          print(s.shift(1).tolist())
+        choices:
+          - text: "`[nan, 5.0, 7.0]`"
+            correct: true
+          - text: "`[7, 9, nan]`"
+          - text: "`[5, 7, 9]`"
+          - text: "`[0, 5, 7]`"
+        explanation: shift(1) décale vers l'avant ; la première valeur n'a pas de passé.
+        review: code
+      - type: single
+        prompt: Pour prédire les ventes du jour, quelle variable est une fuite ?
+        choices:
+          - text: La moyenne des ventes des 7 derniers jours incluant le jour même.
+            correct: true
+          - text: Les ventes de la veille.
+          - text: La moyenne des 7 jours précédents.
+          - text: Le jour de la semaine.
+        explanation: Elle contient la valeur à prédire.
+        review: demo
+      - type: single
+        prompt: Où doivent être appris la moyenne et l'écart-type de la standardisation ?
+        choices:
+          - text: Sur les données d'entraînement uniquement.
+            correct: true
+          - text: Sur toutes les données.
+          - text: Sur les données de test.
+          - text: Séparément sur chaque jeu.
+        explanation: Les mêmes paramètres sont ensuite appliqués au test.
+        review: theorie
+      - type: single
+        prompt: Quel est l'intérêt de `ColumnTransformer` ?
+        choices:
+          - text: Appliquer des transformations différentes à différents groupes de colonnes, dans un seul objet.
+            correct: true
+          - text: Supprimer des colonnes inutiles.
+          - text: Entraîner plusieurs modèles.
+          - text: Trier les colonnes.
+        explanation: Combiné à un Pipeline, il évite les fuites.
+        review: code
+      - type: single
+        prompt: Le prix d'un bien vaut surface × prix au m² du quartier. Quelle variable aide le plus un modèle linéaire ?
+        choices:
+          - text: L'interaction surface × indicatrice de quartier.
+            correct: true
+          - text: Le carré de l'identifiant.
+          - text: Le logarithme du quartier.
+          - text: La surface seule.
+        explanation: Le modèle linéaire ne peut pas créer de produit par lui-même.
+        review: explications
+      - type: single
+        prompt: Que fait `OneHotEncoder(handle_unknown="ignore")` face à une modalité inconnue en production ?
+        choices:
+          - text: Il la code par des zéros dans toutes les colonnes de la variable.
+            correct: true
+          - text: Il lève une erreur.
+          - text: Il crée une nouvelle colonne.
+          - text: Il supprime la ligne.
+        explanation: Le modèle peut ainsi continuer à prédire.
+        review: code
+      - type: single
+        prompt: Pourquoi lisser l'encodage par la cible ?
+        choices:
+          - text: Pour éviter qu'une modalité vue très peu de fois reçoive un taux extrême.
+            correct: true
+          - text: Pour accélérer le calcul.
+          - text: Pour supprimer les modalités fréquentes.
+          - text: Pour obtenir des entiers.
+        explanation: Le taux est tiré vers la moyenne globale.
+        review: explications
+      - type: multiple
+        prompt: Quelles variables peut-on extraire d'une date d'achat ?
+        choices:
+          - text: Le jour de la semaine
+            correct: true
+          - text: Le nombre de jours depuis l'achat précédent
+            correct: true
+          - text: Un indicateur de week-end ou de jour férié
+            correct: true
+          - text: Le montant de l'achat
+        explanation: Le montant est une autre information, pas une composante de la date.
+        review: theorie
+      - type: single
+        prompt: Un modèle linéaire n'arrive pas à capter une relation en U entre l'âge et une dépense. Que faire ?
+        choices:
+          - text: Ajouter l'âge au carré ou des tranches d'âge encodées.
+            correct: true
+          - text: Standardiser l'âge.
+          - text: Supprimer l'âge.
+          - text: Multiplier l'âge par 10.
+        explanation: La standardisation ne change pas la forme de la relation.
+        review: demo
+      - type: truefalse
+        prompt: Les forêts aléatoires nécessitent de standardiser les variables pour bien fonctionner.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Les arbres ne dépendent que de l'ordre des valeurs.
+        review: demo
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m04-c04-tp-locations
+    kind: tp
+    title: La préparation de données pour prédire des prix de location
+    expected: "R² avec les variables construites :"
+    estimated_hours: 2
+    context: |
+      Une plateforme de location courte durée veut suggérer un prix par nuit à ses hôtes. Vous disposez de 3 000 annonces (données fictives générées ci-dessous). Votre mission : construire les variables qui permettront à un modèle linéaire régularisé de bien prédire le prix.
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(44)
+      n = 3000
+      annonces = pd.DataFrame({
+          "ville": rng.choice(["Marrakech", "Essaouira", "Chefchaouen", "Tanger", "Agadir"], n, p=[0.35, 0.15, 0.1, 0.2, 0.2]),
+          "type": rng.choice(["chambre", "appartement", "riad", "villa"], n, p=[0.3, 0.4, 0.2, 0.1]),
+          "voyageurs": rng.integers(1, 11, n),
+          "note": np.round(rng.uniform(3.5, 5, n), 2),
+          "nb_avis": rng.negative_binomial(2, 0.04, n),
+          "distance_centre_km": rng.exponential(3, n).round(2),
+          "date_creation": pd.Timestamp("2018-01-01") + pd.to_timedelta(rng.integers(0, 2900, n), "D"),
+          "equipements": [", ".join(rng.choice(["wifi", "piscine", "clim", "parking", "terrasse"], rng.integers(0, 5), replace=False)) for _ in range(n)],
+      })
+      base_ville = annonces["ville"].map({"Marrakech": 600, "Essaouira": 500, "Chefchaouen": 350, "Tanger": 450, "Agadir": 480})
+      coef_type = annonces["type"].map({"chambre": 0.5, "appartement": 1.0, "riad": 1.6, "villa": 2.4})
+      piscine = annonces["equipements"].str.contains("piscine")
+      annonces["prix_nuit"] = (base_ville * coef_type * (1 + 0.08 * annonces["voyageurs"]) * np.exp(-0.06 * annonces["distance_centre_km"])
+                               * (1 + 0.35 * piscine) * (1 + 0.15 * (annonces["note"] - 4)) * rng.lognormal(0, 0.15, n)).round()
+      print(annonces.head())
+      ```
+    objectives:
+      - Encoder des variables catégorielles et textuelles
+      - Transformer variables numériques et dates
+      - Mesurer l'apport de chaque variable construite
+    steps:
+      - title: Modèle de référence
+        instructions: |
+          Entraînez une régression `Ridge` sur les seules variables numériques brutes (voyageurs, note, nb_avis, distance) et mesurez le R² en validation croisée.
+      - title: Encodages
+        instructions: |
+          Ajoutez la ville et le type en one-hot. Transformez la liste d'équipements en indicatrices (une colonne par équipement).
+      - title: Transformations
+        instructions: |
+          Appliquez un logarithme au nombre d'avis, créez l'ancienneté de l'annonce en jours, et modélisez le **logarithme du prix**.
+      - title: Pipeline
+        instructions: |
+          Assemblez la préparation dans un `ColumnTransformer` + `Pipeline` et comparez le R² (sur le prix, après retour à l'échelle) à la référence.
+      - title: Interprétation
+        instructions: |
+          Quels coefficients du modèle sur le logarithme sont les plus forts ? Traduisez-les en pourcentage de prix.
+    deliverables:
+      - Le notebook de préparation
+      - Un tableau comparant le R² à chaque étape
+    criteria:
+      - {label: Encodages corrects, points: 30}
+      - {label: Transformations et variables construites, points: 30}
+      - {label: Pipeline sans fuite et évaluation, points: 25}
+      - {label: Interprétation, points: 15}
+    solution: |
+      **Résultat attendu** : les variables numériques brutes n'expliquent qu'une petite part du prix. Le type de logement, la ville et la piscine apportent l'essentiel ; modéliser le logarithme du prix, dont les effets sont multiplicatifs, améliore encore nettement le modèle.
+
+      ```python
+      from sklearn.compose import ColumnTransformer
+      from sklearn.linear_model import Ridge
+      from sklearn.model_selection import KFold, cross_val_predict, cross_val_score
+      from sklearn.metrics import r2_score
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+
+      num = ["voyageurs", "note", "nb_avis", "distance_centre_km"]
+      cv = KFold(5, shuffle=True, random_state=0)
+      ref = cross_val_score(Pipeline([("std", StandardScaler()), ("r", Ridge())]), annonces[num], annonces["prix_nuit"], cv=cv).mean()
+      print(f"Référence (numériques brutes) : R² = {ref:.3f}")
+
+      X = annonces.copy()
+      for eq in ["wifi", "piscine", "clim", "parking", "terrasse"]:
+          X[eq] = X["equipements"].str.contains(eq).astype(int)
+      X["anciennete_jours"] = (pd.Timestamp("2026-01-01") - X["date_creation"]).dt.days
+
+      prep = ColumnTransformer([
+          ("log", Pipeline([("log", FunctionTransformer(np.log1p, feature_names_out="one-to-one")), ("std", StandardScaler())]), ["nb_avis"]),
+          ("num", StandardScaler(), ["voyageurs", "note", "distance_centre_km", "anciennete_jours"]),
+          ("cat", OneHotEncoder(handle_unknown="ignore"), ["ville", "type"]),
+          ("eq", "passthrough", ["wifi", "piscine", "clim", "parking", "terrasse"]),
+      ])
+      modele = Pipeline([("prep", prep), ("r", Ridge(alpha=1.0))])
+      pred_log = cross_val_predict(modele, X, np.log(annonces["prix_nuit"]), cv=cv)
+      r2_lin = cross_val_score(modele, X, annonces["prix_nuit"], cv=cv).mean()
+      print(f"Mêmes variables, prix brut : R² = {r2_lin:.3f}")
+
+      modele.fit(X, np.log(annonces["prix_nuit"]))
+      noms = modele.named_steps["prep"].get_feature_names_out()
+      effets = pd.Series(100 * (np.exp(modele.named_steps["r"].coef_) - 1), index=noms).round(1)
+      print(effets.sort_values(key=abs, ascending=False).head(8))
+      print(f"R² avec les variables construites : {r2_score(annonces['prix_nuit'], np.exp(pred_log)):.3f} (modèle sur le logarithme)")
+      ```
+
+      **Explications**
+
+      - La liste d'équipements est un texte : `str.contains` la transforme en indicatrices exploitables.
+      - Le prix résulte de **produits** de facteurs (ville × type × piscine…) : sur le logarithme, ces produits deviennent des sommes, ce qu'un modèle linéaire sait apprendre.
+      - Le pipeline apprend standardisations et modalités dans chaque pli de validation croisée : l'évaluation est sans fuite.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m04-c04-projet-reachat
+    kind: projet
+    title: Des variables comportementales pour prédire le réachat
+    expected: "Variable la plus prédictive :"
+    estimated_hours: 3
+    context: |
+      Une enseigne de cosmétiques en ligne veut savoir quels clients rachèteront dans les 60 jours, pour cibler ses campagnes. Elle vous confie l'historique des commandes (données fictives générées ci-dessous). Tout l'enjeu est de construire, à une date de coupure, des variables qui n'utilisent **que le passé**.
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(73)
+      n_clients = 1500
+      profil = pd.DataFrame({
+          "client": np.arange(n_clients),
+          "rythme_jours": rng.gamma(2, 25, n_clients),
+          "panier": rng.lognormal(5.3, 0.5, n_clients),
+          "inscription": pd.Timestamp("2023-01-01") + pd.to_timedelta(rng.integers(0, 600, n_clients), "D"),
+          "canal_acquisition": rng.choice(["réseaux sociaux", "moteur de recherche", "parrainage"], n_clients, p=[0.5, 0.35, 0.15]),
+      })
+      lignes = []
+      for c in profil.itertuples():
+          t = c.inscription
+          actif_jusqu = c.inscription + pd.Timedelta(days=int(rng.exponential(400)))
+          while t < pd.Timestamp("2025-06-30") and t < actif_jusqu:
+              lignes.append((c.client, t, round(c.panier * rng.lognormal(0, 0.3), 2), rng.choice(["soin", "maquillage", "parfum"])))
+              t += pd.Timedelta(days=max(1, int(rng.exponential(c.rythme_jours))))
+      commandes = pd.DataFrame(lignes, columns=["client", "date", "montant", "categorie"])
+      print(commandes.head())
+      print(f"{len(commandes)} commandes pour {commandes['client'].nunique()} clients")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. La **définition de la cible** : avec une date de coupure au 1er avril 2025, un client « rachète » s'il passe au moins une commande entre la coupure et 60 jours plus tard.
+      2. Des **variables RFM** et comportementales calculées **avant la coupure** : récence, fréquence, montant, panier moyen, ancienneté, délai moyen entre commandes, régularité (écart-type des délais), part de chaque catégorie.
+      3. Des variables **relatives** : récence divisée par le délai moyen habituel du client (un client « en retard » sur son rythme), tendance du nombre de commandes (trois derniers mois contre les trois précédents).
+      4. L'encodage du **canal d'acquisition** et une variable d'encodage par la cible **sans fuite**.
+      5. Un **modèle** (régression logistique dans un pipeline) évalué par validation croisée (AUC) : comparez RFM seul et toutes les variables.
+      6. L'**importance des variables** (coefficients standardisés ou importance par permutation) et une synthèse pour l'équipe marketing.
+
+      **Bonus** : vérifiez la robustesse en refaisant tout avec une seconde date de coupure (1er février 2025).
+    objectives:
+      - Construire des variables à une date de coupure sans fuite temporelle
+      - Créer des variables relatives et des tendances
+      - Mesurer l'apport des variables construites
+    deliverables:
+      - Le notebook complet
+      - Une note de deux pages pour l'équipe marketing
+    criteria:
+      - {label: Cible et date de coupure correctes, points: 20}
+      - {label: Variables comportementales et relatives, points: 35}
+      - {label: Modèle et évaluation sans fuite, points: 25}
+      - {label: Interprétation et synthèse, points: 20}
+    solution: |
+      **Résultats de référence** : la récence est de loin la variable la plus prédictive, suivie de la récence **rapportée au rythme habituel** du client. Le RFM seul atteint déjà une AUC d'environ 0,92 et les variables supplémentaires ne l'améliorent pas : un résultat important à présenter honnêtement. Plus de variables ne fait pas toujours un meilleur modèle ; la valeur des variables relatives est ici surtout dans l'interprétation (repérer les clients « en retard » sur leur rythme).
+
+      ```python
+      from sklearn.compose import ColumnTransformer
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.model_selection import cross_val_score
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+      coupure = pd.Timestamp("2025-04-01")
+      passe = commandes[commandes["date"] < coupure].sort_values(["client", "date"])
+      futur = commandes[(commandes["date"] >= coupure) & (commandes["date"] < coupure + pd.Timedelta(days=60))]
+
+      v = passe.groupby("client").agg(
+          recence=("date", lambda d: (coupure - d.max()).days),
+          frequence=("date", "size"),
+          montant=("montant", "sum"),
+          premiere=("date", "min"),
+      )
+      v["panier_moyen"] = v["montant"] / v["frequence"]
+      v["anciennete"] = (coupure - v.pop("premiere")).dt.days
+      delais = passe.groupby("client")["date"].diff().dt.days
+      v["delai_moyen"] = delais.groupby(passe["client"]).mean()
+      v["regularite"] = delais.groupby(passe["client"]).std()
+      v["retard_relatif"] = v["recence"] / v["delai_moyen"]
+      recent = passe[passe["date"] >= coupure - pd.Timedelta(days=90)].groupby("client").size()
+      avant = passe[(passe["date"] < coupure - pd.Timedelta(days=90)) & (passe["date"] >= coupure - pd.Timedelta(days=180))].groupby("client").size()
+      v["tendance"] = recent.reindex(v.index, fill_value=0) - avant.reindex(v.index, fill_value=0)
+      v = v.join(pd.crosstab(passe["client"], passe["categorie"], normalize="index").add_prefix("part_"))
+      v = v.join(profil.set_index("client")["canal_acquisition"])
+      v = v[v["frequence"] >= 2].copy()
+      num = [c for c in v.columns if c != "canal_acquisition"]
+      v[num] = v[num].fillna(v[num].median())
+      y = v.index.isin(futur["client"]).astype(int)
+      print(f"{len(v)} clients, taux de réachat {y.mean():.1%}")
+
+      def evaluer(colonnes, categorielles=()):
+          prep = ColumnTransformer([("num", StandardScaler(), list(colonnes))] +
+                                   ([("cat", OneHotEncoder(), list(categorielles))] if categorielles else []))
+          pipe = Pipeline([("prep", prep), ("lr", LogisticRegression(max_iter=1000))])
+          return cross_val_score(pipe, v, y, cv=5, scoring="roc_auc").mean(), pipe
+
+      auc_rfm, _ = evaluer(["recence", "frequence", "montant"])
+      auc_tout, pipe = evaluer(num, ["canal_acquisition"])
+      print(f"AUC RFM seul : {auc_rfm:.3f} | toutes les variables : {auc_tout:.3f}")
+
+      pipe.fit(v, y)
+      coefs = pd.Series(pipe.named_steps["lr"].coef_[0], index=pipe.named_steps["prep"].get_feature_names_out())
+      print(coefs.sort_values(key=abs, ascending=False).round(3).head(8))
+      print("Variable la plus prédictive :", coefs.abs().idxmax())
+      ```
+
+      **Points d'attention**
+
+      - La cible est définie **après** la coupure, les variables **avant** : aucune information future ne doit entrer dans les variables.
+      - Les clients à une seule commande n'ont pas de délai moyen ; on les traite à part (ici on les exclut, on pourrait aussi leur construire un modèle dédié).
+      - La récence relative traduit une idée métier simple : un client qui achète toutes les deux semaines et n'est pas revenu depuis deux mois est probablement perdu, alors qu'un client trimestriel ne l'est pas.

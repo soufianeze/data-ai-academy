@@ -1,0 +1,850 @@
+# Module 5, chapitre 1 : Introduction au Machine Learning
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les familles d'apprentissage, le découpage des données et le sur-apprentissage.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-familles
+    title: Quelle famille d'apprentissage ?
+    difficulty: facile
+    objective: Reconnaître le type d'un problème de Machine Learning.
+    statement: |
+      Complétez `familles` en associant à chaque problème `"regression"`, `"classification"` ou `"non supervise"`.
+    starter_code: |
+      familles = {
+          "Estimer le délai de livraison d'une commande en heures": None,
+          "Prédire si un client résiliera son abonnement": None,
+          "Regrouper des clients aux comportements proches, sans étiquette": None,
+          "Prédire la consommation électrique de demain": None,
+          "Reconnaître le chiffre écrit sur un chèque": None,
+      }
+      print(familles)
+    hints:
+      - "Une cible numérique continue : régression."
+      - "Une cible qui prend un nombre fini de valeurs (oui/non, chiffres de 0 à 9) : classification."
+      - "Pas de cible connue : non supervisé."
+    solution: |
+      familles = {
+          "Estimer le délai de livraison d'une commande en heures": "regression",
+          "Prédire si un client résiliera son abonnement": "classification",
+          "Regrouper des clients aux comportements proches, sans étiquette": "non supervise",
+          "Prédire la consommation électrique de demain": "regression",
+          "Reconnaître le chiffre écrit sur un chèque": "classification",
+      }
+      print(familles)
+    explanations:
+      1: "Le dictionnaire des problèmes."
+      2: "Un délai en heures est un nombre continu."
+      3: "Résilier ou non est une classe à deux valeurs."
+      4: "Sans étiquette, on cherche une structure."
+      5: "Une consommation est un nombre continu."
+      6: "Dix classes possibles, de 0 à 9."
+      7: "Fin du dictionnaire."
+      8: "Affiche les familles."
+    check: |
+      attendu = ["regression", "classification", "non supervise", "regression", "classification"]
+      assert list(familles.values()) == attendu, f"Vos réponses : {list(familles.values())}."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-decouper
+    title: Découper à la main
+    difficulty: facile
+    objective: Comprendre ce que fait train_test_split.
+    statement: |
+      Écrivez la fonction `decouper(n, part_test, graine)` qui mélange les indices `0 … n-1` avec `np.random.default_rng(graine).permutation(n)` et renvoie `(indices_entrainement, indices_test)`, où le test contient les `round(n * part_test)` **premiers** indices mélangés.
+    starter_code: |
+      import numpy as np
+
+
+      def decouper(n, part_test, graine):
+          indices = np.arange(n)
+          return indices, indices
+
+
+      tr, te = decouper(10, 0.3, 0)
+      print(tr, te)
+    hints:
+      - "`melange = np.random.default_rng(graine).permutation(n)`."
+      - "`n_test = round(n * part_test)`."
+      - "`return melange[n_test:], melange[:n_test]`."
+    solution: |
+      import numpy as np
+
+
+      def decouper(n, part_test, graine):
+          melange = np.random.default_rng(graine).permutation(n)
+          n_test = round(n * part_test)
+          return melange[n_test:], melange[:n_test]
+
+
+      tr, te = decouper(10, 0.3, 0)
+      print(tr, te)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit le nombre d'observations, la part du test et une graine."
+      5: "Les indices dans un ordre aléatoire mais reproductible."
+      6: "Le nombre d'observations de test."
+      7: "Les premiers indices mélangés vont au test, les autres à l'entraînement."
+      10: "Un découpage de 10 observations, dont 3 en test."
+      11: "Affiche les deux listes d'indices, sans recouvrement."
+    check: |
+      import numpy as np
+      tr, te = decouper(100, 0.2, 1)
+      assert len(te) == 20 and len(tr) == 80, f"Tailles : {len(tr)} et {len(te)}."
+      assert set(tr).isdisjoint(te) and set(tr) | set(te) == set(range(100)), "Les deux jeux doivent être disjoints et couvrir toutes les observations."
+      assert list(te) == list(np.random.default_rng(1).permutation(100)[:20]), "Utilisez la permutation demandée."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-reference
+    title: Une référence naïve
+    difficulty: facile
+    objective: Mesurer la performance d'une prédiction sans modèle.
+    statement: |
+      Écrivez la fonction `erreur_reference(y_train, y_test)` qui renvoie l'**erreur absolue moyenne** obtenue sur `y_test` en prédisant toujours la **moyenne de `y_train`**.
+    starter_code: |
+      import numpy as np
+
+
+      def erreur_reference(y_train, y_test):
+          return 0.0
+
+
+      print(erreur_reference(np.array([10, 20, 30]), np.array([15, 25])))
+    hints:
+      - "La prédiction constante : `y_train.mean()`."
+      - "L'erreur absolue moyenne : `np.mean(np.abs(y_test - prediction))`."
+      - "La moyenne vient de l'entraînement, jamais du test."
+    solution: |
+      import numpy as np
+
+
+      def erreur_reference(y_train, y_test):
+          prediction = np.mean(y_train)
+          return float(np.mean(np.abs(np.asarray(y_test) - prediction)))
+
+
+      print(erreur_reference(np.array([10, 20, 30]), np.array([15, 25])))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les cibles d'entraînement et de test."
+      5: "La prédiction constante, apprise sur l'entraînement."
+      6: "L'erreur absolue moyenne sur le test."
+      9: "Affiche 5.0, car on prédit 20 pour 15 et 25."
+    check: |
+      import numpy as np
+      assert erreur_reference(np.array([10, 20, 30]), np.array([15, 25])) == 5.0
+      assert erreur_reference(np.array([0, 0, 0, 4]), np.array([1, 1])) == 0.0, "La moyenne doit venir de y_train."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-temporel
+    title: Un découpage temporel
+    difficulty: intermediaire
+    objective: Séparer passé et futur pour des données datées.
+    statement: |
+      Écrivez la fonction `decoupage_temporel(df, colonne, coupure)` qui renvoie `(train, test)` : `train` contient les lignes dont la date est **strictement antérieure** à `coupure`, `test` les autres ; chacun est **trié par date**.
+    starter_code: |
+      import pandas as pd
+
+      commandes = pd.DataFrame({"date": pd.to_datetime(["2025-03-02", "2025-01-15", "2025-02-28", "2025-03-01", "2025-01-03"]),
+                                "delai_h": [30, 48, 26, 52, 41]})
+
+
+      def decoupage_temporel(df, colonne, coupure):
+          return df.sample(frac=0.6, random_state=0), df
+
+
+      train, test = decoupage_temporel(commandes, "date", "2025-03-01")
+      print(train, test, sep="\n\n")
+    hints:
+      - "`masque = df[colonne] < pd.Timestamp(coupure)`."
+      - "`df[masque]` et `df[~masque]`."
+      - "`.sort_values(colonne)` sur chacun."
+    solution: |
+      import pandas as pd
+
+      commandes = pd.DataFrame({"date": pd.to_datetime(["2025-03-02", "2025-01-15", "2025-02-28", "2025-03-01", "2025-01-03"]),
+                                "delai_h": [30, 48, 26, 52, 41]})
+
+
+      def decoupage_temporel(df, colonne, coupure):
+          masque = df[colonne] < pd.Timestamp(coupure)
+          return df[masque].sort_values(colonne), df[~masque].sort_values(colonne)
+
+
+      train, test = decoupage_temporel(commandes, "date", "2025-03-01")
+      print(train, test, sep="\n\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Cinq commandes dans le désordre."
+      4: "Leur délai de livraison."
+      7: "La fonction reçoit les données, la colonne de date et la date de coupure."
+      8: "Vrai pour les lignes du passé."
+      9: "Le passé pour l'entraînement, le reste pour le test, triés par date."
+      12: "La coupure au 1er mars 2025."
+      13: "Affiche trois commandes d'entraînement et deux de test."
+    check: |
+      import pandas as pd
+      tr, te = decoupage_temporel(commandes, "date", "2025-03-01")
+      assert tr["delai_h"].tolist() == [41, 48, 26], f"Entraînement : {tr['delai_h'].tolist()} (trié par date)."
+      assert te["delai_h"].tolist() == [52, 30], f"Test : {te['delai_h'].tolist()} ; le 1er mars appartient au test."
+      assert tr["date"].max() < te["date"].min()
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-premier-modele
+    title: Un premier modèle scikit-learn
+    difficulty: intermediaire
+    objective: Enchaîner découpage, apprentissage et évaluation.
+    statement: |
+      Avec les données `X`, `y` :
+
+      1. découpez en entraînement et test (`test_size=0.25`, `random_state=0`) ;
+      2. entraînez un `LinearRegression` nommé `modele` **sur l'entraînement** ;
+      3. calculez `r2_train` et `r2_test` avec `modele.score`.
+    starter_code: |
+      import numpy as np
+      from sklearn.linear_model import LinearRegression
+      from sklearn.model_selection import train_test_split
+
+      rng = np.random.default_rng(0)
+      X = rng.uniform(0, 10, (400, 3))
+      y = 3 * X[:, 0] - 2 * X[:, 1] + 0.5 * X[:, 2] + rng.normal(0, 2, 400)
+
+      modele = None
+      r2_train = r2_test = None
+      print(r2_train, r2_test)
+    hints:
+      - "`X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0)`."
+      - "`modele = LinearRegression().fit(X_tr, y_tr)`."
+      - "`modele.score(X_te, y_te)` renvoie le R² sur le test."
+    solution: |
+      import numpy as np
+      from sklearn.linear_model import LinearRegression
+      from sklearn.model_selection import train_test_split
+
+      rng = np.random.default_rng(0)
+      X = rng.uniform(0, 10, (400, 3))
+      y = 3 * X[:, 0] - 2 * X[:, 1] + 0.5 * X[:, 2] + rng.normal(0, 2, 400)
+
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0)
+      modele = LinearRegression().fit(X_tr, y_tr)
+      r2_train, r2_test = modele.score(X_tr, y_tr), modele.score(X_te, y_te)
+      print(r2_train, r2_test)
+    explanations:
+      1: "Import de NumPy."
+      2: "Le modèle de régression linéaire."
+      3: "La fonction de découpage."
+      5: "Générateur reproductible."
+      6: "Trois variables explicatives."
+      7: "Une cible linéaire bruitée."
+      9: "Le quart des données est mis de côté pour le test."
+      10: "L'apprentissage sur l'entraînement uniquement."
+      11: "Le R² sur chaque jeu."
+      12: "Affiche deux R² élevés et proches - le modèle généralise bien."
+    check: |
+      from sklearn.linear_model import LinearRegression
+      from sklearn.model_selection import train_test_split
+      assert isinstance(modele, LinearRegression), "modele doit être un LinearRegression entraîné."
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0)
+      attendu = LinearRegression().fit(X_tr, y_tr)
+      assert abs(modele.coef_[0] - attendu.coef_[0]) < 1e-9, "Entraînez le modèle sur l'entraînement seulement, avec le découpage demandé."
+      assert abs(r2_test - attendu.score(X_te, y_te)) < 1e-9 and abs(r2_train - attendu.score(X_tr, y_tr)) < 1e-9
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-diagnostic
+    title: Diagnostiquer un modèle
+    difficulty: intermediaire
+    objective: Reconnaître sous-apprentissage et sur-apprentissage à partir des erreurs.
+    statement: |
+      Écrivez la fonction `diagnostic(err_train, err_test, err_reference)` qui renvoie :
+
+      - `"sous-apprentissage"` si l'erreur d'entraînement dépasse 80 % de l'erreur de la référence ;
+      - sinon `"sur-apprentissage"` si l'erreur de test dépasse 1,5 fois l'erreur d'entraînement ;
+      - sinon `"correct"`.
+    starter_code: |
+      def diagnostic(err_train, err_test, err_reference):
+          return "correct"
+
+
+      print(diagnostic(9.5, 10.2, 10.0))
+      print(diagnostic(0.4, 6.0, 10.0))
+      print(diagnostic(3.0, 3.6, 10.0))
+    hints:
+      - "Testez d'abord `err_train > 0.8 * err_reference`."
+      - "Puis `err_test > 1.5 * err_train`."
+      - "L'ordre des tests compte : un modèle qui n'apprend rien n'est pas en sur-apprentissage."
+    solution: |
+      def diagnostic(err_train, err_test, err_reference):
+          if err_train > 0.8 * err_reference:
+              return "sous-apprentissage"
+          if err_test > 1.5 * err_train:
+              return "sur-apprentissage"
+          return "correct"
+
+
+      print(diagnostic(9.5, 10.2, 10.0))
+      print(diagnostic(0.4, 6.0, 10.0))
+      print(diagnostic(3.0, 3.6, 10.0))
+    explanations:
+      1: "La fonction reçoit les trois erreurs."
+      2: "Le modèle fait à peine mieux que la référence, même sur l'entraînement."
+      3: "Il est trop simple."
+      4: "L'erreur de test est bien plus élevée que l'erreur d'entraînement."
+      5: "Le modèle a mémorisé l'entraînement."
+      6: "Sinon, les erreurs sont faibles et proches."
+      9: "Affiche sous-apprentissage."
+      10: "Affiche sur-apprentissage."
+      11: "Affiche correct."
+    check: |
+      assert diagnostic(9.5, 10.2, 10.0) == "sous-apprentissage"
+      assert diagnostic(0.4, 6.0, 10.0) == "sur-apprentissage", f"Obtenu {diagnostic(0.4, 6.0, 10.0)!r}."
+      assert diagnostic(3.0, 3.6, 10.0) == "correct"
+      assert diagnostic(9.0, 20.0, 10.0) == "sous-apprentissage", "Testez le sous-apprentissage en premier."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-complexite
+    title: Choisir la complexité sur la validation
+    difficulty: avance
+    objective: Sélectionner un hyperparamètre sans toucher au test.
+    statement: |
+      Écrivez la fonction `meilleure_profondeur(X_tr, y_tr, X_val, y_val, profondeurs)` qui entraîne un `DecisionTreeRegressor(max_depth=p, random_state=0)` pour chaque `p` de `profondeurs` et renvoie la profondeur dont l'**erreur quadratique moyenne de validation** est la plus faible (la plus petite profondeur en cas d'égalité).
+    starter_code: |
+      import numpy as np
+      from sklearn.model_selection import train_test_split
+      from sklearn.tree import DecisionTreeRegressor
+
+      rng = np.random.default_rng(5)
+      X = rng.uniform(0, 10, (600, 2))
+      y = np.sin(X[:, 0]) * 3 + X[:, 1] + rng.normal(0, 1, 600)
+      X_tr, X_val, y_tr, y_val = train_test_split(X, y, test_size=0.3, random_state=0)
+
+
+      def meilleure_profondeur(X_tr, y_tr, X_val, y_val, profondeurs):
+          return max(profondeurs)
+
+
+      print(meilleure_profondeur(X_tr, y_tr, X_val, y_val, range(1, 16)))
+    hints:
+      - "Pour chaque profondeur, `fit` sur l'entraînement puis `predict` sur la validation."
+      - "`np.mean((pred - y_val) ** 2)`."
+      - "`min(erreurs, key=erreurs.get)` renvoie la première clé de plus petite valeur."
+    solution: |
+      import numpy as np
+      from sklearn.model_selection import train_test_split
+      from sklearn.tree import DecisionTreeRegressor
+
+      rng = np.random.default_rng(5)
+      X = rng.uniform(0, 10, (600, 2))
+      y = np.sin(X[:, 0]) * 3 + X[:, 1] + rng.normal(0, 1, 600)
+      X_tr, X_val, y_tr, y_val = train_test_split(X, y, test_size=0.3, random_state=0)
+
+
+      def meilleure_profondeur(X_tr, y_tr, X_val, y_val, profondeurs):
+          erreurs = {}
+          for p in profondeurs:
+              arbre = DecisionTreeRegressor(max_depth=p, random_state=0).fit(X_tr, y_tr)
+              erreurs[p] = np.mean((arbre.predict(X_val) - y_val) ** 2)
+          return min(erreurs, key=erreurs.get)
+
+
+      print(meilleure_profondeur(X_tr, y_tr, X_val, y_val, range(1, 16)))
+    explanations:
+      1: "Import de NumPy."
+      2: "La fonction de découpage."
+      3: "Le modèle d'arbre de régression."
+      5: "Générateur reproductible."
+      6: "Deux variables explicatives."
+      7: "Une cible non linéaire bruitée."
+      8: "Un jeu d'entraînement et un jeu de validation."
+      11: "La fonction reçoit les deux jeux et les profondeurs à essayer."
+      12: "L'erreur de validation de chaque profondeur."
+      13: "Pour chaque profondeur."
+      14: "Un arbre entraîné sur l'entraînement seulement."
+      15: "Son erreur quadratique moyenne sur la validation."
+      16: "La profondeur de plus petite erreur."
+      19: "Affiche une profondeur intermédiaire, ni 1 ni 15."
+    check: |
+      import numpy as np
+      from sklearn.tree import DecisionTreeRegressor
+      r = meilleure_profondeur(X_tr, y_tr, X_val, y_val, range(1, 16))
+      err = {p: np.mean((DecisionTreeRegressor(max_depth=p, random_state=0).fit(X_tr, y_tr).predict(X_val) - y_val) ** 2) for p in range(1, 16)}
+      assert r == min(err, key=err.get), f"Obtenu {r} ; attendu {min(err, key=err.get)}."
+      assert 2 < r < 15
+      assert meilleure_profondeur(X_tr, y_tr, X_val, y_val, [1]) == 1
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-trois-jeux
+    title: Entraînement, validation et test stratifiés
+    difficulty: avance
+    objective: Produire trois jeux aux proportions de classes identiques.
+    statement: |
+      Écrivez la fonction `trois_jeux(X, y, graine)` qui découpe les données en **60 % / 20 % / 20 %** (entraînement, validation, test), **stratifiés** selon `y`, et renvoie `(X_tr, X_val, X_te, y_tr, y_val, y_te)`.
+
+      Indice : deux appels à `train_test_split` suffisent.
+    starter_code: |
+      import numpy as np
+      from sklearn.model_selection import train_test_split
+
+      rng = np.random.default_rng(3)
+      X = rng.normal(size=(1000, 4))
+      y = (rng.random(1000) < 0.1).astype(int)
+
+
+      def trois_jeux(X, y, graine):
+          X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, random_state=graine)
+          return X_tr, X_te, X_te, y_tr, y_te, y_te
+
+
+      X_tr, X_val, X_te, y_tr, y_val, y_te = trois_jeux(X, y, 0)
+      print(len(y_tr), len(y_val), len(y_te), y_tr.mean(), y_val.mean(), y_te.mean())
+    hints:
+      - "Mettez d'abord le test de côté : `test_size=0.2, stratify=y`."
+      - "Dans les 80 % restants, la validation représente 0,2 / 0,8 = 25 %."
+      - "Stratifiez aussi le second découpage avec la cible restante."
+    solution: |
+      import numpy as np
+      from sklearn.model_selection import train_test_split
+
+      rng = np.random.default_rng(3)
+      X = rng.normal(size=(1000, 4))
+      y = (rng.random(1000) < 0.1).astype(int)
+
+
+      def trois_jeux(X, y, graine):
+          X_reste, X_te, y_reste, y_te = train_test_split(X, y, test_size=0.2, random_state=graine, stratify=y)
+          X_tr, X_val, y_tr, y_val = train_test_split(X_reste, y_reste, test_size=0.25, random_state=graine, stratify=y_reste)
+          return X_tr, X_val, X_te, y_tr, y_val, y_te
+
+
+      X_tr, X_val, X_te, y_tr, y_val, y_te = trois_jeux(X, y, 0)
+      print(len(y_tr), len(y_val), len(y_te), y_tr.mean(), y_val.mean(), y_te.mean())
+    explanations:
+      1: "Import de NumPy."
+      2: "La fonction de découpage."
+      4: "Générateur reproductible."
+      5: "Quatre variables explicatives."
+      6: "Une classe positive rare, environ 10 %."
+      9: "La fonction reçoit les données et une graine."
+      10: "Le test (20 %) est mis de côté en premier, avec les proportions de classes conservées."
+      11: "Le reste est coupé en entraînement (75 %) et validation (25 %), soit 60 % et 20 % du total."
+      12: "Renvoie les six tableaux."
+      15: "Le découpage."
+      16: "Affiche 600, 200 et 200 observations avec des proportions de classe identiques."
+    check: |
+      X_tr, X_val, X_te, y_tr, y_val, y_te = trois_jeux(X, y, 0)
+      assert (len(y_tr), len(y_val), len(y_te)) == (600, 200, 200), f"Tailles : {(len(y_tr), len(y_val), len(y_te))}."
+      assert len(X_tr) == 600 and len(X_val) == 200 and len(X_te) == 200
+      assert abs(y_tr.mean() - y.mean()) < 0.005 and abs(y_val.mean() - y.mean()) < 0.006 and abs(y_te.mean() - y.mean()) < 0.006, "Stratifiez les deux découpages."
+      import numpy as np
+      lignes = {tuple(r) for r in np.vstack([X_tr, X_val, X_te]).round(8)}
+      assert len(lignes) == 1000, "Les trois jeux doivent être disjoints."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Qu'est-ce qui distingue le Machine Learning de la programmation classique ?
+        choices:
+          - text: Les règles sont apprises à partir d'exemples au lieu d'être écrites.
+            correct: true
+          - text: Il n'utilise pas d'ordinateur.
+          - text: Il ne nécessite pas de données.
+          - text: Il donne toujours la bonne réponse.
+        explanation: On fournit des données et des réponses, l'algorithme en déduit le modèle.
+        review: theorie
+      - type: single
+        prompt: Prédire le montant d'un sinistre est un problème de…
+        choices:
+          - text: régression
+            correct: true
+          - text: classification
+          - text: partitionnement
+          - text: renforcement
+        explanation: La cible est un nombre continu.
+        review: theorie
+      - type: single
+        prompt: À quoi sert le jeu de test ?
+        choices:
+          - text: À estimer une seule fois, à la fin, la performance sur des données jamais vues.
+            correct: true
+          - text: À choisir les hyperparamètres.
+          - text: À entraîner le modèle.
+          - text: À remplacer les données manquantes.
+        explanation: Les choix se font sur la validation ; le test reste intact jusqu'à la fin.
+        review: theorie
+      - type: single
+        prompt: Un modèle a une erreur très faible en entraînement et forte en test. C'est…
+        choices:
+          - text: du sur-apprentissage
+            correct: true
+          - text: du sous-apprentissage
+          - text: un modèle idéal
+          - text: une erreur de découpage
+        explanation: Il a mémorisé l'entraînement sans généraliser.
+        review: explications
+      - type: single
+        prompt: Pourquoi stratifier le découpage d'un problème de détection de fraude ?
+        choices:
+          - text: Pour garder la même proportion de fraudes dans chaque jeu.
+            correct: true
+          - text: Pour avoir plus de fraudes.
+          - text: Pour accélérer l'entraînement.
+          - text: Pour supprimer les doublons.
+        explanation: Une classe rare peut être mal répartie par un tirage au hasard.
+        review: explications
+      - type: single
+        prompt: Pour prédire les ventes du mois prochain, comment découper les données ?
+        choices:
+          - text: Entraîner sur le passé et tester sur la période la plus récente.
+            correct: true
+          - text: Au hasard.
+          - text: Tester sur les données les plus anciennes.
+          - text: Ne pas découper.
+        explanation: Un découpage aléatoire laisse le modèle voir le futur.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Segmenter des clients sans étiquette relève de…
+        choices:
+          - text: l'apprentissage non supervisé
+            correct: true
+          - text: la régression
+          - text: la classification
+          - text: l'apprentissage par renforcement
+        explanation: Il n'y a pas de cible connue.
+        review: theorie
+      - type: single
+        prompt: Quelle est la différence entre un paramètre et un hyperparamètre ?
+        choices:
+          - text: Le paramètre est appris sur les données ; l'hyperparamètre est fixé avant l'apprentissage.
+            correct: true
+          - text: Il n'y en a pas.
+          - text: L'hyperparamètre est appris sur le test.
+          - text: Le paramètre est choisi par l'utilisateur.
+        explanation: Les coefficients d'une régression sont des paramètres ; la profondeur d'un arbre est un hyperparamètre.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          y_train = np.array([2, 4, 6])
+          y_test = np.array([5, 1])
+          print(np.mean(np.abs(y_test - y_train.mean())))
+        choices:
+          - text: "`2.0`"
+            correct: true
+          - text: "`4.0`"
+          - text: "`3.0`"
+          - text: "`1.0`"
+        explanation: La référence prédit 4 ; les erreurs sont 1 et 3, de moyenne 2.
+        review: code
+      - type: single
+        prompt: Un classifieur atteint 96 % d'exactitude sur des données où 96 % des clients ne partent pas. Que conclure ?
+        choices:
+          - text: Il ne fait pas mieux que la référence qui prédit toujours la classe majoritaire.
+            correct: true
+          - text: Il est excellent.
+          - text: Il est en sur-apprentissage.
+          - text: Il faut le déployer.
+        explanation: Comparer toujours à une référence naïve.
+        review: explications
+      - type: single
+        prompt: Que fait `modele.fit(X_train, y_train)` ?
+        choices:
+          - text: Il apprend les paramètres du modèle à partir des données d'entraînement.
+            correct: true
+          - text: Il prédit les cibles du test.
+          - text: Il calcule le score.
+          - text: Il découpe les données.
+        explanation: fit apprend, predict prédit, score évalue.
+        review: code
+      - type: single
+        prompt: Que vaut la somme de l'erreur attendue dans la décomposition biais-variance ?
+        choices:
+          - text: Biais² + Variance + Bruit irréductible
+            correct: true
+          - text: Biais + Variance
+          - text: Variance seule
+          - text: Biais × Variance
+        explanation: Le bruit irréductible ne dépend d'aucun modèle.
+        review: theorie
+      - type: single
+        prompt: Pourquoi une sélection de variables faite sur toutes les données avant la validation croisée est-elle une erreur ?
+        choices:
+          - text: Elle utilise les données de validation pour construire le modèle (fuite).
+            correct: true
+          - text: Elle est trop lente.
+          - text: Elle supprime trop de variables.
+          - text: Ce n'est pas une erreur.
+        explanation: La sélection doit se faire dans un Pipeline, pli par pli.
+        review: demo
+      - type: single
+        prompt: Que garantit un `Pipeline` scikit-learn ?
+        choices:
+          - text: Que les transformations sont apprises sur les mêmes données que le modèle, sans fuite.
+            correct: true
+          - text: Que le modèle est le meilleur possible.
+          - text: Que les données sont stratifiées.
+          - text: Que l'entraînement est plus rapide.
+        explanation: fit apprend toutes les étapes sur l'entraînement uniquement.
+        review: code
+      - type: single
+        prompt: Quand la profondeur d'un arbre augmente, que fait l'erreur d'entraînement ?
+        choices:
+          - text: Elle diminue.
+            correct: true
+          - text: Elle augmente.
+          - text: Elle reste constante.
+          - text: Elle diminue puis augmente.
+        explanation: C'est l'erreur de test qui diminue puis remonte.
+        review: demo
+      - type: multiple
+        prompt: Quels remèdes limitent le sur-apprentissage ?
+        choices:
+          - text: Ajouter des données d'entraînement
+            correct: true
+          - text: Simplifier le modèle
+            correct: true
+          - text: Régulariser
+            correct: true
+          - text: Évaluer sur l'entraînement
+        explanation: Évaluer sur l'entraînement masque le problème au lieu de le corriger.
+        review: theorie
+      - type: single
+        prompt: Combien d'observations obtient-on en validation avec un découpage 60/20/20 de 2 500 observations ?
+        choices:
+          - text: "500"
+            correct: true
+          - text: "1 500"
+          - text: "250"
+          - text: "625"
+        explanation: 20 % de 2 500.
+        review: code
+      - type: truefalse
+        prompt: Il est acceptable de régler les hyperparamètres en regardant le score sur le jeu de test.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Le test deviendrait un jeu de validation et la performance annoncée serait optimiste.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m05-c01-tp-retards
+    kind: tp
+    title: Un premier modèle de prédiction des retards de livraison
+    expected: "Exactitude du modèle sur le test :"
+    estimated_hours: 2
+    context: |
+      Une entreprise de livraison veut prévenir ses clients quand une commande risque d'arriver en retard. Vous disposez de 6 000 livraisons passées (données fictives générées ci-dessous). Construisez une première version d'un modèle de classification, avec une démarche rigoureuse.
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(12)
+      n = 6000
+      livraisons = pd.DataFrame({
+          "date": pd.Timestamp("2025-01-01") + pd.to_timedelta(rng.integers(0, 365, n), "D"),
+          "distance_km": rng.gamma(2, 60, n).round(1),
+          "poids_kg": rng.gamma(1.5, 4, n).round(1),
+          "transporteur": rng.choice(["Rapide", "Éco", "Express"], n, p=[0.45, 0.35, 0.2]),
+          "zone": rng.choice(["urbaine", "périurbaine", "rurale"], n, p=[0.55, 0.3, 0.15]),
+          "commande_vendredi": rng.random(n) < 1 / 7,
+      })
+      score = (-2.2 + 0.006 * livraisons["distance_km"] + 0.03 * livraisons["poids_kg"]
+               + livraisons["transporteur"].map({"Rapide": 0, "Éco": 0.8, "Express": -0.7})
+               + livraisons["zone"].map({"urbaine": 0, "périurbaine": 0.3, "rurale": 0.9})
+               + 0.6 * livraisons["commande_vendredi"] + 0.5 * livraisons["date"].dt.month.isin([11, 12]))
+      livraisons["retard"] = (rng.random(n) < 1 / (1 + np.exp(-score))).astype(int)
+      print(livraisons.head())
+      print(f"Taux de retard : {livraisons['retard'].mean():.1%}")
+      ```
+    objectives:
+      - Cadrer un problème de classification
+      - Découper les données sans fuite
+      - Comparer un modèle à une référence
+    steps:
+      - title: Cadrage
+        instructions: |
+          Quelle est la cible ? Quelles variables seraient connues au moment de prévenir le client ? Quel est le taux de retard ?
+      - title: Découpage
+        instructions: |
+          Les livraisons sont datées : entraînez sur janvier à septembre, testez sur octobre à décembre. Vérifiez le taux de retard de chaque jeu.
+      - title: Référence
+        instructions: |
+          Calculez l'exactitude d'une référence qui prédit toujours la classe majoritaire.
+      - title: Modèle
+        instructions: |
+          Construisez un `Pipeline` (encodage one-hot, standardisation, régression logistique), entraînez-le et comparez exactitude d'entraînement, de test et de la référence.
+      - title: Analyse
+        instructions: |
+          Le modèle fait-il beaucoup mieux que la référence ? Que penser de l'exactitude comme métrique ici ? Quelle autre mesure proposeriez-vous ?
+    deliverables:
+      - Le notebook commenté
+      - Une synthèse d'une demi-page sur la démarche et les limites
+    criteria:
+      - {label: Cadrage et choix des variables, points: 20}
+      - {label: Découpage temporel sans fuite, points: 25}
+      - {label: Référence et modèle, points: 30}
+      - {label: Analyse critique, points: 25}
+    solution: |
+      **Résultat attendu** : un modèle qui bat la référence, mais de peu en exactitude, car les retards sont minoritaires. La saison de fin d'année rend le test plus difficile que l'entraînement : c'est précisément ce qu'un découpage temporel révèle.
+
+      ```python
+      from sklearn.compose import ColumnTransformer
+      from sklearn.dummy import DummyClassifier
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+      livraisons["mois"] = livraisons["date"].dt.month
+      livraisons["fin_annee"] = livraisons["mois"].isin([11, 12])
+      variables = ["distance_km", "poids_kg", "transporteur", "zone", "commande_vendredi", "fin_annee"]
+      train = livraisons[livraisons["date"] < "2025-10-01"]
+      test = livraisons[livraisons["date"] >= "2025-10-01"]
+      print(f"Entraînement : {len(train)} livraisons, {train['retard'].mean():.1%} de retards")
+      print(f"Test         : {len(test)} livraisons, {test['retard'].mean():.1%} de retards")
+
+      reference = DummyClassifier(strategy="most_frequent").fit(train[variables], train["retard"])
+      prep = ColumnTransformer([
+          ("num", StandardScaler(), ["distance_km", "poids_kg"]),
+          ("cat", OneHotEncoder(handle_unknown="ignore"), ["transporteur", "zone"]),
+          ("bool", "passthrough", ["commande_vendredi", "fin_annee"]),
+      ])
+      modele = Pipeline([("prep", prep), ("lr", LogisticRegression(max_iter=1000))]).fit(train[variables], train["retard"])
+
+      print(f"Exactitude de la référence sur le test : {reference.score(test[variables], test['retard']):.1%}")
+      print(f"Exactitude du modèle sur l'entraînement : {modele.score(train[variables], train['retard']):.1%}")
+      print(f"Exactitude du modèle sur le test : {modele.score(test[variables], test['retard']):.1%}")
+      ```
+
+      **Explications**
+
+      - La variable `fin_annee` n'existe pas dans l'entraînement de janvier à septembre (toujours fausse) : le modèle ne peut pas apprendre son effet. C'est une limite importante du découpage temporel sur une seule année, à signaler.
+      - L'exactitude est peu informative quand une classe domine. Le chapitre 7 présente la précision, le rappel et l'AUC, plus adaptés pour juger un modèle d'alerte.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m05-c01-projet-stocks
+    kind: projet
+    title: Le cadrage et la première version d'un modèle de rotation des stocks
+    expected: "Erreur absolue moyenne sur le test :"
+    estimated_hours: 3
+    context: |
+      Une chaîne de magasins de bricolage veut estimer, à l'arrivée d'un lot en magasin, le **nombre de jours** nécessaire pour l'écouler, afin d'ajuster ses commandes. Vous menez le cadrage et la première version du modèle (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(42)
+      n = 5000
+      lots = pd.DataFrame({
+          "date_arrivee": pd.Timestamp("2024-01-01") + pd.to_timedelta(rng.integers(0, 640, n), "D"),
+          "rayon": rng.choice(["outillage", "jardin", "peinture", "électricité", "sanitaire"], n),
+          "prix_unitaire": rng.lognormal(3.5, 0.8, n).round(2),
+          "taille_lot": rng.integers(10, 300, n),
+          "surface_magasin_m2": rng.choice([1500, 3000, 6000], n, p=[0.4, 0.4, 0.2]),
+          "promotion": rng.random(n) < 0.2,
+      })
+      mois = lots["date_arrivee"].dt.month
+      saison_jardin = (lots["rayon"] == "jardin") & mois.between(3, 6)
+      vitesse = (lots["surface_magasin_m2"] / 1500) * np.exp(-0.25 * np.log(lots["prix_unitaire"])) * (1 + 0.6 * lots["promotion"]) * (1 + 1.2 * saison_jardin)
+      lots["jours_ecoulement"] = (lots["taille_lot"] / (2.5 * vitesse) * rng.lognormal(0, 0.3, n)).round().clip(1)
+      print(lots.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Le **cadrage** : type de problème, cible, variables disponibles au moment de la prédiction, métrique choisie et justifiée, ce que représenterait une erreur pour le métier.
+      2. Le **découpage** : temporel, avec l'entraînement sur le premier semestre 2024, la validation sur le second semestre 2024 et le test sur 2025.
+      3. Une **référence** : la médiane des jours d'écoulement par rayon, calculée sur l'entraînement.
+      4. Un **premier modèle** dans un `Pipeline` (variables construites : mois, saison, logarithme du prix ; régression linéaire sur le logarithme de la cible ou arbre de décision).
+      5. Une **courbe de complexité** (profondeur d'un arbre) sur la validation pour diagnostiquer sous- et sur-apprentissage.
+      6. Une **évaluation finale unique** sur le test et une note de limites.
+
+      **Bonus** : analysez les erreurs les plus fortes : quels types de lots le modèle prédit-il le moins bien ?
+    objectives:
+      - Cadrer un problème de régression avec un métier
+      - Mettre en place un protocole d'évaluation rigoureux
+      - Diagnostiquer la complexité d'un modèle
+    deliverables:
+      - Le notebook complet
+      - Une note de cadrage de deux pages
+    criteria:
+      - {label: Cadrage et choix de la métrique, points: 25}
+      - {label: Protocole de découpage et référence, points: 25}
+      - {label: Modèle et diagnostic de complexité, points: 30}
+      - {label: Évaluation finale et limites, points: 20}
+    solution: |
+      **Résultats de référence** : la référence par rayon se trompe d'environ 60 jours car elle ignore la taille du lot ; un arbre de profondeur 7 ramène l'erreur à environ 27 jours sur le test.
+
+      ```python
+      from sklearn.metrics import mean_absolute_error
+      from sklearn.tree import DecisionTreeRegressor
+
+      lots["mois"] = lots["date_arrivee"].dt.month
+      lots["log_prix"] = np.log(lots["prix_unitaire"])
+      lots["saison_jardin"] = ((lots["rayon"] == "jardin") & lots["mois"].between(3, 6)).astype(int)
+      X_all = pd.get_dummies(lots[["mois", "log_prix", "taille_lot", "surface_magasin_m2", "promotion", "saison_jardin", "rayon"]],
+                             columns=["rayon"], dtype=int)
+      y_all = lots["jours_ecoulement"]
+
+      entrainement = lots["date_arrivee"] < "2024-07-01"
+      validation = (lots["date_arrivee"] >= "2024-07-01") & (lots["date_arrivee"] < "2025-01-01")
+      test = lots["date_arrivee"] >= "2025-01-01"
+      print(f"Entraînement {entrainement.sum()} | validation {validation.sum()} | test {test.sum()} lots")
+
+      mediane = lots[entrainement].groupby("rayon")["jours_ecoulement"].median()
+      ref_val = mean_absolute_error(y_all[validation], lots.loc[validation, "rayon"].map(mediane))
+      print(f"Référence (médiane par rayon) : {ref_val:.1f} jours d'erreur en validation")
+
+      erreurs = {}
+      for p in range(1, 16):
+          arbre = DecisionTreeRegressor(max_depth=p, min_samples_leaf=10, random_state=0).fit(X_all[entrainement], y_all[entrainement])
+          erreurs[p] = (mean_absolute_error(y_all[entrainement], arbre.predict(X_all[entrainement])),
+                        mean_absolute_error(y_all[validation], arbre.predict(X_all[validation])))
+      courbe = pd.DataFrame(erreurs, index=["entrainement", "validation"]).T.round(2)
+      print(courbe.iloc[[0, 3, 6, 9, 14]])
+      meilleure = courbe["validation"].idxmin()
+      print(f"Profondeur retenue : {meilleure}")
+
+      final = DecisionTreeRegressor(max_depth=meilleure, min_samples_leaf=10, random_state=0)
+      final.fit(X_all[entrainement | validation], y_all[entrainement | validation])
+      print(f"Référence sur le test : {mean_absolute_error(y_all[test], lots.loc[test, 'rayon'].map(mediane)):.1f} jours")
+      print(f"Erreur absolue moyenne sur le test : {mean_absolute_error(y_all[test], final.predict(X_all[test])):.1f} jours")
+      ```
+
+      **Points d'attention**
+
+      - Le découpage est temporel : entraînement au premier semestre 2024, validation au second, test en 2025. Le modèle final est réentraîné sur entraînement + validation avant l'évaluation unique sur le test.
+      - L'erreur absolue moyenne s'exprime en jours : elle se comprend directement par les acheteurs.
+      - La courbe de complexité montre qu'au-delà de la profondeur retenue (7), l'erreur d'entraînement continue de baisser alors que celle de validation stagne puis remonte légèrement : c'est le début du sur-apprentissage (limité ici par `min_samples_leaf=10`). En dessous, les deux erreurs sont élevées : sous-apprentissage.

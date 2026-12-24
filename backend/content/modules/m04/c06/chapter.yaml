@@ -1,0 +1,810 @@
+# Module 4, chapitre 6 : Storytelling avec les données
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la construction d'un message et la présentation de résultats.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-points
+    title: Points ou pourcentage ?
+    difficulty: facile
+    objective: Distinguer un écart en points d'une évolution relative.
+    statement: |
+      Écrivez la fonction `ecart(avant, apres)` qui reçoit deux taux (par exemple 0.10 et 0.12) et renvoie le tuple `(points, relatif)` :
+
+      - `points` : l'écart en points de pourcentage (`(apres - avant) * 100`) ;
+      - `relatif` : l'évolution relative (`apres / avant - 1`).
+    starter_code: |
+      def ecart(avant, apres):
+          return 0, 0
+
+
+      print(ecart(0.10, 0.12))
+    hints:
+      - "L'écart en points se calcule par une soustraction."
+      - "L'évolution relative se calcule par un rapport."
+      - "`return (apres - avant) * 100, apres / avant - 1`."
+    solution: |
+      def ecart(avant, apres):
+          points = (apres - avant) * 100
+          relatif = apres / avant - 1
+          return points, relatif
+
+
+      print(ecart(0.10, 0.12))
+    explanations:
+      1: "La fonction reçoit deux taux exprimés entre 0 et 1."
+      2: "L'écart en points de pourcentage."
+      3: "L'évolution relative du taux."
+      4: "Renvoie les deux mesures."
+      7: "Affiche environ (2.0, 0.2) - deux points, soit une hausse de 20 %."
+    check: |
+      p, r = ecart(0.10, 0.12)
+      assert abs(p - 2) < 1e-9, f"Écart en points : {p}."
+      assert abs(r - 0.2) < 1e-9, f"Évolution relative : {r}."
+      p2, r2 = ecart(0.40, 0.30)
+      assert abs(p2 + 10) < 1e-9 and abs(r2 + 0.25) < 1e-9
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-arrondir
+    title: Des montants lisibles
+    difficulty: facile
+    objective: Présenter un montant avec un ordre de grandeur adapté.
+    statement: |
+      Écrivez la fonction `formater_montant(x)` qui renvoie :
+
+      - pour |x| ≥ 1 000 000 : le montant en millions avec une décimale et une **virgule** décimale, suivi de `" M MAD"` (par exemple `"3,2 M MAD"`) ;
+      - pour |x| ≥ 1 000 : le montant en milliers sans décimale, suivi de `" k MAD"` (par exemple `"850 k MAD"`) ;
+      - sinon : le montant sans décimale suivi de `" MAD"`.
+    starter_code: |
+      def formater_montant(x):
+          return str(x)
+
+
+      print(formater_montant(3_187_452.18), formater_montant(850_400), formater_montant(120))
+    hints:
+      - "Testez `abs(x) >= 1_000_000` puis `abs(x) >= 1_000`."
+      - "`f\"{x / 1e6:.1f}\".replace(\".\", \",\")` donne la virgule décimale."
+      - "`f\"{x / 1e3:.0f} k MAD\"` pour les milliers."
+    solution: |
+      def formater_montant(x):
+          if abs(x) >= 1_000_000:
+              return f"{x / 1e6:.1f}".replace(".", ",") + " M MAD"
+          if abs(x) >= 1_000:
+              return f"{x / 1e3:.0f} k MAD"
+          return f"{x:.0f} MAD"
+
+
+      print(formater_montant(3_187_452.18), formater_montant(850_400), formater_montant(120))
+    explanations:
+      1: "La fonction reçoit un montant en dirhams."
+      2: "Les montants d'au moins un million."
+      3: "En millions avec une décimale et une virgule, à la française."
+      4: "Les montants d'au moins mille."
+      5: "En milliers sans décimale."
+      6: "Les petits montants restent en dirhams."
+      9: "Affiche 3,2 M MAD, 850 k MAD et 120 MAD."
+    check: |
+      assert formater_montant(3_187_452.18) == "3,2 M MAD", f"Obtenu {formater_montant(3_187_452.18)!r}."
+      assert formater_montant(850_400) == "850 k MAD", f"Obtenu {formater_montant(850_400)!r}."
+      assert formater_montant(120) == "120 MAD", f"Obtenu {formater_montant(120)!r}."
+      assert formater_montant(-2_460_000) == "-2,5 M MAD", "Pensez aux montants négatifs : utilisez abs()."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-une-sur
+    title: « Un client sur cinq »
+    difficulty: facile
+    objective: Traduire une proportion en fréquence naturelle.
+    statement: |
+      Écrivez la fonction `une_sur(p, nom="client")` qui renvoie la phrase `"1 client sur n"`, où `n` est l'arrondi de `1 / p` à l'entier le plus proche et `client` est remplacé par `nom`.
+    starter_code: |
+      def une_sur(p, nom="client"):
+          return ""
+
+
+      print(une_sur(0.197))
+      print(une_sur(0.32, "salarié"))
+    hints:
+      - "`n = round(1 / p)`."
+      - "Une f-string : `f\"1 {nom} sur {n}\"`."
+      - "0,197 donne 1 / 0,197 ≈ 5,08, donc 5."
+    solution: |
+      def une_sur(p, nom="client"):
+          n = round(1 / p)
+          return f"1 {nom} sur {n}"
+
+
+      print(une_sur(0.197))
+      print(une_sur(0.32, "salarié"))
+    explanations:
+      1: "La fonction reçoit une proportion et le nom de l'unité."
+      2: "Le nombre de personnes pour une concernée, arrondi."
+      3: "La phrase en fréquence naturelle."
+      6: "Affiche 1 client sur 5."
+      7: "Affiche 1 salarié sur 3."
+    check: |
+      assert une_sur(0.197) == "1 client sur 5", f"Obtenu {une_sur(0.197)!r}."
+      assert une_sur(0.32, "salarié") == "1 salarié sur 3", f"Obtenu {une_sur(0.32, 'salarié')!r}."
+      assert une_sur(0.5, "dossier") == "1 dossier sur 2"
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-titre-message
+    title: Générer un titre-message
+    difficulty: intermediaire
+    objective: Construire automatiquement un titre qui dit le message.
+    statement: |
+      `df` contient une ligne par région avec les colonnes `region`, `avant` et `apres`. Écrivez la fonction `titre_message(df)` qui renvoie :
+
+      `"Le total <verbe> de <t> ; variation principale : <région> (<e>)"`
+
+      - `<verbe>` vaut `progresse` si le total augmente (ou est stable), `recule` sinon ;
+      - `<t>` est l'évolution **absolue** du total, au format `f"{t:.0%}"` (par exemple `2%`) ;
+      - `<région>` est la région dont l'écart **en valeur** (`apres - avant`) est le plus grand en valeur absolue ;
+      - `<e>` est l'évolution relative de cette région, au format `f"{e:+.0%}"` (par exemple `-10%`).
+    starter_code: |
+      import pandas as pd
+
+      df = pd.DataFrame({"region": ["A", "B", "C"], "avant": [100, 50, 30], "apres": [90, 56, 31]})
+
+
+      def titre_message(df):
+          return "Chiffre d'affaires par région"
+
+
+      print(titre_message(df))
+    hints:
+      - "`t = df[\"apres\"].sum() / df[\"avant\"].sum() - 1`."
+      - "`i = (df[\"apres\"] - df[\"avant\"]).abs().idxmax()` donne la ligne de la variation principale."
+      - "`e = df.loc[i, \"apres\"] / df.loc[i, \"avant\"] - 1`."
+    solution: |
+      import pandas as pd
+
+      df = pd.DataFrame({"region": ["A", "B", "C"], "avant": [100, 50, 30], "apres": [90, 56, 31]})
+
+
+      def titre_message(df):
+          t = df["apres"].sum() / df["avant"].sum() - 1
+          verbe = "progresse" if t >= 0 else "recule"
+          i = (df["apres"] - df["avant"]).abs().idxmax()
+          e = df.loc[i, "apres"] / df.loc[i, "avant"] - 1
+          return f"Le total {verbe} de {abs(t):.0%} ; variation principale : {df.loc[i, 'region']} ({e:+.0%})"
+
+
+      print(titre_message(df))
+    explanations:
+      1: "Import de pandas."
+      3: "Trois régions avec leurs valeurs avant et après."
+      6: "La fonction reçoit le tableau des régions."
+      7: "L'évolution relative du total."
+      8: "Le verbe dépend du sens de l'évolution."
+      9: "La région dont l'écart en valeur est le plus important."
+      10: "L'évolution relative de cette région."
+      11: "Le titre complet, qui dit quoi, combien et où."
+      14: "Affiche « Le total recule de 2% ; variation principale : A (-10%) »."
+    check: |
+      import pandas as pd
+      assert titre_message(df) == "Le total recule de 2% ; variation principale : A (-10%)", f"Obtenu {titre_message(df)!r}."
+      d2 = pd.DataFrame({"region": ["Nord", "Sud"], "avant": [100, 50], "apres": [120, 45]})
+      assert titre_message(d2) == "Le total progresse de 10% ; variation principale : Nord (+20%)", f"Obtenu {titre_message(d2)!r}."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-contributions
+    title: Qui explique la variation ?
+    difficulty: intermediaire
+    objective: Décomposer l'évolution d'un total en contributions.
+    statement: |
+      Écrivez la fonction `contributions(df)` qui renvoie une Series indexée par `region` contenant la **contribution** de chaque région à l'évolution du total, en points de pourcentage :
+
+      $$\text{contribution} = \frac{\text{après} - \text{avant}}{\text{total avant}} \times 100$$
+
+      triée par ordre **décroissant**. La somme des contributions est égale à l'évolution du total en pourcentage.
+    starter_code: |
+      import pandas as pd
+
+      df = pd.DataFrame({"region": ["A", "B", "C"], "avant": [100, 50, 30], "apres": [90, 56, 31]})
+
+
+      def contributions(df):
+          return pd.Series(dtype=float)
+
+
+      print(contributions(df))
+    hints:
+      - "`total = df[\"avant\"].sum()`."
+      - "`((df[\"apres\"] - df[\"avant\"]) / total * 100)` puis `.set_axis(df[\"region\"])`."
+      - "`.sort_values(ascending=False)`."
+    solution: |
+      import pandas as pd
+
+      df = pd.DataFrame({"region": ["A", "B", "C"], "avant": [100, 50, 30], "apres": [90, 56, 31]})
+
+
+      def contributions(df):
+          total = df["avant"].sum()
+          c = (df["apres"] - df["avant"]) / total * 100
+          return c.set_axis(df["region"]).sort_values(ascending=False)
+
+
+      print(contributions(df))
+    explanations:
+      1: "Import de pandas."
+      3: "Trois régions avec leurs valeurs avant et après."
+      6: "La fonction reçoit le tableau des régions."
+      7: "Le total de départ, commun à toutes les contributions."
+      8: "L'écart de chaque région rapporté au total de départ, en points."
+      9: "Les régions en index, de la plus forte contribution positive à la plus négative."
+      12: "Affiche B +3,33, C +0,56 et A -5,56 ; leur somme vaut -1,67, l'évolution du total."
+    check: |
+      c = contributions(df)
+      assert list(c.index) == ["B", "C", "A"], f"Ordre : {list(c.index)}."
+      assert abs(c["A"] + 1000 / 180) < 1e-9 and abs(c["B"] - 600 / 180) < 1e-9, f"Contributions : {c.round(3).tolist()}."
+      assert abs(c.sum() - (177 / 180 - 1) * 100) < 1e-9, "La somme doit égaler l'évolution du total."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-fourchette
+    title: Annoncer une fourchette
+    difficulty: intermediaire
+    objective: Exprimer l'incertitude d'une estimation.
+    statement: |
+      Écrivez la fonction `fourchette(simulations, niveau=0.8)` qui renvoie le texte `"entre a et b"` où `a` et `b` sont les percentiles $(1-\text{niveau})/2$ et $(1+\text{niveau})/2$ des simulations, avec **une décimale**.
+    starter_code: |
+      import numpy as np
+
+
+      def fourchette(simulations, niveau=0.8):
+          return f"{np.mean(simulations):.1f}"
+
+
+      print(fourchette(np.arange(101)))
+    hints:
+      - "Pour un niveau de 0,8, les percentiles sont 10 et 90."
+      - "`bas, haut = np.percentile(simulations, [(1 - niveau) / 2 * 100, (1 + niveau) / 2 * 100])`."
+      - "`f\"entre {bas:.1f} et {haut:.1f}\"`."
+    solution: |
+      import numpy as np
+
+
+      def fourchette(simulations, niveau=0.8):
+          bornes = [(1 - niveau) / 2 * 100, (1 + niveau) / 2 * 100]
+          bas, haut = np.percentile(simulations, bornes)
+          return f"entre {bas:.1f} et {haut:.1f}"
+
+
+      print(fourchette(np.arange(101)))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les résultats simulés et le niveau de confiance."
+      5: "Les percentiles qui encadrent la part voulue des simulations."
+      6: "Les deux bornes de la fourchette."
+      7: "Le texte à utiliser dans une présentation."
+      10: "Affiche « entre 10.0 et 90.0 »."
+    check: |
+      import numpy as np
+      assert fourchette(np.arange(101)) == "entre 10.0 et 90.0", f"Obtenu {fourchette(np.arange(101))!r}."
+      assert fourchette(np.arange(101), 0.5) == "entre 25.0 et 75.0"
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-minto
+    title: Un résumé exécutif en pyramide
+    difficulty: avance
+    objective: Structurer un message avec la conclusion en premier.
+    statement: |
+      Écrivez la fonction `resume_executif(recommandation, arguments)` où `arguments` est une liste de tuples `(texte, impact)`. Elle renvoie un texte de plusieurs lignes (séparées par `"\n"`) :
+
+      1. la première ligne est la recommandation ;
+      2. les lignes suivantes sont les **trois** arguments au plus d'impact le plus élevé, par impact décroissant, au format `"1. texte"`, `"2. texte"`, `"3. texte"`.
+    starter_code: |
+      arguments = [
+          ("Les ruptures de stock expliquent 70 % de la baisse", 3.0),
+          ("Les magasins rénovés vendent 5 % de plus", 0.4),
+          ("Le réassort bihebdomadaire coûte 0,6 M MAD", 1.2),
+          ("Un pilote de 3 mois suffit pour mesurer l'effet", 0.8),
+      ]
+
+
+      def resume_executif(recommandation, arguments):
+          return ""
+
+
+      print(resume_executif("Passer au réassort bihebdomadaire dans le Nord", arguments))
+    hints:
+      - "`sorted(arguments, key=lambda a: a[1], reverse=True)[:3]`."
+      - "`enumerate(..., start=1)` numérote les arguments."
+      - "Construisez une liste de lignes puis `\"\\n\".join(lignes)`."
+    solution: |
+      arguments = [
+          ("Les ruptures de stock expliquent 70 % de la baisse", 3.0),
+          ("Les magasins rénovés vendent 5 % de plus", 0.4),
+          ("Le réassort bihebdomadaire coûte 0,6 M MAD", 1.2),
+          ("Un pilote de 3 mois suffit pour mesurer l'effet", 0.8),
+      ]
+
+
+      def resume_executif(recommandation, arguments):
+          principaux = sorted(arguments, key=lambda a: a[1], reverse=True)[:3]
+          lignes = [recommandation]
+          lignes += [f"{i}. {texte}" for i, (texte, _) in enumerate(principaux, start=1)]
+          return "\n".join(lignes)
+
+
+      print(resume_executif("Passer au réassort bihebdomadaire dans le Nord", arguments))
+    explanations:
+      1: "La liste des arguments et de leur impact."
+      2: "Le premier argument."
+      3: "Le deuxième."
+      4: "Le troisième."
+      5: "Le quatrième."
+      6: "Fin de la liste."
+      9: "La fonction reçoit la recommandation et les arguments."
+      10: "Les trois arguments les plus forts, du plus fort au plus faible."
+      11: "La recommandation vient en premier."
+      12: "Puis les arguments numérotés."
+      13: "Les lignes réunies en un seul texte."
+      16: "Affiche la recommandation puis trois arguments ; le moins fort est écarté."
+    check: |
+      r = resume_executif("Reco", arguments).split("\n")
+      assert r[0] == "Reco", "La recommandation doit venir en premier."
+      assert len(r) == 4, f"{len(r) - 1} arguments ; gardez les trois plus forts."
+      assert r[1] == "1. Les ruptures de stock expliquent 70 % de la baisse" and r[2].startswith("2. Le réassort"), f"Ordre : {r[1:]}."
+      assert r[3] == "3. Un pilote de 3 mois suffit pour mesurer l'effet"
+      assert resume_executif("X", [("a", 1)]) == "X\n1. a"
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-prix-volume
+    title: Effet prix et effet volume
+    difficulty: avance
+    objective: Expliquer une variation de chiffre d'affaires par ses causes.
+    statement: |
+      Le chiffre d'affaires d'un produit vaut quantité × prix. Écrivez la fonction `effet_prix_volume(df)` (colonnes `q0`, `p0`, `q1`, `p1` : quantités et prix avant et après) qui renvoie le dictionnaire :
+
+      - `"volume"` : $\sum (q_1 - q_0) \times p_0$ ;
+      - `"prix"` : $\sum (p_1 - p_0) \times q_1$ ;
+      - `"total"` : $\sum q_1 p_1 - \sum q_0 p_0$.
+
+      Les deux effets s'additionnent exactement pour donner le total : c'est la base du graphique en cascade d'un « pont de chiffre d'affaires ».
+    starter_code: |
+      import pandas as pd
+
+      df = pd.DataFrame({"produit": ["A", "B"], "q0": [100, 50], "p0": [10, 20], "q1": [90, 60], "p1": [12, 20]})
+
+
+      def effet_prix_volume(df):
+          return {"volume": 0, "prix": 0, "total": 0}
+
+
+      print(effet_prix_volume(df))
+    hints:
+      - "`((df[\"q1\"] - df[\"q0\"]) * df[\"p0\"]).sum()` pour l'effet volume."
+      - "`((df[\"p1\"] - df[\"p0\"]) * df[\"q1\"]).sum()` pour l'effet prix."
+      - "Convertissez en `float` pour obtenir des nombres simples."
+    solution: |
+      import pandas as pd
+
+      df = pd.DataFrame({"produit": ["A", "B"], "q0": [100, 50], "p0": [10, 20], "q1": [90, 60], "p1": [12, 20]})
+
+
+      def effet_prix_volume(df):
+          volume = ((df["q1"] - df["q0"]) * df["p0"]).sum()
+          prix = ((df["p1"] - df["p0"]) * df["q1"]).sum()
+          total = (df["q1"] * df["p1"]).sum() - (df["q0"] * df["p0"]).sum()
+          return {"volume": float(volume), "prix": float(prix), "total": float(total)}
+
+
+      print(effet_prix_volume(df))
+    explanations:
+      1: "Import de pandas."
+      3: "Deux produits avec leurs quantités et prix avant et après."
+      6: "La fonction reçoit le tableau des produits."
+      7: "L'effet des quantités, valorisé aux anciens prix."
+      8: "L'effet des prix, appliqué aux nouvelles quantités."
+      9: "La variation totale du chiffre d'affaires."
+      10: "Les trois montants."
+      13: "Affiche volume 100, prix 180 et total 280 : la hausse vient surtout des prix."
+    check: |
+      import pandas as pd
+      r = effet_prix_volume(df)
+      assert r == {"volume": 100.0, "prix": 180.0, "total": 280.0}, f"Obtenu {r}."
+      d = pd.DataFrame({"q0": [10, 5], "p0": [3.0, 7.0], "q1": [12, 4], "p1": [2.5, 8.0]})
+      r2 = effet_prix_volume(d)
+      assert abs(r2["volume"] + r2["prix"] - r2["total"]) < 1e-9, "Les deux effets doivent s'additionner pour donner le total."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quelle est la première question à se poser avant de préparer une présentation de données ?
+        choices:
+          - text: Qui est mon public et que doit-il décider ?
+            correct: true
+          - text: Quel logiciel utiliser ?
+          - text: Combien de graphiques puis-je montrer ?
+          - text: Quelle palette de couleurs choisir ?
+        explanation: Tout le reste découle du public et de la décision attendue.
+        review: theorie
+      - type: single
+        prompt: Quelle formulation est une idée principale ?
+        choices:
+          - text: « Les ruptures de stock font perdre 3 M MAD ; un réassort bihebdomadaire les réduirait de moitié. »
+            correct: true
+          - text: « Analyse des ventes 2025 »
+          - text: « Les ventes par région »
+          - text: « Résultats de l'étude »
+        explanation: Une idée principale contient un point de vue et un enjeu.
+        review: theorie
+      - type: single
+        prompt: Selon la pyramide de Minto, par quoi commencer ?
+        choices:
+          - text: La conclusion ou la recommandation
+            correct: true
+          - text: La méthode
+          - text: Le contexte historique
+          - text: Les données brutes
+        explanation: Le décideur obtient la réponse d'abord, les justifications ensuite.
+        review: theorie
+      - type: single
+        prompt: Un taux passe de 10 % à 12 %. Quelle formulation est correcte ?
+        choices:
+          - text: Une hausse de 2 points, soit +20 %.
+            correct: true
+          - text: Une hausse de 2 %.
+          - text: Une hausse de 20 points.
+          - text: Une hausse de 12 %.
+        explanation: Les points mesurent une différence de taux, le pourcentage une évolution relative.
+        review: explications
+      - type: single
+        prompt: Pourquoi préférer « entre 2,5 et 3,5 M MAD » à « 3,0418 M MAD » ?
+        choices:
+          - text: Parce que cela reflète l'incertitude réelle et reste crédible.
+            correct: true
+          - text: Parce que c'est plus court.
+          - text: Parce que les décideurs n'aiment pas les chiffres.
+          - text: Parce que c'est obligatoire.
+        explanation: Une précision excessive donne une fausse impression de certitude.
+        review: explications
+      - type: single
+        prompt: Où placer les analyses détaillées dans une présentation à une direction ?
+        choices:
+          - text: En annexe, pour répondre aux questions.
+            correct: true
+          - text: Au début.
+          - text: Au milieu de chaque diapositive.
+          - text: Nulle part.
+        explanation: Le récit principal reste court ; les détails restent disponibles.
+        review: explications
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle est la différence entre une analyse exploratoire et une communication explicative ?
+        choices:
+          - text: L'exploration cherche ce qui est intéressant ; l'explication montre ce qui est important pour un public.
+            correct: true
+          - text: Il n'y en a pas.
+          - text: L'explication utilise plus de graphiques.
+          - text: L'exploration est destinée à la direction.
+        explanation: On ne présente pas son exploration, on présente sa conclusion.
+        review: theorie
+      - type: single
+        prompt: Que signifie le schéma SCR ?
+        choices:
+          - text: Situation, Complication, Résolution
+            correct: true
+          - text: Synthèse, Calcul, Résultat
+          - text: Source, Contexte, Recommandation
+          - text: Statistique, Corrélation, Régression
+        explanation: Un fil narratif simple pour structurer un message.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          avant, apres = 0.40, 0.30
+          print(round((apres - avant) * 100), f"{apres / avant - 1:.0%}")
+        choices:
+          - text: "`-10 -25%`"
+            correct: true
+          - text: "`-10 -10%`"
+          - text: "`-25 -10%`"
+          - text: "`10 25%`"
+        explanation: Une baisse de 10 points, soit une baisse relative de 25 %.
+        review: code
+      - type: single
+        prompt: Quelle formulation est la plus parlante pour un public non technique ?
+        choices:
+          - text: « Un client sur cinq est insatisfait »
+            correct: true
+          - text: « 19,73 % des clients sont insatisfaits »
+          - text: « La proportion d'insatisfaits est de 0,1973 »
+          - text: « p = 0,197 »
+        explanation: Les fréquences naturelles se comprennent et se retiennent mieux.
+        review: explications
+      - type: single
+        prompt: Un graphique d'évolution commence au point le plus bas d'une série. Quel est le risque ?
+        choices:
+          - text: Exagérer la hausse en cachant le contexte.
+            correct: true
+          - text: Aucun risque.
+          - text: Rendre le graphique illisible.
+          - text: Empêcher l'affichage des dates.
+        explanation: Le choix de la période fait partie du message ; il doit être honnête.
+        review: demo
+      - type: single
+        prompt: Que doit contenir la dernière diapositive d'une présentation à une direction ?
+        choices:
+          - text: La décision demandée et les prochaines étapes.
+            correct: true
+          - text: Les remerciements uniquement.
+          - text: La méthode statistique détaillée.
+          - text: La liste des sources de données.
+        explanation: Une présentation réussie se termine par une action.
+        review: explications
+      - type: single
+        prompt: Pourquoi révéler un graphique par étapes en présentation ?
+        choices:
+          - text: Pour guider l'attention du public et faire suivre le raisonnement.
+            correct: true
+          - text: Pour gagner du temps.
+          - text: Pour cacher des données.
+          - text: Parce que les logiciels l'imposent.
+        explanation: Le public regarde ce que vous commentez.
+        review: demo
+      - type: single
+        prompt: Que vaut la contribution d'une région qui passe de 100 à 90 quand le total passe de 200 à 210 ?
+        choices:
+          - text: -5 points
+            correct: true
+          - text: -10 %
+          - text: +5 points
+          - text: -10 points
+        explanation: (90 - 100) / 200 × 100 = -5 points.
+        review: code
+      - type: single
+        prompt: Pour un comité de direction, quel format est le plus adapté ?
+        choices:
+          - text: Une page de synthèse et trois diapositives avec des chiffres arrondis.
+            correct: true
+          - text: Le notebook complet.
+          - text: Quarante graphiques exploratoires.
+          - text: Un tableau de 500 lignes.
+        explanation: Le format dépend du public et du temps dont il dispose.
+        review: theorie
+      - type: single
+        prompt: Le chiffre d'affaires d'un produit augmente alors que les quantités vendues baissent. Qu'est-ce qui l'explique ?
+        choices:
+          - text: Un effet prix positif supérieur à l'effet volume négatif.
+            correct: true
+          - text: Un effet volume positif.
+          - text: Une erreur de calcul.
+          - text: Rien ne peut l'expliquer.
+        explanation: Le pont prix-volume décompose exactement la variation.
+        review: code
+      - type: multiple
+        prompt: Quelles pratiques rendent un chiffre plus parlant ?
+        choices:
+          - text: L'arrondir
+            correct: true
+          - text: Le comparer à une référence
+            correct: true
+          - text: Le traduire en équivalent concret
+            correct: true
+          - text: Afficher six décimales
+        explanation: La précision excessive nuit à la compréhension.
+        review: theorie
+      - type: truefalse
+        prompt: Un bon récit de données peut omettre une information qui contredit le message, si cela rend la présentation plus convaincante.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Le storytelling doit rester vrai ; cacher une information contraire détruit la confiance.
+        review: demo
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m04-c06-tp-synthese
+    kind: tp
+    title: Une note de synthèse pour une direction commerciale
+    expected: "Message principal :"
+    estimated_hours: 2
+    context: |
+      Le directeur commercial d'un distributeur de produits ménagers vous demande « ce qui s'est passé en 2025 ». Il a dix minutes avant le comité de direction. Vous disposez des ventes mensuelles par région et par canal sur deux ans (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(61)
+      mois = pd.date_range("2024-01-01", "2025-12-01", freq="MS")
+      lignes = []
+      for region, base in {"Nord": 2.4, "Centre": 3.1, "Sud": 1.8, "Est": 1.2, "Ouest": 1.6}.items():
+          for canal, part in {"Magasins": 0.6, "Web": 0.15, "Grossistes": 0.25}.items():
+              for m in mois:
+                  croissance = {"Web": 0.025, "Magasins": 0.0, "Grossistes": 0.002}[canal]
+                  rupture = 0.25 if region == "Nord" and canal == "Magasins" and m >= pd.Timestamp("2025-03-01") else 0.0
+                  ca = base * part * (1 + croissance) ** ((m.year - 2024) * 12 + m.month) * (1 - rupture) * rng.lognormal(0, 0.04)
+                  lignes.append((m, region, canal, round(ca * 1e6), round(rng.poisson(30 if rupture else 6))))
+      ventes = pd.DataFrame(lignes, columns=["mois", "region", "canal", "ca", "ruptures"])
+      print(ventes.head())
+      ```
+    objectives:
+      - Identifier le message principal d'une analyse
+      - Décomposer une variation pour en trouver la cause
+      - Rédiger une synthèse adaptée à une direction
+    steps:
+      - title: Le chiffre clé
+        instructions: |
+          Calculez l'évolution du chiffre d'affaires total entre 2024 et 2025.
+      - title: La décomposition
+        instructions: |
+          Calculez la contribution (en points) de chaque combinaison région × canal à cette évolution. Quelles sont les deux plus fortes contributions, positive et négative ?
+      - title: La cause
+        instructions: |
+          Reliez la contribution négative aux ruptures de stock : quand ont-elles commencé, combien coûtent-elles ?
+      - title: Le message
+        instructions: |
+          Rédigez l'idée principale en une phrase, puis trois arguments chiffrés (pyramide de Minto).
+      - title: La note
+        instructions: |
+          Produisez une note d'une page : titre-message, deux graphiques au plus, trois arguments, une recommandation et la décision demandée.
+    deliverables:
+      - Le notebook d'analyse
+      - La note de synthèse d'une page
+    criteria:
+      - {label: Exactitude des calculs, points: 25}
+      - {label: Pertinence du message principal, points: 30}
+      - {label: Structure et graphiques, points: 25}
+      - {label: Recommandation actionnable, points: 20}
+    solution: |
+      **Résultat attendu** : un chiffre d'affaires quasi stable cache deux mouvements opposés. Le web progresse fortement partout, mais les magasins du Nord perdent un quart de leurs ventes depuis mars 2025, en même temps qu'une explosion des ruptures de stock.
+
+      ```python
+      ventes["annee"] = ventes["mois"].dt.year
+      total = ventes.groupby("annee")["ca"].sum()
+      evolution = total[2025] / total[2024] - 1
+      print(f"Évolution du chiffre d'affaires : {evolution:+.1%} ({total[2024] / 1e6:.1f} -> {total[2025] / 1e6:.1f} M MAD)")
+
+      par_segment = ventes.pivot_table(index=["region", "canal"], columns="annee", values="ca", aggfunc="sum")
+      contrib = ((par_segment[2025] - par_segment[2024]) / total[2024] * 100).sort_values()
+      print("Contributions (points) :")
+      print(contrib.round(2).iloc[[0, 1, -2, -1]])
+
+      web = ventes[ventes["canal"] == "Web"].groupby("annee")["ca"].sum()
+      nord = ventes[(ventes["region"] == "Nord") & (ventes["canal"] == "Magasins")].set_index("mois")
+      debut = nord.index[nord["ruptures"] > 15].min()
+      perte = (par_segment.loc[("Nord", "Magasins"), 2024] - par_segment.loc[("Nord", "Magasins"), 2025]) / 1e6
+      print(f"Ruptures fréquentes à partir de {debut:%B %Y} ; perte des magasins du Nord : {perte:.1f} M MAD")
+
+      pire, meilleur = contrib.index[0], contrib.index[-1]
+      print(f"Message principal : le chiffre d'affaires évolue de {evolution:+.1%} ; la croissance du web "
+            f"(+{(web[2025] / web[2024] - 1):.0%}) est freinée par les ruptures de stock des magasins du Nord, "
+            f"qui coûtent {perte:.1f} M MAD.")
+      ```
+
+      **Exemple de note**
+
+      > **Titre** : Les ruptures de stock dans le Nord effacent environ la moitié de la croissance du web.
+      >
+      > 1. Le web progresse d'environ un tiers et devient le premier moteur de croissance.
+      > 2. Depuis mars 2025, les magasins du Nord perdent 25 % de leurs ventes : leurs ruptures de stock ont été multipliées par cinq.
+      > 3. Cette perte atteint 3,5 M MAD, soit près de 3 points de croissance perdus pour le groupe (+3,2 % au lieu d'environ +6 %).
+      >
+      > **Recommandation** : rétablir un réassort bihebdomadaire dans le Nord ; **décision demandée** : valider un pilote de trois mois.
+
+      **Explications**
+
+      - La décomposition en contributions transforme un chiffre global trompeur (une évolution faible) en deux histoires actionnables.
+      - Les chiffres de la note sont arrondis et rapportés à des références (une région, le web).
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m04-c06-projet-absenteisme
+    kind: projet
+    title: Une présentation de 10 minutes sur l'absentéisme
+    expected: "Service prioritaire :"
+    estimated_hours: 3
+    context: |
+      La direction des ressources humaines d'un groupe logistique de 1 500 salariés s'inquiète de la hausse de l'absentéisme. Elle vous demande une présentation de dix minutes au comité de direction : diagnostic, causes probables, plan d'action (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(15)
+      n = 1500
+      services = rng.choice(["Entrepôt", "Transport", "Administration", "Service client", "Maintenance"], n, p=[0.4, 0.25, 0.12, 0.13, 0.1])
+      salaries = pd.DataFrame({
+          "service": services,
+          "age": rng.integers(20, 62, n),
+          "anciennete": rng.exponential(6, n).round(1),
+          "travail_nuit": (services == "Entrepôt") & (rng.random(n) < 0.45),
+          "changement_manager": rng.random(n) < 0.18,
+          "salaire_jour": np.where(services == "Administration", 520, np.where(services == "Maintenance", 480, 380)) * rng.lognormal(0, 0.15, n),
+      })
+      risque = (4 + 5 * salaries["travail_nuit"] + 4 * salaries["changement_manager"] + 0.08 * (salaries["age"] - 40).clip(0)
+                + salaries["service"].map({"Entrepôt": 3, "Transport": 2, "Administration": 0, "Service client": 2.5, "Maintenance": 1}))
+      salaries["jours_2024"] = rng.poisson(risque * 0.85)
+      salaries["jours_2025"] = rng.poisson(risque)
+      print(salaries.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Le **diagnostic** : taux d'absentéisme 2024 et 2025 (jours d'absence / 220 jours travaillés), en points et en relatif ; coût total (jours × salaire journalier).
+      2. La **décomposition** : contribution de chaque service à la hausse ; service prioritaire (plus grand coût en 2025).
+      3. Les **causes probables** : comparez les absences selon le travail de nuit, un changement de manager, l'âge. Attention : ce sont des associations, pas des preuves de causalité.
+      4. Le **message principal** en une phrase et la pyramide de Minto (trois arguments).
+      5. Une **présentation de 5 diapositives** (message, diagnostic, causes, plan d'action chiffré, décision demandée) et des annexes.
+      6. Une **estimation d'impact** d'une action (par exemple réduire de moitié l'effet du travail de nuit), présentée avec une fourchette.
+
+      **Bonus** : préparez deux versions du message, pour le comité de direction et pour les managers d'équipe.
+    objectives:
+      - Construire un diagnostic chiffré et le décomposer
+      - Formuler un message et une recommandation actionnable
+      - Adapter une présentation à un public de direction
+    deliverables:
+      - Le notebook d'analyse
+      - La présentation (5 diapositives et annexes)
+    criteria:
+      - {label: Diagnostic et décomposition, points: 25}
+      - {label: Message principal et structure, points: 30}
+      - {label: Graphiques et titres-messages, points: 20}
+      - {label: Plan d'action et honnêteté sur l'incertitude, points: 25}
+    solution: |
+      **Résultats de référence** : l'absentéisme passe de 3,1 % à 3,7 %, soit +0,6 point (+18 %), pour un coût de 4,9 M MAD en 2025. L'entrepôt concentre l'essentiel du coût, et le travail de nuit ainsi que les changements de manager sont les facteurs les plus associés aux absences.
+
+      ```python
+      taux = salaries[["jours_2024", "jours_2025"]].sum() / (220 * len(salaries))
+      print(f"Taux d'absentéisme : {taux['jours_2024']:.1%} -> {taux['jours_2025']:.1%} "
+            f"(+{(taux['jours_2025'] - taux['jours_2024']) * 100:.1f} point, {taux['jours_2025'] / taux['jours_2024'] - 1:+.0%})")
+      salaries["cout_2025"] = salaries["jours_2025"] * salaries["salaire_jour"]
+      print(f"Coût des absences 2025 : {salaries['cout_2025'].sum() / 1e6:.1f} M MAD")
+
+      par_service = salaries.groupby("service").agg(effectif=("age", "size"), j24=("jours_2024", "sum"),
+                                                    j25=("jours_2025", "sum"), cout=("cout_2025", "sum"))
+      par_service["contribution_points"] = (par_service["j25"] - par_service["j24"]) / par_service["j24"].sum() * 100
+      par_service["jours_par_salarie"] = par_service["j25"] / par_service["effectif"]
+      print(par_service.sort_values("cout", ascending=False).round(1))
+
+      for facteur in ["travail_nuit", "changement_manager"]:
+          moy = salaries.groupby(facteur)["jours_2025"].mean()
+          print(f"{facteur} : {moy[True]:.1f} jours contre {moy[False]:.1f}")
+      salaries["plus_50"] = salaries["age"] >= 50
+      print("Plus de 50 ans :", salaries.groupby("plus_50")["jours_2025"].mean().round(1).to_dict())
+
+      nuit = salaries[salaries["travail_nuit"]]
+      ecart = nuit["jours_2025"].mean() - salaries.loc[~salaries["travail_nuit"] & (salaries["service"] == "Entrepôt"), "jours_2025"].mean()
+      rng2 = np.random.default_rng(0)
+      effet = rng2.uniform(0.3, 0.7, 5000) * ecart * len(nuit) * nuit["salaire_jour"].mean() / 1e6
+      bas, haut = np.percentile(effet, [10, 90])
+      print(f"Gain estimé d'une réorganisation du travail de nuit : entre {bas:.2f} et {haut:.2f} M MAD par an")
+      print("Service prioritaire :", par_service["cout"].idxmax())
+      ```
+
+      **Points d'attention**
+
+      - Les écarts observés sont des **associations** : les salariés de nuit diffèrent aussi par d'autres aspects. La présentation doit le dire et proposer un pilote pour mesurer l'effet réel.
+      - Le coût, plus que le nombre de jours, parle à une direction ; mais il faut aussi présenter l'enjeu humain (santé, conditions de travail).
+      - L'estimation d'impact repose sur une hypothèse (réduire de 30 à 70 % l'écart lié au travail de nuit) : on l'affiche explicitement avec la fourchette.

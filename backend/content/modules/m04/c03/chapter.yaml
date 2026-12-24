@@ -1,0 +1,903 @@
+# Module 4, chapitre 3 : Détection des anomalies
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la détection d'anomalies, du z-score à Isolation Forest.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-zscore
+    title: Le z-score
+    difficulty: facile
+    objective: Calculer des z-scores et repérer les valeurs éloignées.
+    statement: |
+      Calculez pour `temps` (temps de réponse d'un serveur, en ms) :
+
+      - `z` : le tableau NumPy des z-scores (écart-type d'échantillon, `ddof=1`) ;
+      - `anomalies` : la liste des temps dont le z-score dépasse 2 en valeur absolue.
+    starter_code: |
+      import numpy as np
+
+      temps = np.array([120, 135, 128, 142, 118, 131, 125, 410, 129, 137, 122, 133])
+
+      z = None
+      anomalies = None
+      print(z, anomalies)
+    hints:
+      - "`(temps - temps.mean()) / temps.std(ddof=1)`."
+      - "Le masque : `np.abs(z) > 2`."
+      - "`temps[masque].tolist()` donne une liste Python."
+    solution: |
+      import numpy as np
+
+      temps = np.array([120, 135, 128, 142, 118, 131, 125, 410, 129, 137, 122, 133])
+
+      z = (temps - temps.mean()) / temps.std(ddof=1)
+      anomalies = temps[np.abs(z) > 2].tolist()
+      print(z, anomalies)
+    explanations:
+      1: "Import de NumPy."
+      3: "Douze temps de réponse, dont un très lent."
+      5: "L'écart de chaque valeur à la moyenne, en nombre d'écarts-types."
+      6: "Les valeurs à plus de deux écarts-types de la moyenne."
+      7: "Affiche les z-scores et la liste [410]."
+    check: |
+      import numpy as np
+      assert z is not None and np.allclose(z, (temps - temps.mean()) / temps.std(ddof=1)), "z incorrect ; utilisez ddof=1."
+      assert anomalies == [410], f"anomalies vaut {anomalies}."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-iqr
+    title: Les bornes de l'IQR
+    difficulty: facile
+    objective: Appliquer la règle des moustaches.
+    statement: |
+      Écrivez la fonction `bornes(x)` qui renvoie le tuple `(bas, haut)` égal à $(Q_1 - 1{,}5 \times IQR, \; Q_3 + 1{,}5 \times IQR)$, avec `np.percentile`. Calculez ensuite `hors` : la liste triée des valeurs de `notes` situées hors de ces bornes.
+    starter_code: |
+      import numpy as np
+
+      notes = np.array([12, 14, 11, 15, 13, 12, 16, 14, 2, 13, 15, 12, 20, 14, 13])
+
+
+      def bornes(x):
+          return float("-inf"), float("inf")
+
+
+      hors = None
+      print(bornes(notes), hors)
+    hints:
+      - "`q1, q3 = np.percentile(x, [25, 75])`."
+      - "`iqr = q3 - q1`."
+      - "`sorted(notes[(notes < bas) | (notes > haut)].tolist())`."
+    solution: |
+      import numpy as np
+
+      notes = np.array([12, 14, 11, 15, 13, 12, 16, 14, 2, 13, 15, 12, 20, 14, 13])
+
+
+      def bornes(x):
+          q1, q3 = np.percentile(x, [25, 75])
+          iqr = q3 - q1
+          return q1 - 1.5 * iqr, q3 + 1.5 * iqr
+
+
+      bas, haut = bornes(notes)
+      hors = sorted(notes[(notes < bas) | (notes > haut)].tolist())
+      print(bornes(notes), hors)
+    explanations:
+      1: "Import de NumPy."
+      3: "Quinze notes sur 20."
+      6: "La fonction reçoit un tableau de valeurs."
+      7: "Le premier et le troisième quartile."
+      8: "L'écart interquartile."
+      9: "Les bornes des moustaches."
+      12: "Les bornes pour les notes."
+      13: "Les valeurs à l'extérieur des bornes, triées."
+      14: "Affiche les bornes (8,25 et 18,25) et les notes 2 et 20."
+    check: |
+      import numpy as np
+      b, h = bornes(notes)
+      assert (b, h) == (8.25, 18.25), f"bornes(notes) vaut {(b, h)}."
+      assert hors == [2, 20], f"hors vaut {hors}."
+      assert bornes(np.array([1, 2, 3, 4, 5])) == (-1.0, 7.0)
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-robuste
+    title: Le z-score robuste
+    difficulty: facile
+    objective: Programmer un score résistant aux valeurs extrêmes.
+    statement: |
+      Écrivez la fonction `z_robuste(x)` qui renvoie le tableau $\frac{x - \text{médiane}}{1{,}4826 \times \text{MAD}}$, où MAD est la médiane des écarts absolus à la médiane. Calculez ensuite `suspects` : la liste des valeurs de `delais` dont le z-score robuste dépasse 3,5 en valeur absolue.
+    starter_code: |
+      import numpy as np
+
+      delais = np.array([2, 3, 2, 4, 3, 2, 3, 5, 3, 2, 4, 3, 60, 75, 90], dtype=float)
+
+
+      def z_robuste(x):
+          return np.zeros(len(x))
+
+
+      suspects = None
+      print(z_robuste(delais).round(1), suspects)
+    hints:
+      - "`med = np.median(x)`."
+      - "`mad = np.median(np.abs(x - med))`."
+      - "`(x - med) / (1.4826 * mad)`."
+    solution: |
+      import numpy as np
+
+      delais = np.array([2, 3, 2, 4, 3, 2, 3, 5, 3, 2, 4, 3, 60, 75, 90], dtype=float)
+
+
+      def z_robuste(x):
+          med = np.median(x)
+          mad = np.median(np.abs(x - med))
+          return (x - med) / (1.4826 * mad)
+
+
+      suspects = delais[np.abs(z_robuste(delais)) > 3.5].tolist()
+      print(z_robuste(delais).round(1), suspects)
+    explanations:
+      1: "Import de NumPy."
+      3: "Des délais de livraison en jours, dont trois très longs."
+      6: "La fonction reçoit un tableau."
+      7: "La médiane, insensible aux valeurs extrêmes."
+      8: "La médiane des écarts absolus, une mesure de dispersion robuste."
+      9: "Le facteur 1,4826 rend le score comparable à un z-score pour une loi normale."
+      12: "Les délais dont le score robuste dépasse 3,5."
+      13: "Affiche les scores et les trois délais de 60, 75 et 90 jours."
+    check: |
+      import numpy as np
+      r = z_robuste(delais)
+      assert abs(r[-1] - (90 - 3) / 1.4826) < 1e-9, f"Le score de 90 vaut {r[-1]}."
+      assert suspects == [60.0, 75.0, 90.0], f"suspects vaut {suspects}."
+      assert np.allclose(z_robuste(np.array([1.0, 2.0, 3.0, 4.0, 5.0])), np.array([-2, -1, 0, 1, 2]) / 1.4826)
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-mahalanobis
+    title: La distance de Mahalanobis
+    difficulty: intermediaire
+    objective: Détecter une combinaison anormale de variables.
+    statement: |
+      Écrivez la fonction `mahalanobis2(X)` qui renvoie le tableau des distances de Mahalanobis **au carré** de chaque ligne de `X` au centre du nuage (moyenne des colonnes), avec la matrice de covariance d'échantillon de `X`.
+
+      Calculez ensuite `suspects` : la liste des indices des lignes dont la distance au carré dépasse le quantile à 99,9 % de la loi du khi-deux à 2 degrés de liberté.
+    starter_code: |
+      import numpy as np
+      from scipy import stats
+
+      rng = np.random.default_rng(2)
+      surface = rng.normal(80, 20, 300)
+      loyer = 60 * surface + rng.normal(0, 600, 300)
+      X = np.column_stack([np.append(surface, [120, 45]), np.append(loyer, [3500, 6200])])
+
+
+      def mahalanobis2(X):
+          return np.zeros(len(X))
+
+
+      suspects = None
+      print(suspects)
+    hints:
+      - "`ecart = X - X.mean(axis=0)` et `inv = np.linalg.inv(np.cov(X, rowvar=False))`."
+      - "Pour chaque ligne, $d^2 = e^T \\Sigma^{-1} e$ : `np.sum(ecart @ inv * ecart, axis=1)`."
+      - "Le seuil : `stats.chi2.ppf(0.999, df=2)`."
+    solution: |
+      import numpy as np
+      from scipy import stats
+
+      rng = np.random.default_rng(2)
+      surface = rng.normal(80, 20, 300)
+      loyer = 60 * surface + rng.normal(0, 600, 300)
+      X = np.column_stack([np.append(surface, [120, 45]), np.append(loyer, [3500, 6200])])
+
+
+      def mahalanobis2(X):
+          ecart = X - X.mean(axis=0)
+          inv = np.linalg.inv(np.cov(X, rowvar=False))
+          return np.sum(ecart @ inv * ecart, axis=1)
+
+
+      suspects = np.where(mahalanobis2(X) > stats.chi2.ppf(0.999, df=2))[0].tolist()
+      print(suspects)
+    explanations:
+      1: "Import de NumPy."
+      2: "La loi du khi-deux de SciPy."
+      4: "Générateur reproductible."
+      5: "Trois cents surfaces d'appartements."
+      6: "Des loyers proportionnels à la surface."
+      7: "Deux biens ajoutés, un grand très bon marché et un petit très cher."
+      10: "La fonction reçoit une matrice d'observations."
+      11: "L'écart de chaque observation au centre."
+      12: "L'inverse de la matrice de covariance, qui tient compte de la corrélation."
+      13: "La forme quadratique calculée pour toutes les lignes à la fois."
+      16: "Les indices au-delà du seuil théorique à 99,9 %."
+      17: "Affiche les indices 300 et 301, les deux biens incohérents."
+    check: |
+      import numpy as np
+      from scipy.spatial.distance import mahalanobis
+      d2 = mahalanobis2(X)
+      inv = np.linalg.inv(np.cov(X, rowvar=False))
+      assert abs(d2[5] - mahalanobis(X[5], X.mean(axis=0), inv) ** 2) < 1e-6, "Distance incorrecte."
+      assert suspects is not None and 300 in suspects and 301 in suspects, f"suspects vaut {suspects}."
+      assert len(suspects) <= 4, f"Trop de suspects : {suspects}."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-isolation
+    title: Classer les alertes avec Isolation Forest
+    difficulty: intermediaire
+    objective: Utiliser le score d'Isolation Forest pour prioriser des alertes.
+    statement: |
+      Ajustez un `IsolationForest(random_state=0)` sur `X`, puis calculez :
+
+      - `scores` : les scores `score_samples` (plus bas = plus anormal) ;
+      - `top5` : la liste des indices des 5 observations les plus anormales, de la plus anormale à la moins anormale ;
+      - `trouvees` : combien des 5 anomalies connues (indices 500 à 504) figurent dans `top5`.
+    starter_code: |
+      import numpy as np
+      from sklearn.ensemble import IsolationForest
+
+      rng = np.random.default_rng(7)
+      X = np.vstack([rng.normal(0, 1, (500, 3)), rng.normal(0, 1, (5, 3)) + np.array([5, -5, 5])])
+
+      scores = None
+      top5 = None
+      trouvees = None
+      print(top5, trouvees)
+    hints:
+      - "`foret = IsolationForest(random_state=0).fit(X)`."
+      - "`np.argsort(scores)[:5]` donne les indices des plus petits scores, dans l'ordre."
+      - "`len(set(top5) & set(range(500, 505)))`."
+    solution: |
+      import numpy as np
+      from sklearn.ensemble import IsolationForest
+
+      rng = np.random.default_rng(7)
+      X = np.vstack([rng.normal(0, 1, (500, 3)), rng.normal(0, 1, (5, 3)) + np.array([5, -5, 5])])
+
+      foret = IsolationForest(random_state=0).fit(X)
+      scores = foret.score_samples(X)
+      top5 = np.argsort(scores)[:5].tolist()
+      trouvees = len(set(top5) & set(range(500, 505)))
+      print(top5, trouvees)
+    explanations:
+      1: "Import de NumPy."
+      2: "Isolation Forest de scikit-learn."
+      4: "Générateur reproductible."
+      5: "Cinq cents observations normales et cinq décalées."
+      7: "Ajustement de la forêt d'isolement."
+      8: "Un score par observation ; les points isolés en peu de découpes ont un score bas."
+      9: "Les cinq scores les plus bas, du plus anormal au moins anormal."
+      10: "Le nombre d'anomalies connues parmi les cinq alertes prioritaires."
+      11: "Affiche les indices 500 à 504 dans un certain ordre et 5."
+    check: |
+      import numpy as np
+      from sklearn.ensemble import IsolationForest
+      ref = IsolationForest(random_state=0).fit(X).score_samples(X)
+      assert scores is not None and np.allclose(scores, ref), "Utilisez score_samples sur une forêt avec random_state=0."
+      assert top5 == np.argsort(ref)[:5].tolist(), f"top5 vaut {top5}."
+      assert trouvees == 5, f"trouvees vaut {trouvees}."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-precision-rappel
+    title: Évaluer un détecteur
+    difficulty: intermediaire
+    objective: Calculer précision, rappel et F1 d'un détecteur d'anomalies.
+    statement: |
+      Écrivez la fonction `evaluer(alertes, verite)` qui reçoit deux listes de booléens de même longueur et renvoie un dictionnaire :
+
+      - `"precision"` : vraies alertes / alertes (0 s'il n'y a aucune alerte) ;
+      - `"rappel"` : vraies alertes / vraies anomalies (0 s'il n'y a aucune anomalie) ;
+      - `"f1"` : $2 \frac{P \times R}{P + R}$ (0 si $P + R = 0$).
+    starter_code: |
+      def evaluer(alertes, verite):
+          return {"precision": 0.0, "rappel": 0.0, "f1": 0.0}
+
+
+      alertes = [True, False, True, True, False, False, True, False]
+      verite = [True, False, False, True, True, False, True, False]
+      print(evaluer(alertes, verite))
+    hints:
+      - "`vp = sum(a and v for a, v in zip(alertes, verite))` compte les vraies alertes."
+      - "`sum(alertes)` compte les alertes, `sum(verite)` les vraies anomalies."
+      - "Protégez chaque division contre un dénominateur nul."
+    solution: |
+      def evaluer(alertes, verite):
+          vp = sum(a and v for a, v in zip(alertes, verite))
+          precision = vp / sum(alertes) if sum(alertes) else 0.0
+          rappel = vp / sum(verite) if sum(verite) else 0.0
+          f1 = 2 * precision * rappel / (precision + rappel) if precision + rappel else 0.0
+          return {"precision": precision, "rappel": rappel, "f1": f1}
+
+
+      alertes = [True, False, True, True, False, False, True, False]
+      verite = [True, False, False, True, True, False, True, False]
+      print(evaluer(alertes, verite))
+    explanations:
+      1: "La fonction reçoit les alertes du détecteur et la vérité."
+      2: "Les vraies alertes, signalées et réellement anormales."
+      3: "La part des alertes qui sont justifiées."
+      4: "La part des anomalies qui ont été détectées."
+      5: "La moyenne harmonique des deux, qui pénalise un déséquilibre."
+      6: "Renvoie les trois indicateurs."
+      9: "Quatre alertes émises."
+      10: "Quatre vraies anomalies."
+      11: "Affiche une précision, un rappel et un F1 de 0.75."
+    check: |
+      r = evaluer([True, False, True, True, False, False, True, False], [True, False, False, True, True, False, True, False])
+      assert r == {"precision": 0.75, "rappel": 0.75, "f1": 0.75}, f"Obtenu {r}."
+      r2 = evaluer([True, True, False, False], [True, False, False, False])
+      assert r2["precision"] == 0.5 and r2["rappel"] == 1.0 and abs(r2["f1"] - 2 / 3) < 1e-12, f"Obtenu {r2}."
+      assert evaluer([False, False], [True, False]) == {"precision": 0.0, "rappel": 0.0, "f1": 0.0}
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-contexte
+    title: Une anomalie dans son contexte horaire
+    difficulty: avance
+    objective: Détecter une anomalie par rapport à la même heure des autres jours.
+    statement: |
+      Écrivez la fonction `anomalies_horaires(serie, seuil=4)` pour une Series indexée par des dates horaires :
+
+      1. calculez la **médiane de chaque heure de la journée** (sur tous les jours) et le résidu `serie - médiane_de_son_heure` ;
+      2. calculez le z-score robuste des résidus (médiane et MAD des résidus) ;
+      3. renvoyez la liste des **horodatages** dont le z-score robuste dépasse `seuil` en valeur absolue.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(4)
+      heures = pd.date_range("2025-05-01", periods=24 * 21, freq="h")
+      trafic = pd.Series(200 + 150 * np.sin(2 * np.pi * (heures.hour - 9) / 24) + rng.normal(0, 12, len(heures)), index=heures)
+      trafic["2025-05-09 03:00"] = 320
+      trafic["2025-05-15 14:00"] = 120
+
+
+      def anomalies_horaires(serie, seuil=4):
+          return []
+
+
+      print(anomalies_horaires(trafic))
+    hints:
+      - "`reference = serie.groupby(serie.index.hour).transform(\"median\")`."
+      - "`residu = serie - reference`, puis `mad = (residu - residu.median()).abs().median()`."
+      - "`list(serie.index[score.abs() > seuil])`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(4)
+      heures = pd.date_range("2025-05-01", periods=24 * 21, freq="h")
+      trafic = pd.Series(200 + 150 * np.sin(2 * np.pi * (heures.hour - 9) / 24) + rng.normal(0, 12, len(heures)), index=heures)
+      trafic["2025-05-09 03:00"] = 320
+      trafic["2025-05-15 14:00"] = 120
+
+
+      def anomalies_horaires(serie, seuil=4):
+          reference = serie.groupby(serie.index.hour).transform("median")
+          residu = serie - reference
+          mad = (residu - residu.median()).abs().median()
+          score = (residu - residu.median()) / (1.4826 * mad)
+          return list(serie.index[score.abs() > seuil])
+
+
+      print(anomalies_horaires(trafic))
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Générateur reproductible."
+      5: "Trois semaines de relevés horaires."
+      6: "Un trafic avec un cycle journalier et du bruit."
+      7: "Un trafic de journée observé en pleine nuit."
+      8: "Un trafic de nuit observé en pleine journée."
+      11: "La fonction reçoit une série horaire."
+      12: "Pour chaque relevé, la médiane des relevés de la même heure."
+      13: "L'écart à ce comportement habituel."
+      14: "La dispersion robuste des écarts."
+      15: "Le z-score robuste des écarts."
+      16: "Les horodatages anormaux pour leur heure."
+      19: "Affiche les deux horodatages modifiés, invisibles avec un seuil global."
+    check: |
+      import pandas as pd
+      r = anomalies_horaires(trafic)
+      assert pd.Timestamp("2025-05-09 03:00") in r and pd.Timestamp("2025-05-15 14:00") in r, f"Obtenu : {r}."
+      assert len(r) <= 3, f"Trop d'alertes : {r}."
+      z = (trafic - trafic.mean()) / trafic.std()
+      assert abs(z["2025-05-09 03:00"]) < 3 and abs(z["2025-05-15 14:00"]) < 3, "Contrôle : ces valeurs passent inaperçues avec un z-score global."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-seuil-cout
+    title: Le seuil le moins coûteux
+    difficulty: avance
+    objective: Choisir le seuil d'un détecteur selon les coûts métier.
+    statement: |
+      Écrivez la fonction `seuil_optimal(scores, verite, cout_alerte, cout_manque, seuils)` qui, pour chaque seuil candidat, déclenche une alerte quand `score > seuil` et calcule le coût total :
+
+      $$\text{coût} = \text{nombre d'alertes} \times \text{cout\_alerte} + \text{nombre d'anomalies non signalées} \times \text{cout\_manque}$$
+
+      Elle renvoie le tuple `(meilleur_seuil, cout_minimal)`. En cas d'égalité, gardez le premier seuil de la liste.
+    starter_code: |
+      import numpy as np
+
+      rng = np.random.default_rng(2)
+      scores = np.r_[rng.normal(0, 1, 9900), rng.normal(2.5, 1, 100)]
+      verite = np.r_[np.zeros(9900), np.ones(100)].astype(bool)
+
+
+      def seuil_optimal(scores, verite, cout_alerte, cout_manque, seuils):
+          return seuils[0], 0
+
+
+      print(seuil_optimal(scores, verite, 15, 2000, [1.5, 2.0, 2.5, 3.0, 3.5]))
+    hints:
+      - "Pour un seuil : `alerte = scores > s`."
+      - "`cout = alerte.sum() * cout_alerte + (verite & ~alerte).sum() * cout_manque`."
+      - "Ne remplacez le meilleur que si le coût est **strictement** plus petit."
+    solution: |
+      import numpy as np
+
+      rng = np.random.default_rng(2)
+      scores = np.r_[rng.normal(0, 1, 9900), rng.normal(2.5, 1, 100)]
+      verite = np.r_[np.zeros(9900), np.ones(100)].astype(bool)
+
+
+      def seuil_optimal(scores, verite, cout_alerte, cout_manque, seuils):
+          meilleur, cout_min = None, float("inf")
+          for s in seuils:
+              alerte = scores > s
+              cout = alerte.sum() * cout_alerte + (verite & ~alerte).sum() * cout_manque
+              if cout < cout_min:
+                  meilleur, cout_min = s, cout
+          return meilleur, int(cout_min)
+
+
+      print(seuil_optimal(scores, verite, 15, 2000, [1.5, 2.0, 2.5, 3.0, 3.5]))
+    explanations:
+      1: "Import de NumPy."
+      3: "Générateur reproductible."
+      4: "Les scores de 9 900 transactions normales et de 100 fraudes."
+      5: "La vérité terrain."
+      8: "La fonction reçoit les scores, la vérité, les deux coûts et les seuils à tester."
+      9: "Aucun seuil retenu au départ."
+      10: "Pour chaque seuil candidat."
+      11: "Les transactions qui déclenchent une alerte."
+      12: "Le coût des vérifications plus celui des fraudes manquées."
+      13: "Un coût strictement plus faible."
+      14: "Devient la meilleure solution."
+      15: "Renvoie le meilleur seuil et son coût."
+      18: "Affiche le seuil le moins coûteux et le coût total associé."
+    check: |
+      import numpy as np
+      def cout(s):
+          a = scores > s
+          return a.sum() * 15 + (verite & ~a).sum() * 2000
+      seuils = [1.5, 2.0, 2.5, 3.0, 3.5]
+      m, c = seuil_optimal(scores, verite, 15, 2000, seuils)
+      ref = min(seuils, key=cout)
+      assert m == ref and c == cout(ref), f"Obtenu ({m}, {c}) au lieu de ({ref}, {cout(ref)})."
+      m2, c2 = seuil_optimal(scores, verite, 0, 1, seuils)
+      assert m2 == 1.5, "À coût d'alerte nul, le seuil le plus bas est le meilleur (le premier en cas d'égalité)."
+      m3, _ = seuil_optimal(scores, verite, 1000, 1, seuils)
+      assert m3 == 3.5, "Quand les alertes coûtent très cher, le seuil le plus haut est le meilleur."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Un client achète pour 80 000 MAD alors que le panier médian est de 400 MAD. Que faire ?
+        choices:
+          - text: Vérifier la donnée ; si elle est correcte, la conserver, c'est une valeur extrême légitime.
+            correct: true
+          - text: La supprimer automatiquement.
+          - text: La remplacer par la médiane.
+          - text: La diviser par 100.
+        explanation: Les valeurs extrêmes légitimes sont souvent les plus importantes.
+        review: theorie
+      - type: single
+        prompt: Pourquoi le z-score classique peut-il manquer des valeurs aberrantes ?
+        choices:
+          - text: Parce que les valeurs aberrantes gonflent l'écart-type et se masquent mutuellement.
+            correct: true
+          - text: Parce qu'il ne fonctionne que sur des entiers.
+          - text: Parce que le seuil de 3 est trop bas.
+          - text: Parce qu'il utilise la médiane.
+        explanation: Le z-score robuste, fondé sur la médiane et la MAD, n'a pas ce défaut.
+        review: explications
+      - type: single
+        prompt: Que vaut la borne haute de l'IQR si Q1 = 10 et Q3 = 20 ?
+        choices:
+          - text: "35"
+            correct: true
+          - text: "30"
+          - text: "25"
+          - text: "40"
+        explanation: 20 + 1,5 × 10 = 35.
+        review: theorie
+      - type: single
+        prompt: Un individu mesure 1,88 m et pèse 58 kg. Aucune des deux valeurs n'est extrême. Quelle méthode le repère ?
+        choices:
+          - text: La distance de Mahalanobis
+            correct: true
+          - text: Le z-score de chaque variable
+          - text: La règle de l'IQR sur chaque variable
+          - text: Le calcul de la moyenne
+        explanation: C'est la combinaison qui est anormale, compte tenu de la corrélation.
+        review: explications
+      - type: single
+        prompt: Sur quel principe repose Isolation Forest ?
+        choices:
+          - text: Un point anormal est isolé en peu de découpes aléatoires.
+            correct: true
+          - text: Un point anormal a un z-score élevé.
+          - text: Un point anormal est proche de la moyenne.
+          - text: Un point anormal appartient au plus grand groupe.
+        explanation: Sa profondeur moyenne dans les arbres donne le score.
+        review: theorie
+      - type: single
+        prompt: Que mesure le rappel d'un détecteur de fraude ?
+        choices:
+          - text: La part des fraudes réelles qui ont été signalées.
+            correct: true
+          - text: La part des alertes qui sont de vraies fraudes.
+          - text: Le nombre total d'alertes.
+          - text: Le coût moyen d'une fraude.
+        explanation: La précision mesure la part des alertes justifiées.
+        review: code
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Une température de -999 °C apparaît dans des relevés. De quel type d'anomalie s'agit-il ?
+        choices:
+          - text: D'une erreur (valeur sentinelle), à transformer en valeur manquante.
+            correct: true
+          - text: D'une valeur extrême légitime.
+          - text: D'une fraude.
+          - text: D'un phénomène climatique.
+        explanation: Une valeur physiquement impossible est une erreur ou un code.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          x = np.array([1, 2, 3, 4, 100])
+          print(np.median(np.abs(x - np.median(x))))
+        choices:
+          - text: "`1.0`"
+            correct: true
+          - text: "`22.0`"
+          - text: "`97.0`"
+          - text: "`2.0`"
+        explanation: Écarts à la médiane (3) = 2, 1, 0, 1, 97 ; leur médiane vaut 1.
+        review: explications
+      - type: single
+        prompt: Pourquoi appliquer la règle de l'IQR au logarithme des montants ?
+        choices:
+          - text: Parce que les montants sont très asymétriques et la règle signalerait trop de valeurs normales.
+            correct: true
+          - text: Parce que les montants sont négatifs.
+          - text: Pour obtenir des entiers.
+          - text: Parce que la règle l'exige.
+        explanation: Le logarithme rend la distribution plus symétrique.
+        review: explications
+      - type: single
+        prompt: Que renvoie `IsolationForest().fit_predict(X)` pour une observation jugée anormale ?
+        choices:
+          - text: "`-1`"
+            correct: true
+          - text: "`1`"
+          - text: "`0`"
+          - text: "`True`"
+        explanation: 1 signifie normal, -1 anormal.
+        review: code
+      - type: single
+        prompt: Dans quel cas LOF est-il plus adapté qu'Isolation Forest ?
+        choices:
+          - text: Quand des anomalies sont proches d'un groupe dense, dans un jeu de densités très différentes.
+            correct: true
+          - text: Quand il y a une seule variable.
+          - text: Quand il n'y a aucune anomalie.
+          - text: Quand les données sont catégorielles.
+        explanation: LOF compare la densité d'un point à celle de ses voisins.
+        review: code
+      - type: single
+        prompt: 5 000 connexions à 10 h sont normales mais à 3 h du matin anormales. Quelle approche ?
+        choices:
+          - text: Comparer chaque valeur à une référence du même contexte (même heure).
+            correct: true
+          - text: Un z-score global sur toute la série.
+          - text: Supprimer les données de nuit.
+          - text: La règle de l'IQR globale.
+        explanation: Une anomalie temporelle se juge dans son contexte.
+        review: explications
+      - type: single
+        prompt: Un détecteur émet 50 alertes dont 40 vraies fraudes, sur 80 fraudes au total. Quels sont sa précision et son rappel ?
+        choices:
+          - text: Précision 80 %, rappel 50 %
+            correct: true
+          - text: Précision 50 %, rappel 80 %
+          - text: Précision 40 %, rappel 50 %
+          - text: Précision 80 %, rappel 62,5 %
+        explanation: 40 / 50 = 80 % ; 40 / 80 = 50 %.
+        review: code
+      - type: single
+        prompt: Comment choisir le seuil d'alerte d'un détecteur de fraude ?
+        choices:
+          - text: En minimisant le coût total des contrôles et des fraudes manquées.
+            correct: true
+          - text: En prenant toujours 3.
+          - text: En minimisant le nombre d'alertes.
+          - text: En maximisant le nombre d'alertes.
+        explanation: Le seuil dépend des coûts métier.
+        review: demo
+      - type: single
+        prompt: Pourquoi utiliser une médiane mobile plutôt qu'une moyenne mobile comme référence ?
+        choices:
+          - text: Parce qu'elle n'est pas déformée par les pics qu'on cherche justement à détecter.
+            correct: true
+          - text: Parce qu'elle est plus lisse.
+          - text: Parce qu'elle est plus rapide à calculer.
+          - text: Parce qu'elle supprime la tendance.
+        explanation: Une moyenne mobile serait tirée par l'anomalie et la masquerait en partie.
+        review: demo
+      - type: multiple
+        prompt: Quelles affirmations sur la suppression automatique des valeurs atypiques sont vraies ?
+        choices:
+          - text: Elle peut faire disparaître les meilleurs clients.
+            correct: true
+          - text: Elle peut effacer les fraudes que l'on cherche.
+            correct: true
+          - text: Elle peut fausser fortement les totaux.
+            correct: true
+          - text: Elle est toujours recommandée avant une analyse.
+        explanation: Il faut comprendre une anomalie avant de décider de son traitement.
+        review: demo
+      - type: single
+        prompt: Pour des données gaussiennes à 3 variables, quelle loi suit la distance de Mahalanobis au carré ?
+        choices:
+          - text: Une loi du khi-deux à 3 degrés de liberté
+            correct: true
+          - text: Une loi normale
+          - text: Une loi de Student
+          - text: Une loi uniforme
+        explanation: Cela fournit un seuil théorique.
+        review: theorie
+      - type: truefalse
+        prompt: Isolation Forest suppose que les données suivent une loi normale.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Il ne fait aucune hypothèse de loi.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m04-c03-tp-transactions
+    kind: tp
+    title: La détection de transactions suspectes
+    expected: "Précision du détecteur retenu :"
+    estimated_hours: 2
+    context: |
+      Une banque en ligne vous fournit un mois de transactions par carte. Le service de lutte contre la fraude a confirmé a posteriori les fraudes (colonne `fraude`), ce qui permet d'évaluer vos détecteurs. En production, cette colonne n'existe pas (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(81)
+      n = 12_000
+      tx = pd.DataFrame({
+          "montant": rng.lognormal(5.2, 0.9, n).round(2),
+          "heure": rng.choice(np.arange(24), n, p=np.r_[np.full(6, 0.01), np.full(18, 0.94 / 18)]),
+          "distance_km": rng.exponential(8, n).round(1),          # distance au domicile
+          "nb_tx_24h": rng.poisson(2, n),
+          "etranger": rng.random(n) < 0.03,
+      })
+      tx["fraude"] = False
+      idx = rng.choice(n, 60, replace=False)
+      tx.loc[idx, "montant"] = rng.lognormal(7.2, 0.6, 60).round(2)
+      tx.loc[idx, "heure"] = rng.choice([1, 2, 3, 4, 23], 60)
+      tx.loc[idx, "distance_km"] = rng.uniform(50, 900, 60).round(1)
+      tx.loc[idx, "nb_tx_24h"] = rng.integers(5, 15, 60)
+      tx.loc[idx, "etranger"] = rng.random(60) < 0.6
+      tx.loc[idx, "fraude"] = True
+      print(tx.describe().round(1))
+      print("Fraudes confirmées :", tx["fraude"].sum())
+      ```
+    objectives:
+      - Appliquer des détecteurs univariés et multivariés
+      - Évaluer des détecteurs par précision et rappel
+      - Choisir un seuil et prioriser les alertes
+    steps:
+      - title: Univarié
+        instructions: |
+          Appliquez le z-score classique, le z-score robuste et la règle de l'IQR (sur le logarithme) au montant. Évaluez chaque règle (précision, rappel).
+      - title: Multivarié
+        instructions: |
+          Préparez les variables (logarithme du montant et de la distance, indicateur de nuit, nombre de transactions, étranger) et appliquez Isolation Forest et LOF avec une contamination de 1 %.
+      - title: Comparaison
+        instructions: |
+          Comparez tous les détecteurs dans un tableau (alertes, précision, rappel, F1).
+      - title: Priorisation
+        instructions: |
+          Classez les transactions par score d'Isolation Forest : quelle part des fraudes se trouve dans les 100 premières alertes ?
+      - title: Décision
+        instructions: |
+          Avec un coût de contrôle de 20 MAD et un coût moyen de fraude de 3 000 MAD, choisissez le nombre d'alertes à traiter par mois.
+    deliverables:
+      - Le notebook d'analyse
+      - Une note d'une page pour le service de lutte contre la fraude
+    criteria:
+      - {label: Détecteurs univariés, points: 20}
+      - {label: Détecteurs multivariés et préparation, points: 30}
+      - {label: Évaluation rigoureuse, points: 25}
+      - {label: Priorisation et décision, points: 25}
+    solution: |
+      **Résultat attendu** : les règles sur le seul montant manquent une partie des fraudes et produisent beaucoup de fausses alertes, car de nombreux achats légitimes sont élevés. Les détecteurs multivariés, qui combinent heure, distance et fréquence, sont nettement meilleurs. Isolation Forest détecte les 60 fraudes avec 120 alertes (précision 50 %, rappel 100 %), quand le z-score robuste du montant en émet plus de 800 pour une précision d'environ 6 %. Les 60 fraudes figurent toutes dans les 100 premières alertes du classement, et traiter environ 80 alertes par mois minimise le coût total.
+
+      ```python
+      from sklearn.ensemble import IsolationForest
+      from sklearn.metrics import f1_score, precision_score, recall_score
+      from sklearn.neighbors import LocalOutlierFactor
+      from sklearn.preprocessing import StandardScaler
+
+      verite = tx["fraude"].to_numpy()
+      m = tx["montant"]
+      log_m = np.log(m)
+      q1, q3 = log_m.quantile([0.25, 0.75])
+      regles = {
+          "z-score > 3": ((m - m.mean()) / m.std()).abs() > 3,
+          "z robuste > 3,5": ((m - m.median()) / (1.4826 * (m - m.median()).abs().median())).abs() > 3.5,
+          "IQR sur log": (log_m > q3 + 1.5 * (q3 - q1)) | (log_m < q1 - 1.5 * (q3 - q1)),
+      }
+
+      X = pd.DataFrame({"log_montant": log_m, "log_distance": np.log1p(tx["distance_km"]),
+                        "nuit": tx["heure"].isin([0, 1, 2, 3, 4, 5, 23]).astype(float),
+                        "nb_tx_24h": tx["nb_tx_24h"], "etranger": tx["etranger"].astype(float)})
+      Xs = StandardScaler().fit_transform(X)
+      foret = IsolationForest(contamination=0.01, random_state=0).fit(Xs)
+      regles["Isolation Forest"] = foret.predict(Xs) == -1
+      regles["LOF"] = LocalOutlierFactor(n_neighbors=35, contamination=0.01).fit_predict(Xs) == -1
+
+      bilan = pd.DataFrame({nom: {"alertes": int(np.sum(a)), "précision": precision_score(verite, a),
+                                  "rappel": recall_score(verite, a), "F1": f1_score(verite, a)}
+                            for nom, a in regles.items()}).T
+      print(bilan.round(3))
+
+      ordre = np.argsort(foret.score_samples(Xs))
+      print(f"Fraudes dans les 100 premières alertes : {verite[ordre[:100]].sum()} / {verite.sum()}")
+      couts = {k: k * 20 + (verite.sum() - verite[ordre[:k]].sum()) * 3000 for k in range(20, 1001, 20)}
+      k_opt = min(couts, key=couts.get)
+      print(f"Nombre d'alertes à traiter : {k_opt} (coût {couts[k_opt]:,} MAD)")
+      meilleur = bilan["F1"].idxmax()
+      print(f"Précision du détecteur retenu : {bilan.loc[meilleur, 'précision']:.1%} ({meilleur})")
+      ```
+
+      **Explications**
+
+      - Le montant seul ne suffit pas : beaucoup de clients font des achats importants tout à fait légitimes.
+      - La préparation (logarithmes, standardisation, indicateur de nuit) est déterminante pour les méthodes fondées sur des distances ou des découpes.
+      - En pratique, on ne fixe pas un seuil binaire : on **classe** les transactions et l'on traite autant d'alertes que le budget de contrôle le permet.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m04-c03-projet-eau
+    kind: projet
+    title: La surveillance des compteurs d'eau d'une ville
+    expected: "Compteurs à inspecter en priorité :"
+    estimated_hours: 3
+    context: |
+      Une régie de distribution d'eau a équipé 300 logements de compteurs communicants qui transmettent la consommation quotidienne (en litres). Elle veut détecter automatiquement les fuites, les compteurs défaillants et les consommations atypiques pour planifier ses interventions (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(12)
+      jours = pd.date_range("2025-06-01", periods=90)
+      foyers = rng.integers(1, 7, 300)
+      base = 110 * foyers * rng.lognormal(0, 0.25, 300)
+      week_end = np.where(jours.day_of_week >= 5, 1.15, 1.0)
+      conso = pd.DataFrame(np.outer(base, week_end) * rng.lognormal(0, 0.12, (300, 90)),
+                           index=[f"C{i:03d}" for i in range(300)], columns=jours).round()
+      for c in ["C017", "C102", "C233"]:                                   # fuites : hausse brutale et durable
+          debut = rng.integers(30, 70)
+          conso.loc[c, conso.columns[debut:]] += rng.uniform(400, 900)
+      for c in ["C045", "C188"]:                                           # compteurs bloqués
+          debut = rng.integers(20, 60)
+          conso.loc[c, conso.columns[debut:]] = conso.loc[c, conso.columns[debut - 1]]
+      conso.loc["C260", conso.columns[50:57]] = 0                          # logement inoccupé une semaine
+      conso.loc["C091", conso.columns[44]] = 25_000                        # erreur de transmission
+      print(conso.iloc[:5, :8])
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. L'**exploration** : distribution des consommations moyennes par compteur, consommation rapportée au nombre de jours, profil semaine / week-end.
+      2. Les **anomalies ponctuelles** : pour chaque compteur, détectez les jours atypiques par rapport à **son propre** historique (z-score robuste sur une fenêtre glissante).
+      3. Les **ruptures durables** (fuites) : comparez, pour chaque compteur, la médiane des 14 derniers jours à celle des 30 premiers.
+      4. Les **compteurs bloqués** : repérez les séries constantes sur plusieurs jours (variance nulle sur une fenêtre).
+      5. Les **profils atypiques** entre compteurs : Isolation Forest sur des indicateurs résumés (moyenne, variabilité, ratio week-end, tendance).
+      6. Une **liste d'interventions** classée par priorité et par type (fuite, compteur bloqué, erreur de transmission, consommation inhabituelle), avec une note sur les fausses alertes possibles (logement inoccupé).
+
+      **Bonus** : estimez le volume d'eau perdu par les fuites depuis leur début.
+    objectives:
+      - Détecter différents types d'anomalies dans des séries multiples
+      - Distinguer erreurs, pannes, fuites et comportements légitimes
+      - Produire une liste d'actions priorisée
+    deliverables:
+      - Le notebook complet
+      - La liste d'interventions et une note de deux pages
+    criteria:
+      - {label: Exploration et préparation, points: 15}
+      - {label: Détection des anomalies ponctuelles et durables, points: 35}
+      - {label: Typologie et priorisation, points: 30}
+      - {label: Note et limites, points: 20}
+    solution: |
+      **Résultats de référence** : la comparaison des médianes récentes et anciennes isole les trois fuites ; la variance nulle sur 7 jours révèle les deux compteurs bloqués ; le pic à 25 000 litres est une erreur de transmission. La semaine à 0 litre d'un compteur correspond probablement à un logement inoccupé : elle doit être signalée, pas traitée comme une panne.
+
+      ```python
+      historique = conso.iloc[:, :30].median(axis=1)
+      recent = conso.iloc[:, -14:].median(axis=1)
+      rupture = (recent - historique) / historique
+      fuites = rupture[rupture > 0.5].sort_values(ascending=False)
+      print("Hausses durables :\n", (100 * fuites).round(0))
+
+      variation = conso.T.rolling(7).std().T
+      bloques = list(conso.index[(variation.iloc[:, 7:] == 0).any(axis=1)])
+      zeros = list(conso.index[(conso == 0).any(axis=1)])
+      bloques = [c for c in bloques if c not in zeros]
+      print("Compteurs bloqués :", bloques, "| semaines à zéro :", zeros)
+
+      med = conso.T.rolling(15, center=True, min_periods=5).median().T
+      residu = conso - med
+      mad = residu.abs().T.rolling(15, center=True, min_periods=5).median().T
+      score = residu / (1.4826 * mad.replace(0, np.nan))
+      enorme = conso.gt(5 * conso.median(axis=1), axis=0)            # et très loin du niveau habituel
+      pics = ((score > 10) & enorme).sum(axis=1)
+      print("Pics ponctuels :", list(pics[pics > 0].index))
+
+      from sklearn.ensemble import IsolationForest
+      indicateurs = pd.DataFrame({
+          "moyenne": np.log(conso.mean(axis=1)),
+          "variabilite": conso.std(axis=1) / conso.mean(axis=1),
+          "ratio_we": conso.loc[:, conso.columns.day_of_week >= 5].mean(axis=1) / conso.loc[:, conso.columns.day_of_week < 5].mean(axis=1),
+          "tendance": rupture,
+      })
+      foret = IsolationForest(contamination=0.03, random_state=0).fit(indicateurs)
+      print("Profils atypiques :", list(indicateurs.index[foret.predict(indicateurs) == -1]))
+
+      priorite = list(dict.fromkeys(list(fuites.index) + bloques + list(pics[pics > 0].index)))
+      print("Compteurs à inspecter en priorité :", priorite)
+      ```
+
+      **Points d'attention**
+
+      - Chaque compteur est comparé à **son propre** historique : un foyer de six personnes consomme légitimement plus qu'une personne seule.
+      - Un score robuste élevé ne suffit pas sur des séries très régulières (la MAD y est minuscule) : on exige aussi un écart important au niveau habituel du compteur.
+      - Une fuite est une **rupture durable**, pas un pic : on compare des périodes, avec des médianes pour résister aux pics.
+      - La semaine à zéro illustre une fausse alerte typique : on la signale comme « à vérifier » plutôt que d'envoyer un technicien.

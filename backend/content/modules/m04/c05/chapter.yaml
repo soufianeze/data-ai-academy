@@ -1,0 +1,989 @@
+# Module 4, chapitre 5 : Visualisation avancée
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la perception visuelle, le choix des graphiques et Plotly.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-choisir
+    title: Le bon graphique pour la bonne question
+    difficulty: facile
+    objective: Associer une question à un type de graphique.
+    statement: |
+      Complétez le dictionnaire `choix` en associant à chaque question l'un des types suivants : `"barres"`, `"courbe"`, `"histogramme"`, `"nuage"`, `"petits multiples"`.
+    starter_code: |
+      choix = {
+          "Quelle région a le chiffre d'affaires le plus élevé ?": None,
+          "Comment le nombre d'inscrits a-t-il évolué depuis 2019 ?": None,
+          "Comment se répartissent les délais de livraison ?": None,
+          "Le prix dépend-il de la surface ?": None,
+          "Comment évoluent les ventes de chacun des 24 magasins ?": None,
+      }
+      print(choix)
+    hints:
+      - "Comparer des catégories : des barres triées."
+      - "Une évolution dans le temps : une courbe ; une distribution : un histogramme."
+      - "Une relation entre deux variables numériques : un nuage de points ; beaucoup de séries : des petits multiples."
+    solution: |
+      choix = {
+          "Quelle région a le chiffre d'affaires le plus élevé ?": "barres",
+          "Comment le nombre d'inscrits a-t-il évolué depuis 2019 ?": "courbe",
+          "Comment se répartissent les délais de livraison ?": "histogramme",
+          "Le prix dépend-il de la surface ?": "nuage",
+          "Comment évoluent les ventes de chacun des 24 magasins ?": "petits multiples",
+      }
+      print(choix)
+    explanations:
+      1: "Le dictionnaire des choix."
+      2: "Une comparaison entre catégories se lit le mieux avec des barres."
+      3: "Une évolution temporelle se lit avec une courbe."
+      4: "Une distribution se lit avec un histogramme."
+      5: "Une relation entre deux variables numériques se lit avec un nuage de points."
+      6: "Vingt-quatre séries se comparent mieux en petits multiples qu'en courbes superposées."
+      7: "Fin du dictionnaire."
+      8: "Affiche les associations."
+    check: |
+      attendu = ["barres", "courbe", "histogramme", "nuage", "petits multiples"]
+      assert list(choix.values()) == attendu, f"Vos choix : {list(choix.values())}."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-barres-triees
+    title: Des barres triées et étiquetées
+    difficulty: facile
+    objective: Construire un graphique de comparaison lisible.
+    statement: |
+      Créez `fig, ax` puis tracez un diagramme en **barres horizontales** (`barh`) des effectifs de `filieres`, **triés par ordre croissant** (la plus grande barre en haut). Ajoutez les valeurs au bout des barres avec `ax.bar_label` et le titre `"Effectifs par filière"`.
+    starter_code: |
+      import matplotlib.pyplot as plt
+
+      filieres = {"Data": 420, "Cybersécurité": 180, "Cloud": 260, "Développement web": 510, "IA": 330}
+
+      fig, ax = plt.subplots()
+      plt.show()
+    hints:
+      - "`tri = sorted(filieres.items(), key=lambda kv: kv[1])` trie par effectif."
+      - "`barres = ax.barh([k for k, _ in tri], [v for _, v in tri])`."
+      - "`ax.bar_label(barres)` puis `ax.set_title(...)`."
+    solution: |
+      import matplotlib.pyplot as plt
+
+      filieres = {"Data": 420, "Cybersécurité": 180, "Cloud": 260, "Développement web": 510, "IA": 330}
+
+      fig, ax = plt.subplots()
+      tri = sorted(filieres.items(), key=lambda kv: kv[1])
+      barres = ax.barh([k for k, _ in tri], [v for _, v in tri])
+      ax.bar_label(barres)
+      ax.set_title("Effectifs par filière")
+      plt.show()
+    explanations:
+      1: "Import de matplotlib."
+      3: "Les effectifs de cinq filières."
+      5: "Création de la figure et des axes."
+      6: "Les filières triées de la plus petite à la plus grande."
+      7: "Des barres horizontales ; la dernière tracée se place en haut."
+      8: "Les valeurs écrites au bout des barres."
+      9: "Le titre du graphique."
+      10: "Affiche le graphique."
+    check: |
+      largeurs = [p.get_width() for p in ax.patches]
+      assert largeurs == [180, 260, 330, 420, 510], f"Barres : {largeurs} ; triez par ordre croissant avec barh."
+      etiquettes = [t.get_text() for t in ax.get_yticklabels()]
+      assert etiquettes == ["Cybersécurité", "Cloud", "IA", "Data", "Développement web"], f"Étiquettes : {etiquettes}."
+      assert len(ax.texts) == 5, "Ajoutez les valeurs avec ax.bar_label."
+      assert ax.get_title() == "Effectifs par filière"
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-base100
+    title: Comparer des évolutions en base 100
+    difficulty: facile
+    objective: Rendre comparables des séries d'ordres de grandeur différents.
+    statement: |
+      Écrivez la fonction `base100(df)` qui divise chaque colonne par sa **première** valeur et multiplie par 100. Calculez ensuite `plus_forte` : le nom de la colonne dont l'indice final est le plus élevé.
+    starter_code: |
+      import pandas as pd
+
+      ca = pd.DataFrame({"Maroc": [1200, 1260, 1350, 1500], "Sénégal": [150, 168, 190, 225], "Tunisie": [480, 490, 505, 520]},
+                        index=[2022, 2023, 2024, 2025])
+
+
+      def base100(df):
+          return df
+
+
+      plus_forte = None
+      print(base100(ca), plus_forte)
+    hints:
+      - "`df.iloc[0]` est la première ligne."
+      - "`df / df.iloc[0] * 100` divise chaque colonne par sa première valeur."
+      - "`base100(ca).iloc[-1].idxmax()`."
+    solution: |
+      import pandas as pd
+
+      ca = pd.DataFrame({"Maroc": [1200, 1260, 1350, 1500], "Sénégal": [150, 168, 190, 225], "Tunisie": [480, 490, 505, 520]},
+                        index=[2022, 2023, 2024, 2025])
+
+
+      def base100(df):
+          return df / df.iloc[0] * 100
+
+
+      plus_forte = base100(ca).iloc[-1].idxmax()
+      print(base100(ca), plus_forte)
+    explanations:
+      1: "Import de pandas."
+      3: "Le chiffre d'affaires d'une entreprise dans trois pays."
+      4: "Les années en index."
+      7: "La fonction reçoit un tableau de séries."
+      8: "Chaque colonne est ramenée à 100 la première année."
+      11: "Le pays dont la croissance relative est la plus forte."
+      12: "Affiche les indices et Sénégal, plus petit marché mais en plus forte croissance."
+    check: |
+      r = base100(ca)
+      assert list(r.iloc[0]) == [100.0, 100.0, 100.0], "La première ligne doit valoir 100."
+      assert abs(r.loc[2025, "Maroc"] - 125) < 1e-9 and abs(r.loc[2025, "Sénégal"] - 150) < 1e-9, f"Dernière ligne : {r.iloc[-1].tolist()}."
+      assert plus_forte == "Sénégal", f"plus_forte vaut {plus_forte!r}."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-mise-en-avant
+    title: Mettre une série en avant
+    difficulty: intermediaire
+    objective: Utiliser la couleur pour hiérarchiser l'information.
+    statement: |
+      Écrivez la fonction `tracer(ax, series, cible)` qui trace chaque série du dictionnaire `series` (`{nom: liste de valeurs}`) avec `ax.plot` :
+
+      - la série `cible` en `"#d95f02"`, épaisseur (`linewidth`) 2,5 ;
+      - les autres en `"#b0b0b0"`, épaisseur 1 ;
+
+      et écrit le nom de chaque série au bout de sa courbe avec `ax.text(dernier_x, derniere_valeur, nom, color=même couleur)`, les abscisses étant 0, 1, 2…
+    starter_code: |
+      import matplotlib.pyplot as plt
+
+      series = {"Rabat": [10, 12, 13, 15], "Fès": [11, 11, 12, 12], "Oujda": [8, 9, 9, 10]}
+
+
+      def tracer(ax, series, cible):
+          pass
+
+
+      fig, ax = plt.subplots()
+      tracer(ax, series, "Rabat")
+      plt.show()
+    hints:
+      - "`x = list(range(len(valeurs)))` pour chaque série."
+      - "Choisissez `couleur, epaisseur` selon que `nom == cible`."
+      - "`ax.text(x[-1], valeurs[-1], nom, color=couleur)`."
+    solution: |
+      import matplotlib.pyplot as plt
+
+      series = {"Rabat": [10, 12, 13, 15], "Fès": [11, 11, 12, 12], "Oujda": [8, 9, 9, 10]}
+
+
+      def tracer(ax, series, cible):
+          for nom, valeurs in series.items():
+              couleur, epaisseur = ("#d95f02", 2.5) if nom == cible else ("#b0b0b0", 1)
+              x = list(range(len(valeurs)))
+              ax.plot(x, valeurs, color=couleur, linewidth=epaisseur)
+              ax.text(x[-1], valeurs[-1], nom, color=couleur)
+
+
+      fig, ax = plt.subplots()
+      tracer(ax, series, "Rabat")
+      plt.show()
+    explanations:
+      1: "Import de matplotlib."
+      3: "Trois séries à comparer."
+      6: "La fonction reçoit des axes, les séries et le nom de la série à mettre en avant."
+      7: "Pour chaque série."
+      8: "Une couleur vive et un trait épais pour la cible, du gris fin pour les autres."
+      9: "Les abscisses 0, 1, 2…"
+      10: "Le tracé de la courbe."
+      11: "Le nom écrit au bout de la courbe remplace la légende."
+      14: "Création des axes."
+      15: "Rabat est mise en avant."
+      16: "Affiche le graphique."
+    check: |
+      import matplotlib.pyplot as plt
+      from matplotlib.colors import to_hex
+      fig2, ax2 = plt.subplots()
+      tracer(ax2, series, "Fès")
+      lignes = ax2.get_lines()
+      assert len(lignes) == 3, f"{len(lignes)} courbes tracées."
+      couleurs = [to_hex(l.get_color()) for l in lignes]
+      assert couleurs == ["#b0b0b0", "#d95f02", "#b0b0b0"], f"Couleurs : {couleurs}."
+      assert [l.get_linewidth() for l in lignes] == [1, 2.5, 1]
+      textes = {t.get_text(): (t.get_position(), to_hex(t.get_color())) for t in ax2.texts}
+      assert textes.get("Fès") == ((3, 12), "#d95f02"), f"Étiquettes : {textes}."
+      plt.close("all")
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-audit
+    title: Auditer un graphique
+    difficulty: intermediaire
+    objective: Détecter automatiquement des défauts courants.
+    statement: |
+      Écrivez la fonction `auditer(ax)` qui renvoie la liste des problèmes détectés, dans cet ordre :
+
+      - `"axe tronqué"` : le graphique contient des barres (`ax.patches` non vide) et la borne basse de l'axe des ordonnées est **supérieure** à 0 ;
+      - `"sans titre"` : le titre est vide ;
+      - `"sans unité"` : l'étiquette de l'axe des ordonnées est vide.
+    starter_code: |
+      import matplotlib.pyplot as plt
+
+
+      def auditer(ax):
+          return []
+
+
+      fig, ax = plt.subplots()
+      ax.bar(["A", "B"], [50.8, 49.2])
+      ax.set_ylim(49, 51)
+      print(auditer(ax))
+    hints:
+      - "`ax.get_ylim()[0]` donne la borne basse."
+      - "`ax.get_title()` et `ax.get_ylabel()` renvoient des chaînes, vides par défaut."
+      - "Ajoutez les problèmes à une liste dans l'ordre demandé."
+    solution: |
+      import matplotlib.pyplot as plt
+
+
+      def auditer(ax):
+          problemes = []
+          if len(ax.patches) > 0 and ax.get_ylim()[0] > 0:
+              problemes.append("axe tronqué")
+          if not ax.get_title():
+              problemes.append("sans titre")
+          if not ax.get_ylabel():
+              problemes.append("sans unité")
+          return problemes
+
+
+      fig, ax = plt.subplots()
+      ax.bar(["A", "B"], [50.8, 49.2])
+      ax.set_ylim(49, 51)
+      print(auditer(ax))
+    explanations:
+      1: "Import de matplotlib."
+      4: "La fonction reçoit des axes matplotlib."
+      5: "La liste des problèmes."
+      6: "Des barres dont l'axe ne part pas de zéro exagèrent les écarts."
+      7: "Problème d'axe tronqué."
+      8: "Un graphique sans titre."
+      9: "Problème de titre."
+      10: "Un axe des ordonnées sans étiquette ni unité."
+      11: "Problème d'unité."
+      12: "Renvoie les problèmes."
+      15: "Un graphique de test."
+      16: "Deux barres presque égales."
+      17: "Un axe tronqué qui exagère l'écart."
+      18: "Affiche les trois problèmes."
+    check: |
+      import matplotlib.pyplot as plt
+      assert auditer(ax) == ["axe tronqué", "sans titre", "sans unité"], f"Obtenu : {auditer(ax)}."
+      f2, a2 = plt.subplots()
+      a2.bar(["A", "B"], [3, 4])
+      a2.set_title("Ventes")
+      a2.set_ylabel("milliers MAD")
+      assert auditer(a2) == [], f"Un graphique correct ne doit avoir aucun problème : {auditer(a2)}."
+      f3, a3 = plt.subplots()
+      a3.plot([1, 2, 3], [50, 51, 52])
+      a3.set_ylim(49, 53)
+      a3.set_title("Courbe")
+      a3.set_ylabel("°C")
+      assert auditer(a3) == [], "Une courbe peut avoir un axe qui ne part pas de zéro."
+      plt.close("all")
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-format-long
+    title: Préparer des données pour Plotly
+    difficulty: intermediaire
+    objective: Passer d'un tableau large au format long.
+    statement: |
+      Plotly Express attend des données au **format long**. Transformez `large` (une colonne par ville) en `long`, un DataFrame aux colonnes `mois`, `ville` et `visiteurs`, trié par `ville` puis par `mois`, avec un index de 0 à n - 1.
+    starter_code: |
+      import pandas as pd
+
+      large = pd.DataFrame({"mois": ["2025-01", "2025-02", "2025-03"],
+                            "Fès": [120, 135, 160], "Marrakech": [410, 450, 520], "Tanger": [200, 190, 230]})
+
+      long = None
+      print(long)
+    hints:
+      - "`large.melt(id_vars=\"mois\", var_name=\"ville\", value_name=\"visiteurs\")`."
+      - "`.sort_values([\"ville\", \"mois\"])`."
+      - "`.reset_index(drop=True)`."
+    solution: |
+      import pandas as pd
+
+      large = pd.DataFrame({"mois": ["2025-01", "2025-02", "2025-03"],
+                            "Fès": [120, 135, 160], "Marrakech": [410, 450, 520], "Tanger": [200, 190, 230]})
+
+      long = (large.melt(id_vars="mois", var_name="ville", value_name="visiteurs")
+                   .sort_values(["ville", "mois"]).reset_index(drop=True))
+      print(long)
+    explanations:
+      1: "Import de pandas."
+      3: "Un tableau large, une colonne par ville."
+      4: "La suite du tableau."
+      6: "Chaque cellule devient une ligne avec le mois, la ville et la valeur."
+      7: "Le tri et la renumérotation des lignes."
+      8: "Affiche neuf lignes, trois par ville."
+    check: |
+      assert long is not None and list(long.columns) == ["mois", "ville", "visiteurs"], "Colonnes attendues : mois, ville, visiteurs."
+      assert len(long) == 9 and list(long.index) == list(range(9)), "Neuf lignes indexées de 0 à 8."
+      assert long["ville"].tolist() == ["Fès"] * 3 + ["Marrakech"] * 3 + ["Tanger"] * 3
+      assert long["visiteurs"].tolist() == [120, 135, 160, 410, 450, 520, 200, 190, 230]
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-petits-multiples
+    title: Une fonction de petits multiples
+    difficulty: avance
+    objective: Générer une grille de graphiques comparables.
+    statement: |
+      Écrivez la fonction `petits_multiples(df, ncols)` qui crée une figure avec une vignette par colonne de `df` (grille de `ncols` colonnes, autant de lignes que nécessaire, axes **partagés** en x et en y), trace chaque colonne dans sa vignette avec le nom de la colonne en titre, **masque** les vignettes inutilisées (`ax.set_visible(False)`) et renvoie `(fig, axes)` où `axes` est le tableau **aplati** des axes.
+    starter_code: |
+      import math
+
+      import matplotlib.pyplot as plt
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(0)
+      df = pd.DataFrame(rng.normal(0, 1, (30, 5)).cumsum(axis=0), columns=["A", "B", "C", "D", "E"])
+
+
+      def petits_multiples(df, ncols):
+          fig, ax = plt.subplots()
+          return fig, np.array([ax])
+
+
+      fig, axes = petits_multiples(df, 3)
+      plt.show()
+    hints:
+      - "`nlignes = math.ceil(df.shape[1] / ncols)`."
+      - "`fig, axes = plt.subplots(nlignes, ncols, sharex=True, sharey=True, squeeze=False)` puis `axes = axes.ravel()`."
+      - "Parcourez `zip(axes, df.columns)`, puis masquez `axes[df.shape[1]:]`."
+    solution: |
+      import math
+
+      import matplotlib.pyplot as plt
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(0)
+      df = pd.DataFrame(rng.normal(0, 1, (30, 5)).cumsum(axis=0), columns=["A", "B", "C", "D", "E"])
+
+
+      def petits_multiples(df, ncols):
+          nlignes = math.ceil(df.shape[1] / ncols)
+          fig, axes = plt.subplots(nlignes, ncols, sharex=True, sharey=True, squeeze=False,
+                                   figsize=(3.5 * ncols, 2.5 * nlignes))
+          axes = axes.ravel()
+          for ax, col in zip(axes, df.columns):
+              ax.plot(df.index, df[col])
+              ax.set_title(col)
+          for ax in axes[df.shape[1]:]:
+              ax.set_visible(False)
+          return fig, axes
+
+
+      fig, axes = petits_multiples(df, 3)
+      plt.show()
+    explanations:
+      1: "Le module math, pour l'arrondi supérieur."
+      3: "Import de matplotlib."
+      4: "Import de NumPy."
+      5: "Import de pandas."
+      7: "Générateur reproductible."
+      8: "Cinq séries aléatoires."
+      11: "La fonction reçoit les séries et le nombre de colonnes de la grille."
+      12: "Le nombre de lignes nécessaires."
+      13: "Une grille d'axes partagés, toujours en deux dimensions grâce à squeeze=False."
+      14: "La taille de la figure s'adapte à la grille."
+      15: "Un tableau à une dimension, plus simple à parcourir."
+      16: "Une vignette par série."
+      17: "Le tracé de la série."
+      18: "Le nom de la série en titre."
+      19: "Les vignettes en trop."
+      20: "Sont masquées."
+      21: "Renvoie la figure et les axes."
+      24: "Une grille de deux lignes et trois colonnes, dont une vignette masquée."
+      25: "Affiche les petits multiples."
+    check: |
+      import matplotlib.pyplot as plt
+      f, a = petits_multiples(df, 3)
+      assert len(a) == 6, f"La grille doit contenir 6 vignettes, obtenu {len(a)}."
+      assert [ax.get_title() for ax in a[:5]] == ["A", "B", "C", "D", "E"], "Titres incorrects."
+      assert not a[5].get_visible() and all(ax.get_visible() for ax in a[:5]), "Masquez uniquement la vignette inutilisée."
+      assert a[0].get_shared_y_axes().joined(a[0], a[4]), "Les axes y doivent être partagés."
+      f2, a2 = petits_multiples(df[["A", "B"]], 4)
+      assert len(a2) == 4 and sum(ax.get_visible() for ax in a2) == 2
+      plt.close("all")
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-carte-chaleur
+    title: Une carte de chaleur avec la bonne palette
+    difficulty: avance
+    objective: Choisir automatiquement une palette séquentielle ou divergente.
+    statement: |
+      Écrivez la fonction `carte_chaleur(df, lignes, colonnes, valeur)` qui :
+
+      1. construit le tableau croisé `df.pivot_table(index=lignes, columns=colonnes, values=valeur, aggfunc="mean")` ;
+      2. l'affiche avec `ax.imshow` en utilisant :
+         - si le tableau contient des valeurs **négatives et positives** : la palette `"RdBu"` avec des bornes **symétriques** `vmin=-m, vmax=m` où `m` est le maximum des valeurs absolues ;
+         - sinon : la palette `"viridis"` sans bornes imposées ;
+      3. place les noms des colonnes et des lignes sur les axes, et renvoie `(fig, ax, tableau)`.
+    starter_code: |
+      import matplotlib.pyplot as plt
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(5)
+      ecarts = pd.DataFrame({"region": np.repeat(["Nord", "Centre", "Sud"], 40),
+                             "trimestre": np.tile(["T1", "T2", "T3", "T4"], 30),
+                             "ecart_objectif": rng.normal(0, 8, 120) + np.repeat([5, 0, -6], 40)})
+
+
+      def carte_chaleur(df, lignes, colonnes, valeur):
+          fig, ax = plt.subplots()
+          return fig, ax, None
+
+
+      fig, ax, tableau = carte_chaleur(ecarts, "region", "trimestre", "ecart_objectif")
+      plt.show()
+    hints:
+      - "`m = np.abs(tableau.values).max()` et le test `(tableau.values < 0).any() and (tableau.values > 0).any()`."
+      - "`ax.imshow(tableau, cmap=\"RdBu\", vmin=-m, vmax=m)` ou `ax.imshow(tableau, cmap=\"viridis\")`."
+      - "`ax.set_xticks(range(tableau.shape[1]), tableau.columns)` et de même pour les lignes."
+    solution: |
+      import matplotlib.pyplot as plt
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(5)
+      ecarts = pd.DataFrame({"region": np.repeat(["Nord", "Centre", "Sud"], 40),
+                             "trimestre": np.tile(["T1", "T2", "T3", "T4"], 30),
+                             "ecart_objectif": rng.normal(0, 8, 120) + np.repeat([5, 0, -6], 40)})
+
+
+      def carte_chaleur(df, lignes, colonnes, valeur):
+          tableau = df.pivot_table(index=lignes, columns=colonnes, values=valeur, aggfunc="mean")
+          fig, ax = plt.subplots()
+          v = tableau.values
+          if (v < 0).any() and (v > 0).any():
+              m = np.abs(v).max()
+              image = ax.imshow(tableau, cmap="RdBu", vmin=-m, vmax=m)
+          else:
+              image = ax.imshow(tableau, cmap="viridis")
+          ax.set_xticks(range(tableau.shape[1]), tableau.columns)
+          ax.set_yticks(range(tableau.shape[0]), tableau.index)
+          fig.colorbar(image, ax=ax)
+          return fig, ax, tableau
+
+
+      fig, ax, tableau = carte_chaleur(ecarts, "region", "trimestre", "ecart_objectif")
+      plt.show()
+    explanations:
+      1: "Import de matplotlib."
+      2: "Import de NumPy."
+      3: "Import de pandas."
+      5: "Générateur reproductible."
+      6: "Des écarts à l'objectif par région et par trimestre."
+      7: "Les trimestres."
+      8: "Des écarts positifs au Nord, négatifs au Sud."
+      11: "La fonction reçoit les données et les noms des trois colonnes."
+      12: "La moyenne de la valeur pour chaque combinaison."
+      13: "Création de la figure."
+      14: "Les valeurs du tableau."
+      15: "Des valeurs des deux signes appellent une palette divergente."
+      16: "Des bornes symétriques placent le zéro au centre de la palette."
+      17: "Rouge pour les valeurs négatives, bleu pour les positives."
+      18: "Sinon, une grandeur de même signe."
+      19: "Une palette séquentielle."
+      20: "Les noms des colonnes en abscisse."
+      21: "Les noms des lignes en ordonnée."
+      22: "La légende des couleurs."
+      23: "Renvoie la figure, les axes et le tableau."
+      26: "La carte des écarts à l'objectif."
+      27: "Affiche la carte."
+    check: |
+      import matplotlib.pyplot as plt
+      import numpy as np
+      import pandas as pd
+      f, a, t = carte_chaleur(ecarts, "region", "trimestre", "ecart_objectif")
+      assert t is not None and t.shape == (3, 4), "Le tableau doit avoir 3 lignes et 4 colonnes."
+      img = a.get_images()[0]
+      m = np.abs(t.values).max()
+      assert img.get_cmap().name == "RdBu", f"Palette : {img.get_cmap().name}."
+      assert np.allclose(img.get_clim(), (-m, m)), f"Bornes : {img.get_clim()} ; elles doivent être symétriques."
+      assert [x.get_text() for x in a.get_xticklabels()] == ["T1", "T2", "T3", "T4"]
+      positif = ecarts.assign(ecart_objectif=ecarts["ecart_objectif"].abs())
+      f2, a2, _ = carte_chaleur(positif, "region", "trimestre", "ecart_objectif")
+      assert a2.get_images()[0].get_cmap().name == "viridis", "Des valeurs toutes positives appellent viridis."
+      plt.close("all")
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quel encodage visuel permet la lecture la plus précise ?
+        choices:
+          - text: La position sur une échelle commune
+            correct: true
+          - text: L'angle
+          - text: L'aire
+          - text: L'intensité de couleur
+        explanation: Position et longueur sont lues bien plus précisément qu'angles, aires ou couleurs.
+        review: theorie
+      - type: single
+        prompt: Quel graphique pour comparer le chiffre d'affaires de 12 régions ?
+        choices:
+          - text: Des barres horizontales triées
+            correct: true
+          - text: Un camembert
+          - text: Une courbe
+          - text: Un nuage de points
+        explanation: Les barres triées se comparent immédiatement.
+        review: theorie
+      - type: single
+        prompt: Quel titre est le plus efficace ?
+        choices:
+          - text: « Les ventes en ligne ont doublé en deux ans »
+            correct: true
+          - text: « Ventes par canal et par année »
+          - text: « Graphique 3 »
+          - text: « Évolution »
+        explanation: Un titre-message dit au lecteur ce qu'il doit retenir.
+        review: theorie
+      - type: single
+        prompt: Quelle palette pour représenter des écarts à un objectif, positifs ou négatifs ?
+        choices:
+          - text: Une palette divergente centrée sur zéro
+            correct: true
+          - text: Une palette catégorielle
+          - text: Une palette séquentielle
+          - text: Une seule couleur
+        explanation: Deux couleurs opposées distinguent les écarts positifs et négatifs.
+        review: theorie
+      - type: single
+        prompt: Pourquoi un diagramme en barres doit-il partir de zéro ?
+        choices:
+          - text: Parce que la longueur de la barre représente la valeur.
+            correct: true
+          - text: Pour économiser de la place.
+          - text: Parce que matplotlib l'impose.
+          - text: Ce n'est pas nécessaire.
+        explanation: Un axe tronqué exagère les écarts.
+        review: explications
+      - type: single
+        prompt: Comment comparer honnêtement l'évolution de deux séries d'ordres de grandeur très différents ?
+        choices:
+          - text: En les ramenant à un indice base 100.
+            correct: true
+          - text: Avec un double axe.
+          - text: Avec un camembert.
+          - text: En les additionnant.
+        explanation: Un double axe permet de faire dire n'importe quoi aux courbes.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quel graphique pour montrer la distribution des délais de livraison ?
+        choices:
+          - text: Un histogramme ou une boîte à moustaches
+            correct: true
+          - text: Un camembert
+          - text: Une courbe temporelle
+          - text: Une barre unique avec la moyenne
+        explanation: La moyenne seule cache la forme de la distribution.
+        review: theorie
+      - type: single
+        prompt: Pourquoi étiqueter directement les courbes plutôt qu'utiliser une légende ?
+        choices:
+          - text: Pour éviter au lecteur des allers-retours entre la légende et les courbes.
+            correct: true
+          - text: Parce que matplotlib n'a pas de légende.
+          - text: Pour gagner de la place sur l'axe.
+          - text: Pour cacher des informations.
+        explanation: L'étiquette directe réduit l'effort de lecture.
+        review: explications
+      - type: single
+        prompt: Que vaut l'aire d'un cercle dont on double le rayon ?
+        choices:
+          - text: Elle est multipliée par 4.
+            correct: true
+          - text: Elle est multipliée par 2.
+          - text: Elle ne change pas.
+          - text: Elle est multipliée par 8.
+        explanation: L'aire est proportionnelle au carré du rayon.
+        review: demo
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          df = pd.DataFrame({"a": [50, 60], "b": [200, 300]})
+          print((df / df.iloc[0] * 100).iloc[-1].tolist())
+        choices:
+          - text: "`[120.0, 150.0]`"
+            correct: true
+          - text: "`[60.0, 300.0]`"
+          - text: "`[100.0, 100.0]`"
+          - text: "`[83.3, 66.7]`"
+        explanation: Chaque série est ramenée à 100 au départ.
+        review: code
+      - type: single
+        prompt: Pourquoi éviter la palette « jet » ?
+        choices:
+          - text: Elle crée de fausses frontières et n'est pas lisible par les daltoniens.
+            correct: true
+          - text: Elle n'existe pas dans matplotlib.
+          - text: Elle est en noir et blanc.
+          - text: Elle est trop lente.
+        explanation: Préférez viridis, cividis ou une palette divergente adaptée.
+        review: demo
+      - type: single
+        prompt: Que garantit `sharey=True` dans une grille de petits multiples ?
+        choices:
+          - text: Que toutes les vignettes utilisent la même échelle verticale.
+            correct: true
+          - text: Que les courbes ont la même couleur.
+          - text: Que les données sont triées.
+          - text: Que les titres sont identiques.
+        explanation: Sans échelle commune, les comparaisons sont trompeuses.
+        review: code
+      - type: single
+        prompt: Quel format de données attend Plotly Express ?
+        choices:
+          - text: Le format long, une ligne par observation.
+            correct: true
+          - text: Le format large, une colonne par série.
+          - text: Un fichier Excel.
+          - text: Une liste de dictionnaires uniquement.
+        explanation: melt transforme un tableau large en format long.
+        review: code
+      - type: single
+        prompt: Dans quel cas l'interactivité (survol, zoom) est-elle la plus utile ?
+        choices:
+          - text: Pour explorer des données ou dans un tableau de bord.
+            correct: true
+          - text: Dans un rapport imprimé.
+          - text: Dans une diapositive projetée.
+          - text: Jamais.
+        explanation: Pour transmettre un message, un graphique statique annoté est souvent plus efficace.
+        review: theorie
+      - type: single
+        prompt: Un graphique en barres compare deux résultats de 50,8 % et 49,2 % avec un axe de 49 à 51 %. Quel est le problème ?
+        choices:
+          - text: L'axe tronqué fait paraître l'écart énorme.
+            correct: true
+          - text: Les couleurs sont mal choisies.
+          - text: Il manque une légende.
+          - text: Aucun problème.
+        explanation: La barre A paraît quatre fois plus haute pour 1,6 point d'écart.
+        review: explications
+      - type: multiple
+        prompt: Quels éléments réduisent le bruit d'un graphique ?
+        choices:
+          - text: Supprimer les bordures inutiles
+            correct: true
+          - text: Utiliser un quadrillage discret
+            correct: true
+          - text: Passer les séries secondaires en gris
+            correct: true
+          - text: Ajouter un effet 3D
+        explanation: La 3D déforme les longueurs et ajoute du bruit.
+        review: theorie
+      - type: single
+        prompt: Pour un graphique à bulles, quelle grandeur doit être proportionnelle à la valeur représentée ?
+        choices:
+          - text: L'aire de la bulle
+            correct: true
+          - text: Le rayon de la bulle
+          - text: Le périmètre de la bulle
+          - text: La couleur de la bulle
+        explanation: L'œil perçoit la surface.
+        review: demo
+      - type: truefalse
+        prompt: Une courbe d'évolution peut avoir un axe des ordonnées qui ne part pas de zéro, à condition que ce soit clairement indiqué.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Une courbe encode les valeurs par la position, pas par la longueur.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m04-c05-tp-rapport
+    kind: tp
+    title: La refonte des graphiques d'un rapport annuel
+    expected: "Graphiques corrigés :"
+    estimated_hours: 2
+    context: |
+      Le service communication d'une coopérative agricole vous confie les quatre graphiques de son rapport annuel. Ils ont tous des défauts de lecture. Votre mission : les refaire pour qu'ils transmettent clairement leur message (données fictives générées ci-dessous).
+
+      ```python-run
+      import matplotlib.pyplot as plt
+      import numpy as np
+      import pandas as pd
+
+      production = pd.Series({"Olives": 4200, "Agrumes": 3100, "Amandes": 950, "Dattes": 780, "Argan": 410, "Safran": 12},
+                             name="tonnes")
+      annees = np.arange(2016, 2026)
+      export = pd.DataFrame({"Europe": [55, 56, 54, 53, 50, 49, 47, 45, 44, 42],
+                             "Afrique": [10, 11, 13, 15, 17, 18, 20, 22, 24, 26],
+                             "Moyen-Orient": [25, 24, 24, 23, 24, 24, 23, 23, 22, 22],
+                             "Amériques": [10, 9, 9, 9, 9, 9, 10, 10, 10, 10]}, index=annees)
+      adherents = pd.Series([1180, 1195, 1210, 1205, 1230, 1250, 1262, 1270, 1290, 1310], index=annees)
+      chiffre = pd.Series([88, 91, 95, 92, 85, 97, 104, 110, 118, 127], index=annees)
+
+      fig, axes = plt.subplots(2, 2, figsize=(12, 8))
+      axes[0, 0].pie(production, labels=production.index)
+      axes[0, 0].set_title("Production")
+      for col in export:
+          axes[0, 1].plot(export.index, export[col], marker="o", label=col)
+      axes[0, 1].legend()
+      axes[1, 0].bar(adherents.index, adherents)
+      axes[1, 0].set_ylim(1150, 1320)
+      axes[1, 0].set_title("Adhérents")
+      axes[1, 1].plot(chiffre.index, chiffre, color="red")
+      ax_bis = axes[1, 1].twinx()
+      ax_bis.plot(adherents.index, adherents, color="green")
+      plt.tight_layout()
+      plt.show()
+      ```
+    objectives:
+      - Diagnostiquer les défauts d'un graphique
+      - Choisir le graphique adapté au message
+      - Appliquer les principes de mise en forme
+    steps:
+      - title: Diagnostic
+        instructions: |
+          Pour chacun des quatre graphiques, listez les défauts (type de graphique, axes, couleurs, titre, unités).
+      - title: Production
+        instructions: |
+          Remplacez le camembert par des barres horizontales triées, étiquetées, avec un titre-message.
+      - title: Exportations
+        instructions: |
+          Mettez en avant la montée de l'Afrique : couleur vive pour l'Afrique, gris pour les autres, étiquettes directes, unité (% des exportations).
+      - title: Adhérents et chiffre d'affaires
+        instructions: |
+          Corrigez l'axe tronqué des barres (ou passez à une courbe annotée) et remplacez le double axe par une comparaison en base 100.
+      - title: Mise en page
+        instructions: |
+          Assemblez les graphiques corrigés dans une figure cohérente (même style, même police, source indiquée).
+    deliverables:
+      - Le notebook avec les versions avant / après
+      - Une page expliquant chaque correction
+    criteria:
+      - {label: Diagnostic complet, points: 20}
+      - {label: Choix des graphiques, points: 30}
+      - {label: Mise en forme et hiérarchie, points: 30}
+      - {label: Cohérence de l'ensemble, points: 20}
+    solution: |
+      **Résultat attendu** : quatre graphiques qui se lisent en quelques secondes. Le camembert à six parts (dont une invisible) devient un graphique en barres triées ; les exportations racontent la progression de l'Afrique ; les adhérents et le chiffre d'affaires sont comparés honnêtement en base 100.
+
+      ```python
+      def epurer(ax):
+          ax.spines[["top", "right"]].set_visible(False)
+          ax.tick_params(labelsize=8)
+
+      fig, axes = plt.subplots(2, 2, figsize=(13, 8))
+
+      ax = axes[0, 0]
+      tri = production.sort_values()
+      barres = ax.barh(tri.index, tri, color="#9aa5b1")
+      barres[-1].set_color("#1f5fa8")
+      ax.bar_label(barres, fmt="{:,.0f} t", padding=3, fontsize=8)
+      ax.set_title("Les olives représentent près de la moitié de la production", loc="left", fontsize=10)
+      epurer(ax)
+
+      ax = axes[0, 1]
+      for col in export:
+          couleur = "#d95f02" if col == "Afrique" else "#b0b0b0"
+          ax.plot(export.index, export[col], color=couleur, linewidth=2.5 if col == "Afrique" else 1.2)
+          ax.text(annees[-1] + 0.2, export[col].iloc[-1], col, color=couleur, va="center", fontsize=8)
+      ax.set_xlim(2016, 2027.5)
+      ax.set_ylabel("% des exportations")
+      ax.set_title("La part de l'Afrique a été multipliée par 2,6 en dix ans", loc="left", fontsize=10)
+      epurer(ax)
+
+      ax = axes[1, 0]
+      ax.plot(adherents.index, adherents, color="#1f5fa8", linewidth=2)
+      ax.set_ylabel("adhérents")
+      ax.annotate(f"+{adherents.iloc[-1] - adherents.iloc[0]} en dix ans", xy=(2025, adherents.iloc[-1]),
+                  xytext=(2019, 1290), arrowprops={"arrowstyle": "->"}, fontsize=8)
+      ax.set_title("Une progression régulière du nombre d'adhérents (+11 %)", loc="left", fontsize=10)
+      epurer(ax)
+
+      ax = axes[1, 1]
+      for serie, nom, couleur in [(chiffre, "chiffre d'affaires", "#1f5fa8"), (adherents, "adhérents", "#b0b0b0")]:
+          indice = serie / serie.iloc[0] * 100
+          ax.plot(indice.index, indice, color=couleur, linewidth=2)
+          ax.text(annees[-1] + 0.2, indice.iloc[-1], nom, color=couleur, va="center", fontsize=8)
+      ax.set_xlim(2016, 2028)
+      ax.set_ylabel("indice base 100 en 2016")
+      ax.set_title("Le chiffre d'affaires progresse bien plus vite que les adhérents", loc="left", fontsize=10)
+      epurer(ax)
+
+      fig.text(0.01, 0.005, "Source : coopérative, données fictives", fontsize=7, color="#808080")
+      plt.tight_layout()
+      plt.show()
+      print("Graphiques corrigés : 4 / 4")
+      ```
+
+      **Explications**
+
+      - Le safran (12 tonnes) est invisible dans le camembert ; dans les barres triées, sa petite valeur reste lisible grâce à l'étiquette.
+      - L'axe des barres d'adhérents commençait à 1 150 : la hausse paraissait spectaculaire. Une courbe avec une annotation chiffrée est honnête.
+      - Le double axe rouge / vert, illisible pour les daltoniens, suggérait que chiffre d'affaires et adhérents évoluent ensemble ; la base 100 montre que le chiffre d'affaires croît bien plus vite.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m04-c05-projet-tourisme
+    kind: projet
+    title: Un rapport visuel sur le tourisme régional
+    expected: "Région à la plus forte croissance :"
+    estimated_hours: 3
+    context: |
+      L'observatoire régional du tourisme vous demande un rapport visuel de six graphiques sur l'activité hôtelière des trois dernières années, destiné aux élus et aux professionnels (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(90)
+      mois = pd.date_range("2023-01-01", "2025-12-01", freq="MS")
+      regions = {"Marrakech-Safi": 420, "Souss-Massa": 310, "Tanger-Tétouan": 210, "Fès-Meknès": 160,
+                 "Drâa-Tafilalet": 70, "Casablanca-Settat": 280}
+      croissance = {"Marrakech-Safi": 0.06, "Souss-Massa": 0.04, "Tanger-Tétouan": 0.12, "Fès-Meknès": 0.08,
+                    "Drâa-Tafilalet": 0.15, "Casablanca-Settat": 0.03}
+      lignes = []
+      for r, base in regions.items():
+          for i, m in enumerate(mois):
+              saison = 1 + 0.3 * np.sin(2 * np.pi * (m.month - 4) / 12) + (0.25 if m.month in (7, 8) and r in ("Souss-Massa", "Tanger-Tétouan") else 0)
+              tendance = (1 + croissance[r]) ** (i / 12)
+              for origine, part in [("Maroc", 0.35), ("France", 0.2), ("Espagne", 0.1), ("Royaume-Uni", 0.1), ("Autres", 0.25)]:
+                  lignes.append((m, r, origine, round(base * part * saison * tendance * rng.lognormal(0, 0.05) * 1000)))
+      nuitees = pd.DataFrame(lignes, columns=["mois", "region", "origine", "nuitees"])
+      capacite = pd.Series({"Marrakech-Safi": 22000, "Souss-Massa": 15000, "Tanger-Tétouan": 11000, "Fès-Meknès": 9000,
+                            "Drâa-Tafilalet": 5000, "Casablanca-Settat": 14000}, name="lits")
+      print(nuitees.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un graphique de **comparaison** : nuitées 2025 par région, barres triées.
+      2. Un graphique d'**évolution** : croissance des nuitées par région en base 100, une région mise en avant.
+      3. Des **petits multiples** de la saisonnalité mensuelle par région.
+      4. Une **carte de chaleur** du taux d'occupation (nuitées / (lits × jours du mois)) par région et par mois en 2025.
+      5. Un graphique de **composition** : part de chaque origine des touristes, par région (barres empilées à 100 %).
+      6. Une **version interactive** de l'un des graphiques avec Plotly (à exécuter dans Jupyter, export HTML).
+      7. Un **rapport** d'une page par graphique : titre-message, graphique, deux phrases de commentaire, source.
+
+      **Bonus** : appliquez votre fonction d'audit (exercice 5) à tous vos graphiques.
+    objectives:
+      - Choisir et construire six graphiques adaptés à six questions
+      - Produire un ensemble visuel cohérent
+      - Rédiger des titres-messages et des commentaires
+    deliverables:
+      - Le notebook complet
+      - Le rapport visuel (PDF ou HTML) et le fichier interactif
+    criteria:
+      - {label: Choix des graphiques, points: 25}
+      - {label: Mise en forme, hiérarchie et accessibilité, points: 30}
+      - {label: Exactitude des calculs, points: 20}
+      - {label: Titres-messages et commentaires, points: 25}
+    solution: |
+      **Résultats de référence** : Marrakech-Safi reste la première région en volume, mais Drâa-Tafilalet et Tanger-Tétouan connaissent la croissance la plus rapide. La saisonnalité estivale est plus marquée dans le Souss-Massa et à Tanger. Les taux d'occupation culminent en été.
+
+      ```python
+      import matplotlib.pyplot as plt
+
+      def epurer(ax):
+          ax.spines[["top", "right"]].set_visible(False)
+          ax.tick_params(labelsize=8)
+
+      n2025 = nuitees[nuitees["mois"].dt.year == 2025].groupby("region")["nuitees"].sum().sort_values()
+      fig, ax = plt.subplots(figsize=(7, 3.5))
+      barres = ax.barh(n2025.index, n2025 / 1e6, color="#9aa5b1")
+      barres[-1].set_color("#1f5fa8")
+      ax.bar_label(barres, fmt="%.1f M", padding=3, fontsize=8)
+      ax.set_title("Marrakech-Safi concentre la plus grande part des nuitées en 2025", loc="left", fontsize=10)
+      epurer(ax)
+      plt.show()
+
+      annuel = nuitees.groupby([nuitees["mois"].dt.year, "region"])["nuitees"].sum().unstack()
+      indice = annuel / annuel.iloc[0] * 100
+      croissance_totale = indice.iloc[-1] - 100
+      vedette = croissance_totale.idxmax()
+      fig, ax = plt.subplots(figsize=(7, 3.5))
+      for r in indice:
+          couleur = "#d95f02" if r == vedette else "#b0b0b0"
+          ax.plot(indice.index, indice[r], color=couleur, linewidth=2.5 if r == vedette else 1)
+          ax.text(2025.05, indice[r].iloc[-1], r, color=couleur, fontsize=7, va="center")
+      ax.set_xticks([2023, 2024, 2025])
+      ax.set_ylabel("indice base 100 en 2023")
+      ax.set_title(f"{vedette} : la croissance la plus rapide (+{croissance_totale.max():.0f} % en deux ans)", loc="left", fontsize=10)
+      epurer(ax)
+      plt.show()
+
+      mensuel = nuitees.groupby(["mois", "region"])["nuitees"].sum().unstack()
+      fig, axes = plt.subplots(2, 3, figsize=(12, 5), sharex=True)
+      for ax, r in zip(axes.flat, mensuel.columns):
+          ax.plot(mensuel.index, mensuel[r] / 1e3, color="#1f5fa8")
+          ax.set_title(r, fontsize=9, loc="left")
+          epurer(ax)
+      fig.suptitle("Saisonnalité des nuitées mensuelles (milliers)", x=0.01, ha="left")
+      fig.autofmt_xdate()
+      plt.tight_layout()
+      plt.show()
+
+      m2025 = mensuel[mensuel.index.year == 2025]
+      occupation = m2025.div(capacite, axis=1).div(m2025.index.days_in_month, axis=0) * 100
+      fig, ax = plt.subplots(figsize=(10, 3.5))
+      image = ax.imshow(occupation.T, cmap="viridis", aspect="auto")
+      ax.set_xticks(range(12), m2025.index.strftime("%b"), fontsize=8)
+      ax.set_yticks(range(len(occupation.columns)), occupation.columns, fontsize=8)
+      fig.colorbar(image, label="taux d'occupation (%)")
+      ax.set_title("Les taux d'occupation culminent en juillet-août", loc="left", fontsize=10)
+      plt.show()
+
+      origine = nuitees.pivot_table(index="region", columns="origine", values="nuitees", aggfunc="sum")
+      parts = origine.div(origine.sum(axis=1), axis=0) * 100
+      parts.plot(kind="barh", stacked=True, figsize=(8, 3.5), colormap="tab10").legend(fontsize=7, bbox_to_anchor=(1, 1))
+      plt.title("Les touristes marocains représentent environ un tiers des nuitées partout", loc="left", fontsize=10)
+      plt.xlabel("% des nuitées")
+      plt.show()
+      print("Région à la plus forte croissance :", vedette)
+      ```
+
+      **Points d'attention**
+
+      - Le taux d'occupation rapporte les nuitées à la capacité **et** au nombre de jours du mois ; c'est un indicateur bien plus comparable entre régions que les volumes.
+      - La composition par origine est identique dans toutes les régions dans ces données simulées : un bon rapport le dit plutôt que de commenter des écarts inexistants.
+      - Chaque graphique a un titre-message ; une même couleur d'accent (orange) désigne partout l'élément à retenir.

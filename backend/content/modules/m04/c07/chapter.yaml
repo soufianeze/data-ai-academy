@@ -1,0 +1,871 @@
+# Module 4, chapitre 7 : Introduction à Power BI
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# Les exercices reproduisent en Python la logique de Power Query, du modèle et de DAX pour être exécutables dans le navigateur.
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale montrant Power BI Desktop : Power Query, modèle en étoile, mesures DAX et publication.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-verifier-dimension
+    title: Vérifier une table de dimension
+    difficulty: facile
+    objective: Contrôler qu'une clé peut porter une relation un-à-plusieurs.
+    statement: |
+      Écrivez la fonction `verifier_dimension(dim, cle)` qui renvoie `True` si la colonne `cle` de `dim` ne contient **ni doublon ni valeur manquante**, `False` sinon. C'est la condition pour que Power BI crée une relation un-à-plusieurs.
+    starter_code: |
+      import pandas as pd
+
+      produits = pd.DataFrame({"code": ["P1", "P2", "P2", "P3"], "categorie": ["Soins", "Soins", "Hygiène", "Bébé"]})
+
+
+      def verifier_dimension(dim, cle):
+          return True
+
+
+      print(verifier_dimension(produits, "code"))
+    hints:
+      - "`dim[cle].is_unique` vaut True s'il n'y a pas de doublon."
+      - "`dim[cle].notna().all()` vérifie l'absence de valeurs manquantes."
+      - "Combinez les deux conditions avec `and`."
+    solution: |
+      import pandas as pd
+
+      produits = pd.DataFrame({"code": ["P1", "P2", "P2", "P3"], "categorie": ["Soins", "Soins", "Hygiène", "Bébé"]})
+
+
+      def verifier_dimension(dim, cle):
+          return bool(dim[cle].is_unique and dim[cle].notna().all())
+
+
+      print(verifier_dimension(produits, "code"))
+    explanations:
+      1: "Import de pandas."
+      3: "Une dimension produits dont le code P2 apparaît deux fois."
+      6: "La fonction reçoit la dimension et le nom de sa clé."
+      7: "La clé doit être unique et toujours renseignée."
+      10: "Affiche False à cause du doublon P2."
+    check: |
+      import pandas as pd
+      assert verifier_dimension(produits, "code") is False, "P2 est en double : la fonction doit renvoyer False."
+      assert verifier_dimension(pd.DataFrame({"code": ["P1", "P2"]}), "code") is True
+      assert verifier_dimension(pd.DataFrame({"code": ["P1", None]}), "code") is False, "Une clé manquante doit renvoyer False."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-depivoter
+    title: Dépivoter comme Power Query
+    difficulty: facile
+    objective: Transformer un tableau croisé en table exploitable.
+    statement: |
+      Le fichier `objectifs` a une colonne par mois. Comme l'opération **Dépivoter les autres colonnes** de Power Query, produisez `long` avec les colonnes `pharmacie`, `mois` (de type date, premier jour du mois) et `objectif`, trié par pharmacie puis par mois, index de 0 à n - 1.
+    starter_code: |
+      import pandas as pd
+
+      objectifs = pd.DataFrame({"pharmacie": ["Agdal", "Guéliz"],
+                                "2025-01": [42000, 38000], "2025-02": [40000, 39000], "2025-03": [45000, 41000]})
+
+      long = None
+      print(long)
+    hints:
+      - "`objectifs.melt(id_vars=\"pharmacie\", var_name=\"mois\", value_name=\"objectif\")`."
+      - "`pd.to_datetime(long[\"mois\"])` convertit « 2025-01 » en 1er janvier 2025."
+      - "Triez puis `reset_index(drop=True)`."
+    solution: |
+      import pandas as pd
+
+      objectifs = pd.DataFrame({"pharmacie": ["Agdal", "Guéliz"],
+                                "2025-01": [42000, 38000], "2025-02": [40000, 39000], "2025-03": [45000, 41000]})
+
+      long = objectifs.melt(id_vars="pharmacie", var_name="mois", value_name="objectif")
+      long["mois"] = pd.to_datetime(long["mois"])
+      long = long.sort_values(["pharmacie", "mois"]).reset_index(drop=True)
+      print(long)
+    explanations:
+      1: "Import de pandas."
+      3: "Un tableau d'objectifs avec une colonne par mois, typique d'un fichier Excel."
+      4: "La suite du tableau."
+      6: "Chaque colonne de mois devient des lignes."
+      7: "Le texte du mois devient une vraie date, comme l'étape Modifier le type."
+      8: "Le tri et la renumérotation."
+      9: "Affiche six lignes, trois par pharmacie."
+    check: |
+      import pandas as pd
+      assert long is not None and list(long.columns) == ["pharmacie", "mois", "objectif"], "Colonnes attendues : pharmacie, mois, objectif."
+      assert pd.api.types.is_datetime64_any_dtype(long["mois"]), "La colonne mois doit être de type date."
+      assert long["pharmacie"].tolist() == ["Agdal"] * 3 + ["Guéliz"] * 3 and list(long.index) == list(range(6))
+      assert long["objectif"].tolist() == [42000, 40000, 45000, 38000, 39000, 41000]
+      assert long.loc[1, "mois"] == pd.Timestamp("2025-02-01")
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-table-dates
+    title: Une table de dates
+    difficulty: facile
+    objective: Construire le calendrier nécessaire aux calculs de temps.
+    statement: |
+      Écrivez la fonction `table_dates(debut, fin)` qui renvoie un DataFrame avec une ligne par jour de `debut` à `fin` inclus et les colonnes `Date`, `Annee`, `NumMois` et `Trimestre` (texte `"T1"` à `"T4"`).
+    starter_code: |
+      import pandas as pd
+
+
+      def table_dates(debut, fin):
+          return pd.DataFrame({"Date": pd.to_datetime([debut, fin])})
+
+
+      print(table_dates("2024-01-01", "2024-12-31").head())
+    hints:
+      - "`pd.date_range(debut, fin, freq=\"D\")`."
+      - "`.dt.year`, `.dt.month` et `.dt.quarter`."
+      - "`\"T\" + d[\"Date\"].dt.quarter.astype(str)`."
+    solution: |
+      import pandas as pd
+
+
+      def table_dates(debut, fin):
+          d = pd.DataFrame({"Date": pd.date_range(debut, fin, freq="D")})
+          d["Annee"] = d["Date"].dt.year
+          d["NumMois"] = d["Date"].dt.month
+          d["Trimestre"] = "T" + d["Date"].dt.quarter.astype(str)
+          return d
+
+
+      print(table_dates("2024-01-01", "2024-12-31").head())
+    explanations:
+      1: "Import de pandas."
+      4: "La fonction reçoit les dates de début et de fin."
+      5: "Une ligne par jour, sans trou."
+      6: "L'année."
+      7: "Le numéro du mois, qui sert aussi de colonne de tri."
+      8: "Le trimestre sous forme de texte."
+      9: "Renvoie le calendrier."
+      12: "Affiche les cinq premiers jours de 2024."
+    check: |
+      import pandas as pd
+      d = table_dates("2024-01-01", "2024-12-31")
+      assert len(d) == 366, f"{len(d)} lignes ; 2024 est bissextile."
+      assert list(d.columns) == ["Date", "Annee", "NumMois", "Trimestre"], f"Colonnes : {list(d.columns)}."
+      ligne = d[d["Date"] == pd.Timestamp("2024-05-10")].iloc[0]
+      assert ligne["NumMois"] == 5 and ligne["Trimestre"] == "T2" and ligne["Annee"] == 2024
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-etoile
+    title: Créer une dimension et sa clé
+    difficulty: intermediaire
+    objective: Normaliser un tableau plat en faits et dimension.
+    statement: |
+      À partir de `plat`, construisez :
+
+      - `dim_client` : les couples uniques (`client`, `ville`) **triés par client**, avec une clé `id_client` numérotée à partir de 1, colonnes dans l'ordre `id_client`, `client`, `ville` ;
+      - `faits` : une ligne par vente de `plat`, dans le même ordre, avec les colonnes `date`, `id_client` et `montant`.
+    starter_code: |
+      import pandas as pd
+
+      plat = pd.DataFrame({"date": pd.to_datetime(["2025-03-01", "2025-03-01", "2025-03-02", "2025-03-04", "2025-03-05"]),
+                           "client": ["Sara", "Omar", "Sara", "Nadia", "Omar"],
+                           "ville": ["Fès", "Rabat", "Fès", "Tanger", "Rabat"],
+                           "montant": [100, 250, 80, 40, 60]})
+
+      dim_client = None
+      faits = None
+      print(dim_client, faits, sep="\n\n")
+    hints:
+      - "`plat[[\"client\", \"ville\"]].drop_duplicates().sort_values(\"client\").reset_index(drop=True)`."
+      - "`dim_client.insert(0, \"id_client\", range(1, len(dim_client) + 1))`."
+      - "`plat.merge(dim_client, on=[\"client\", \"ville\"], how=\"left\")` conserve l'ordre de `plat`."
+    solution: |
+      import pandas as pd
+
+      plat = pd.DataFrame({"date": pd.to_datetime(["2025-03-01", "2025-03-01", "2025-03-02", "2025-03-04", "2025-03-05"]),
+                           "client": ["Sara", "Omar", "Sara", "Nadia", "Omar"],
+                           "ville": ["Fès", "Rabat", "Fès", "Tanger", "Rabat"],
+                           "montant": [100, 250, 80, 40, 60]})
+
+      dim_client = plat[["client", "ville"]].drop_duplicates().sort_values("client").reset_index(drop=True)
+      dim_client.insert(0, "id_client", range(1, len(dim_client) + 1))
+      faits = plat.merge(dim_client, on=["client", "ville"], how="left")[["date", "id_client", "montant"]]
+      print(dim_client, faits, sep="\n\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Un export plat où le client et sa ville se répètent."
+      4: "Les clients."
+      5: "Leurs villes."
+      6: "Les montants."
+      8: "Une ligne par client unique, triée par nom."
+      9: "La clé de substitution, numérotée à partir de 1."
+      10: "La table de faits ne garde que la date, la clé et le montant."
+      11: "Affiche la dimension puis les faits."
+    check: |
+      assert dim_client is not None and list(dim_client.columns) == ["id_client", "client", "ville"], "Colonnes de dim_client incorrectes."
+      assert dim_client["client"].tolist() == ["Nadia", "Omar", "Sara"] and dim_client["id_client"].tolist() == [1, 2, 3]
+      assert faits is not None and list(faits.columns) == ["date", "id_client", "montant"], "Colonnes de faits incorrectes."
+      assert faits["id_client"].tolist() == [3, 2, 3, 1, 2], f"Clés : {faits['id_client'].tolist()}."
+      assert faits["montant"].sum() == 530
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-taux-global
+    title: Une mesure de taux juste à tous les niveaux
+    difficulty: intermediaire
+    objective: Calculer un ratio comme une mesure DIVIDE(SUM, SUM).
+    statement: |
+      Écrivez la fonction `taux_par(df, groupe)` qui renvoie une Series contenant, pour chaque valeur de `groupe` (dans l'ordre trié), le taux `somme(satisfaits) / somme(clients)`, **suivie** d'une entrée `"Total"` calculée sur toutes les lignes, comme la ligne de total d'une matrice Power BI.
+    starter_code: |
+      import pandas as pd
+
+      agences = pd.DataFrame({"region": ["Nord", "Nord", "Sud"], "agence": ["A", "B", "C"],
+                              "clients": [1000, 50, 20], "satisfaits": [800, 45, 19]})
+
+
+      def taux_par(df, groupe):
+          taux = df["satisfaits"] / df["clients"]
+          return taux.groupby(df[groupe]).mean()
+
+
+      print(taux_par(agences, "region"))
+    hints:
+      - "Sommez d'abord : `s = df.groupby(groupe)[[\"satisfaits\", \"clients\"]].sum()`."
+      - "Le taux par groupe : `s[\"satisfaits\"] / s[\"clients\"]`."
+      - "Ajoutez le total : `r[\"Total\"] = df[\"satisfaits\"].sum() / df[\"clients\"].sum()`."
+    solution: |
+      import pandas as pd
+
+      agences = pd.DataFrame({"region": ["Nord", "Nord", "Sud"], "agence": ["A", "B", "C"],
+                              "clients": [1000, 50, 20], "satisfaits": [800, 45, 19]})
+
+
+      def taux_par(df, groupe):
+          s = df.groupby(groupe)[["satisfaits", "clients"]].sum()
+          r = s["satisfaits"] / s["clients"]
+          r["Total"] = df["satisfaits"].sum() / df["clients"].sum()
+          return r
+
+
+      print(taux_par(agences, "region"))
+    explanations:
+      1: "Import de pandas."
+      3: "Trois agences de tailles très différentes."
+      4: "Les effectifs et les clients satisfaits."
+      7: "La fonction reçoit les données et la colonne de regroupement."
+      8: "Les sommes par groupe, comme le contexte de filtre de chaque ligne."
+      9: "Le taux de chaque groupe, rapport des sommes."
+      10: "La ligne de total, calculée sur toutes les lignes et non en moyennant les taux."
+      11: "Renvoie les taux."
+      14: "Affiche environ 0.805 pour le Nord, 0.95 pour le Sud et 0.807 au total."
+    check: |
+      r = taux_par(agences, "region")
+      assert list(r.index) == ["Nord", "Sud", "Total"], f"Index : {list(r.index)}."
+      assert abs(r["Nord"] - 845 / 1050) < 1e-12, f"Nord : {r['Nord']} ; sommez avant de diviser."
+      assert abs(r["Sud"] - 0.95) < 1e-12 and abs(r["Total"] - 864 / 1070) < 1e-12, f"Obtenu {r.round(4).tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-part-du-total
+    title: CALCULATE et ALL
+    difficulty: intermediaire
+    objective: Calculer une part du total dans un contexte filtré.
+    statement: |
+      Reproduisez la mesure `Part = DIVIDE([CA], CALCULATE([CA], ALL(Produits[categorie])))` pour un segment « ville » : écrivez `part_du_total(ventes, ville)` qui renvoie une Series indexée par `categorie`, donnant la part de chaque catégorie dans le CA **de la ville**, triée par ordre décroissant.
+    starter_code: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({"categorie": ["Médicaments", "Cosmétiques", "Cosmétiques", "Médicaments", "Compléments"],
+                             "ville": ["Rabat", "Casablanca", "Rabat", "Marrakech", "Casablanca"],
+                             "montant": [222.0, 387.0, 645.0, 148.0, 300.0]})
+
+
+      def part_du_total(ventes, ville):
+          return ventes.groupby("categorie")["montant"].sum() / ventes["montant"].sum()
+
+
+      print(part_du_total(ventes, "Rabat"))
+    hints:
+      - "Le segment filtre d'abord : `v = ventes[ventes[\"ville\"] == ville]`."
+      - "Le dénominateur ignore la catégorie mais garde le filtre de ville : `v[\"montant\"].sum()`."
+      - "`.sort_values(ascending=False)`."
+    solution: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({"categorie": ["Médicaments", "Cosmétiques", "Cosmétiques", "Médicaments", "Compléments"],
+                             "ville": ["Rabat", "Casablanca", "Rabat", "Marrakech", "Casablanca"],
+                             "montant": [222.0, 387.0, 645.0, 148.0, 300.0]})
+
+
+      def part_du_total(ventes, ville):
+          v = ventes[ventes["ville"] == ville]
+          return (v.groupby("categorie")["montant"].sum() / v["montant"].sum()).sort_values(ascending=False)
+
+
+      print(part_du_total(ventes, "Rabat"))
+    explanations:
+      1: "Import de pandas."
+      3: "Cinq ventes par catégorie et par ville."
+      4: "Les villes."
+      5: "Les montants."
+      8: "La fonction reçoit les ventes et la ville sélectionnée dans le segment."
+      9: "Le filtre du segment s'applique au numérateur comme au dénominateur."
+      10: "Chaque catégorie divisée par le total de la ville, toutes catégories confondues."
+      13: "Affiche environ 0.744 pour les Cosmétiques et 0.256 pour les Médicaments."
+    check: |
+      r = part_du_total(ventes, "Rabat")
+      assert list(r.index) == ["Cosmétiques", "Médicaments"], f"Index : {list(r.index)} ; filtrez d'abord la ville."
+      assert abs(r["Cosmétiques"] - 645 / 867) < 1e-12 and abs(r.sum() - 1) < 1e-12, f"Parts : {r.round(4).tolist()}."
+      r2 = part_du_total(ventes, "Casablanca")
+      assert list(r2.index) == ["Cosmétiques", "Compléments"] and abs(r2["Compléments"] - 300 / 687) < 1e-12
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-cumul-annuel
+    title: Un cumul annuel comme TOTALYTD
+    difficulty: avance
+    objective: Reproduire une fonction d'intelligence temporelle.
+    statement: |
+      Écrivez la fonction `cumul_annuel(ventes)` (colonnes `date` et `montant`) qui renvoie un DataFrame indexé par mois (`Period`), avec :
+
+      - `ca` : le chiffre d'affaires du mois ;
+      - `cumul` : le cumul depuis le début de l'**année** du mois, qui repart de zéro chaque 1er janvier.
+    starter_code: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({"date": pd.to_datetime(["2024-11-05", "2024-11-20", "2024-12-01", "2025-01-10", "2025-02-02"]),
+                             "montant": [100, 50, 70, 30, 40]})
+
+
+      def cumul_annuel(ventes):
+          ca = ventes.groupby(ventes["date"].dt.to_period("M"))["montant"].sum()
+          return pd.DataFrame({"ca": ca, "cumul": ca.cumsum()})
+
+
+      print(cumul_annuel(ventes))
+    hints:
+      - "Le CA mensuel : `groupby(ventes[\"date\"].dt.to_period(\"M\"))`."
+      - "L'année d'un index de périodes : `df.index.year`."
+      - "`df.groupby(df.index.year)[\"ca\"].cumsum()` repart de zéro chaque année."
+    solution: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({"date": pd.to_datetime(["2024-11-05", "2024-11-20", "2024-12-01", "2025-01-10", "2025-02-02"]),
+                             "montant": [100, 50, 70, 30, 40]})
+
+
+      def cumul_annuel(ventes):
+          ca = ventes.groupby(ventes["date"].dt.to_period("M"))["montant"].sum()
+          df = ca.to_frame("ca")
+          df["cumul"] = df.groupby(df.index.year)["ca"].cumsum()
+          return df
+
+
+      print(cumul_annuel(ventes))
+    explanations:
+      1: "Import de pandas."
+      3: "Des ventes à cheval sur deux années."
+      4: "Les montants."
+      7: "La fonction reçoit les ventes."
+      8: "Le chiffre d'affaires de chaque mois."
+      9: "Un tableau indexé par mois."
+      10: "Le cumul est calculé séparément pour chaque année, comme TOTALYTD."
+      11: "Renvoie le tableau."
+      14: "Affiche les cumuls 150, 220 puis 30 et 70 après le passage en 2025."
+    check: |
+      r = cumul_annuel(ventes)
+      assert r["ca"].tolist() == [150, 70, 30, 40], f"CA mensuel : {r['ca'].tolist()}."
+      assert r["cumul"].tolist() == [150, 220, 30, 70], f"Cumul : {r['cumul'].tolist()} ; il doit repartir de zéro en janvier."
+      assert str(r.index[0]) == "2024-11"
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-n-moins-1
+    title: Comparer avec l'année précédente
+    difficulty: avance
+    objective: Reproduire SAMEPERIODLASTYEAR sur un calendrier continu.
+    statement: |
+      Écrivez la fonction `evolution_n_1(ventes, debut, fin)` qui renvoie, pour chaque mois de `debut` à `fin` (textes `"AAAA-MM"`), un DataFrame indexé par mois (`Period`) avec :
+
+      - `ca` : le CA du mois (0 s'il n'y a aucune vente) ;
+      - `ca_n_1` : le CA du **même mois un an plus tôt** (0 s'il n'y a aucune vente) ;
+      - `evolution` : `ca / ca_n_1 - 1`, ou `NaN` si `ca_n_1` vaut 0 (comme `DIVIDE`).
+
+      Attention : des mois peuvent ne contenir aucune vente ; utilisez un calendrier mensuel continu.
+    starter_code: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({"date": pd.to_datetime(["2024-01-15", "2024-03-02", "2025-01-20", "2025-02-11", "2025-03-05"]),
+                             "montant": [100, 150, 120, 80, 160]})
+
+
+      def evolution_n_1(ventes, debut, fin):
+          mensuel = ventes.groupby(ventes["date"].dt.to_period("M"))["montant"].sum()
+          r = pd.DataFrame({"ca": mensuel, "ca_n_1": mensuel.shift(1)})
+          r["evolution"] = r["ca"] / r["ca_n_1"] - 1
+          return r.loc[debut:fin]
+
+
+      print(evolution_n_1(ventes, "2025-01", "2025-03"))
+    hints:
+      - "Le calendrier : `pd.period_range(pd.Period(debut, \"M\") - 12, fin, freq=\"M\")`."
+      - "`.reindex(calendrier, fill_value=0)` ajoute les mois sans vente ; `shift(12)` donne N-1."
+      - "`r[\"ca\"] / r[\"ca_n_1\"].where(r[\"ca_n_1\"] > 0) - 1` donne NaN quand N-1 vaut 0."
+    solution: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({"date": pd.to_datetime(["2024-01-15", "2024-03-02", "2025-01-20", "2025-02-11", "2025-03-05"]),
+                             "montant": [100, 150, 120, 80, 160]})
+
+
+      def evolution_n_1(ventes, debut, fin):
+          premier = pd.Period(debut, "M")
+          calendrier = pd.period_range(premier - 12, fin, freq="M")
+          mensuel = ventes.groupby(ventes["date"].dt.to_period("M"))["montant"].sum().reindex(calendrier, fill_value=0)
+          r = pd.DataFrame({"ca": mensuel, "ca_n_1": mensuel.shift(12)}).loc[premier:]
+          r["evolution"] = r["ca"] / r["ca_n_1"].where(r["ca_n_1"] > 0) - 1
+          return r
+
+
+      print(evolution_n_1(ventes, "2025-01", "2025-03"))
+    explanations:
+      1: "Import de pandas."
+      3: "Des ventes avec un mois sans activité (février 2024)."
+      4: "Les montants."
+      7: "La fonction reçoit les ventes et la période à afficher."
+      8: "Le premier mois de la période."
+      9: "Un calendrier continu qui commence un an avant, pour disposer de N-1."
+      10: "Le CA mensuel, avec 0 pour les mois sans vente."
+      11: "N-1 est le CA douze mois plus tôt ; on ne garde que la période demandée."
+      12: "L'évolution, vide quand N-1 est nul, comme DIVIDE."
+      13: "Renvoie le tableau."
+      16: "Affiche +20 % en janvier, une évolution vide en février et +6,7 % en mars."
+    check: |
+      import math
+      r = evolution_n_1(ventes, "2025-01", "2025-03")
+      assert [str(p) for p in r.index] == ["2025-01", "2025-02", "2025-03"], f"Mois : {[str(p) for p in r.index]}."
+      assert r["ca"].tolist() == [120, 80, 160]
+      assert r["ca_n_1"].tolist() == [100, 0, 150], f"N-1 : {r['ca_n_1'].tolist()} ; utilisez un calendrier continu et shift(12)."
+      assert abs(r["evolution"].iloc[0] - 0.2) < 1e-12 and math.isnan(r["evolution"].iloc[1]), f"Évolutions : {r['evolution'].tolist()}."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quel composant de Power BI Desktop sert à nettoyer et transformer les données ?
+        choices:
+          - text: Power Query
+            correct: true
+          - text: DAX
+          - text: Le service Power BI
+          - text: Les segments
+        explanation: Power Query enregistre chaque transformation en langage M.
+        review: theorie
+      - type: single
+        prompt: Que contient une table de faits ?
+        choices:
+          - text: Une ligne par événement, avec des clés et des valeurs numériques.
+            correct: true
+          - text: Une ligne par produit avec ses attributs.
+          - text: Uniquement des dates.
+          - text: Les visuels du rapport.
+        explanation: Les attributs descriptifs sont dans les dimensions.
+        review: theorie
+      - type: single
+        prompt: Dans quel sens se propage le filtre d'une relation un-à-plusieurs ?
+        choices:
+          - text: De la dimension (côté un) vers les faits (côté plusieurs).
+            correct: true
+          - text: Des faits vers la dimension.
+          - text: Dans les deux sens toujours.
+          - text: Il ne se propage pas.
+        explanation: Choisir une catégorie filtre les ventes de cette catégorie.
+        review: explications
+      - type: single
+        prompt: Pour calculer un chiffre d'affaires affiché dans un graphique, que faut-il créer ?
+        choices:
+          - text: Une mesure
+            correct: true
+          - text: Une colonne calculée
+          - text: Une nouvelle table
+          - text: Une relation
+        explanation: Une mesure est recalculée selon le contexte de chaque visuel.
+        review: theorie
+      - type: single
+        prompt: Que fait `ALL(Produits)` dans `CALCULATE([CA], ALL(Produits))` ?
+        choices:
+          - text: Il retire les filtres posés sur la table Produits.
+            correct: true
+          - text: Il sélectionne tous les produits vendus.
+          - text: Il ajoute une colonne.
+          - text: Il trie les produits.
+        explanation: Utile pour obtenir un total de référence et calculer une part.
+        review: theorie
+      - type: single
+        prompt: Pourquoi faut-il une table de dates continue ?
+        choices:
+          - text: Pour que les fonctions de temps (cumul annuel, N-1) trouvent toutes les périodes.
+            correct: true
+          - text: Pour réduire la taille du fichier.
+          - text: Parce que Power BI ne lit pas les dates.
+          - text: Ce n'est pas nécessaire.
+        explanation: Sans calendrier complet, la ligne précédente n'est pas la période précédente.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Dans quel ordre s'enchaînent les étapes de travail dans Power BI Desktop ?
+        choices:
+          - text: Power Query, modèle, mesures DAX, rapport
+            correct: true
+          - text: Rapport, DAX, modèle, Power Query
+          - text: DAX, Power Query, rapport, modèle
+          - text: Modèle, rapport, Power Query, DAX
+        explanation: On prépare, on relie, on calcule, puis on montre.
+        review: theorie
+      - type: single
+        prompt: Quelle opération Power Query correspond à `melt` en pandas ?
+        choices:
+          - text: Dépivoter les colonnes
+            correct: true
+          - text: Fusionner des requêtes
+          - text: Regrouper par
+          - text: Supprimer les doublons
+        explanation: Le dépivotage transforme des colonnes en lignes.
+        review: theorie
+      - type: single
+        prompt: Pourquoi Power BI refuse-t-il de créer une relation un-à-plusieurs entre Produits et Ventes ?
+        choices:
+          - text: La clé de la table Produits contient des doublons.
+            correct: true
+          - text: La table Ventes est trop grande.
+          - text: Les montants sont décimaux.
+          - text: Il manque une table de dates.
+        explanation: Le côté « un » doit avoir une clé unique.
+        review: demo
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          df = pd.DataFrame({"clients": [1000, 20], "satisfaits": [800, 19]})
+          print(round(df["satisfaits"].sum() / df["clients"].sum(), 3), round((df["satisfaits"] / df["clients"]).mean(), 3))
+        choices:
+          - text: "`0.803 0.875`"
+            correct: true
+          - text: "`0.875 0.803`"
+          - text: "`0.803 0.803`"
+          - text: "`0.8 0.95`"
+        explanation: Le rapport des sommes et la moyenne des rapports diffèrent fortement.
+        review: code
+      - type: single
+        prompt: Quelle mesure DAX évite une erreur en cas de division par zéro ?
+        choices:
+          - text: "`DIVIDE([Marge], [CA])`"
+            correct: true
+          - text: "`[Marge] / [CA]`"
+          - text: "`SUM([Marge]) / SUM([CA])`"
+          - text: "`CALCULATE([Marge] / [CA])`"
+        explanation: DIVIDE renvoie une valeur vide (ou une valeur de remplacement) au lieu d'une erreur.
+        review: code
+      - type: single
+        prompt: Que calcule `TOTALYTD([CA], Dates[Date])` ?
+        choices:
+          - text: Le cumul du CA depuis le 1er janvier de l'année en cours.
+            correct: true
+          - text: Le CA total de toutes les années.
+          - text: Le CA de l'année précédente.
+          - text: La moyenne annuelle du CA.
+        explanation: Le cumul repart de zéro chaque année.
+        review: explications
+      - type: single
+        prompt: Quand préférer une colonne calculée à une mesure ?
+        choices:
+          - text: Pour créer un attribut servant à filtrer ou regrouper, comme une tranche d'âge.
+            correct: true
+          - text: Pour calculer un chiffre d'affaires total.
+          - text: Pour calculer un taux de marge.
+          - text: Jamais.
+        explanation: Les agrégats sont des mesures ; les attributs ligne à ligne peuvent être des colonnes.
+        review: theorie
+      - type: single
+        prompt: Un segment « Ville = Rabat » est actif. Que renvoie `CALCULATE([CA], ALL(Produits[categorie]))` ?
+        choices:
+          - text: Le CA de Rabat, toutes catégories confondues.
+            correct: true
+          - text: Le CA de toutes les villes.
+          - text: Le CA de la catégorie sélectionnée.
+          - text: Une erreur.
+        explanation: ALL ne retire que le filtre sur la catégorie ; le filtre de ville reste actif.
+        review: code
+      - type: single
+        prompt: À quoi sert la sécurité au niveau des lignes (RLS) ?
+        choices:
+          - text: À restreindre les données visibles selon l'utilisateur, par exemple sa région.
+            correct: true
+          - text: À chiffrer le fichier.
+          - text: À accélérer l'actualisation.
+          - text: À supprimer les lignes en double.
+        explanation: Chaque directeur régional ne voit que sa région, dans le même rapport.
+        review: theorie
+      - type: single
+        prompt: Pourquoi trier la colonne Mois par la colonne NumMois ?
+        choices:
+          - text: Pour afficher les mois dans l'ordre chronologique plutôt qu'alphabétique.
+            correct: true
+          - text: Pour accélérer les calculs.
+          - text: Pour créer une relation.
+          - text: Pour masquer des mois.
+        explanation: Sinon, « avr » s'affiche avant « janv ».
+        review: code
+      - type: multiple
+        prompt: Quelles fonctionnalités relèvent du service Power BI (en ligne) ?
+        choices:
+          - text: L'actualisation planifiée
+            correct: true
+          - text: Le partage avec des collègues
+            correct: true
+          - text: La sécurité au niveau des lignes appliquée aux utilisateurs
+            correct: true
+          - text: L'édition des étapes Power Query sur votre poste
+        explanation: Power Query s'édite principalement dans Power BI Desktop.
+        review: theorie
+      - type: truefalse
+        prompt: Un taux affiché dans une matrice doit être calculé en moyennant une colonne de taux par ligne.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Il faut une mesure DIVIDE(SUM, SUM), juste à tous les niveaux d'agrégation.
+        review: demo
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m04-c07-tp-pharmacies
+    kind: tp
+    title: Le tableau de bord commercial d'un réseau de pharmacies
+    expected: "Pharmacie au plus fort CA en 2025 :"
+    estimated_hours: 2.5
+    context: |
+      Un réseau de huit parapharmacies veut suivre ses ventes dans Power BI. Vous recevez un export plat de deux ans de ventes (données fictives générées ci-dessous). Exportez-le en CSV, puis construisez le modèle et le rapport dans Power BI Desktop. Le corrigé reproduit les calculs en Python pour que vous puissiez vérifier vos mesures.
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(23)
+      pharmacies = {"Agdal": "Rabat", "Hassan": "Rabat", "Maârif": "Casablanca", "Anfa": "Casablanca", "Ain Diab": "Casablanca",
+                    "Guéliz": "Marrakech", "Malabata": "Tanger", "Ville Nouvelle": "Fès"}
+      catalogue = pd.DataFrame({"produit": ["Crème solaire", "Sérum", "Shampooing", "Vitamine C", "Magnésium", "Lait bébé", "Couches", "Gel lavant"],
+                                "categorie": ["Cosmétiques", "Cosmétiques", "Hygiène", "Compléments", "Compléments", "Bébé", "Bébé", "Hygiène"],
+                                "prix": [129.0, 245.0, 59.0, 75.0, 89.0, 165.0, 139.0, 45.0],
+                                "cout": [70.0, 120.0, 35.0, 38.0, 47.0, 130.0, 105.0, 24.0]})
+      n = 12000
+      noms = list(pharmacies)
+      poids = np.array([1.2, 0.8, 1.5, 1.3, 0.9, 1.1, 0.7, 0.6]); poids = poids / poids.sum()
+      lignes = catalogue.sample(n, replace=True, random_state=1).reset_index(drop=True)
+      plat = pd.DataFrame({"date": pd.Timestamp("2024-01-01") + pd.to_timedelta(rng.integers(0, 731, n), "D"),
+                           "pharmacie": rng.choice(noms, n, p=poids)})
+      plat["ville"] = plat["pharmacie"].map(pharmacies)
+      plat = pd.concat([plat, lignes], axis=1)
+      ete = plat["date"].dt.month.isin([6, 7, 8])
+      plat["quantite"] = rng.integers(1, 4, n) + (ete & (plat["produit"] == "Crème solaire")) * 2
+      plat.loc[(plat["pharmacie"] == "Guéliz") & (plat["date"].dt.year == 2025), "quantite"] += 1
+      plat = plat.sort_values("date").reset_index(drop=True)
+      print(plat.head())
+      # plat.to_csv("ventes_pharmacies.csv", index=False, sep=";")   # à exécuter dans votre notebook pour Power BI
+      ```
+    objectives:
+      - Préparer des données dans Power Query
+      - Construire un modèle en étoile avec une table de dates
+      - Écrire des mesures DAX et concevoir un rapport
+    steps:
+      - title: Power Query
+        instructions: |
+          Importez le CSV, vérifiez les types, et créez les requêtes `Dim Pharmacie`, `Dim Produit` (par référence, colonnes utiles, suppression des doublons) et `Ventes` (date, clés, quantité, prix, coût).
+      - title: Modèle
+        instructions: |
+          Créez une table `Dates` en DAX (CALENDAR + colonnes), marquez-la comme table de dates, et reliez les trois dimensions à `Ventes` (un-à-plusieurs).
+      - title: Mesures
+        instructions: |
+          Écrivez `CA`, `Marge`, `Marge %`, `CA N-1`, `Évolution %`, `CA cumul annuel` et `Part du CA` (de la catégorie).
+      - title: Rapport
+        instructions: |
+          Page 1 : quatre cartes KPI, l'évolution mensuelle du CA, le CA par pharmacie, un segment Année et un segment Ville. Page 2 : analyse par catégorie et saisonnalité.
+      - title: Vérification
+        instructions: |
+          Comparez vos mesures 2025 aux résultats du corrigé Python.
+    deliverables:
+      - Le fichier .pbix
+      - Une capture des deux pages du rapport
+    criteria:
+      - {label: Power Query et modèle en étoile, points: 30}
+      - {label: Mesures DAX correctes, points: 35}
+      - {label: Conception du rapport, points: 25}
+      - {label: Vérification des chiffres, points: 10}
+    solution: |
+      **Résultat attendu** : un modèle en étoile (Ventes au centre ; Dates, Pharmacie, Produit autour) et des mesures qui donnent les chiffres ci-dessous.
+
+      **Mesures DAX**
+
+      ```text
+      CA = SUMX(Ventes, Ventes[quantite] * Ventes[prix])
+      Marge = SUMX(Ventes, Ventes[quantite] * (Ventes[prix] - Ventes[cout]))
+      Marge % = DIVIDE([Marge], [CA])
+      CA N-1 = CALCULATE([CA], SAMEPERIODLASTYEAR(Dates[Date]))
+      Évolution % = DIVIDE([CA] - [CA N-1], [CA N-1])
+      CA cumul annuel = TOTALYTD([CA], Dates[Date])
+      Part du CA = DIVIDE([CA], CALCULATE([CA], ALL('Dim Produit'[categorie])))
+      ```
+
+      **Vérification en Python**
+
+      ```python
+      plat["ca"] = plat["quantite"] * plat["prix"]
+      plat["marge"] = plat["quantite"] * (plat["prix"] - plat["cout"])
+      plat["annee"] = plat["date"].dt.year
+
+      dim_pharmacie = plat[["pharmacie", "ville"]].drop_duplicates().sort_values("pharmacie").reset_index(drop=True)
+      dim_produit = plat[["produit", "categorie"]].drop_duplicates().sort_values("produit").reset_index(drop=True)
+      print(f"Dimensions : {len(dim_pharmacie)} pharmacies, {len(dim_produit)} produits ; clés uniques :",
+            dim_pharmacie["pharmacie"].is_unique and dim_produit["produit"].is_unique)
+
+      a = plat.groupby("annee")[["ca", "marge"]].sum()
+      print(f"CA 2025 : {a.loc[2025, 'ca'] / 1e6:.2f} M MAD | évolution : {a.loc[2025, 'ca'] / a.loc[2024, 'ca'] - 1:+.1%} "
+            f"| marge : {a.loc[2025, 'marge'] / a.loc[2025, 'ca']:.1%}")
+
+      p = plat.pivot_table(index="pharmacie", columns="annee", values="ca", aggfunc="sum")
+      p["evolution"] = p[2025] / p[2024] - 1
+      print(p.sort_values(2025, ascending=False).round(3))
+
+      c = plat[plat["annee"] == 2025].groupby("categorie")["ca"].sum()
+      print((c / c.sum()).sort_values(ascending=False).round(3))
+      saison = plat[plat["produit"] == "Crème solaire"].groupby(plat["date"].dt.month)["quantite"].sum()
+      print(f"Crème solaire : {saison[[6, 7, 8]].sum() / saison.sum():.0%} des quantités vendues en juin-août")
+      print("Pharmacie au plus fort CA en 2025 :", p[2025].idxmax())
+      print("Pharmacie en plus forte progression :", p["evolution"].idxmax())
+      ```
+
+      **Explications**
+
+      - Le CA est calculé par `SUMX` (ligne à ligne, puis somme) car le prix et la quantité sont dans la même table ; une colonne calculée `montant` serait aussi possible.
+      - Guéliz se distingue par sa progression : la page 1 doit la faire ressortir (couleur d'accent, titre-message).
+      - La saisonnalité de la crème solaire justifie une page dédiée aux catégories avec un visuel mensuel.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m04-c07-projet-ecole
+    kind: projet
+    title: Le tableau de bord de pilotage d'une école
+    expected: "Filière au plus fort taux de réussite :"
+    estimated_hours: 4
+    context: |
+      Une école supérieure privée veut un tableau de bord Power BI pour son comité pédagogique : inscriptions, réussite, abandons, satisfaction, par filière et par promotion. Les données proviennent de trois fichiers (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(31)
+      filieres = pd.DataFrame({"code_filiere": ["DATA", "CYBER", "WEB", "CLOUD", "IA"],
+                               "filiere": ["Data Science", "Cybersécurité", "Développement web", "Cloud & DevOps", "Intelligence artificielle"],
+                               "frais_annuels": [65000, 60000, 45000, 55000, 70000]})
+      n = 2400
+      etudiants = pd.DataFrame({
+          "id_etudiant": np.arange(1, n + 1),
+          "code_filiere": rng.choice(filieres["code_filiere"], n, p=[0.25, 0.2, 0.3, 0.1, 0.15]),
+          "promotion": rng.choice([2022, 2023, 2024, 2025], n, p=[0.2, 0.24, 0.27, 0.29]),
+          "bac_mention": rng.choice(["Passable", "Assez bien", "Bien", "Très bien"], n, p=[0.25, 0.35, 0.28, 0.12]),
+          "boursier": rng.random(n) < 0.22,
+          "ville_origine": rng.choice(["Casablanca", "Rabat", "Fès", "Marrakech", "Tanger", "Agadir", "Autre"], n),
+      })
+      bonus = etudiants["bac_mention"].map({"Passable": -0.12, "Assez bien": 0, "Bien": 0.08, "Très bien": 0.14})
+      difficulte = etudiants["code_filiere"].map({"DATA": 0, "CYBER": -0.03, "WEB": 0.05, "CLOUD": 0.02, "IA": -0.08})
+      p_abandon = (0.12 - bonus * 0.5 - 0.04 * etudiants["boursier"]).clip(0.02)
+      resultats = pd.DataFrame({
+          "id_etudiant": etudiants["id_etudiant"],
+          "annee_scolaire": etudiants["promotion"].astype(str) + "-" + (etudiants["promotion"] + 1).astype(str),
+          "moyenne": (12 + 20 * (bonus + difficulte) + rng.normal(0, 2.2, n)).clip(0, 20).round(2),
+          "abandon": rng.random(n) < p_abandon,
+          "satisfaction": rng.integers(1, 6, n),
+      })
+      resultats.loc[resultats["abandon"], "moyenne"] = np.nan
+      print(filieres, etudiants.head(), resultats.head(), sep="\n\n")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. **Power Query** : import des trois fichiers, types, colonne « tranche de moyenne », fusion si nécessaire.
+      2. **Modèle** : `Résultats` comme table de faits, `Étudiants` et `Filières` comme dimensions (ou une dimension Étudiant enrichie), relations un-à-plusieurs vérifiées.
+      3. **Mesures DAX** : nombre d'inscrits, taux d'abandon, taux de réussite (moyenne ≥ 10 parmi les non-abandons), moyenne générale, satisfaction moyenne, chiffre d'affaires des frais de scolarité, évolution par promotion.
+      4. **Rapport** de trois pages : vue d'ensemble (KPI, évolution par promotion), filières (comparaison, matrice filière × mention au bac), profils à risque d'abandon.
+      5. **Segments** promotion, filière, boursier ; **info-bulles** et **exploration** de la filière vers la mention au bac.
+      6. **Publication** (si vous disposez d'un compte) et une note expliquant comment configurer la sécurité au niveau des lignes pour que chaque responsable de filière ne voie que sa filière.
+
+      **Bonus** : ajoutez une page « questions-réponses » avec le visuel Q&R et testez des questions en langage naturel.
+    objectives:
+      - Concevoir un modèle de données à partir de plusieurs sources
+      - Écrire des mesures DAX de taux justes à tous les niveaux
+      - Concevoir un tableau de bord utile à un comité de pilotage
+    deliverables:
+      - Le fichier .pbix
+      - Un document de deux pages décrivant le modèle, les mesures et la sécurité
+    criteria:
+      - {label: Modèle et préparation, points: 25}
+      - {label: Mesures DAX, points: 30}
+      - {label: Conception du rapport, points: 30}
+      - {label: Documentation et sécurité, points: 15}
+    solution: |
+      **Résultats de référence** : la filière Développement web a le meilleur taux de réussite, l'Intelligence artificielle le plus faible. La mention au bac est fortement liée à la réussite et à l'abandon.
+
+      **Mesures DAX**
+
+      ```text
+      Inscrits = COUNTROWS(Résultats)
+      Abandons = CALCULATE([Inscrits], Résultats[abandon] = TRUE())
+      Taux d'abandon = DIVIDE([Abandons], [Inscrits])
+      Présents = [Inscrits] - [Abandons]
+      Réussites = CALCULATE([Inscrits], Résultats[abandon] = FALSE(), Résultats[moyenne] >= 10)
+      Taux de réussite = DIVIDE([Réussites], [Présents])
+      Frais encaissés = SUMX(Résultats, RELATED(Filières[frais_annuels]))
+      ```
+
+      **Vérification en Python**
+
+      ```python
+      modele = resultats.merge(etudiants, on="id_etudiant", how="left").merge(filieres, on="code_filiere", how="left")
+      print("Clés uniques :", etudiants["id_etudiant"].is_unique, filieres["code_filiere"].is_unique,
+            "| lignes conservées :", len(modele) == len(resultats))
+
+      def indicateurs(d):
+          presents = d[~d["abandon"]]
+          return pd.Series({"inscrits": len(d), "taux_abandon": d["abandon"].mean(),
+                            "taux_reussite": (presents["moyenne"] >= 10).sum() / len(presents),
+                            "moyenne": presents["moyenne"].mean(), "satisfaction": d["satisfaction"].mean(),
+                            "frais_MMAD": d["frais_annuels"].sum() / 1e6})
+
+      print(indicateurs(modele).round(3))
+      par_filiere = modele.groupby("filiere").apply(indicateurs, include_groups=False).round(3)
+      print(par_filiere.sort_values("taux_reussite", ascending=False))
+      print(modele.groupby("promotion").apply(indicateurs, include_groups=False)[["inscrits", "taux_reussite"]].round(3))
+      mentions = ["Passable", "Assez bien", "Bien", "Très bien"]
+      print(modele.groupby("bac_mention")["abandon"].mean().reindex(mentions).round(3))
+      print("Filière au plus fort taux de réussite :", par_filiere["taux_reussite"].idxmax())
+      ```
+
+      **Points d'attention**
+
+      - Le taux de réussite se calcule parmi les **présents** : mélanger abandons et échecs fausserait la comparaison entre filières.
+      - Les taux sont des mesures `DIVIDE` : ils restent justes dans la matrice filière × mention comme dans les totaux.
+      - La sécurité au niveau des lignes se définit par un rôle filtrant `Filières[code_filiere]` selon l'adresse de l'utilisateur (`USERPRINCIPALNAME()` et une table de correspondance responsables-filières).
