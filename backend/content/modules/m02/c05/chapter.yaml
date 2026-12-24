@@ -1,0 +1,1049 @@
+# Module 2, chapitre 5 : ETL et ELT
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# Les sources (fichiers, API) sont simulées par des chaînes pour fonctionner sans réseau.
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la construction de pipelines ETL et ELT.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-extraire-json
+    title: Extraire une réponse d'API
+    difficulty: facile
+    objective: Transformer une réponse JSON imbriquée en DataFrame.
+    statement: |
+      La chaîne `REPONSE` simule la réponse d'une API de livraisons. Construisez le DataFrame `livraisons` avec une ligne par livraison et les colonnes `id`, `statut`, `ville` (la ville du destinataire) et `poids_kg`, dans cet ordre.
+    starter_code: |
+      import json
+      import pandas as pd
+
+      REPONSE = '''{"livraisons": [
+        {"id": "L1", "statut": "livrée", "destinataire": {"nom": "Sara", "ville": "Rabat"}, "poids_kg": 2.5},
+        {"id": "L2", "statut": "en transit", "destinataire": {"nom": "Mehdi", "ville": "Fès"}, "poids_kg": 0.8},
+        {"id": "L3", "statut": "livrée", "destinataire": {"nom": "Ines", "ville": "Tanger"}, "poids_kg": 5.1}
+      ]}'''
+
+      livraisons = None
+      print(livraisons)
+    hints:
+      - "`json.loads(REPONSE)` transforme le texte en dictionnaire Python."
+      - "`pd.json_normalize(donnees[\"livraisons\"])` aplatit les objets : la ville devient la colonne `destinataire.ville`."
+      - "Renommez cette colonne en `ville`, puis sélectionnez les quatre colonnes demandées."
+    solution: |
+      import json
+      import pandas as pd
+
+      REPONSE = '''{"livraisons": [
+        {"id": "L1", "statut": "livrée", "destinataire": {"nom": "Sara", "ville": "Rabat"}, "poids_kg": 2.5},
+        {"id": "L2", "statut": "en transit", "destinataire": {"nom": "Mehdi", "ville": "Fès"}, "poids_kg": 0.8},
+        {"id": "L3", "statut": "livrée", "destinataire": {"nom": "Ines", "ville": "Tanger"}, "poids_kg": 5.1}
+      ]}'''
+
+      donnees = json.loads(REPONSE)
+      livraisons = (pd.json_normalize(donnees["livraisons"])
+                    .rename(columns={"destinataire.ville": "ville"})
+                    [["id", "statut", "ville", "poids_kg"]])
+      print(livraisons)
+    explanations:
+      1: "Le module json de la bibliothèque standard."
+      2: "Import de pandas."
+      4: "La réponse simulée de l'API, sous forme de texte."
+      5: "Chaque livraison contient un objet imbriqué, le destinataire."
+      6: "Deuxième livraison."
+      7: "Troisième livraison."
+      8: "Fin du texte JSON."
+      10: "json.loads transforme le texte en dictionnaires et listes Python."
+      11: "json_normalize crée une ligne par livraison et aplatit le destinataire en colonnes préfixées."
+      12: "La colonne aplatie reçoit un nom simple."
+      13: "Seules les colonnes demandées sont gardées, dans l'ordre voulu."
+      14: "Affiche les trois livraisons."
+    check: |
+      import pandas as pd
+      assert isinstance(livraisons, pd.DataFrame), "livraisons doit être un DataFrame."
+      assert list(livraisons.columns) == ["id", "statut", "ville", "poids_kg"], f"Colonnes : {list(livraisons.columns)}."
+      assert livraisons["ville"].tolist() == ["Rabat", "Fès", "Tanger"], f"Villes : {livraisons['ville'].tolist()}."
+      assert abs(livraisons["poids_kg"].sum() - 8.4) < 1e-9, "Les poids doivent rester numériques."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-transformer
+    title: Une transformation pure
+    difficulty: facile
+    objective: Écrire une fonction de transformation qui ne modifie pas ses données d'entrée.
+    statement: |
+      Écrivez la fonction `transformer(brut)` qui renvoie un **nouveau** DataFrame dans lequel :
+
+      - `quantite` est convertie en entier ;
+      - `prix` est converti en nombre (virgule décimale) ;
+      - `code` est en majuscules et sans espaces autour ;
+      - une colonne `montant` vaut `quantite × prix`.
+
+      Le DataFrame `brut` ne doit pas être modifié.
+    starter_code: |
+      import pandas as pd
+
+      brut = pd.DataFrame({"code": [" the-01", "DAT-02 ", "sav-03"], "quantite": ["2", "1", "4"], "prix": ["45,5", "95", "25,25"]})
+
+
+      def transformer(brut):
+          return brut
+
+
+      propre = transformer(brut)
+      print(propre)
+    hints:
+      - "`brut.assign(...)` renvoie une copie avec les colonnes remplacées ou ajoutées."
+      - "`pd.to_numeric(brut[\"prix\"].str.replace(\",\", \".\"))` convertit le prix."
+      - "Dans `assign`, une `lambda d: d[\"quantite\"] * d[\"prix\"]` utilise les colonnes déjà converties."
+    solution: |
+      import pandas as pd
+
+      brut = pd.DataFrame({"code": [" the-01", "DAT-02 ", "sav-03"], "quantite": ["2", "1", "4"], "prix": ["45,5", "95", "25,25"]})
+
+
+      def transformer(brut):
+          return brut.assign(
+              code=brut["code"].str.strip().str.upper(),
+              quantite=brut["quantite"].astype(int),
+              prix=pd.to_numeric(brut["prix"].str.replace(",", ".")),
+              montant=lambda d: d["quantite"] * d["prix"],
+          )
+
+
+      propre = transformer(brut)
+      print(propre)
+    explanations:
+      1: "Import de pandas."
+      3: "Un lot brut dont toutes les valeurs sont du texte."
+      6: "La fonction reçoit le lot brut."
+      7: "assign renvoie un nouveau DataFrame, brut n'est jamais modifié."
+      8: "Code nettoyé et mis en majuscules."
+      9: "Quantité convertie en entier."
+      10: "Prix converti en nombre après remplacement de la virgule."
+      11: "Les arguments d'assign sont évalués dans l'ordre ; la lambda voit les colonnes déjà converties."
+      12: "Fin de l'appel."
+      15: "Appel de la transformation."
+      16: "Affiche le lot propre avec un montant total de 287 MAD."
+    check: |
+      import pandas as pd
+      t = transformer(brut)
+      assert t is not brut and brut["prix"].tolist() == ["45,5", "95", "25,25"], "brut ne doit pas être modifié."
+      assert t["code"].tolist() == ["THE-01", "DAT-02", "SAV-03"], f"Codes : {t['code'].tolist()}."
+      assert t["quantite"].dtype.kind == "i" and t["prix"].tolist() == [45.5, 95.0, 25.25], "Vérifiez les types de quantite et prix."
+      assert "montant" in t and t["montant"].sum() == 287.0, f"Le montant total doit valoir 287 ; il vaut {t['montant'].sum() if 'montant' in t else None}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-charger-partition
+    title: Recharger une partition
+    difficulty: facile
+    objective: Rendre un chargement idempotent en supprimant puis réinsérant la partition traitée.
+    statement: |
+      Écrivez la fonction `charger_jour(con, jour, lignes)` qui charge les ventes d'un jour dans la table `ventes(jour, magasin, ca)` de façon **idempotente** : elle supprime d'abord les lignes de ce jour, puis insère `lignes` (une liste de tuples `(magasin, ca)`), dans une seule transaction.
+    starter_code: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE ventes (jour TEXT, magasin TEXT, ca REAL)")
+
+
+      def charger_jour(con, jour, lignes):
+          for magasin, ca in lignes:
+              con.execute("INSERT INTO ventes VALUES (?, ?, ?)", (jour, magasin, ca))
+
+
+      for _ in range(3):
+          charger_jour(con, "2026-06-01", [("Rabat", 1200.0), ("Fès", 800.0)])
+      print(con.execute("SELECT COUNT(*), SUM(ca) FROM ventes").fetchone())
+    hints:
+      - "`DELETE FROM ventes WHERE jour = ?` supprime la partition."
+      - "`with con:` ouvre une transaction validée à la fin du bloc, annulée en cas d'erreur."
+      - "`con.executemany(\"INSERT ...\", [(jour, m, ca) for m, ca in lignes])` insère tout le lot."
+    solution: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE ventes (jour TEXT, magasin TEXT, ca REAL)")
+
+
+      def charger_jour(con, jour, lignes):
+          with con:
+              con.execute("DELETE FROM ventes WHERE jour = ?", (jour,))
+              con.executemany("INSERT INTO ventes VALUES (?, ?, ?)", [(jour, m, ca) for m, ca in lignes])
+
+
+      for _ in range(3):
+          charger_jour(con, "2026-06-01", [("Rabat", 1200.0), ("Fès", 800.0)])
+      print(con.execute("SELECT COUNT(*), SUM(ca) FROM ventes").fetchone())
+    explanations:
+      1: "Import de sqlite3."
+      3: "Base en mémoire."
+      4: "La table cible, partitionnée logiquement par jour."
+      7: "La fonction reçoit la connexion, le jour et les lignes à charger."
+      8: "La transaction garantit que la suppression et l'insertion réussissent ou échouent ensemble."
+      9: "Supprime les lignes déjà chargées pour ce jour, s'il y en a."
+      10: "Insère le lot complet du jour."
+      13: "Trois exécutions simulent des relances du pipeline."
+      14: "Le même lot est chargé à chaque fois."
+      15: "Affiche (2, 2000.0), le même résultat qu'après une seule exécution."
+    check: |
+      con.execute("DELETE FROM ventes")
+      for _ in range(3):
+          charger_jour(con, "2026-06-01", [("Rabat", 1200.0), ("Fès", 800.0)])
+      charger_jour(con, "2026-06-02", [("Rabat", 900.0)])
+      assert con.execute("SELECT COUNT(*), SUM(ca) FROM ventes").fetchone() == (3, 2900.0), "Le chargement n'est pas idempotent : supprimez la partition avant d'insérer."
+      charger_jour(con, "2026-06-01", [("Rabat", 1500.0)])
+      assert con.execute("SELECT COUNT(*), SUM(ca) FROM ventes WHERE jour = '2026-06-01'").fetchone() == (1, 1500.0), "Un rechargement doit remplacer toute la partition du jour."
+      assert con.execute("SELECT SUM(ca) FROM ventes WHERE jour = '2026-06-02'").fetchone()[0] == 900.0, "Les autres jours ne doivent pas être touchés."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-upsert
+    title: Un chargement par upsert
+    difficulty: intermediaire
+    objective: Insérer ou mettre à jour selon la clé avec ON CONFLICT.
+    statement: |
+      Écrivez la fonction `upsert_produits(con, df)` qui charge un DataFrame de produits (`sku`, `nom`, `prix`) dans la table `produits` : un nouveau `sku` est inséré, un `sku` existant voit son nom et son prix **mis à jour**. Utilisez `INSERT ... ON CONFLICT ... DO UPDATE`.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE produits (sku TEXT PRIMARY KEY, nom TEXT NOT NULL, prix REAL NOT NULL)")
+
+
+      def upsert_produits(con, df):
+          pass
+
+
+      upsert_produits(con, pd.DataFrame({"sku": ["A1", "B2"], "nom": ["Thé", "Dattes"], "prix": [45.0, 95.0]}))
+      upsert_produits(con, pd.DataFrame({"sku": ["B2", "C3"], "nom": ["Dattes Medjool", "Savon"], "prix": [110.0, 25.0]}))
+      print(con.execute("SELECT * FROM produits ORDER BY sku").fetchall())
+    hints:
+      - "La requête : `INSERT INTO produits (sku, nom, prix) VALUES (?, ?, ?) ON CONFLICT (sku) DO UPDATE SET nom = excluded.nom, prix = excluded.prix`."
+      - "`df[[\"sku\", \"nom\", \"prix\"]].itertuples(index=False, name=None)` produit des tuples."
+      - "Terminez par `con.commit()`."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE produits (sku TEXT PRIMARY KEY, nom TEXT NOT NULL, prix REAL NOT NULL)")
+
+
+      def upsert_produits(con, df):
+          requete = """
+              INSERT INTO produits (sku, nom, prix) VALUES (?, ?, ?)
+              ON CONFLICT (sku) DO UPDATE SET nom = excluded.nom, prix = excluded.prix
+          """
+          con.executemany(requete, df[["sku", "nom", "prix"]].itertuples(index=False, name=None))
+          con.commit()
+
+
+      upsert_produits(con, pd.DataFrame({"sku": ["A1", "B2"], "nom": ["Thé", "Dattes"], "prix": [45.0, 95.0]}))
+      upsert_produits(con, pd.DataFrame({"sku": ["B2", "C3"], "nom": ["Dattes Medjool", "Savon"], "prix": [110.0, 25.0]}))
+      print(con.execute("SELECT * FROM produits ORDER BY sku").fetchall())
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "La clé primaire sku est la clé de l'upsert."
+      8: "La fonction reçoit la connexion et un lot de produits."
+      9: "Début de la requête."
+      10: "Tentative d'insertion de chaque produit."
+      11: "Si le sku existe déjà, on met à jour avec les valeurs proposées, désignées par excluded."
+      12: "Fin de la requête."
+      13: "itertuples produit un tuple (sku, nom, prix) par ligne, dans l'ordre des paramètres."
+      14: "Valide la transaction."
+      17: "Premier lot, deux insertions."
+      18: "Second lot, une mise à jour (B2) et une insertion (C3)."
+      19: "Affiche trois produits ; B2 porte son nouveau nom et son nouveau prix."
+    check: |
+      lignes = con.execute("SELECT * FROM produits ORDER BY sku").fetchall()
+      assert lignes == [("A1", "Thé", 45.0), ("B2", "Dattes Medjool", 110.0), ("C3", "Savon", 25.0)], f"Contenu : {lignes}."
+      import pandas as pd
+      upsert_produits(con, pd.DataFrame({"sku": ["C3"], "nom": ["Savon noir"], "prix": [30.0]}))
+      assert con.execute("SELECT COUNT(*) FROM produits").fetchone()[0] == 3, "Un sku existant ne doit pas créer de nouvelle ligne."
+      assert con.execute("SELECT prix FROM produits WHERE sku = 'C3'").fetchone()[0] == 30.0, "Le prix de C3 doit être mis à jour."
+      assert "ON CONFLICT" in _code_.upper(), "Utilisez INSERT ... ON CONFLICT."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-controles-qualite
+    title: Des contrôles de qualité
+    difficulty: intermediaire
+    objective: Séparer les lignes valides des lignes à mettre en quarantaine, avec leur motif.
+    statement: |
+      Écrivez la fonction `controler(df)` qui renvoie un couple `(valides, quarantaine)` :
+
+      - une ligne est rejetée si `id` est manquant, si `id` est en double (toutes les occurrences sauf la première), ou si `montant` est négatif ;
+      - `quarantaine` contient les lignes rejetées avec une colonne `motif` (`"id manquant"`, `"id en double"` ou `"montant négatif"` ; si plusieurs règles échouent, la première dans cet ordre) ;
+      - `valides` contient les autres lignes, sans colonne supplémentaire.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      lot = pd.DataFrame({"id": [1, 2, 2, np.nan, 5, 6], "montant": [120.0, 80.0, 80.0, 40.0, -15.0, 60.0]})
+
+
+      def controler(df):
+          return df, df.iloc[0:0]
+
+
+      valides, quarantaine = controler(lot)
+      print(valides, quarantaine, sep="\n\n")
+    hints:
+      - "Construisez une Series `motif` remplie de chaînes vides, puis remplissez-la règle par règle, en n'écrasant pas un motif déjà présent."
+      - "`df[\"id\"].duplicated(keep=\"first\") & df[\"id\"].notna()` marque les doublons."
+      - "`df[motif == \"\"]` donne les valides ; `df[motif != \"\"].assign(motif=...)` la quarantaine."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      lot = pd.DataFrame({"id": [1, 2, 2, np.nan, 5, 6], "montant": [120.0, 80.0, 80.0, 40.0, -15.0, 60.0]})
+
+
+      def controler(df):
+          regles = [
+              ("id manquant", df["id"].isna()),
+              ("id en double", df["id"].duplicated(keep="first") & df["id"].notna()),
+              ("montant négatif", df["montant"] < 0),
+          ]
+          motif = pd.Series("", index=df.index)
+          for nom, masque in regles:
+              motif[masque & (motif == "")] = nom
+          return df[motif == ""], df[motif != ""].assign(motif=motif[motif != ""])
+
+
+      valides, quarantaine = controler(lot)
+      print(valides, quarantaine, sep="\n\n")
+    explanations:
+      1: "Import de NumPy, pour np.nan."
+      2: "Import de pandas."
+      4: "Un lot avec un doublon, un identifiant manquant et un montant négatif."
+      7: "La fonction reçoit un lot et renvoie deux DataFrames."
+      8: "Les règles, dans l'ordre de priorité."
+      9: "Identifiant manquant."
+      10: "Doublons, la première occurrence restant valide."
+      11: "Montant négatif."
+      12: "Fin de la liste des règles."
+      13: "Un motif vide par ligne au départ."
+      14: "Parcours des règles dans l'ordre."
+      15: "Le motif n'est écrit que si la ligne n'en a pas déjà un, la première règle en échec l'emporte."
+      16: "Les lignes sans motif sont valides ; les autres partent en quarantaine avec leur motif."
+      19: "Appel de la fonction."
+      20: "Affiche 3 lignes valides et 3 lignes en quarantaine."
+    check: |
+      import numpy as np
+      import pandas as pd
+      v, q = controler(lot)
+      assert list(v.columns) == ["id", "montant"], f"valides ne doit pas avoir de colonne supplémentaire : {list(v.columns)}."
+      assert v["id"].tolist() == [1, 2, 6], f"Identifiants valides : {v['id'].tolist()}."
+      assert "motif" in q and q["motif"].tolist() == ["id en double", "id manquant", "montant négatif"], f"Motifs : {q['motif'].tolist() if 'motif' in q else None}."
+      v2, q2 = controler(pd.DataFrame({"id": [np.nan], "montant": [-1.0]}))
+      assert q2["motif"].tolist() == ["id manquant"], "Quand plusieurs règles échouent, le premier motif l'emporte."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-incremental
+    title: Une extraction incrémentale
+    difficulty: intermediaire
+    objective: N'extraire que les lignes modifiées depuis le dernier filigrane.
+    statement: |
+      Écrivez la fonction `extraire_increment(source, filigrane)` qui renvoie un couple `(nouveautes, nouveau_filigrane)` :
+
+      - `nouveautes` : les lignes dont `maj` est **strictement** postérieure au filigrane ;
+      - `nouveau_filigrane` : la plus grande valeur de `maj` parmi les nouveautés, ou l'ancien filigrane s'il n'y a rien de nouveau.
+
+      Les dates sont au format ISO (`AAAA-MM-JJ HH:MM`), comparables comme des textes.
+    starter_code: |
+      import pandas as pd
+
+      source = pd.DataFrame({
+          "id": [1, 2, 3, 4],
+          "maj": ["2026-06-01 08:00", "2026-06-01 12:00", "2026-06-02 09:15", "2026-06-02 18:40"],
+      })
+
+
+      def extraire_increment(source, filigrane):
+          return source, filigrane
+
+
+      lot, f = extraire_increment(source, "2026-06-01 12:00")
+      print(lot, f, sep="\n")
+    hints:
+      - "`source[source[\"maj\"] > filigrane]` sélectionne les nouveautés."
+      - "`nouveautes[\"maj\"].max()` donne le nouveau filigrane."
+      - "Testez le cas où `nouveautes` est vide : `max()` renverrait NaN."
+    solution: |
+      import pandas as pd
+
+      source = pd.DataFrame({
+          "id": [1, 2, 3, 4],
+          "maj": ["2026-06-01 08:00", "2026-06-01 12:00", "2026-06-02 09:15", "2026-06-02 18:40"],
+      })
+
+
+      def extraire_increment(source, filigrane):
+          nouveautes = source[source["maj"] > filigrane]
+          if nouveautes.empty:
+              return nouveautes, filigrane
+          return nouveautes, nouveautes["maj"].max()
+
+
+      lot, f = extraire_increment(source, "2026-06-01 12:00")
+      print(lot, f, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "La table source, avec une colonne de date de mise à jour."
+      4: "Identifiants des lignes."
+      5: "Dates de mise à jour au format ISO."
+      6: "Fin du DataFrame."
+      9: "La fonction reçoit la source et le dernier filigrane connu."
+      10: "La comparaison stricte exclut la ligne déjà chargée à 12 h 00."
+      11: "Rien de nouveau."
+      12: "Le filigrane reste inchangé."
+      13: "Sinon, le filigrane avance jusqu'à la plus récente mise à jour extraite."
+      16: "Extraction depuis le filigrane du 1er juin à midi."
+      17: "Affiche les lignes 3 et 4 et le nouveau filigrane, 2026-06-02 18:40."
+    check: |
+      lot, f = extraire_increment(source, "2026-06-01 12:00")
+      assert lot["id"].tolist() == [3, 4], f"Nouveautés : {lot['id'].tolist()}."
+      assert f == "2026-06-02 18:40", f"Nouveau filigrane : {f}."
+      lot2, f2 = extraire_increment(source, f)
+      assert len(lot2) == 0 and f2 == "2026-06-02 18:40", "Sans nouveauté, le filigrane doit rester inchangé."
+      lot3, f3 = extraire_increment(source, "1970-01-01 00:00")
+      assert len(lot3) == 4 and f3 == "2026-06-02 18:40", "Un filigrane très ancien doit tout extraire."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-elt-sql
+    title: Transformer dans l'entrepôt (ELT)
+    difficulty: avance
+    objective: Charger des données brutes puis les transformer en SQL dans une table de staging.
+    statement: |
+      Les données brutes sont déjà chargées dans `raw_paiements` (tout en texte). Écrivez dans `TRANSFORMATION` le SQL qui crée la table `stg_paiements` avec :
+
+      - `id` converti en entier ;
+      - `methode` en minuscules et sans espaces autour ;
+      - `montant` converti en nombre réel (la virgule devient un point) ;
+      - uniquement les lignes dont le `statut` vaut `'OK'` (quelle que soit la casse).
+
+      La transformation doit pouvoir être **rejouée** : commencez par `DROP TABLE IF EXISTS`.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      pd.DataFrame({
+          "id": ["1", "2", "3", "4", "5"],
+          "methode": [" Carte", "ESPECES", "carte ", "Virement", "Carte"],
+          "montant": ["120,50", "80", "35,25", "1500", "60"],
+          "statut": ["OK", "ok", "refusé", "OK", "Ok"],
+      }).to_sql("raw_paiements", con, index=False)
+
+      TRANSFORMATION = """
+      CREATE TABLE stg_paiements AS SELECT * FROM raw_paiements;
+      """
+      con.executescript(TRANSFORMATION)
+      print(pd.read_sql("SELECT * FROM stg_paiements", con))
+    hints:
+      - "`CAST(id AS INTEGER)`, `lower(trim(methode))`, `CAST(replace(montant, ',', '.') AS REAL)`."
+      - "`WHERE upper(statut) = 'OK'` ignore la casse."
+      - "Commencez le script par `DROP TABLE IF EXISTS stg_paiements;` puis `CREATE TABLE stg_paiements AS SELECT ...`."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      pd.DataFrame({
+          "id": ["1", "2", "3", "4", "5"],
+          "methode": [" Carte", "ESPECES", "carte ", "Virement", "Carte"],
+          "montant": ["120,50", "80", "35,25", "1500", "60"],
+          "statut": ["OK", "ok", "refusé", "OK", "Ok"],
+      }).to_sql("raw_paiements", con, index=False)
+
+      TRANSFORMATION = """
+      DROP TABLE IF EXISTS stg_paiements;
+      CREATE TABLE stg_paiements AS
+      SELECT CAST(id AS INTEGER) AS id,
+             lower(trim(methode)) AS methode,
+             CAST(replace(montant, ',', '.') AS REAL) AS montant
+      FROM raw_paiements
+      WHERE upper(statut) = 'OK';
+      """
+      con.executescript(TRANSFORMATION)
+      print(pd.read_sql("SELECT * FROM stg_paiements", con))
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "L'entrepôt, ici une base en mémoire."
+      5: "Les données brutes sont chargées telles quelles, tout en texte."
+      6: "Identifiants."
+      7: "Méthodes de paiement mal saisies."
+      8: "Montants avec virgule décimale."
+      9: "Statuts à la casse irrégulière."
+      10: "to_sql crée la table brute raw_paiements."
+      12: "Le script SQL de transformation."
+      13: "Supprime la table si elle existe déjà, ce qui rend le script rejouable."
+      14: "Crée la table de staging à partir d'une requête."
+      15: "Conversion de l'identifiant en entier."
+      16: "Normalisation de la méthode de paiement."
+      17: "Conversion du montant après remplacement de la virgule."
+      18: "Lecture depuis la couche brute, qui reste intacte."
+      19: "Seuls les paiements acceptés passent en staging."
+      20: "Fin du script."
+      21: "Exécution de la transformation."
+      22: "Affiche quatre paiements propres."
+    check: |
+      import sqlite3
+      import pandas as pd
+      try:
+          con.executescript(TRANSFORMATION)
+      except sqlite3.OperationalError:
+          raise AssertionError("La transformation doit pouvoir être rejouée : commencez par DROP TABLE IF EXISTS stg_paiements.")
+      stg = pd.read_sql("SELECT * FROM stg_paiements ORDER BY id", con)
+      assert list(stg.columns) == ["id", "methode", "montant"], f"Colonnes : {list(stg.columns)}."
+      assert stg["id"].tolist() == [1, 2, 4, 5], f"Identifiants : {stg['id'].tolist()} (seuls les statuts OK sont gardés)."
+      assert stg["methode"].tolist() == ["carte", "especes", "virement", "carte"], f"Méthodes : {stg['methode'].tolist()}."
+      assert stg["montant"].tolist() == [120.5, 80.0, 1500.0, 60.0], f"Montants : {stg['montant'].tolist()}."
+      assert con.execute("SELECT COUNT(*) FROM raw_paiements").fetchone()[0] == 5, "La table brute doit rester intacte."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-pipeline
+    title: Un pipeline complet et son rapport
+    difficulty: avance
+    objective: Assembler extraction, contrôle, transformation et chargement idempotent dans une fonction qui rend compte de son exécution.
+    statement: |
+      Écrivez la fonction `executer(texte_csv, con)` qui :
+
+      1. extrait le CSV (`sep=";"`, tout en texte) ;
+      2. rejette les lignes dont le `montant` n'est pas convertible en nombre (virgule décimale acceptée) ;
+      3. charge les autres dans `ventes(id INTEGER PRIMARY KEY, magasin TEXT, montant REAL)` par **upsert** ;
+      4. renvoie un dictionnaire `{"extraites": ..., "rejetees": ..., "chargees": ...}`.
+
+      Deux exécutions successives doivent laisser la table dans le même état.
+    starter_code: |
+      import io
+      import sqlite3
+      import pandas as pd
+
+      CSV = "id;magasin;montant\n1;Rabat;320,5\n2;Fès;abc\n3;Agadir;1200\n4;Rabat;\n5;Tanger;75\n"
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE ventes (id INTEGER PRIMARY KEY, magasin TEXT, montant REAL)")
+
+
+      def executer(texte_csv, con):
+          return {}
+
+
+      print(executer(CSV, con))
+      print(executer(CSV, con))
+    hints:
+      - "`pd.read_csv(io.StringIO(texte_csv), sep=\";\", dtype=str)` extrait le lot."
+      - "`pd.to_numeric(df[\"montant\"].str.replace(\",\", \".\"), errors=\"coerce\")` : les valeurs illisibles et vides deviennent NaN."
+      - "Upsert : `INSERT INTO ventes VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET magasin = excluded.magasin, montant = excluded.montant`."
+    solution: |
+      import io
+      import sqlite3
+      import pandas as pd
+
+      CSV = "id;magasin;montant\n1;Rabat;320,5\n2;Fès;abc\n3;Agadir;1200\n4;Rabat;\n5;Tanger;75\n"
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE ventes (id INTEGER PRIMARY KEY, magasin TEXT, montant REAL)")
+
+
+      def executer(texte_csv, con):
+          brut = pd.read_csv(io.StringIO(texte_csv), sep=";", dtype=str)
+          montant = pd.to_numeric(brut["montant"].str.replace(",", "."), errors="coerce")
+          valides = brut.assign(id=brut["id"].astype(int), montant=montant)[montant.notna()]
+          with con:
+              con.executemany(
+                  """INSERT INTO ventes VALUES (?, ?, ?)
+                     ON CONFLICT (id) DO UPDATE SET magasin = excluded.magasin, montant = excluded.montant""",
+                  valides[["id", "magasin", "montant"]].itertuples(index=False, name=None))
+          return {"extraites": len(brut), "rejetees": len(brut) - len(valides), "chargees": len(valides)}
+
+
+      print(executer(CSV, con))
+      print(executer(CSV, con))
+    explanations:
+      1: "Le module io, pour lire un texte comme un fichier."
+      2: "Import de sqlite3."
+      3: "Import de pandas."
+      5: "Un fichier source simulé, avec un montant illisible et un montant vide."
+      7: "La base cible."
+      8: "La table cible, avec une clé primaire pour l'upsert."
+      11: "La fonction orchestre tout le pipeline et rend compte de son exécution."
+      12: "Extraction, tout en texte."
+      13: "Conversion des montants ; les valeurs illisibles ou vides deviennent NaN."
+      14: "Les lignes valides, avec des types corrects."
+      15: "Une transaction pour le chargement."
+      16: "Chargement de toutes les lignes valides."
+      17: "L'upsert insère les nouveaux identifiants et met à jour les autres."
+      18: "Suite de la requête."
+      19: "Les valeurs dans l'ordre des colonnes de la table."
+      20: "Le rapport d'exécution."
+      23: "Première exécution."
+      24: "Deuxième exécution, le même rapport et le même état de la table."
+    check: |
+      r1 = executer(CSV, con)
+      assert r1 == {"extraites": 5, "rejetees": 2, "chargees": 3}, f"Rapport : {r1}."
+      r2 = executer(CSV, con)
+      assert con.execute("SELECT COUNT(*), SUM(montant) FROM ventes").fetchone() == (3, 1595.5), "Après plusieurs exécutions, la table doit contenir 3 lignes pour un total de 1595.5."
+      executer("id;magasin;montant\n3;Agadir;1300\n", con)
+      assert con.execute("SELECT montant FROM ventes WHERE id = 3").fetchone()[0] == 1300.0, "Une nouvelle valeur pour un id existant doit le mettre à jour."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quelle est la différence entre ETL et ELT ?
+        choices:
+          - text: En ELT, on charge les données brutes puis on les transforme dans l'entrepôt.
+            correct: true
+          - text: L'ELT n'a pas d'étape de transformation.
+          - text: L'ETL ne fonctionne qu'avec des fichiers CSV.
+          - text: Ce sont deux noms pour la même chose.
+        explanation: L'ELT profite du moteur de calcul de l'entrepôt et conserve les données brutes.
+        review: theorie
+      - type: single
+        prompt: Que signifie qu'un pipeline est idempotent ?
+        choices:
+          - text: L'exécuter plusieurs fois produit le même état final qu'une seule exécution.
+            correct: true
+          - text: Il ne peut être exécuté qu'une fois.
+          - text: Il traite toujours le même volume de données.
+          - text: Il ne modifie jamais la cible.
+        explanation: C'est ce qui permet de relancer un pipeline sans créer de doublons.
+        review: theorie
+      - type: single
+        prompt: Que fait `INSERT ... ON CONFLICT (id) DO UPDATE SET ...` ?
+        choices:
+          - text: Insère la ligne, ou met à jour la ligne existante si l'id est déjà présent.
+            correct: true
+          - text: Supprime les lignes en conflit.
+          - text: Ignore toujours les doublons.
+          - text: Lève une erreur en cas de doublon.
+        explanation: C'est un upsert, qui combine insertion et mise à jour.
+        review: theorie
+      - type: single
+        prompt: À quoi sert un filigrane (watermark) ?
+        choices:
+          - text: À mémoriser jusqu'où les données ont déjà été chargées, pour n'extraire que les nouveautés.
+            correct: true
+          - text: À signer les données.
+          - text: À chiffrer la table cible.
+          - text: À compter les lignes rejetées.
+        explanation: Le filigrane est souvent la plus grande date de mise à jour déjà chargée.
+        review: theorie
+      - type: single
+        prompt: Que faire d'une ligne qui échoue à un contrôle de qualité ?
+        choices:
+          - text: La placer en quarantaine avec son motif, et charger les autres.
+            correct: true
+          - text: La corriger au hasard.
+          - text: Arrêter tout le pipeline à chaque ligne invalide.
+          - text: La charger quand même.
+        explanation: La quarantaine permet de corriger à la source sans bloquer les données valides.
+        review: explications
+      - type: single
+        prompt: Pourquoi écrire les transformations sous forme de fonctions pures ?
+        choices:
+          - text: Pour pouvoir les tester isolément et les réutiliser.
+            correct: true
+          - text: Parce qu'elles s'exécutent plus vite.
+          - text: Parce que pandas l'exige.
+          - text: Pour éviter d'utiliser des DataFrames.
+        explanation: Une fonction pure ne dépend que de ses entrées et ne modifie rien d'autre.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Dans quel ordre s'exécutent les étapes d'un pipeline ELT ?
+        choices:
+          - text: Extraire, charger, transformer
+            correct: true
+          - text: Extraire, transformer, charger
+          - text: Charger, extraire, transformer
+          - text: Transformer, extraire, charger
+        explanation: Les données brutes sont chargées dans l'entrepôt, puis transformées en SQL.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import sqlite3
+          con = sqlite3.connect(":memory:")
+          con.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, v REAL)")
+          for _ in range(3):
+              con.execute("INSERT INTO t VALUES (1, 10) ON CONFLICT (id) DO UPDATE SET v = v + excluded.v")
+          print(con.execute("SELECT v FROM t").fetchone()[0])
+        choices:
+          - text: "`30.0`"
+            correct: true
+          - text: "`10.0`"
+          - text: "`20.0`"
+          - text: Une erreur de clé dupliquée
+        explanation: "La mise à jour `v = v + excluded.v` additionne : ce chargement n'est **pas** idempotent. Il faut écrire `v = excluded.v`."
+        review: theorie
+      - type: single
+        prompt: Pourquoi lire les fichiers sources avec `dtype=str` ?
+        choices:
+          - text: Pour éviter des conversions silencieuses et typer explicitement dans la transformation.
+            correct: true
+          - text: Pour accélérer la lecture.
+          - text: Parce que les CSV ne contiennent que du texte.
+          - text: Pour économiser de la mémoire.
+        explanation: Les zéros initiaux et les valeurs illisibles restent visibles.
+        review: theorie
+      - type: single
+        prompt: Qu'est-ce qui ne peut pas être détecté par un chargement incrémental basé sur une date de mise à jour ?
+        choices:
+          - text: Les lignes supprimées dans la source.
+            correct: true
+          - text: Les nouvelles lignes.
+          - text: Les lignes modifiées.
+          - text: Les lignes dont la date a changé.
+        explanation: Une ligne supprimée n'a plus de date ; un chargement complet périodique ou une suppression logique est nécessaire.
+        review: theorie
+      - type: single
+        prompt: Que fait `pd.json_normalize(donnees, record_path="articles", meta=["id"])` ?
+        choices:
+          - text: Crée une ligne par article et y recopie l'id du parent.
+            correct: true
+          - text: Supprime la liste des articles.
+          - text: Convertit le JSON en CSV.
+          - text: Crée une colonne par article.
+        explanation: C'est la façon d'extraire une table de détail d'une réponse JSON imbriquée.
+        review: explications
+      - type: single
+        prompt: Un pipeline charge habituellement 10 000 lignes par jour ; aujourd'hui, il en charge 900. Que faire ?
+        choices:
+          - text: Déclencher une alerte et suspendre le chargement jusqu'à vérification.
+            correct: true
+          - text: Charger normalement.
+          - text: Multiplier les lignes par 11.
+          - text: Supprimer les données d'hier.
+        explanation: Un contrôle de volume détecte une extraction partielle ou une pagination oubliée.
+        review: explications
+      - type: single
+        prompt: Dans quel cas l'ETL reste-t-il préférable à l'ELT ?
+        choices:
+          - text: Quand des données personnelles doivent être anonymisées avant d'entrer dans l'entrepôt.
+            correct: true
+          - text: Quand l'entrepôt est très puissant.
+          - text: Quand on veut conserver les données brutes.
+          - text: Jamais.
+        explanation: Certaines données ne doivent pas être stockées telles quelles dans l'entrepôt.
+        review: theorie
+      - type: single
+        prompt: À quoi sert `with con:` avec une connexion sqlite3 ?
+        choices:
+          - text: À exécuter le bloc dans une transaction validée en cas de succès et annulée en cas d'erreur.
+            correct: true
+          - text: À fermer la connexion à la fin du bloc.
+          - text: À ouvrir une nouvelle base.
+          - text: À verrouiller la base en lecture seule.
+        explanation: La base n'est jamais laissée dans un état à moitié chargé.
+        review: demo
+      - type: single
+        prompt: Quel est le rôle de la couche « staging » d'un entrepôt ?
+        choices:
+          - text: Contenir les données nettoyées et typées, avant les tables d'analyse.
+            correct: true
+          - text: Contenir une copie exacte des sources.
+          - text: Stocker les tableaux de bord.
+          - text: Archiver les journaux du pipeline.
+        explanation: Raw (brut), staging (nettoyé), marts (prêt pour l'analyse).
+        review: demo
+      - type: multiple
+        prompt: Quels éléments rendent un pipeline observable et fiable ?
+        choices:
+          - text: Une journalisation des étapes et des volumes
+            correct: true
+          - text: Des contrôles de qualité avant le chargement
+            correct: true
+          - text: Une quarantaine pour les lignes invalides
+            correct: true
+          - text: L'absence de tout message d'erreur
+        explanation: Un pipeline silencieux qui charge des données fausses est le pire scénario.
+        review: theorie
+      - type: single
+        prompt: Pourquoi extraire avec une petite marge (`maj >= filigrane - 5 minutes`) ?
+        choices:
+          - text: Pour ne pas perdre les lignes écrites juste au moment de l'extraction ; l'upsert absorbe les doublons.
+            correct: true
+          - text: Pour accélérer l'extraction.
+          - text: Pour réduire le volume chargé.
+          - text: Parce que les horloges sont toujours fausses de 5 minutes.
+        explanation: Le recouvrement est sans risque si le chargement est idempotent.
+        review: code
+      - type: truefalse
+        prompt: Dans un pipeline ELT, la table brute doit être modifiée par les transformations.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: La couche brute reste intacte pour pouvoir rejouer les transformations sans réextraire.
+        review: explications
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m02-c05-tp-ecommerce
+    kind: tp
+    title: Le pipeline quotidien d'un site e-commerce
+    expected: "Exécution 2 : 0 nouvelle(s) commande(s)"
+    estimated_hours: 2.5
+    context: |
+      Un site e-commerce exporte chaque jour ses commandes au format CSV, et une API de change fournit le taux EUR → MAD. Vous construisez le pipeline qui alimente la base d'analyse (données fictives simulées ci-dessous).
+
+      ```python-run
+      import json
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(31)
+      n = 60
+      commandes = pd.DataFrame({
+          "id_commande": [f"C{1000 + i}" for i in range(n)],
+          "date": rng.choice(["2026-06-01", "2026-06-02"], n),
+          "client_email": rng.choice(["sara@mail.ma", " SARA@mail.ma", "mehdi@mail.ma", "ines@mail.ma", "karim@mail.ma"], n),
+          "devise": rng.choice(["MAD", "EUR"], n, p=[0.8, 0.2]),
+          "montant": rng.gamma(3, 120, n).round(2).astype(str),
+      })
+      commandes.loc[[5, 17], "montant"] = ["N/A", "-30"]
+      commandes.loc[40, "id_commande"] = "C1001"                    # doublon d'identifiant dans la source
+      CSV_JOUR = commandes.to_csv(sep=";", index=False)
+      API_CHANGE = json.dumps({"base": "EUR", "taux": {"MAD": 10.82}, "date": "2026-06-02"})
+      print(CSV_JOUR[:200])
+      print(API_CHANGE)
+      ```
+    objectives:
+      - Structurer un pipeline en fonctions extraire, transformer, charger
+      - Intégrer une seconde source (API) et des contrôles de qualité
+      - Garantir l'idempotence et produire un rapport d'exécution
+    steps:
+      - title: Extraire
+        instructions: |
+          Lisez le CSV en texte et le taux de change JSON.
+      - title: Contrôler
+        instructions: |
+          Mettez en quarantaine, avec leur motif : montants illisibles ou négatifs, identifiants en double (garder la première occurrence).
+      - title: Transformer
+        instructions: |
+          Normalisez les e-mails, convertissez les montants et ajoutez `montant_mad` (conversion des montants en euros).
+      - title: Charger
+        instructions: |
+          Créez les tables `commandes` (clé primaire `id_commande`) et `quarantaine`, puis chargez par upsert.
+      - title: Exécuter deux fois
+        instructions: |
+          Lancez le pipeline deux fois et vérifiez qu'aucune commande n'est ajoutée la seconde fois. Affichez un rapport par exécution.
+    deliverables:
+      - Le script `pipeline_commandes.py`
+      - Le rapport d'exécution (texte ou journal)
+    criteria:
+      - {label: Exactitude des données chargées, points: 35}
+      - {label: Contrôles de qualité et quarantaine, points: 25}
+      - {label: Idempotence et rapport, points: 25}
+      - {label: Structure du code, points: 15}
+    solution: |
+      **Résultat attendu** : 60 lignes extraites, 3 mises en quarantaine (un montant illisible, un montant négatif, un identifiant en double), 57 commandes chargées ; la seconde exécution n'ajoute aucune commande.
+
+      ```python
+      import io
+      import sqlite3
+
+      def extraire():
+          return pd.read_csv(io.StringIO(CSV_JOUR), sep=";", dtype=str), json.loads(API_CHANGE)["taux"]["MAD"]
+
+      def controler(df):
+          montant = pd.to_numeric(df["montant"], errors="coerce")
+          motif = pd.Series("", index=df.index)
+          for nom, masque in [("montant illisible", montant.isna()), ("montant négatif", montant < 0),
+                              ("identifiant en double", df["id_commande"].duplicated())]:
+              motif[masque & (motif == "")] = nom
+          return df[motif == ""], df[motif != ""].assign(motif=motif)
+
+      def transformer(df, taux_eur):
+          montant = pd.to_numeric(df["montant"])
+          return df.assign(client_email=df["client_email"].str.strip().str.lower(), montant=montant,
+                           montant_mad=(montant * df["devise"].map({"MAD": 1.0, "EUR": taux_eur})).round(2))
+
+      def charger(con, valides, rejets):
+          with con:
+              avant = con.execute("SELECT COUNT(*) FROM commandes").fetchone()[0]
+              con.executemany("""INSERT INTO commandes VALUES (?, ?, ?, ?, ?, ?)
+                  ON CONFLICT (id_commande) DO UPDATE SET date = excluded.date, client_email = excluded.client_email,
+                  devise = excluded.devise, montant = excluded.montant, montant_mad = excluded.montant_mad""",
+                  valides[["id_commande", "date", "client_email", "devise", "montant", "montant_mad"]]
+                  .itertuples(index=False, name=None))
+              con.execute("DELETE FROM quarantaine WHERE date IN (SELECT DISTINCT date FROM commandes)")
+              rejets[["id_commande", "date", "montant", "motif"]].to_sql("quarantaine", con, if_exists="append", index=False)
+              return con.execute("SELECT COUNT(*) FROM commandes").fetchone()[0] - avant
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id_commande TEXT PRIMARY KEY, date TEXT NOT NULL, client_email TEXT NOT NULL,
+                              devise TEXT NOT NULL, montant REAL NOT NULL CHECK (montant >= 0), montant_mad REAL NOT NULL);
+      CREATE TABLE quarantaine (id_commande TEXT, date TEXT, montant TEXT, motif TEXT);
+      """)
+      for execution in (1, 2):
+          brut, taux = extraire()
+          valides, rejets = controler(brut)
+          nouvelles = charger(con, transformer(valides, taux), rejets)
+          print(f"Exécution {execution} : {len(brut)} extraites, {len(rejets)} en quarantaine, "
+                f"{len(valides)} valides")
+          print(f"Exécution {execution} : {nouvelles} nouvelle(s) commande(s)")
+      print(pd.read_sql("SELECT client_email, COUNT(*) AS n, ROUND(SUM(montant_mad), 2) AS ca_mad "
+                        "FROM commandes GROUP BY client_email ORDER BY ca_mad DESC", con))
+      ```
+
+      **Explications**
+
+      - Les quatre fonctions correspondent aux étapes ; chacune peut être testée avec un petit lot.
+      - Les règles de quarantaine sont appliquées **dans l'ordre** : la première en échec donne le motif.
+      - La quarantaine est vidée pour les dates traitées avant d'être réalimentée : elle devient idempotente elle aussi.
+      - Le rapport compte les commandes **réellement ajoutées** (différence de volume), ce qui prouve l'idempotence.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m02-c05-projet-energie
+    kind: projet
+    title: Pipeline ELT de données météo et de consommation électrique
+    expected: "Corrélation température / consommation :"
+    estimated_hours: 4
+    context: |
+      Un distributeur d'électricité veut comprendre l'effet de la météo sur la consommation de ses régions. Deux sources : un relevé horaire de consommation (CSV) et une API météo quotidienne (JSON). Vous construisez un pipeline **ELT** (données fictives simulées ci-dessous).
+
+      ```python-run
+      import json
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(3)
+      jours = pd.date_range("2026-07-01", "2026-08-31", freq="D")
+      regions = ["Casablanca-Settat", "Rabat-Salé-Kénitra", "Marrakech-Safi", "Souss-Massa"]
+      base_temp = {"Casablanca-Settat": 26, "Rabat-Salé-Kénitra": 27, "Marrakech-Safi": 36, "Souss-Massa": 31}
+      meteo = []
+      for region in regions:
+          for jour in jours:
+              meteo.append({"region": region, "date": jour.strftime("%Y-%m-%d"),
+                            "mesures": {"t_max": round(base_temp[region] + rng.normal(0, 3), 1),
+                                        "humidite": int(rng.integers(30, 85))}})
+      API_METEO = json.dumps({"source": "meteo-simulee", "releves": meteo})
+      lignes = []
+      for region in regions:
+          for jour in jours:
+              t = next(m["mesures"]["t_max"] for m in meteo if m["region"] == region and m["date"] == jour.strftime("%Y-%m-%d"))
+              for heure in range(24):
+                  conso = 800 + 18 * max(0, t - 24) * (1.5 if 12 <= heure <= 17 else 1) + rng.normal(0, 40)
+                  lignes.append((region, f"{jour:%Y-%m-%d} {heure:02d}:00", round(conso, 1)))
+      conso = pd.DataFrame(lignes, columns=["region", "horodatage", "mwh"])
+      conso.loc[rng.choice(len(conso), 30, replace=False), "mwh"] = np.nan
+      CSV_CONSO = conso.to_csv(index=False)
+      print(len(conso), "relevés horaires ;", len(meteo), "relevés météo")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. **Extract + Load** : chargez les deux sources brutes dans des tables `raw_consommation` et `raw_meteo` (la météo aplatie avec `json_normalize`), sans transformation.
+      2. **Transform en SQL** : une vue ou table `stg_consommation_jour` (consommation quotidienne par région, en ignorant les valeurs manquantes et en comptant les heures disponibles) et `stg_meteo`.
+      3. Un **mart** `mart_conso_meteo` qui joint les deux par région et par jour.
+      4. Des **contrôles de qualité** : 24 heures par jour et par région (signaler les jours incomplets), températures plausibles, aucune région manquante.
+      5. Un chargement **incrémental** par date avec un filigrane stocké dans une table de contrôle (simulez l'arrivée de la deuxième quinzaine d'août).
+      6. L'analyse finale : corrélation entre température maximale et consommation, par région.
+
+      **Bonus** : un graphique consommation / température par région, et une journalisation complète avec `logging`.
+    objectives:
+      - Concevoir un pipeline ELT en couches raw, staging et mart
+      - Combiner deux sources hétérogènes (CSV et JSON)
+      - Mettre en œuvre contrôles de qualité et chargement incrémental
+    deliverables:
+      - Le script `pipeline_energie.py`
+      - Les requêtes SQL des couches staging et mart
+      - Un court rapport d'analyse (corrélations et interprétation)
+    criteria:
+      - {label: Architecture ELT en couches, points: 30}
+      - {label: Contrôles de qualité, points: 20}
+      - {label: Chargement incrémental, points: 20}
+      - {label: Analyse et interprétation, points: 20}
+      - {label: Qualité du code, points: 10}
+    solution: |
+      **Résultats de référence** : la consommation quotidienne est fortement corrélée à la température maximale dans toutes les régions (coefficient proche de 0,9 et plus), ce qui reflète l'usage de la climatisation.
+
+      ```python
+      import io
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      pd.read_csv(io.StringIO(CSV_CONSO), dtype={"mwh": float}).to_sql("raw_consommation", con, index=False)
+      (pd.json_normalize(json.loads(API_METEO)["releves"])
+         .rename(columns={"mesures.t_max": "t_max", "mesures.humidite": "humidite"})
+         .to_sql("raw_meteo", con, index=False))
+
+      con.executescript("""
+      CREATE VIEW stg_consommation_jour AS
+      SELECT region, substr(horodatage, 1, 10) AS date,
+             SUM(mwh) AS mwh_jour, COUNT(mwh) AS heures_disponibles
+      FROM raw_consommation GROUP BY region, substr(horodatage, 1, 10);
+      CREATE VIEW stg_meteo AS
+      SELECT region, date, CAST(t_max AS REAL) AS t_max, CAST(humidite AS INTEGER) AS humidite FROM raw_meteo;
+      CREATE TABLE controle (pipeline TEXT PRIMARY KEY, filigrane TEXT);
+      INSERT INTO controle VALUES ('mart_conso_meteo', '1970-01-01');
+      CREATE TABLE mart_conso_meteo (region TEXT, date TEXT, t_max REAL, humidite INTEGER, mwh_jour REAL,
+                                     heures_disponibles INTEGER, PRIMARY KEY (region, date));
+      """)
+
+      def charger_mart(jusqu_au):
+          filigrane = con.execute("SELECT filigrane FROM controle").fetchone()[0]
+          with con:
+              n = con.execute("""
+                  INSERT INTO mart_conso_meteo
+                  SELECT c.region, c.date, m.t_max, m.humidite, c.mwh_jour, c.heures_disponibles
+                  FROM stg_consommation_jour c JOIN stg_meteo m ON m.region = c.region AND m.date = c.date
+                  WHERE c.date > ? AND c.date <= ?
+                  ON CONFLICT (region, date) DO UPDATE SET mwh_jour = excluded.mwh_jour""", (filigrane, jusqu_au)).rowcount
+              con.execute("UPDATE controle SET filigrane = ?", (jusqu_au,))
+          print(f"Chargement {filigrane} -> {jusqu_au} : {n} lignes")
+
+      charger_mart("2026-08-15")
+      charger_mart("2026-08-31")
+      charger_mart("2026-08-31")
+
+      print(pd.read_sql("""SELECT region, COUNT(*) AS jours_incomplets FROM mart_conso_meteo
+                           WHERE heures_disponibles < 24 GROUP BY region""", con))
+      print(pd.read_sql("SELECT COUNT(*) AS temperatures_aberrantes FROM stg_meteo WHERE t_max NOT BETWEEN -10 AND 55", con))
+
+      mart = pd.read_sql("SELECT * FROM mart_conso_meteo", con)
+      mart["mwh_corrige"] = mart["mwh_jour"] * 24 / mart["heures_disponibles"]
+      correlations = mart.groupby("region")[["t_max", "mwh_corrige"]].corr().xs("t_max", level=1)["mwh_corrige"]
+      print(correlations.round(3))
+      print("Corrélation température / consommation :", round(correlations.mean(), 2))
+      ```
+
+      **Points d'attention**
+
+      - Les couches staging sont des **vues** : corriger une règle ne demande pas de recharger les données brutes.
+      - Les jours avec des heures manquantes sont corrigés au prorata (`mwh × 24 / heures`) **et** signalés : la correction est un choix à documenter.
+      - Le troisième appel à `charger_mart` ne charge rien : le filigrane a déjà atteint le 31 août.
+      - Une corrélation forte ne prouve pas la causalité, mais ici le mécanisme (climatisation) est connu et plausible.

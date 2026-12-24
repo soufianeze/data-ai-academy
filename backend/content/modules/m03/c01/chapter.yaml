@@ -1,0 +1,873 @@
+# Module 3, chapitre 1 : Statistiques descriptives
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les statistiques descriptives.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-tendance-centrale
+    title: Moyenne, médiane et mode
+    difficulty: facile
+    objective: Calculer les trois indicateurs de tendance centrale sans bibliothèque.
+    statement: |
+      La liste `ventes` contient le nombre d'articles vendus par jour pendant 9 jours. Calculez **sans NumPy ni pandas ni le module statistics** :
+
+      - `moyenne` : la moyenne arithmétique ;
+      - `mediane` : la valeur centrale de la liste triée (le nombre de valeurs est impair) ;
+      - `mode` : la valeur la plus fréquente.
+    starter_code: |
+      ventes = [12, 15, 11, 15, 18, 40, 15, 13, 14]
+
+      moyenne = None
+      mediane = None
+      mode = None
+      print(moyenne, mediane, mode)
+    hints:
+      - "`sum(ventes) / len(ventes)` donne la moyenne."
+      - "`sorted(ventes)[len(ventes) // 2]` donne la médiane d'une liste de taille impaire."
+      - "`max(set(ventes), key=ventes.count)` renvoie la valeur la plus fréquente."
+    solution: |
+      ventes = [12, 15, 11, 15, 18, 40, 15, 13, 14]
+
+      moyenne = sum(ventes) / len(ventes)
+      mediane = sorted(ventes)[len(ventes) // 2]
+      mode = max(set(ventes), key=ventes.count)
+      print(moyenne, mediane, mode)
+    explanations:
+      1: "Neuf jours de ventes, dont un jour exceptionnel à 40 articles."
+      3: "La moyenne est la somme divisée par l'effectif, ici 17.0."
+      4: "Pour un effectif impair, la médiane est l'élément du milieu de la liste triée, ici 15."
+      5: "Parmi les valeurs distinctes, on garde celle qui apparaît le plus souvent, 15."
+      6: "La moyenne est tirée vers le haut par le jour exceptionnel, pas la médiane."
+    check: |
+      assert moyenne == 17.0, f"moyenne vaut {moyenne} au lieu de 17.0."
+      assert mediane == 15, f"mediane vaut {mediane} au lieu de 15."
+      assert mode == 15, f"mode vaut {mode} au lieu de 15."
+      assert "numpy" not in _code_ and "pandas" not in _code_ and "statistics" not in _code_, "Calculez sans bibliothèque."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-dispersion
+    title: Variance et écart-type d'un échantillon
+    difficulty: facile
+    objective: Programmer la formule de la variance d'échantillon.
+    statement: |
+      Calculez pour la liste `temps` (temps de réponse d'un serveur, en millisecondes) :
+
+      - `variance` : la variance **d'échantillon** (division par $n - 1$) ;
+      - `ecart_type` : sa racine carrée ;
+      - `etendue` : l'écart entre la plus grande et la plus petite valeur.
+
+      Utilisez une boucle ou une compréhension, pas `numpy.var` ni `statistics`.
+    starter_code: |
+      import math
+
+      temps = [120, 135, 110, 150, 125, 140, 130, 118]
+
+      variance = None
+      ecart_type = None
+      etendue = None
+      print(variance, ecart_type, etendue)
+    hints:
+      - "Commencez par la moyenne : `m = sum(temps) / len(temps)`."
+      - "`sum((x - m) ** 2 for x in temps) / (len(temps) - 1)` donne la variance d'échantillon."
+      - "`math.sqrt(variance)` donne l'écart-type."
+    solution: |
+      import math
+
+      temps = [120, 135, 110, 150, 125, 140, 130, 118]
+
+      m = sum(temps) / len(temps)
+      variance = sum((x - m) ** 2 for x in temps) / (len(temps) - 1)
+      ecart_type = math.sqrt(variance)
+      etendue = max(temps) - min(temps)
+      print(variance, ecart_type, etendue)
+    explanations:
+      1: "Le module math, pour la racine carrée."
+      3: "Huit temps de réponse."
+      5: "La moyenne, 128.5 ms."
+      6: "La somme des carrés des écarts à la moyenne, divisée par n moins 1."
+      7: "L'écart-type est dans la même unité que les données, la milliseconde."
+      8: "L'étendue, 40 ms."
+      9: "Affiche environ 165.71, 12.87 et 40."
+    check: |
+      import statistics
+      assert variance is not None and ecart_type is not None, "Calculez variance et ecart_type."
+      assert abs(variance - statistics.variance(temps)) < 1e-9, f"variance vaut {variance} ; vérifiez la division par n - 1."
+      assert abs(ecart_type - statistics.stdev(temps)) < 1e-9, f"ecart_type vaut {ecart_type}."
+      assert etendue == 40, f"etendue vaut {etendue}."
+      assert "np.var" not in _code_ and "statistics" not in _code_, "Programmez la formule vous-même."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-moyenne-ponderee
+    title: Une moyenne pondérée
+    difficulty: facile
+    objective: Calculer une moyenne pondérée par des coefficients.
+    statement: |
+      Le dictionnaire `notes` associe à chaque matière un couple `(note sur 20, coefficient)`. Calculez :
+
+      - `moyenne_simple` : la moyenne des notes sans coefficient ;
+      - `moyenne_ponderee` : la moyenne pondérée par les coefficients, arrondie à 2 décimales.
+    starter_code: |
+      notes = {"python": (15, 4), "sql": (12, 3), "statistiques": (9, 5), "anglais": (17, 1)}
+
+      moyenne_simple = None
+      moyenne_ponderee = None
+      print(moyenne_simple, moyenne_ponderee)
+    hints:
+      - "`[n for n, c in notes.values()]` donne la liste des notes."
+      - "La moyenne pondérée vaut `somme(note × coefficient) / somme(coefficients)`."
+      - "`round(valeur, 2)` arrondit à 2 décimales."
+    solution: |
+      notes = {"python": (15, 4), "sql": (12, 3), "statistiques": (9, 5), "anglais": (17, 1)}
+
+      moyenne_simple = sum(n for n, c in notes.values()) / len(notes)
+      moyenne_ponderee = round(sum(n * c for n, c in notes.values()) / sum(c for n, c in notes.values()), 2)
+      print(moyenne_simple, moyenne_ponderee)
+    explanations:
+      1: "Chaque matière a une note et un coefficient."
+      3: "La moyenne simple donne le même poids à toutes les matières, 13.25."
+      4: "La moyenne pondérée donne plus de poids aux matières à fort coefficient, ici 12.15."
+      5: "La note faible en statistiques, coefficient 5, fait baisser la moyenne pondérée."
+    check: |
+      assert moyenne_simple == 13.25, f"moyenne_simple vaut {moyenne_simple}."
+      assert moyenne_ponderee == 12.15, f"moyenne_ponderee vaut {moyenne_ponderee} au lieu de 12.15."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-tukey
+    title: Les valeurs extrêmes selon Tukey
+    difficulty: intermediaire
+    objective: Calculer les quartiles et repérer les valeurs atypiques.
+    statement: |
+      Écrivez la fonction `extremes(serie)` qui renvoie la **liste triée** des valeurs d'une Series pandas situées en dehors de l'intervalle $[Q_1 - 1{,}5 \times IQR \,;\, Q_3 + 1{,}5 \times IQR]$. Utilisez les quantiles de pandas (méthode par défaut).
+    starter_code: |
+      import pandas as pd
+
+      montants = pd.Series([52, 48, 61, 55, 49, 300, 58, 47, 53, 5, 60, 51, 57, 54])
+
+
+      def extremes(serie):
+          return []
+
+
+      print(extremes(montants))
+    hints:
+      - "`q1, q3 = serie.quantile([0.25, 0.75])` donne les deux quartiles."
+      - "L'écart interquartile vaut `q3 - q1`."
+      - "Filtrez avec `(serie < bas) | (serie > haut)` puis renvoyez `sorted(...tolist())`."
+    solution: |
+      import pandas as pd
+
+      montants = pd.Series([52, 48, 61, 55, 49, 300, 58, 47, 53, 5, 60, 51, 57, 54])
+
+
+      def extremes(serie):
+          q1, q3 = serie.quantile([0.25, 0.75])
+          iqr = q3 - q1
+          masque = (serie < q1 - 1.5 * iqr) | (serie > q3 + 1.5 * iqr)
+          return sorted(serie[masque].tolist())
+
+
+      print(extremes(montants))
+    explanations:
+      1: "Import de pandas."
+      3: "Des montants autour de 50, avec deux valeurs suspectes."
+      6: "La fonction reçoit une Series."
+      7: "Premier et troisième quartiles."
+      8: "L'écart interquartile, l'étendue de la moitié centrale des données."
+      9: "Une valeur est atypique si elle sort des bornes de Tukey."
+      10: "Renvoie les valeurs atypiques triées."
+      13: "Affiche [5, 300]."
+    check: |
+      import pandas as pd
+      assert extremes(montants) == [5, 300], f"Obtenu : {extremes(montants)}."
+      assert extremes(pd.Series([1, 2, 3, 4, 5, 6, 7, 8])) == [], "Une série régulière n'a pas de valeur extrême."
+      assert extremes(pd.Series([10, 11, 12, 13, 14, 15, 16, 17, 18, 60])) == [60]
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-par-groupe
+    title: Des statistiques robustes par groupe
+    difficulty: intermediaire
+    objective: Calculer médiane et écart interquartile par groupe avec pandas.
+    statement: |
+      À partir du DataFrame `employes`, construisez le DataFrame `stats` indexé par `service`, avec les colonnes `effectif`, `mediane` et `iqr` (écart interquartile du salaire), trié par `mediane` décroissante.
+    starter_code: |
+      import pandas as pd
+
+      employes = pd.DataFrame({
+          "service": ["data", "data", "data", "data", "rh", "rh", "rh", "vente", "vente", "vente", "vente", "vente"],
+          "salaire": [14000, 16500, 15000, 21000, 9000, 9800, 11000, 8000, 9500, 12000, 8800, 30000],
+      })
+
+      stats = None
+      print(stats)
+    hints:
+      - "`employes.groupby(\"service\")[\"salaire\"].agg(...)` avec une agrégation nommée."
+      - "`iqr=lambda s: s.quantile(0.75) - s.quantile(0.25)` calcule l'écart interquartile."
+      - "Terminez par `.sort_values(\"mediane\", ascending=False)`."
+    solution: |
+      import pandas as pd
+
+      employes = pd.DataFrame({
+          "service": ["data", "data", "data", "data", "rh", "rh", "rh", "vente", "vente", "vente", "vente", "vente"],
+          "salaire": [14000, 16500, 15000, 21000, 9000, 9800, 11000, 8000, 9500, 12000, 8800, 30000],
+      })
+
+      stats = (employes.groupby("service")["salaire"]
+               .agg(effectif="count",
+                    mediane="median",
+                    iqr=lambda s: s.quantile(0.75) - s.quantile(0.25))
+               .sort_values("mediane", ascending=False))
+      print(stats)
+    explanations:
+      1: "Import de pandas."
+      3: "Les salaires de douze employés répartis en trois services."
+      4: "Le service de chaque employé."
+      5: "Les salaires mensuels, dont un salaire très élevé dans la vente."
+      6: "Fin du DataFrame."
+      8: "Regroupement par service et sélection du salaire."
+      9: "Le nombre d'employés par service."
+      10: "La médiane, peu sensible au salaire exceptionnel de la vente."
+      11: "L'écart interquartile, calculé par une fonction personnalisée."
+      12: "Les services sont classés du salaire médian le plus élevé au plus faible."
+      13: "Affiche data, rh puis vente."
+    check: |
+      import pandas as pd
+      assert isinstance(stats, pd.DataFrame), "stats doit être un DataFrame."
+      assert list(stats.columns) == ["effectif", "mediane", "iqr"], f"Colonnes : {list(stats.columns)}."
+      assert stats.index.tolist() == ["data", "rh", "vente"], f"Ordre : {stats.index.tolist()}."
+      assert stats.loc["data", "mediane"] == 15750.0 and stats.loc["vente", "mediane"] == 9500.0, "Vérifiez les médianes."
+      assert stats.loc["vente", "iqr"] == 3200.0 and stats.loc["rh", "iqr"] == 1000.0, f"IQR : {stats['iqr'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-coefficient-variation
+    title: Le produit le plus régulier
+    difficulty: intermediaire
+    objective: Comparer des dispersions avec le coefficient de variation.
+    statement: |
+      Le DataFrame `ventes` contient les ventes hebdomadaires de trois produits aux volumes très différents. Calculez :
+
+      - `cv` : une Series indexée par produit, contenant le coefficient de variation en % (écart-type d'échantillon / moyenne × 100), arrondi à 1 décimale ;
+      - `plus_regulier` : le nom du produit dont le coefficient de variation est le plus faible.
+    starter_code: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "eau": [1200, 1250, 1180, 1300, 1220, 1270],
+          "glaces": [80, 150, 60, 210, 120, 40],
+          "pain": [500, 520, 470, 540, 510, 480],
+      })
+
+      cv = None
+      plus_regulier = None
+      print(cv, plus_regulier)
+    hints:
+      - "`ventes.std()` et `ventes.mean()` calculent l'écart-type et la moyenne de chaque colonne."
+      - "`(100 * ventes.std() / ventes.mean()).round(1)` donne les coefficients."
+      - "`cv.idxmin()` renvoie l'index de la plus petite valeur."
+    solution: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "eau": [1200, 1250, 1180, 1300, 1220, 1270],
+          "glaces": [80, 150, 60, 210, 120, 40],
+          "pain": [500, 520, 470, 540, 510, 480],
+      })
+
+      cv = (100 * ventes.std() / ventes.mean()).round(1)
+      plus_regulier = cv.idxmin()
+      print(cv, plus_regulier)
+    explanations:
+      1: "Import de pandas."
+      3: "Six semaines de ventes pour trois produits."
+      4: "Des volumes élevés et stables."
+      5: "Des volumes faibles et très variables, selon la météo."
+      6: "Des volumes moyens et stables."
+      7: "Fin du DataFrame."
+      9: "L'écart-type rapporté à la moyenne permet de comparer des produits d'échelles différentes."
+      10: "Le produit au coefficient le plus faible."
+      11: "Affiche environ 3.6, 57.5 et 5.1, puis eau."
+    check: |
+      import pandas as pd
+      assert isinstance(cv, pd.Series), "cv doit être une Series."
+      assert cv.to_dict() == {"eau": 3.6, "glaces": 57.5, "pain": 5.1}, f"cv : {cv.to_dict()}."
+      assert plus_regulier == "eau", f"plus_regulier vaut {plus_regulier!r}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-profil
+    title: Le profil d'une distribution
+    difficulty: avance
+    objective: Écrire une fonction de diagnostic qui gère les valeurs manquantes et qualifie l'asymétrie.
+    statement: |
+      Écrivez la fonction `profil(serie)` qui renvoie un dictionnaire :
+
+      - `"n"` : le nombre de valeurs non manquantes ; `"manquants"` : le nombre de valeurs manquantes ;
+      - `"mediane"` : la médiane ;
+      - `"asymetrie"` : `"positive"` si le coefficient d'asymétrie de pandas (`skew`) est supérieur à 0,5, `"negative"` s'il est inférieur à -0,5, `"symetrique"` sinon ;
+      - `"extremes"` : le nombre de valeurs hors des bornes de Tukey.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(0)
+      durees = pd.Series(np.append(rng.exponential(10, 300).round(1), [np.nan] * 5))
+
+
+      def profil(serie):
+          return {}
+
+
+      print(profil(durees))
+    hints:
+      - "Travaillez sur `x = serie.dropna()` et comptez les manquants avec `serie.isna().sum()`."
+      - "`x.skew()` donne le coefficient d'asymétrie."
+      - "Réutilisez la règle de Tukey de l'exercice 4 et comptez avec `.sum()`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(0)
+      durees = pd.Series(np.append(rng.exponential(10, 300).round(1), [np.nan] * 5))
+
+
+      def profil(serie):
+          x = serie.dropna()
+          q1, q3 = x.quantile([0.25, 0.75])
+          iqr = q3 - q1
+          asym = x.skew()
+          forme = "positive" if asym > 0.5 else "negative" if asym < -0.5 else "symetrique"
+          return {
+              "n": int(len(x)),
+              "manquants": int(serie.isna().sum()),
+              "mediane": float(x.median()),
+              "asymetrie": forme,
+              "extremes": int(((x < q1 - 1.5 * iqr) | (x > q3 + 1.5 * iqr)).sum()),
+          }
+
+
+      print(profil(durees))
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Générateur aléatoire reproductible."
+      5: "Des durées de loi exponentielle, très asymétriques, plus cinq valeurs manquantes."
+      8: "La fonction reçoit une Series."
+      9: "Les calculs portent sur les valeurs présentes."
+      10: "Premier et troisième quartiles."
+      11: "L'écart interquartile."
+      12: "Le coefficient d'asymétrie."
+      13: "Une étiquette lisible selon des seuils usuels."
+      14: "Le dictionnaire de résultat."
+      15: "Le nombre de valeurs utilisées, converti en entier Python."
+      16: "Le nombre de valeurs manquantes."
+      17: "La médiane."
+      18: "La forme de la distribution."
+      19: "Le nombre de valeurs hors des bornes de Tukey."
+      20: "Fin du dictionnaire."
+      23: "Affiche n 300, 5 manquants, une asymétrie positive et plusieurs extrêmes."
+    check: |
+      import numpy as np
+      import pandas as pd
+      p = profil(durees)
+      assert isinstance(p, dict) and {"n", "manquants", "mediane", "asymetrie", "extremes"} <= set(p), f"Clés attendues : n, manquants, mediane, asymetrie, extremes ; obtenu : {p}."
+      assert p["n"] == 300 and p["manquants"] == 5, f"n et manquants : {p.get('n')}, {p.get('manquants')}."
+      assert p["asymetrie"] == "positive", f"asymetrie : {p.get('asymetrie')}."
+      x = durees.dropna(); q1, q3 = x.quantile([0.25, 0.75])
+      attendu = int(((x < q1 - 1.5 * (q3 - q1)) | (x > q3 + 1.5 * (q3 - q1))).sum())
+      assert p["extremes"] == attendu, f"extremes : {p.get('extremes')} au lieu de {attendu}."
+      assert abs(p["mediane"] - x.median()) < 1e-9
+      sym = profil(pd.Series(np.linspace(0, 10, 101)))
+      assert sym["asymetrie"] == "symetrique" and sym["extremes"] == 0 and sym["manquants"] == 0
+      assert profil(pd.Series(-np.exp(np.linspace(0, 5, 200))))["asymetrie"] == "negative"
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-ordinale
+    title: Une variable ordinale
+    difficulty: avance
+    objective: Résumer une variable qualitative ordonnée par ses fréquences cumulées et sa médiane.
+    statement: |
+      La Series `avis` contient les réponses à une enquête de satisfaction. Construisez :
+
+      - `tableau` : un DataFrame indexé par les modalités **dans l'ordre** de `ORDRE`, avec les colonnes `effectif`, `frequence` (en %, arrondie à 1 décimale) et `cumul` (fréquence cumulée en %, arrondie à 1 décimale). Une modalité absente doit apparaître avec un effectif de 0 ;
+      - `modalite_mediane` : la première modalité dont la fréquence cumulée atteint au moins 50 %.
+    starter_code: |
+      import pandas as pd
+
+      ORDRE = ["très insatisfait", "insatisfait", "neutre", "satisfait", "très satisfait"]
+      avis = pd.Series(["satisfait", "neutre", "satisfait", "très satisfait", "insatisfait", "satisfait",
+                        "neutre", "satisfait", "très satisfait", "satisfait", "neutre", "insatisfait"])
+
+      tableau = None
+      modalite_mediane = None
+      print(tableau, modalite_mediane)
+    hints:
+      - "`avis.value_counts().reindex(ORDRE, fill_value=0)` met les modalités dans l'ordre, absentes comprises."
+      - "La fréquence cumulée s'obtient avec `.cumsum()` sur les effectifs."
+      - "`tableau.index[tableau[\"cumul\"] >= 50][0]` donne la modalité médiane."
+    solution: |
+      import pandas as pd
+
+      ORDRE = ["très insatisfait", "insatisfait", "neutre", "satisfait", "très satisfait"]
+      avis = pd.Series(["satisfait", "neutre", "satisfait", "très satisfait", "insatisfait", "satisfait",
+                        "neutre", "satisfait", "très satisfait", "satisfait", "neutre", "insatisfait"])
+
+      effectif = avis.value_counts().reindex(ORDRE, fill_value=0)
+      tableau = pd.DataFrame({
+          "effectif": effectif,
+          "frequence": (100 * effectif / effectif.sum()).round(1),
+          "cumul": (100 * effectif.cumsum() / effectif.sum()).round(1),
+      })
+      modalite_mediane = tableau.index[tableau["cumul"] >= 50][0]
+      print(tableau, modalite_mediane)
+    explanations:
+      1: "Import de pandas."
+      3: "Les modalités dans leur ordre naturel."
+      4: "Douze réponses à l'enquête."
+      5: "Suite des réponses."
+      7: "Les effectifs dans l'ordre des modalités, avec 0 pour très insatisfait."
+      8: "Construction du tableau."
+      9: "Les effectifs."
+      10: "Les fréquences en pourcentage."
+      11: "Les fréquences cumulées, qui n'ont de sens que pour une variable ordonnée."
+      12: "Fin du tableau."
+      13: "La médiane est la première modalité qui atteint 50 % cumulés."
+      14: "Affiche le tableau et la modalité médiane, satisfait."
+    check: |
+      import pandas as pd
+      assert isinstance(tableau, pd.DataFrame), "tableau doit être un DataFrame."
+      assert tableau.index.tolist() == ORDRE, f"Index : {tableau.index.tolist()}."
+      assert tableau["effectif"].tolist() == [0, 2, 3, 5, 2], f"Effectifs : {tableau['effectif'].tolist()}."
+      assert tableau["frequence"].tolist() == [0.0, 16.7, 25.0, 41.7, 16.7], f"Fréquences : {tableau['frequence'].tolist()}."
+      assert tableau["cumul"].tolist() == [0.0, 16.7, 41.7, 83.3, 100.0], f"Cumuls : {tableau['cumul'].tolist()}."
+      assert modalite_mediane == "satisfait", f"modalite_mediane vaut {modalite_mediane!r}."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Pourquoi la médiane décrit-elle souvent mieux un salaire « typique » que la moyenne ?
+        choices:
+          - text: Parce qu'elle est peu sensible aux valeurs extrêmes.
+            correct: true
+          - text: Parce qu'elle est toujours plus faible que la moyenne.
+          - text: Parce qu'elle utilise toutes les valeurs avec le même poids.
+          - text: Parce qu'elle est plus facile à calculer.
+        explanation: Quelques très hauts salaires tirent la moyenne vers le haut, pas la médiane.
+        review: theorie
+      - type: single
+        prompt: Que vaut la médiane de [3, 9, 1, 7] ?
+        choices:
+          - text: "5"
+            correct: true
+          - text: "7"
+          - text: "9"
+          - text: "5,5"
+        explanation: Triée, la liste devient [1, 3, 7, 9] ; la médiane est la moyenne de 3 et 7.
+        review: theorie
+      - type: single
+        prompt: Pourquoi divise-t-on par n - 1 pour la variance d'un échantillon ?
+        choices:
+          - text: Pour corriger la sous-estimation de la variance de la population (correction de Bessel).
+            correct: true
+          - text: Pour obtenir un nombre entier.
+          - text: Parce que la première valeur ne compte pas.
+          - text: Pour rendre la variance robuste aux extrêmes.
+        explanation: Les écarts sont mesurés par rapport à la moyenne de l'échantillon, elle-même estimée.
+        review: theorie
+      - type: single
+        prompt: Une distribution a une moyenne de 420 et une médiane de 310. Que peut-on en déduire ?
+        choices:
+          - text: Elle est probablement asymétrique avec une queue à droite.
+            correct: true
+          - text: Elle est symétrique.
+          - text: Elle est asymétrique avec une queue à gauche.
+          - text: Elle contient des valeurs manquantes.
+        explanation: Les grandes valeurs tirent la moyenne au-dessus de la médiane.
+        review: theorie
+      - type: single
+        prompt: À quoi sert le coefficient de variation ?
+        choices:
+          - text: À comparer la dispersion de grandeurs d'échelles ou d'unités différentes.
+            correct: true
+          - text: À mesurer l'asymétrie.
+          - text: À repérer les valeurs manquantes.
+          - text: À calculer la médiane.
+        explanation: Il rapporte l'écart-type à la moyenne et n'a pas d'unité.
+        review: explications
+      - type: single
+        prompt: Quelle est la règle de Tukey pour repérer une valeur atypique ?
+        choices:
+          - text: Elle est en dehors de [Q1 - 1,5 × IQR ; Q3 + 1,5 × IQR].
+            correct: true
+          - text: Elle est à plus d'un écart-type de la moyenne.
+          - text: Elle est supérieure au 90e centile.
+          - text: Elle apparaît une seule fois.
+        explanation: C'est la règle utilisée par les boîtes à moustaches.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quel type de variable est le niveau de diplôme (bac, licence, master, doctorat) ?
+        choices:
+          - text: Qualitative ordinale
+            correct: true
+          - text: Qualitative nominale
+          - text: Quantitative continue
+          - text: Quantitative discrète
+        explanation: Les modalités sont des catégories ordonnées.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          import pandas as pd
+          x = [2, 4, 4, 6]
+          print(round(np.std(x), 2), round(pd.Series(x).std(), 2))
+        choices:
+          - text: "`1.41 1.63`"
+            correct: true
+          - text: "`1.63 1.41`"
+          - text: "`1.41 1.41`"
+          - text: "`2.0 2.67`"
+        explanation: NumPy utilise ddof=0 par défaut (division par n), pandas ddof=1 (division par n - 1).
+        review: theorie
+      - type: single
+        prompt: Quel indicateur de dispersion est robuste aux valeurs extrêmes ?
+        choices:
+          - text: L'écart interquartile
+            correct: true
+          - text: L'étendue
+          - text: L'écart-type
+          - text: La variance
+        explanation: Il ne dépend que de la moitié centrale des données.
+        review: theorie
+      - type: single
+        prompt: Un article est acheté 100 unités à 10 MAD puis 300 unités à 6 MAD. Quel est le prix moyen payé ?
+        choices:
+          - text: 7 MAD
+            correct: true
+          - text: 8 MAD
+          - text: 6 MAD
+          - text: 7,5 MAD
+        explanation: (100 × 10 + 300 × 6) / 400 = 2 800 / 400 = 7.
+        review: explications
+      - type: single
+        prompt: Que représente la « boîte » d'une boîte à moustaches ?
+        choices:
+          - text: L'intervalle entre le premier et le troisième quartile, avec la médiane.
+            correct: true
+          - text: L'intervalle entre le minimum et le maximum.
+          - text: La moyenne plus ou moins un écart-type.
+          - text: Les valeurs atypiques.
+        explanation: Elle contient la moitié centrale des données.
+        review: explications
+      - type: single
+        prompt: Un score z de -3,5 signifie…
+        choices:
+          - text: que la valeur est 3,5 écarts-types sous la moyenne.
+            correct: true
+          - text: que la valeur est négative.
+          - text: que la valeur est 3,5 fois plus petite que la moyenne.
+          - text: que la valeur est au 3,5e centile.
+        explanation: z = (x - moyenne) / écart-type.
+        review: theorie
+      - type: single
+        prompt: Pour une variable qualitative nominale comme la ville, quel indicateur de tendance centrale est possible ?
+        choices:
+          - text: Le mode
+            correct: true
+          - text: La moyenne
+          - text: La médiane
+          - text: L'écart-type
+        explanation: Les villes ne sont ni numériques ni ordonnées.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          s = pd.Series([10, 20, 30, 40, 50])
+          print(s.quantile(0.25), s.quantile(0.75))
+        choices:
+          - text: "`20.0 40.0`"
+            correct: true
+          - text: "`15.0 45.0`"
+          - text: "`10.0 50.0`"
+          - text: "`25.0 35.0`"
+        explanation: Avec l'interpolation linéaire, les quartiles tombent ici sur la 2e et la 4e valeur.
+        review: explications
+      - type: single
+        prompt: Trois distributions ont la même moyenne et le même écart-type. Que faire avant de conclure qu'elles se ressemblent ?
+        choices:
+          - text: Tracer leurs histogrammes pour comparer leurs formes.
+            correct: true
+          - text: Rien, elles sont identiques.
+          - text: Calculer leur somme.
+          - text: Supprimer les valeurs extrêmes.
+        explanation: Une distribution bimodale ou asymétrique peut avoir les mêmes moyenne et écart-type qu'une distribution normale.
+        review: demo
+      - type: multiple
+        prompt: Quelles grandeurs ont souvent une asymétrie positive ?
+        choices:
+          - text: Les revenus
+            correct: true
+          - text: Les prix immobiliers
+            correct: true
+          - text: Les durées d'attente
+            correct: true
+          - text: Les notes d'un examen très facile
+        explanation: Un examen facile concentre les notes en haut, avec une queue à gauche (asymétrie négative).
+        review: theorie
+      - type: single
+        prompt: Que doit-on faire d'une valeur détectée comme atypique ?
+        choices:
+          - text: L'examiner pour décider s'il s'agit d'une erreur ou d'une information réelle.
+            correct: true
+          - text: La supprimer systématiquement.
+          - text: La remplacer par la moyenne.
+          - text: L'ignorer.
+        explanation: Une valeur extrême peut être une erreur de saisie ou le signal le plus intéressant (fraude, panne).
+        review: theorie
+      - type: truefalse
+        prompt: Si la moyenne est fortement influencée par une valeur extrême, l'écart-type l'est aussi.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: "L'écart-type élève les écarts au carré : une valeur lointaine pèse très lourd."
+        review: demo
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m03-c01-tp-salaires
+    kind: tp
+    title: Le profil statistique des salaires d'une entreprise
+    expected: "Service le plus inégalitaire :"
+    estimated_hours: 2
+    context: |
+      La direction des ressources humaines d'une entreprise de services numériques de 400 salariés prépare son rapport annuel sur l'égalité salariale. Elle vous confie l'export anonymisé de la paie (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(2026)
+      n = 400
+      service = rng.choice(["développement", "data", "support", "commercial", "direction"], n, p=[0.35, 0.2, 0.25, 0.17, 0.03])
+      base = pd.Series(service).map({"développement": 15000, "data": 17000, "support": 9000,
+                                     "commercial": 11000, "direction": 45000}).to_numpy()
+      anciennete = rng.integers(0, 21, n)
+      salaire = base * (1 + 0.025 * anciennete) * rng.lognormal(0, 0.15, n)
+      commercial = service == "commercial"
+      salaire[commercial] *= rng.lognormal(0, 0.35, commercial.sum())        # part variable
+      paie = pd.DataFrame({
+          "matricule": [f"E{i:04d}" for i in range(n)],
+          "service": service,
+          "genre": rng.choice(["F", "H"], n, p=[0.42, 0.58]),
+          "anciennete": anciennete,
+          "salaire": salaire.round(-1),
+      })
+      paie.loc[rng.choice(n, 6, replace=False), "salaire"] = np.nan
+      paie.loc[17, "salaire"] = 1_250_000                                       # erreur de saisie (montant annuel)
+      print(paie.head())
+      ```
+    objectives:
+      - Produire un résumé statistique complet et robuste
+      - Comparer des groupes avec des indicateurs adaptés
+      - Repérer et traiter les valeurs atypiques et manquantes
+    steps:
+      - title: Contrôles
+        instructions: |
+          Comptez les valeurs manquantes et repérez les salaires atypiques avec la règle de Tukey. Examinez la valeur extrême la plus élevée et corrigez-la si c'est une erreur manifeste (un salaire annuel saisi à la place d'un salaire mensuel).
+      - title: Résumé global
+        instructions: |
+          Moyenne, médiane, écart-type, quartiles, déciles 1 et 9, asymétrie. Commentez l'écart entre moyenne et médiane.
+      - title: Par service
+        instructions: |
+          Effectif, médiane, écart interquartile et rapport interdécile (D9 / D1) par service. Quel service est le plus inégalitaire ?
+      - title: Par genre
+        instructions: |
+          Comparez les salaires médians par genre, globalement puis à service égal. Que conclure ?
+      - title: Graphiques
+        instructions: |
+          Un histogramme des salaires et des boîtes à moustaches par service.
+    deliverables:
+      - Le notebook ou script d'analyse
+      - Une synthèse d'une page pour la direction
+    criteria:
+      - {label: Contrôles et traitement des anomalies, points: 25}
+      - {label: Exactitude des indicateurs, points: 30}
+      - {label: Choix d'indicateurs robustes et interprétation, points: 30}
+      - {label: Graphiques et synthèse, points: 15}
+    solution: |
+      **Résultat attendu** : 6 salaires manquants ; la valeur de 1 250 000 MAD est un salaire annuel (≈ 104 000 MAD par mois), corrigée en la divisant par 12. Le service commercial, du fait de la part variable, présente la dispersion relative la plus forte.
+
+      ```python
+      import matplotlib.pyplot as plt
+
+      print("Manquants :", paie["salaire"].isna().sum())
+      s = paie["salaire"]
+      q1, q3 = s.quantile([0.25, 0.75])
+      atypiques = paie[(s < q1 - 1.5 * (q3 - q1)) | (s > q3 + 1.5 * (q3 - q1))]
+      print(atypiques.sort_values("salaire", ascending=False).head())
+
+      paie.loc[paie["salaire"] > 500_000, "salaire"] /= 12              # salaire annuel saisi par erreur
+      s = paie["salaire"].dropna()
+      print(pd.Series({"moyenne": s.mean(), "médiane": s.median(), "écart-type": s.std(),
+                       "Q1": s.quantile(0.25), "Q3": s.quantile(0.75), "D1": s.quantile(0.1),
+                       "D9": s.quantile(0.9), "asymétrie": s.skew()}).round(2))
+
+      par_service = paie.groupby("service")["salaire"].agg(
+          effectif="count", mediane="median",
+          iqr=lambda x: x.quantile(0.75) - x.quantile(0.25),
+          d9_d1=lambda x: x.quantile(0.9) / x.quantile(0.1),
+      ).sort_values("d9_d1", ascending=False)
+      print(par_service.round(2))
+
+      print(paie.groupby("genre")["salaire"].median())
+      print(paie.pivot_table(index="service", columns="genre", values="salaire", aggfunc="median").round(0))
+
+      fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4))
+      ax1.hist(s, bins=40)
+      ax1.set_title("Distribution des salaires mensuels")
+      groupes = [g["salaire"].dropna() for _, g in paie.groupby("service")]
+      ax2.boxplot(groupes)
+      ax2.set_xticks(range(1, len(groupes) + 1), sorted(paie["service"].unique()))
+      ax2.set_title("Salaires par service")
+      plt.tight_layout()
+      plt.show()
+      print("Service le plus inégalitaire :", par_service.index[0])
+      ```
+
+      **Explications**
+
+      - Le contrôle des extrêmes **avant** tout calcul évite qu'une seule erreur de saisie ne fausse la moyenne et l'écart-type.
+      - La distribution des salaires est asymétrique (moyenne > médiane) : la médiane et les déciles sont les indicateurs à communiquer.
+      - Le rapport interdécile D9 / D1 est l'indicateur d'inégalité utilisé par les instituts statistiques : il ignore les 10 % extrêmes de chaque côté.
+      - La comparaison par genre doit se faire **à service égal** : un écart global peut venir d'une répartition différente entre services (effet de composition).
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m03-c01-projet-meteo
+    kind: projet
+    title: Le rapport statistique d'un réseau de stations météo
+    expected: "Station la plus variable :"
+    estimated_hours: 3
+    context: |
+      Un service météorologique régional exploite six stations. Il souhaite un rapport statistique annuel sur les températures maximales et les précipitations quotidiennes, avec un contrôle de la qualité des capteurs (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(14)
+      jours = pd.date_range("2025-01-01", "2025-12-31", freq="D")
+      stations = {"Casablanca": (22, 4, 0.18), "Rabat": (22, 5, 0.2), "Ifrane": (16, 9, 0.25),
+                  "Marrakech": (28, 8, 0.08), "Agadir": (25, 3, 0.05), "Errachidia": (27, 10, 0.03)}
+      lignes = []
+      for station, (moyenne, amplitude, p_pluie) in stations.items():
+          saison = amplitude * np.sin(2 * np.pi * (jours.dayofyear - 110) / 365)
+          tmax = moyenne + saison + rng.normal(0, 2.5, len(jours))
+          pluie = np.where(rng.random(len(jours)) < p_pluie * (1.4 - np.sin(2 * np.pi * (jours.dayofyear - 110) / 365)),
+                           rng.exponential(8, len(jours)), 0)
+          lignes.append(pd.DataFrame({"date": jours, "station": station, "tmax": tmax.round(1), "pluie_mm": pluie.round(1)}))
+      meteo = pd.concat(lignes, ignore_index=True)
+      panne = (meteo["station"] == "Ifrane") & meteo["date"].between("2025-03-10", "2025-03-24")
+      meteo.loc[panne, "tmax"] = np.nan
+      meteo.loc[meteo.sample(4, random_state=1).index, "tmax"] = 99.9           # capteur défaillant
+      print(meteo.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un **contrôle qualité** : valeurs manquantes par station, périodes de panne, valeurs physiquement impossibles (à exclure et documenter).
+      2. Un **résumé par station** : moyenne, médiane, écart-type, quartiles, minimum et maximum de la température maximale ; coefficient de variation.
+      3. Les **précipitations** : nombre de jours de pluie, cumul annuel, médiane des jours pluvieux uniquement, plus forte pluie. Expliquez pourquoi la moyenne de toutes les journées serait trompeuse.
+      4. Un **profil mensuel** : température médiane et écart interquartile par mois et par station.
+      5. Des **graphiques** : boîtes à moustaches par station, courbes mensuelles.
+      6. Une **synthèse** : la station la plus chaude, la plus variable, la plus pluvieuse, en justifiant les indicateurs choisis.
+
+      **Bonus** : repérer les journées exceptionnellement chaudes pour chaque station (score z calculé **par mois**, pour tenir compte de la saison).
+    objectives:
+      - Contrôler la qualité de données de capteurs
+      - Choisir des indicateurs adaptés à des distributions très différentes
+      - Rédiger une synthèse statistique justifiée
+    deliverables:
+      - Le script ou notebook d'analyse
+      - Le rapport de synthèse (deux pages maximum)
+    criteria:
+      - {label: Contrôle qualité, points: 20}
+      - {label: Exactitude des résumés statistiques, points: 30}
+      - {label: Pertinence des indicateurs et justification, points: 30}
+      - {label: Graphiques et synthèse, points: 20}
+    solution: |
+      **Résultats de référence** : Ifrane présente 15 jours de panne ; 4 relevés à 99,9 °C sont exclus. Errachidia et Ifrane ont les températures les plus variables sur l'année, du fait d'une forte amplitude saisonnière.
+
+      ```python
+      import matplotlib.pyplot as plt
+
+      print(meteo.groupby("station")["tmax"].apply(lambda s: s.isna().sum()).rename("manquants"))
+      impossibles = meteo["tmax"] > 60
+      print("Valeurs impossibles exclues :", impossibles.sum())
+      meteo.loc[impossibles, "tmax"] = np.nan
+
+      resume = meteo.groupby("station")["tmax"].describe()
+      resume["cv_pct"] = 100 * resume["std"] / resume["mean"]
+      print(resume.round(1).sort_values("std", ascending=False))
+
+      pluvieux = meteo[meteo["pluie_mm"] > 0]
+      pluie = pd.DataFrame({
+          "jours_de_pluie": pluvieux.groupby("station").size(),
+          "cumul_mm": meteo.groupby("station")["pluie_mm"].sum(),
+          "mediane_jour_pluvieux": pluvieux.groupby("station")["pluie_mm"].median(),
+          "max_mm": meteo.groupby("station")["pluie_mm"].max(),
+      }).round(1).sort_values("cumul_mm", ascending=False)
+      print(pluie)
+
+      meteo["mois"] = meteo["date"].dt.month
+      mensuel = meteo.pivot_table(index="mois", columns="station", values="tmax", aggfunc="median")
+      print(mensuel.round(1))
+
+      fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 4))
+      noms = sorted(meteo["station"].unique())
+      ax1.boxplot([meteo.loc[meteo["station"] == s, "tmax"].dropna() for s in noms])
+      ax1.set_xticks(range(1, len(noms) + 1), noms)
+      ax1.set_title("Température maximale quotidienne")
+      mensuel.plot(ax=ax2)
+      ax2.set_title("Médiane mensuelle")
+      plt.tight_layout()
+      plt.show()
+
+      z = meteo.groupby(["station", "mois"])["tmax"].transform(lambda s: (s - s.mean()) / s.std())
+      print(meteo[z > 2.5][["date", "station", "tmax"]])
+      print("Station la plus variable :", resume["std"].idxmax())
+      ```
+
+      **Points d'attention**
+
+      - La moyenne des précipitations sur **toutes** les journées mélange les jours secs (0 mm) et les jours de pluie : on sépare la fréquence (nombre de jours de pluie) de l'intensité (médiane des jours pluvieux).
+      - L'écart-type annuel des températures mesure surtout l'amplitude **saisonnière** ; l'IQR mensuel mesure la variabilité au jour le jour.
+      - Le coefficient de variation est peu pertinent pour des températures en °C (le zéro est arbitraire) : on lui préfère l'écart-type.

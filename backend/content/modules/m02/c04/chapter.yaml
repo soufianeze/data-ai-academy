@@ -1,0 +1,1120 @@
+# Module 2, chapitre 4 : Modélisation relationnelle
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# Les tests inspectent les schémas créés avec PRAGMA table_info / foreign_key_list.
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la modélisation relationnelle et dimensionnelle.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-contraintes
+    title: Une table bien contrainte
+    difficulty: facile
+    objective: Écrire un CREATE TABLE avec clé primaire, NOT NULL, UNIQUE et CHECK.
+    statement: |
+      Créez la table `etudiants` avec les colonnes :
+
+      - `id` : entier, clé primaire ;
+      - `nom` : texte obligatoire ;
+      - `email` : texte obligatoire et unique ;
+      - `annee` : entier obligatoire compris entre 1 et 5 (contrainte `CHECK`).
+    starter_code: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("""
+      CREATE TABLE etudiants (
+          id INTEGER
+      )
+      """)
+      con.execute("INSERT INTO etudiants (id) VALUES (1)")
+      print(con.execute("PRAGMA table_info(etudiants)").fetchall())
+    hints:
+      - "Une colonne par ligne, séparées par des virgules : `nom TEXT NOT NULL,`."
+      - "`email TEXT NOT NULL UNIQUE` combine deux contraintes."
+      - "`annee INTEGER NOT NULL CHECK (annee BETWEEN 1 AND 5)`. Adaptez aussi l'insertion d'exemple, qui doit fournir toutes les colonnes obligatoires."
+    solution: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("""
+      CREATE TABLE etudiants (
+          id    INTEGER PRIMARY KEY,
+          nom   TEXT NOT NULL,
+          email TEXT NOT NULL UNIQUE,
+          annee INTEGER NOT NULL CHECK (annee BETWEEN 1 AND 5)
+      )
+      """)
+      con.execute("INSERT INTO etudiants (nom, email, annee) VALUES ('Sara', 'sara@ecole.ma', 2)")
+      print(con.execute("PRAGMA table_info(etudiants)").fetchall())
+    explanations:
+      1: "Import de sqlite3."
+      3: "Base en mémoire."
+      4: "Exécution d'une instruction de création."
+      5: "Début de la définition de la table."
+      6: "Clé primaire entière, attribuée automatiquement si on ne la fournit pas."
+      7: "Le nom est obligatoire."
+      8: "L'e-mail est obligatoire et ne peut pas apparaître deux fois."
+      9: "CHECK refuse toute année hors de l'intervalle 1 à 5."
+      10: "Fin de la définition."
+      11: "Fin de la chaîne SQL."
+      12: "Une insertion valide ; l'identifiant est attribué automatiquement."
+      13: "PRAGMA table_info décrit les colonnes, leur type et leur caractère obligatoire."
+    check: |
+      import sqlite3
+      colonnes = {r[1]: r for r in con.execute("PRAGMA table_info(etudiants)")}
+      assert set(colonnes) == {"id", "nom", "email", "annee"}, f"Colonnes : {sorted(colonnes)}."
+      assert colonnes["id"][5] == 1, "id doit être la clé primaire."
+      assert colonnes["nom"][3] == 1 and colonnes["email"][3] == 1 and colonnes["annee"][3] == 1, "nom, email et annee doivent être NOT NULL."
+      def refuse(sql):
+          try:
+              con.execute(sql)
+              return False
+          except sqlite3.IntegrityError:
+              return True
+      assert refuse("INSERT INTO etudiants (nom, email, annee) VALUES ('X', 'x@ecole.ma', 7)"), "Une année de 7 doit être refusée (CHECK)."
+      assert refuse("INSERT INTO etudiants (nom, email, annee) VALUES ('Y', 'sara@ecole.ma', 1)"), "Un e-mail en double doit être refusé (UNIQUE)."
+      assert refuse("INSERT INTO etudiants (email, annee) VALUES ('z@ecole.ma', 1)"), "Un nom manquant doit être refusé (NOT NULL)."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-cle-etrangere
+    title: Relier deux tables
+    difficulty: facile
+    objective: Déclarer une clé étrangère et vérifier l'intégrité référentielle.
+    statement: |
+      Créez les tables `rayons(id, nom)` et `produits(id, nom, rayon_id)` où `rayon_id` est **obligatoire** et référence `rayons(id)`. Activez le contrôle des clés étrangères de SQLite, puis insérez le rayon `épicerie` (id 1) et le produit `Thé` dans ce rayon.
+    starter_code: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE rayons (id INTEGER PRIMARY KEY, nom TEXT NOT NULL);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT NOT NULL);
+      """)
+      print(con.execute("PRAGMA foreign_key_list(produits)").fetchall())
+    hints:
+      - "`con.execute(\"PRAGMA foreign_keys = ON\")` active le contrôle ; exécutez-le avant toute insertion."
+      - "`rayon_id INTEGER NOT NULL REFERENCES rayons(id)`."
+      - "Insérez ensuite `(1, 'épicerie')` dans rayons et `('Thé', 1)` dans produits."
+    solution: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("PRAGMA foreign_keys = ON")
+      con.executescript("""
+      CREATE TABLE rayons (id INTEGER PRIMARY KEY, nom TEXT NOT NULL);
+      CREATE TABLE produits (
+          id INTEGER PRIMARY KEY,
+          nom TEXT NOT NULL,
+          rayon_id INTEGER NOT NULL REFERENCES rayons(id)
+      );
+      INSERT INTO rayons VALUES (1, 'épicerie');
+      INSERT INTO produits (nom, rayon_id) VALUES ('Thé', 1);
+      """)
+      print(con.execute("PRAGMA foreign_key_list(produits)").fetchall())
+    explanations:
+      1: "Import de sqlite3."
+      3: "Base en mémoire."
+      4: "SQLite ne contrôle les clés étrangères que si on l'active, connexion par connexion."
+      5: "Création des tables et insertion des données."
+      6: "La table référencée."
+      7: "Début de la table des produits."
+      8: "Sa clé primaire."
+      9: "Son nom."
+      10: "La clé étrangère, obligatoire, doit correspondre à un identifiant existant de rayons."
+      11: "Fin de la table."
+      12: "Un rayon."
+      13: "Un produit rattaché à ce rayon."
+      14: "Fin du script SQL."
+      15: "Affiche la clé étrangère déclarée, de produits.rayon_id vers rayons.id."
+    check: |
+      import sqlite3
+      cles = con.execute("PRAGMA foreign_key_list(produits)").fetchall()
+      assert any(c[2] == "rayons" and c[3] == "rayon_id" and c[4] == "id" for c in cles), "produits.rayon_id doit référencer rayons(id)."
+      assert con.execute("PRAGMA foreign_keys").fetchone()[0] == 1, "Activez le contrôle avec PRAGMA foreign_keys = ON."
+      assert con.execute("SELECT nom, rayon_id FROM produits").fetchall() == [("Thé", 1)], "Insérez le produit Thé dans le rayon 1."
+      try:
+          con.execute("INSERT INTO produits (nom, rayon_id) VALUES ('Orphelin', 99)")
+          assert False, "Un produit d'un rayon inexistant doit être refusé."
+      except sqlite3.IntegrityError:
+          pass
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-cle-candidate
+    title: Tester une clé candidate
+    difficulty: facile
+    objective: Vérifier sur des données qu'un ensemble de colonnes est unique et non nul.
+    statement: |
+      Écrivez la fonction `est_cle(df, colonnes)` qui renvoie `True` si la combinaison de colonnes ne contient **aucune valeur manquante** et **aucun doublon**, `False` sinon.
+
+      Puis créez `cles`, la liste des combinaisons de `candidates` qui sont des clés pour `seances`.
+    starter_code: |
+      import pandas as pd
+
+      seances = pd.DataFrame({
+          "salle": ["A", "B", "A", "A", "B", "C"],
+          "date": ["2026-10-01", "2026-10-01", "2026-10-01", "2026-10-02", "2026-10-02", "2026-10-02"],
+          "creneau": ["9h", "9h", "14h", "9h", "9h", "9h"],
+          "formateur": ["Sara", "Mehdi", "Sara", "Ines", "Mehdi", None],
+      })
+      candidates = [["salle"], ["salle", "date"], ["salle", "date", "creneau"], ["formateur", "date", "creneau"]]
+
+
+      def est_cle(df, colonnes):
+          return False
+
+
+      cles = []
+      print(cles)
+    hints:
+      - "`df[colonnes].notna().all().all()` vérifie l'absence de valeur manquante."
+      - "`df.duplicated(subset=colonnes).any()` détecte un doublon de la combinaison."
+      - "`cles = [c for c in candidates if est_cle(seances, c)]`."
+    solution: |
+      import pandas as pd
+
+      seances = pd.DataFrame({
+          "salle": ["A", "B", "A", "A", "B", "C"],
+          "date": ["2026-10-01", "2026-10-01", "2026-10-01", "2026-10-02", "2026-10-02", "2026-10-02"],
+          "creneau": ["9h", "9h", "14h", "9h", "9h", "9h"],
+          "formateur": ["Sara", "Mehdi", "Sara", "Ines", "Mehdi", None],
+      })
+      candidates = [["salle"], ["salle", "date"], ["salle", "date", "creneau"], ["formateur", "date", "creneau"]]
+
+
+      def est_cle(df, colonnes):
+          sans_manquant = df[colonnes].notna().all().all()
+          sans_doublon = not df.duplicated(subset=colonnes).any()
+          return bool(sans_manquant and sans_doublon)
+
+
+      cles = [c for c in candidates if est_cle(seances, c)]
+      print(cles)
+    explanations:
+      1: "Import de pandas."
+      3: "Un planning de séances de formation."
+      4: "La salle utilisée."
+      5: "La date de la séance."
+      6: "Le créneau horaire."
+      7: "Le formateur, inconnu pour la dernière séance."
+      8: "Fin du DataFrame."
+      9: "Les combinaisons de colonnes à tester."
+      12: "La fonction reçoit un DataFrame et une liste de colonnes."
+      13: "Le premier all vérifie chaque colonne, le second combine les résultats."
+      14: "duplicated marque les lignes dont la combinaison est déjà apparue."
+      15: "bool convertit le résultat NumPy en booléen Python."
+      18: "Garde les combinaisons qui passent les deux tests."
+      19: "Affiche [['salle', 'date', 'creneau']] ; le formateur manquant élimine la dernière combinaison."
+    check: |
+      import pandas as pd
+      assert est_cle(pd.DataFrame({"a": [1, 2]}), ["a"]) is True, "Une colonne unique et complète est une clé."
+      assert est_cle(pd.DataFrame({"a": [1, 1]}), ["a"]) is False, "Un doublon empêche une clé."
+      assert est_cle(pd.DataFrame({"a": [1, None]}), ["a"]) is False, "Une valeur manquante empêche une clé."
+      assert est_cle(seances, ["formateur", "date", "creneau"]) is False, "Le formateur manquant empêche cette combinaison d'être une clé."
+      assert est_cle(seances.dropna(), ["formateur", "date", "creneau"]) is True, "Sans la ligne incomplète, formateur + date + créneau est unique."
+      assert cles == [["salle", "date", "creneau"]], f"cles vaut {cles}."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-premiere-forme
+    title: Passer en première forme normale
+    difficulty: intermediaire
+    objective: Éclater des valeurs multiples dans une table séparée.
+    statement: |
+      La colonne `competences` contient plusieurs valeurs séparées par des `;`. Construisez :
+
+      - `consultants` : les colonnes `id` et `nom` seulement ;
+      - `competences` : une ligne par couple `(consultant_id, competence)`, sans espaces autour des compétences, triée par `consultant_id` puis `competence`, avec un index réinitialisé.
+    starter_code: |
+      import pandas as pd
+
+      brut = pd.DataFrame({
+          "id": [1, 2, 3],
+          "nom": ["Sara", "Mehdi", "Ines"],
+          "competences": ["SQL; Python ;Power BI", "Python", "SQL;Excel"],
+      })
+
+      consultants = None
+      competences = None
+      print(consultants, competences, sep="\n\n")
+    hints:
+      - "`brut[[\"id\", \"nom\"]]` donne la première table."
+      - "`brut[\"competences\"].str.split(\";\")` produit des listes ; `explode` crée une ligne par élément."
+      - "Renommez `id` en `consultant_id`, nettoyez avec `str.strip()`, puis `sort_values(...).reset_index(drop=True)`."
+    solution: |
+      import pandas as pd
+
+      brut = pd.DataFrame({
+          "id": [1, 2, 3],
+          "nom": ["Sara", "Mehdi", "Ines"],
+          "competences": ["SQL; Python ;Power BI", "Python", "SQL;Excel"],
+      })
+
+      consultants = brut[["id", "nom"]].copy()
+      competences = (brut.assign(competence=brut["competences"].str.split(";"))
+                     .explode("competence")
+                     .assign(competence=lambda d: d["competence"].str.strip())
+                     .rename(columns={"id": "consultant_id"})
+                     [["consultant_id", "competence"]]
+                     .sort_values(["consultant_id", "competence"])
+                     .reset_index(drop=True))
+      print(consultants, competences, sep="\n\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Une table qui viole la première forme normale."
+      4: "Identifiant du consultant."
+      5: "Son nom."
+      6: "Plusieurs compétences dans une même cellule, avec des espaces irréguliers."
+      7: "Fin du DataFrame."
+      9: "La table des consultants ne garde que les attributs à valeur unique."
+      10: "split découpe chaque texte en liste de compétences."
+      11: "explode crée une ligne par élément de liste, en répétant les autres colonnes."
+      12: "strip retire les espaces autour de chaque compétence."
+      13: "Le nom de colonne explicite la clé étrangère."
+      14: "La table d'association ne garde que les deux colonnes utiles."
+      15: "Tri par consultant puis par compétence."
+      16: "Index propre de 0 à n - 1."
+      17: "Affiche les deux tables."
+    check: |
+      assert consultants is not None and list(consultants.columns) == ["id", "nom"] and len(consultants) == 3, "consultants doit contenir les colonnes id et nom."
+      assert competences is not None and list(competences.columns) == ["consultant_id", "competence"], "competences doit contenir consultant_id et competence."
+      attendu = [(1, "Power BI"), (1, "Python"), (1, "SQL"), (2, "Python"), (3, "Excel"), (3, "SQL")]
+      assert list(competences.itertuples(index=False, name=None)) == attendu, f"Lignes : {list(competences.itertuples(index=False, name=None))}."
+      assert competences.index.tolist() == list(range(6)), "Réinitialisez l'index."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-troisieme-forme
+    title: Décomposer jusqu'en 3FN
+    difficulty: intermediaire
+    objective: Supprimer les dépendances transitives en séparant les entités.
+    statement: |
+      La table `locations` répète les informations des clients et des véhicules. Décomposez-la en trois DataFrames :
+
+      - `clients` : `client_id`, `nom`, `ville` (une ligne par client, triée par `client_id`) ;
+      - `vehicules` : `immatriculation`, `modele`, `tarif_jour` (une ligne par véhicule, triée par immatriculation) ;
+      - `contrats` : `contrat`, `client_id`, `immatriculation`, `jours`.
+
+      Réinitialisez les index et vérifiez que le chiffre d'affaires recalculé (`ca_recalcule`) par jointure égale celui de la table d'origine.
+    starter_code: |
+      import pandas as pd
+
+      locations = pd.DataFrame({
+          "contrat": [1, 2, 3, 4, 5],
+          "client_id": [10, 11, 10, 12, 11],
+          "nom": ["Sara", "Mehdi", "Sara", "Ines", "Mehdi"],
+          "ville": ["Rabat", "Fès", "Rabat", "Tanger", "Fès"],
+          "immatriculation": ["A-123", "B-456", "B-456", "A-123", "C-789"],
+          "modele": ["Clio", "Duster", "Duster", "Clio", "Tucson"],
+          "tarif_jour": [250, 420, 420, 250, 600],
+          "jours": [3, 2, 5, 1, 4],
+      })
+
+      clients = vehicules = contrats = None
+      ca_recalcule = None
+      print(clients, vehicules, contrats, ca_recalcule, sep="\n\n")
+    hints:
+      - "`locations[[\"client_id\", \"nom\", \"ville\"]].drop_duplicates()` donne les clients."
+      - "Même principe pour les véhicules ; les contrats ne gardent que les clés et la durée."
+      - "`contrats.merge(vehicules, on=\"immatriculation\")` permet de recalculer `jours × tarif_jour`."
+    solution: |
+      import pandas as pd
+
+      locations = pd.DataFrame({
+          "contrat": [1, 2, 3, 4, 5],
+          "client_id": [10, 11, 10, 12, 11],
+          "nom": ["Sara", "Mehdi", "Sara", "Ines", "Mehdi"],
+          "ville": ["Rabat", "Fès", "Rabat", "Tanger", "Fès"],
+          "immatriculation": ["A-123", "B-456", "B-456", "A-123", "C-789"],
+          "modele": ["Clio", "Duster", "Duster", "Clio", "Tucson"],
+          "tarif_jour": [250, 420, 420, 250, 600],
+          "jours": [3, 2, 5, 1, 4],
+      })
+
+      clients = (locations[["client_id", "nom", "ville"]].drop_duplicates()
+                 .sort_values("client_id").reset_index(drop=True))
+      vehicules = (locations[["immatriculation", "modele", "tarif_jour"]].drop_duplicates()
+                   .sort_values("immatriculation").reset_index(drop=True))
+      contrats = locations[["contrat", "client_id", "immatriculation", "jours"]].reset_index(drop=True)
+      jointure = contrats.merge(vehicules, on="immatriculation")
+      ca_recalcule = int((jointure["jours"] * jointure["tarif_jour"]).sum())
+      print(clients, vehicules, contrats, ca_recalcule, sep="\n\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Une table plate de contrats de location."
+      4: "Le numéro de contrat, clé de la table."
+      5: "L'identifiant du client."
+      6: "Le nom dépend du client, pas du contrat (dépendance transitive)."
+      7: "La ville dépend aussi du client."
+      8: "L'immatriculation du véhicule loué."
+      9: "Le modèle dépend du véhicule."
+      10: "Le tarif dépend du véhicule."
+      11: "La durée est propre au contrat."
+      12: "Fin du DataFrame."
+      14: "Une ligne par client grâce à drop_duplicates."
+      15: "Tri et index propre."
+      16: "Une ligne par véhicule."
+      17: "Tri et index propre."
+      18: "Les contrats ne gardent que leur clé, les deux clés étrangères et leur propre attribut."
+      19: "La jointure retrouve le tarif de chaque contrat."
+      20: "Le chiffre d'affaires recalculé vaut 6 340 MAD, exactement celui de la table d'origine."
+      21: "Affiche les trois tables et le contrôle."
+    check: |
+      assert clients is not None and list(clients.columns) == ["client_id", "nom", "ville"], "clients : colonnes client_id, nom, ville."
+      assert clients["client_id"].tolist() == [10, 11, 12], f"Clients : {clients['client_id'].tolist()}."
+      assert vehicules is not None and vehicules["immatriculation"].tolist() == ["A-123", "B-456", "C-789"], "Une ligne par véhicule, triée."
+      assert list(vehicules.columns) == ["immatriculation", "modele", "tarif_jour"], f"Colonnes véhicules : {list(vehicules.columns)}."
+      assert contrats is not None and list(contrats.columns) == ["contrat", "client_id", "immatriculation", "jours"], f"Colonnes contrats : {list(contrats.columns)}."
+      assert ca_recalcule == 6340, f"ca_recalcule vaut {ca_recalcule} au lieu de 6340."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-association
+    title: Modéliser une association n-n
+    difficulty: intermediaire
+    objective: Créer une table d'association avec une clé primaire composée et des attributs propres.
+    statement: |
+      Des médecins exercent dans plusieurs cliniques, et une clinique accueille plusieurs médecins. Créez la table `affectations` qui relie `medecins` et `cliniques`, avec :
+
+      - `medecin_id` et `clinique_id`, clés étrangères ;
+      - `jours_par_semaine`, un entier entre 1 et 5 ;
+      - une **clé primaire composée** `(medecin_id, clinique_id)`.
+
+      Insérez ensuite les affectations : médecin 1 → clinique 1 (3 jours), médecin 1 → clinique 2 (2 jours), médecin 2 → clinique 1 (5 jours). Calculez enfin `jours_clinique`, un dictionnaire `{nom de la clinique: total des jours}`.
+    starter_code: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("PRAGMA foreign_keys = ON")
+      con.executescript("""
+      CREATE TABLE medecins (id INTEGER PRIMARY KEY, nom TEXT NOT NULL);
+      CREATE TABLE cliniques (id INTEGER PRIMARY KEY, nom TEXT NOT NULL);
+      INSERT INTO medecins VALUES (1, 'Dr Alami'), (2, 'Dr Bennani');
+      INSERT INTO cliniques VALUES (1, 'Clinique Agdal'), (2, 'Clinique Souissi');
+      """)
+
+      jours_clinique = {}
+      print(jours_clinique)
+    hints:
+      - "`PRIMARY KEY (medecin_id, clinique_id)` se déclare après les colonnes."
+      - "`jours_par_semaine INTEGER NOT NULL CHECK (jours_par_semaine BETWEEN 1 AND 5)`."
+      - "Requête : `SELECT c.nom, SUM(a.jours_par_semaine) FROM affectations a JOIN cliniques c ON c.id = a.clinique_id GROUP BY c.nom`, puis `dict(...)`."
+    solution: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("PRAGMA foreign_keys = ON")
+      con.executescript("""
+      CREATE TABLE medecins (id INTEGER PRIMARY KEY, nom TEXT NOT NULL);
+      CREATE TABLE cliniques (id INTEGER PRIMARY KEY, nom TEXT NOT NULL);
+      INSERT INTO medecins VALUES (1, 'Dr Alami'), (2, 'Dr Bennani');
+      INSERT INTO cliniques VALUES (1, 'Clinique Agdal'), (2, 'Clinique Souissi');
+      CREATE TABLE affectations (
+          medecin_id INTEGER NOT NULL REFERENCES medecins(id),
+          clinique_id INTEGER NOT NULL REFERENCES cliniques(id),
+          jours_par_semaine INTEGER NOT NULL CHECK (jours_par_semaine BETWEEN 1 AND 5),
+          PRIMARY KEY (medecin_id, clinique_id)
+      );
+      INSERT INTO affectations VALUES (1, 1, 3), (1, 2, 2), (2, 1, 5);
+      """)
+
+      jours_clinique = dict(con.execute("""
+          SELECT c.nom, SUM(a.jours_par_semaine)
+          FROM affectations AS a JOIN cliniques AS c ON c.id = a.clinique_id
+          GROUP BY c.nom
+      """).fetchall())
+      print(jours_clinique)
+    explanations:
+      1: "Import de sqlite3."
+      3: "Base en mémoire."
+      4: "Active le contrôle des clés étrangères."
+      5: "Création des tables et des données."
+      6: "Les médecins."
+      7: "Les cliniques."
+      8: "Deux médecins."
+      9: "Deux cliniques."
+      10: "La table d'association."
+      11: "Référence vers le médecin."
+      12: "Référence vers la clinique."
+      13: "Un attribut de l'association elle-même, ni du médecin ni de la clinique."
+      14: "La clé composée interdit d'affecter deux fois le même médecin à la même clinique."
+      15: "Fin de la table."
+      16: "Les trois affectations."
+      17: "Fin du script SQL."
+      19: "dict transforme les couples (nom, total) en dictionnaire."
+      20: "Le total des jours par clinique."
+      21: "La jointure apporte le nom de la clinique."
+      22: "Un total par clinique."
+      23: "Fin de la requête."
+      24: "Affiche 8 jours pour Agdal et 2 pour Souissi."
+    check: |
+      import sqlite3
+      pk = sorted((r[5], r[1]) for r in con.execute("PRAGMA table_info(affectations)") if r[5] > 0)
+      assert [c for _, c in pk] == ["medecin_id", "clinique_id"], f"Clé primaire composée attendue : {pk}."
+      cles = {(r[2], r[3]) for r in con.execute("PRAGMA foreign_key_list(affectations)")}
+      assert ("medecins", "medecin_id") in cles and ("cliniques", "clinique_id") in cles, "Déclarez les deux clés étrangères."
+      assert jours_clinique == {"Clinique Agdal": 8, "Clinique Souissi": 2}, f"jours_clinique vaut {jours_clinique}."
+      for sql in ["INSERT INTO affectations VALUES (1, 1, 1)", "INSERT INTO affectations VALUES (2, 2, 6)", "INSERT INTO affectations VALUES (3, 1, 2)"]:
+          try:
+              con.execute(sql)
+              assert False, f"Cette insertion aurait dû être refusée : {sql}"
+          except sqlite3.IntegrityError:
+              pass
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-etoile-pandas
+    title: Construire un schéma en étoile
+    difficulty: avance
+    objective: Créer des dimensions avec clés de substitution et une table de faits à partir de données plates.
+    statement: |
+      À partir de `ventes`, construisez :
+
+      - `dim_produit` : `produit_id` (1, 2, 3… dans l'ordre d'apparition), `produit`, `categorie` ;
+      - `dim_magasin` : `magasin_id` (1, 2, 3…), `magasin`, `ville` ;
+      - `fait_ventes` : `date`, `produit_id`, `magasin_id`, `quantite`, `montant` (même ordre de lignes que `ventes`).
+
+      Vérifiez que `fait_ventes` ne contient plus aucune colonne descriptive.
+    starter_code: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "date": ["2026-05-01", "2026-05-01", "2026-05-02", "2026-05-02", "2026-05-03", "2026-05-03"],
+          "produit": ["Thé vert", "Dattes", "Thé vert", "Savon noir", "Dattes", "Thé vert"],
+          "categorie": ["boissons", "fruits secs", "boissons", "hygiène", "fruits secs", "boissons"],
+          "magasin": ["M1", "M2", "M2", "M1", "M3", "M1"],
+          "ville": ["Rabat", "Fès", "Fès", "Rabat", "Agadir", "Rabat"],
+          "quantite": [2, 1, 4, 3, 2, 1],
+          "montant": [90.0, 95.0, 180.0, 75.0, 190.0, 45.0],
+      })
+
+      dim_produit = dim_magasin = fait_ventes = None
+      print(dim_produit, dim_magasin, fait_ventes, sep="\n\n")
+    hints:
+      - "`ventes[[\"produit\", \"categorie\"]].drop_duplicates().reset_index(drop=True)` puis `insert(0, \"produit_id\", range(1, n + 1))`."
+      - "`ventes.merge(dim_produit, on=[\"produit\", \"categorie\"], how=\"left\")` conserve l'ordre des ventes."
+      - Gardez enfin uniquement les colonnes de la table de faits.
+    solution: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "date": ["2026-05-01", "2026-05-01", "2026-05-02", "2026-05-02", "2026-05-03", "2026-05-03"],
+          "produit": ["Thé vert", "Dattes", "Thé vert", "Savon noir", "Dattes", "Thé vert"],
+          "categorie": ["boissons", "fruits secs", "boissons", "hygiène", "fruits secs", "boissons"],
+          "magasin": ["M1", "M2", "M2", "M1", "M3", "M1"],
+          "ville": ["Rabat", "Fès", "Fès", "Rabat", "Agadir", "Rabat"],
+          "quantite": [2, 1, 4, 3, 2, 1],
+          "montant": [90.0, 95.0, 180.0, 75.0, 190.0, 45.0],
+      })
+
+      dim_produit = ventes[["produit", "categorie"]].drop_duplicates().reset_index(drop=True)
+      dim_produit.insert(0, "produit_id", range(1, len(dim_produit) + 1))
+      dim_magasin = ventes[["magasin", "ville"]].drop_duplicates().reset_index(drop=True)
+      dim_magasin.insert(0, "magasin_id", range(1, len(dim_magasin) + 1))
+      fait_ventes = (ventes.merge(dim_produit, on=["produit", "categorie"], how="left")
+                     .merge(dim_magasin, on=["magasin", "ville"], how="left")
+                     [["date", "produit_id", "magasin_id", "quantite", "montant"]])
+      print(dim_produit, dim_magasin, fait_ventes, sep="\n\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Des ventes au format plat."
+      4: "La date de chaque vente."
+      5: "Le produit."
+      6: "Sa catégorie, un attribut descriptif du produit."
+      7: "Le magasin."
+      8: "Sa ville, un attribut descriptif du magasin."
+      9: "Mesure, la quantité vendue."
+      10: "Mesure, le montant."
+      11: "Fin du DataFrame."
+      13: "Une ligne par produit distinct, dans l'ordre d'apparition."
+      14: "La clé de substitution est un entier sans signification métier."
+      15: "Une ligne par magasin distinct."
+      16: "Sa clé de substitution."
+      17: "La jointure gauche remplace chaque produit par sa clé, sans changer l'ordre des ventes."
+      18: "Même opération pour les magasins."
+      19: "La table de faits ne garde que la date, les clés et les mesures."
+      20: "Affiche les trois tables."
+    check: |
+      assert dim_produit is not None and list(dim_produit.columns) == ["produit_id", "produit", "categorie"], "dim_produit : produit_id, produit, categorie."
+      assert dim_produit["produit"].tolist() == ["Thé vert", "Dattes", "Savon noir"] and dim_produit["produit_id"].tolist() == [1, 2, 3], "Clés 1, 2, 3 dans l'ordre d'apparition."
+      assert dim_magasin is not None and dim_magasin["magasin"].tolist() == ["M1", "M2", "M3"] and dim_magasin["magasin_id"].tolist() == [1, 2, 3], "dim_magasin : une ligne par magasin."
+      assert fait_ventes is not None and list(fait_ventes.columns) == ["date", "produit_id", "magasin_id", "quantite", "montant"], f"Colonnes des faits : {list(fait_ventes.columns) if fait_ventes is not None else None}."
+      assert fait_ventes["produit_id"].tolist() == [1, 2, 1, 3, 2, 1] and fait_ventes["magasin_id"].tolist() == [1, 2, 2, 1, 3, 1], "Clés des faits incorrectes ou ordre modifié."
+      assert fait_ventes["montant"].sum() == 675.0, "Les mesures doivent être conservées."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-schema-etoile-sql
+    title: Le schéma physique d'un entrepôt
+    difficulty: avance
+    objective: Écrire le DDL d'un schéma en étoile avec ses contraintes et l'interroger.
+    statement: |
+      Le schéma de départ crée les tables sans aucune contrainte. Réécrivez la chaîne `SCHEMA` pour obtenir :
+
+      - `dim_date(date_id INTEGER PRIMARY KEY, date TEXT, mois INTEGER, jour_semaine TEXT)` ;
+      - `dim_film(film_id INTEGER PRIMARY KEY, titre TEXT, genre TEXT)` ;
+      - `fait_entrees(date_id, film_id, entrees INTEGER, recette REAL)` avec des **clés étrangères** vers les deux dimensions et une contrainte `CHECK (entrees >= 0)`.
+
+      Les données sont insérées pour vous. Calculez ensuite `recette_genre`, un dictionnaire `{genre: recette totale}`.
+    starter_code: |
+      import sqlite3
+
+      SCHEMA = """
+      CREATE TABLE dim_date (date_id INTEGER PRIMARY KEY, date TEXT, mois INTEGER, jour_semaine TEXT);
+      CREATE TABLE dim_film (film_id INTEGER PRIMARY KEY, titre TEXT, genre TEXT);
+      CREATE TABLE fait_entrees (date_id INTEGER, film_id INTEGER, entrees INTEGER, recette REAL);
+      """
+      con = sqlite3.connect(":memory:")
+      con.execute("PRAGMA foreign_keys = ON")
+      con.executescript(SCHEMA)
+      con.executescript("""
+      INSERT INTO dim_date VALUES (20261106, '2026-11-06', 11, 'vendredi'), (20261107, '2026-11-07', 11, 'samedi');
+      INSERT INTO dim_film VALUES (1, 'Les Dunes', 'aventure'), (2, 'Rire à Fès', 'comédie'), (3, 'Atlas', 'aventure');
+      INSERT INTO fait_entrees VALUES (20261106, 1, 120, 6000), (20261106, 2, 80, 3600), (20261107, 1, 210, 10500),
+                                      (20261107, 3, 95, 4750), (20261107, 2, 150, 6750);
+      """)
+
+      recette_genre = {}
+      print(recette_genre)
+    hints:
+      - "`date_id INTEGER NOT NULL REFERENCES dim_date(date_id)` dans la table de faits."
+      - "`entrees INTEGER NOT NULL CHECK (entrees >= 0)`."
+      - "Requête : jointure `fait_entrees` ⋈ `dim_film`, `GROUP BY f.genre`, puis `dict(con.execute(...).fetchall())`."
+    solution: |
+      import sqlite3
+
+      SCHEMA = """
+      CREATE TABLE dim_date (date_id INTEGER PRIMARY KEY, date TEXT NOT NULL, mois INTEGER NOT NULL, jour_semaine TEXT NOT NULL);
+      CREATE TABLE dim_film (film_id INTEGER PRIMARY KEY, titre TEXT NOT NULL, genre TEXT NOT NULL);
+      CREATE TABLE fait_entrees (
+          date_id INTEGER NOT NULL REFERENCES dim_date(date_id),
+          film_id INTEGER NOT NULL REFERENCES dim_film(film_id),
+          entrees INTEGER NOT NULL CHECK (entrees >= 0),
+          recette REAL NOT NULL
+      );
+      """
+      con = sqlite3.connect(":memory:")
+      con.execute("PRAGMA foreign_keys = ON")
+      con.executescript(SCHEMA)
+      con.executescript("""
+      INSERT INTO dim_date VALUES (20261106, '2026-11-06', 11, 'vendredi'), (20261107, '2026-11-07', 11, 'samedi');
+      INSERT INTO dim_film VALUES (1, 'Les Dunes', 'aventure'), (2, 'Rire à Fès', 'comédie'), (3, 'Atlas', 'aventure');
+      INSERT INTO fait_entrees VALUES (20261106, 1, 120, 6000), (20261106, 2, 80, 3600), (20261107, 1, 210, 10500),
+                                      (20261107, 3, 95, 4750), (20261107, 2, 150, 6750);
+      """)
+
+      recette_genre = dict(con.execute("""
+          SELECT f.genre, SUM(e.recette)
+          FROM fait_entrees AS e JOIN dim_film AS f ON f.film_id = e.film_id
+          GROUP BY f.genre
+      """).fetchall())
+      print(recette_genre)
+    explanations:
+      1: "Import de sqlite3."
+      3: "Le script de création du schéma."
+      4: "La dimension date, avec une clé AAAAMMJJ et ses attributs calendaires."
+      5: "La dimension film."
+      6: "La table de faits."
+      7: "Clé étrangère vers la dimension date."
+      8: "Clé étrangère vers la dimension film."
+      9: "Mesure entière, qui ne peut pas être négative."
+      10: "Mesure monétaire."
+      11: "Fin de la table de faits."
+      12: "Fin du script."
+      13: "Base en mémoire."
+      14: "Active le contrôle des clés étrangères."
+      15: "Crée le schéma."
+      16: "Insère les données de test."
+      17: "Deux jours."
+      18: "Trois films."
+      19: "Cinq faits, un par film et par jour."
+      20: "Suite des faits."
+      21: "Fin du script de données."
+      23: "Le dictionnaire des recettes par genre."
+      24: "La somme des recettes, regroupée par genre."
+      25: "La jointure apporte le genre depuis la dimension."
+      26: "Une ligne par genre."
+      27: "Fin de la requête."
+      28: "Affiche 21250 pour l'aventure et 10350 pour la comédie."
+    check: |
+      import sqlite3
+      tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+      assert {"dim_date", "dim_film", "fait_entrees"} <= tables, f"Tables créées : {sorted(tables)}."
+      cles = {(r[2], r[3]) for r in con.execute("PRAGMA foreign_key_list(fait_entrees)")}
+      assert ("dim_date", "date_id") in cles and ("dim_film", "film_id") in cles, f"Clés étrangères de fait_entrees : {cles}."
+      assert recette_genre == {"aventure": 21250.0, "comédie": 10350.0}, f"recette_genre vaut {recette_genre}."
+      try:
+          con.execute("INSERT INTO fait_entrees VALUES (20261106, 1, -5, 0)")
+          assert False, "Un nombre d'entrées négatif doit être refusé (CHECK)."
+      except sqlite3.IntegrityError:
+          pass
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Un client passe plusieurs commandes ; une commande appartient à un seul client. Où placer la clé étrangère ?
+        choices:
+          - text: Dans la table commandes (client_id).
+            correct: true
+          - text: Dans la table clients (commande_id).
+          - text: Dans une table d'association.
+          - text: Dans les deux tables.
+        explanation: Dans une association 1-n, la clé étrangère va du côté « n ».
+        review: theorie
+      - type: single
+        prompt: Comment traduire une association n-n entre étudiants et cours ?
+        choices:
+          - text: Par une table d'association avec deux clés étrangères.
+            correct: true
+          - text: Par une colonne cours_id dans étudiants.
+          - text: Par une colonne contenant la liste des cours.
+          - text: Elle ne peut pas être représentée.
+        explanation: La table d'association peut porter ses propres attributs (date, note).
+        review: theorie
+      - type: single
+        prompt: Qu'est-ce qu'une clé de substitution ?
+        choices:
+          - text: Un identifiant technique sans signification métier, attribué par la base.
+            correct: true
+          - text: Une clé qui remplace temporairement une clé manquante.
+          - text: Une clé composée de plusieurs colonnes.
+          - text: Une clé étrangère facultative.
+        explanation: Elle est stable et compacte, contrairement à une clé naturelle qui peut changer.
+        review: theorie
+      - type: single
+        prompt: Une colonne « telephones » contient « 0612, 0699 ». Quelle forme normale est violée ?
+        choices:
+          - text: La première (1FN)
+            correct: true
+          - text: La deuxième (2FN)
+          - text: La troisième (3FN)
+          - text: Aucune
+        explanation: La 1FN exige une seule valeur par cellule.
+        review: theorie
+      - type: single
+        prompt: Que contient une table de faits ?
+        choices:
+          - text: Des clés vers les dimensions et des mesures numériques.
+            correct: true
+          - text: Des attributs descriptifs comme le nom du produit.
+          - text: Uniquement des dates.
+          - text: Les règles de calcul des indicateurs.
+        explanation: Les descriptions sont dans les dimensions, les faits restent compacts.
+        review: theorie
+      - type: single
+        prompt: Pourquoi une base analytique est-elle souvent dénormalisée ?
+        choices:
+          - text: Pour simplifier et accélérer les lectures sur de gros volumes.
+            correct: true
+          - text: Pour économiser de l'espace disque.
+          - text: Parce que les entrepôts n'acceptent pas les clés.
+          - text: Pour faciliter les mises à jour fréquentes.
+        explanation: Moins de jointures et des dimensions lisibles, au prix d'un peu de redondance.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Dans quel ordre conçoit-on une base ?
+        choices:
+          - text: Modèle conceptuel, puis logique, puis physique.
+            correct: true
+          - text: Modèle physique, puis logique, puis conceptuel.
+          - text: Directement le script SQL.
+          - text: Le modèle logique uniquement.
+        explanation: On part du métier (conceptuel), on le traduit en tables (logique), puis en SQL (physique).
+        review: theorie
+      - type: single
+        prompt: Dans `lignes(commande_id, produit_id, quantite, libelle_produit)`, quelle forme normale est violée ?
+        choices:
+          - text: La 2FN, car libelle_produit ne dépend que d'une partie de la clé.
+            correct: true
+          - text: La 1FN
+          - text: La 3FN uniquement
+          - text: Aucune
+        explanation: La clé est (commande_id, produit_id) ; le libellé ne dépend que du produit.
+        review: theorie
+      - type: single
+        prompt: Dans `employes(id, nom, service_id, nom_service)`, quel est le problème ?
+        choices:
+          - text: Une dépendance transitive (nom_service dépend de service_id), contraire à la 3FN.
+            correct: true
+          - text: Une violation de la 1FN.
+          - text: L'absence de clé primaire.
+          - text: Aucun problème.
+        explanation: Le nom du service doit être stocké dans une table services.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import sqlite3
+          con = sqlite3.connect(":memory:")
+          con.executescript("""
+          CREATE TABLE a (id INTEGER PRIMARY KEY);
+          CREATE TABLE b (a_id INTEGER REFERENCES a(id));
+          INSERT INTO b VALUES (42);
+          """)
+          print(con.execute("SELECT COUNT(*) FROM b").fetchone()[0])
+        choices:
+          - text: "`1`, car le contrôle des clés étrangères n'est pas activé"
+            correct: true
+          - text: Une erreur IntegrityError
+          - text: "`0`"
+          - text: "`42`"
+        explanation: "Dans SQLite, il faut `PRAGMA foreign_keys = ON` pour que la contrainte soit vérifiée."
+        review: demo
+      - type: single
+        prompt: Quelle est la première décision à prendre pour une table de faits ?
+        choices:
+          - text: Son grain, c'est-à-dire ce que représente une ligne.
+            correct: true
+          - text: Le nombre de dimensions.
+          - text: Le nom des colonnes.
+          - text: Le SGBD utilisé.
+        explanation: Le grain détermine les dimensions possibles et les questions auxquelles l'entrepôt pourra répondre.
+        review: theorie
+      - type: single
+        prompt: Qu'est-ce qui distingue un schéma en flocon d'un schéma en étoile ?
+        choices:
+          - text: Les dimensions du flocon sont elles-mêmes normalisées en plusieurs tables.
+            correct: true
+          - text: Le flocon n'a pas de table de faits.
+          - text: Le flocon n'utilise pas de clés.
+          - text: Le flocon contient plusieurs tables de faits.
+        explanation: Moins de redondance, mais davantage de jointures à chaque requête.
+        review: demo
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          df = pd.DataFrame({"id": [1, 2], "tags": ["a;b", "c"]})
+          print(len(df.assign(tag=df["tags"].str.split(";")).explode("tag")))
+        choices:
+          - text: "`3`"
+            correct: true
+          - text: "`2`"
+          - text: "`4`"
+          - text: "`1`"
+        explanation: La première ligne est éclatée en deux, la seconde reste seule.
+        review: explications
+      - type: single
+        prompt: Pourquoi stocker le prix payé dans la table des lignes de commande plutôt que de le lire dans le catalogue ?
+        choices:
+          - text: Parce que le prix du catalogue peut changer ; le prix payé est un fait de la vente.
+            correct: true
+          - text: Pour violer volontairement la 3FN.
+          - text: Parce que les jointures sont interdites.
+          - text: Pour économiser de l'espace.
+        explanation: Le prix au moment de la vente dépend de la ligne de commande, pas seulement du produit.
+        review: code
+      - type: single
+        prompt: À quoi sert une clé primaire composée `(etudiant_id, cours_id)` dans une table d'inscriptions ?
+        choices:
+          - text: À interdire qu'un étudiant soit inscrit deux fois au même cours.
+            correct: true
+          - text: À trier les inscriptions.
+          - text: À permettre les inscriptions sans étudiant.
+          - text: À relier deux bases différentes.
+        explanation: La combinaison doit être unique ; chaque colonne seule peut se répéter.
+        review: demo
+      - type: multiple
+        prompt: Quelles anomalies la normalisation permet-elle d'éviter ?
+        choices:
+          - text: L'anomalie de mise à jour
+            correct: true
+          - text: L'anomalie d'insertion
+            correct: true
+          - text: L'anomalie de suppression
+            correct: true
+          - text: Les requêtes lentes
+        explanation: La normalisation vise la cohérence des données ; la performance des lectures est un autre sujet.
+        review: theorie
+      - type: single
+        prompt: Pourquoi générer une dimension date indépendamment des ventes ?
+        choices:
+          - text: Pour disposer aussi des jours sans vente et d'attributs calendaires calculés une fois.
+            correct: true
+          - text: Parce que les ventes n'ont pas de date.
+          - text: Pour réduire la taille de la table de faits.
+          - text: Parce que pandas ne gère pas les dates.
+        explanation: Les jours sans vente doivent pouvoir apparaître à zéro dans les rapports.
+        review: demo
+      - type: truefalse
+        prompt: Dans un pipeline, `DataFrame.to_sql(..., if_exists="append")` dans une table créée à l'avance conserve ses contraintes.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Avec "replace", pandas recréerait la table à sa façon, sans clés ni contraintes.
+        review: code
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m02-c04-tp-clinique
+    kind: tp
+    title: Modéliser la base d'une clinique
+    expected: "Contrôle de cohérence : OK"
+    estimated_hours: 2
+    context: |
+      Une clinique gère ses rendez-vous dans un grand tableur. Elle veut passer à une vraie base de données. Voici un extrait de son export (données fictives) et la description de son activité :
+
+      > « Un patient prend des rendez-vous. Chaque rendez-vous a lieu avec un médecin, dans une salle, à une date et une heure, pour un motif. Un médecin a une spécialité. Une consultation est facturée selon un tarif qui dépend de la spécialité. »
+
+      ```python-run
+      import pandas as pd
+
+      export = pd.DataFrame({
+          "rdv": [1, 2, 3, 4, 5, 6, 7, 8],
+          "date_heure": ["2026-06-01 09:00", "2026-06-01 09:30", "2026-06-01 10:00", "2026-06-02 09:00",
+                         "2026-06-02 11:00", "2026-06-03 14:00", "2026-06-03 14:30", "2026-06-04 09:00"],
+          "patient": ["Sara Alami", "Mehdi Bennani", "Sara Alami", "Ines Tazi", "Karim Idrissi", "Ines Tazi", "Mehdi Bennani", "Sara Alami"],
+          "tel_patient": ["0612345678", "0655443322", "0612345678", "0677889900", "0661234567", "0677889900", "0655443322", "0612345678"],
+          "medecin": ["Dr Fassi", "Dr Fassi", "Dr Chraibi", "Dr Berrada", "Dr Chraibi", "Dr Fassi", "Dr Berrada", "Dr Berrada"],
+          "specialite": ["généraliste", "généraliste", "cardiologie", "dermatologie", "cardiologie", "généraliste", "dermatologie", "dermatologie"],
+          "tarif": [200, 200, 450, 350, 450, 200, 350, 350],
+          "salle": ["S1", "S1", "S2", "S3", "S2", "S1", "S3", "S3"],
+          "motif": ["contrôle", "fièvre", "bilan", "allergie", "suivi", "vaccin", "contrôle", "suivi"],
+      })
+      print(export.shape)
+      ```
+    objectives:
+      - Passer d'une description métier à un modèle conceptuel puis logique
+      - Normaliser un export plat jusqu'en 3FN
+      - Écrire le schéma physique avec ses contraintes et vérifier la migration
+    steps:
+      - title: Modèle conceptuel
+        instructions: |
+          Listez les entités, leurs attributs et les associations avec leurs cardinalités. Dessinez le schéma (papier ou outil en ligne).
+      - title: Modèle logique
+        instructions: |
+          Déduisez les tables, les clés primaires (de substitution) et les clés étrangères. Où se trouve le tarif ? Justifiez avec les formes normales.
+      - title: Modèle physique
+        instructions: |
+          Écrivez le script SQL avec `NOT NULL`, `UNIQUE`, `CHECK` et `FOREIGN KEY`. Ajoutez une contrainte qui empêche deux rendez-vous du même médecin à la même date et heure.
+      - title: Migration
+        instructions: |
+          Remplissez les tables à partir de l'export avec pandas (`if_exists="append"`).
+      - title: Vérification
+        instructions: |
+          Recalculez par jointure le chiffre d'affaires par médecin et comparez-le à l'export.
+    deliverables:
+      - Le schéma conceptuel (image ou PDF)
+      - Le script `schema_clinique.sql`
+      - Le script de migration et de vérification
+    criteria:
+      - {label: Justesse du modèle (entités, cardinalités, formes normales), points: 40}
+      - {label: Contraintes du schéma physique, points: 25}
+      - {label: Migration et vérification, points: 25}
+      - {label: Clarté des livrables, points: 10}
+    solution: |
+      **Résultat attendu** : cinq tables (`specialites`, `medecins`, `patients`, `salles`, `rendez_vous`) ; le tarif est un attribut de la spécialité ; le chiffre d'affaires recalculé par médecin est identique à celui de l'export.
+
+      ```python
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("PRAGMA foreign_keys = ON")
+      con.executescript("""
+      CREATE TABLE specialites (id INTEGER PRIMARY KEY, nom TEXT NOT NULL UNIQUE, tarif REAL NOT NULL CHECK (tarif > 0));
+      CREATE TABLE medecins (id INTEGER PRIMARY KEY, nom TEXT NOT NULL UNIQUE,
+                             specialite_id INTEGER NOT NULL REFERENCES specialites(id));
+      CREATE TABLE patients (id INTEGER PRIMARY KEY, nom TEXT NOT NULL, telephone TEXT NOT NULL UNIQUE);
+      CREATE TABLE salles (id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE);
+      CREATE TABLE rendez_vous (
+          id INTEGER PRIMARY KEY,
+          date_heure TEXT NOT NULL,
+          patient_id INTEGER NOT NULL REFERENCES patients(id),
+          medecin_id INTEGER NOT NULL REFERENCES medecins(id),
+          salle_id INTEGER NOT NULL REFERENCES salles(id),
+          motif TEXT NOT NULL,
+          UNIQUE (medecin_id, date_heure)
+      );
+      """)
+
+      def avec_id(df):
+          df = df.drop_duplicates().reset_index(drop=True)
+          df.insert(0, "id", range(1, len(df) + 1))
+          return df
+
+      specialites = avec_id(export[["specialite", "tarif"]].rename(columns={"specialite": "nom"}))
+      medecins = avec_id(export[["medecin", "specialite"]]).merge(
+          specialites[["id", "nom"]].rename(columns={"id": "specialite_id", "nom": "specialite"}), on="specialite")
+      medecins = medecins.rename(columns={"medecin": "nom"})[["id", "nom", "specialite_id"]]
+      patients = avec_id(export[["patient", "tel_patient"]].rename(columns={"patient": "nom", "tel_patient": "telephone"}))
+      salles = avec_id(export[["salle"]].rename(columns={"salle": "code"}))
+      rdv = (export.merge(patients.rename(columns={"id": "patient_id", "nom": "patient"})[["patient_id", "patient"]], on="patient")
+                   .merge(medecins.rename(columns={"id": "medecin_id", "nom": "medecin"})[["medecin_id", "medecin"]], on="medecin")
+                   .merge(salles.rename(columns={"id": "salle_id", "code": "salle"}), on="salle")
+                   .rename(columns={"rdv": "id"})[["id", "date_heure", "patient_id", "medecin_id", "salle_id", "motif"]])
+      for nom, table in [("specialites", specialites), ("medecins", medecins), ("patients", patients),
+                         ("salles", salles), ("rendez_vous", rdv)]:
+          table.to_sql(nom, con, if_exists="append", index=False)
+
+      ca_base = pd.read_sql("""
+      SELECT m.nom AS medecin, SUM(s.tarif) AS ca
+      FROM rendez_vous r JOIN medecins m ON m.id = r.medecin_id JOIN specialites s ON s.id = m.specialite_id
+      GROUP BY m.nom ORDER BY m.nom""", con)
+      ca_export = export.groupby("medecin", as_index=False)["tarif"].sum().rename(columns={"tarif": "ca"})
+      print(ca_base)
+      print("Contrôle de cohérence :", "OK" if ca_base["ca"].tolist() == ca_export["ca"].tolist() else "ÉCART")
+      ```
+
+      **Explications**
+
+      - Le tarif dépend de la spécialité, qui dépend du médecin : le stocker dans `rendez_vous` violerait la 3FN.
+      - Le patient est identifié par son téléphone (unique) plutôt que par son nom (homonymes possibles).
+      - `UNIQUE (medecin_id, date_heure)` traduit une règle métier : un médecin ne peut pas être à deux endroits à la fois.
+      - Si les tarifs évoluent, il faudra stocker le montant facturé dans `rendez_vous` (fait de la consultation).
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m02-c04-projet-salles-sport
+    kind: projet
+    title: Modèle en étoile d'un réseau de salles de sport
+    expected: "Entrepôt chargé : 4 dimensions"
+    estimated_hours: 3
+    context: |
+      Un réseau de salles de sport veut un entrepôt de données pour analyser la fréquentation et le chiffre d'affaires des cours collectifs. Vous recevez un journal plat des réservations (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(17)
+      n = 3000
+      cours = {"Yoga": ("bien-être", 60), "Pilates": ("bien-être", 60), "Cross-training": ("cardio", 80),
+               "Spinning": ("cardio", 70), "Boxe": ("combat", 90), "Zumba": ("danse", 50)}
+      salles = {"FitAgdal": ("Rabat", "premium"), "FitMaarif": ("Casablanca", "premium"),
+                "FitGueliz": ("Marrakech", "standard"), "FitMalabata": ("Tanger", "standard")}
+      noms_cours = rng.choice(list(cours), n)
+      noms_salles = rng.choice(list(salles), n, p=[0.3, 0.35, 0.2, 0.15])
+      journal = pd.DataFrame({
+          "horodatage": (pd.Timestamp("2026-09-01 07:00") + pd.to_timedelta(rng.integers(0, 91, n), unit="D")
+                         + pd.to_timedelta(rng.choice([0, 2, 5, 10, 11, 12], n), unit="h")).strftime("%Y-%m-%d %H:%M"),
+          "membre": rng.integers(1000, 1600, n),
+          "abonnement": rng.choice(["mensuel", "annuel", "séance"], n, p=[0.45, 0.4, 0.15]),
+          "cours": noms_cours,
+          "famille_cours": [cours[c][0] for c in noms_cours],
+          "salle": noms_salles,
+          "ville": [salles[s][0] for s in noms_salles],
+          "gamme": [salles[s][1] for s in noms_salles],
+          "prix_seance": [cours[c][1] for c in noms_cours],
+          "present": rng.choice([1, 0], n, p=[0.86, 0.14]),
+      })
+      print(journal.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Définir et justifier le **grain** de la table de faits.
+      2. Concevoir les dimensions (date, cours, salle, membre) et leurs attributs, avec des clés de substitution ; la dimension date doit couvrir **tous** les jours de la période.
+      3. Écrire le schéma physique SQL avec ses contraintes.
+      4. Charger l'entrepôt avec pandas et contrôler qu'aucune ligne n'est perdue.
+      5. Répondre en SQL sur l'entrepôt : taux de présence par famille de cours et par gamme de salle ; chiffre d'affaires par jour de semaine ; créneau horaire le plus fréquenté.
+      6. Un document d'architecture (une page) avec le schéma et vos choix.
+
+      **Bonus** : ajoutez une table de faits agrégée (`fait_frequentation_jour`) et comparez la taille et la vitesse d'une requête sur les deux tables.
+    objectives:
+      - Concevoir un modèle dimensionnel à partir d'un besoin d'analyse
+      - Construire et charger un entrepôt en étoile
+      - Exploiter l'entrepôt avec des requêtes analytiques
+    deliverables:
+      - Le script `entrepot_sport.py` (schéma, chargement, contrôles, requêtes)
+      - Le document d'architecture avec le schéma en étoile
+    criteria:
+      - {label: Pertinence du grain et des dimensions, points: 30}
+      - {label: Schéma physique et contraintes, points: 20}
+      - {label: Chargement et contrôles, points: 25}
+      - {label: Requêtes analytiques et documentation, points: 25}
+    solution: |
+      **Résultats de référence** : grain = une réservation d'un membre pour une séance ; 4 dimensions ; les 3 000 réservations sont chargées sans perte ; le taux de présence est proche de 86 % partout (les données sont aléatoires).
+
+      ```python
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("PRAGMA foreign_keys = ON")
+      con.executescript("""
+      CREATE TABLE dim_date (date_id INTEGER PRIMARY KEY, date TEXT NOT NULL, mois INTEGER NOT NULL,
+                             jour_semaine TEXT NOT NULL, week_end INTEGER NOT NULL);
+      CREATE TABLE dim_cours (cours_id INTEGER PRIMARY KEY, cours TEXT NOT NULL UNIQUE, famille TEXT NOT NULL);
+      CREATE TABLE dim_salle (salle_id INTEGER PRIMARY KEY, salle TEXT NOT NULL UNIQUE, ville TEXT NOT NULL, gamme TEXT NOT NULL);
+      CREATE TABLE dim_membre (membre_id INTEGER PRIMARY KEY, numero INTEGER NOT NULL UNIQUE, abonnement TEXT NOT NULL);
+      CREATE TABLE fait_reservations (
+          date_id INTEGER NOT NULL REFERENCES dim_date(date_id),
+          heure INTEGER NOT NULL CHECK (heure BETWEEN 0 AND 23),
+          cours_id INTEGER NOT NULL REFERENCES dim_cours(cours_id),
+          salle_id INTEGER NOT NULL REFERENCES dim_salle(salle_id),
+          membre_id INTEGER NOT NULL REFERENCES dim_membre(membre_id),
+          present INTEGER NOT NULL CHECK (present IN (0, 1)),
+          prix REAL NOT NULL
+      );
+      """)
+
+      jours = pd.date_range("2026-09-01", "2026-11-30", freq="D")
+      noms = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+      dim_date = pd.DataFrame({"date_id": jours.strftime("%Y%m%d").astype(int), "date": jours.strftime("%Y-%m-%d"),
+                               "mois": jours.month, "jour_semaine": [noms[d] for d in jours.day_of_week],
+                               "week_end": (jours.day_of_week >= 5).astype(int)})
+
+      def dimension(colonnes, cle, renommage):
+          d = journal[colonnes].drop_duplicates(subset=colonnes[0]).rename(columns=renommage).reset_index(drop=True)
+          d.insert(0, cle, range(1, len(d) + 1))
+          return d
+
+      dim_cours = dimension(["cours", "famille_cours"], "cours_id", {"famille_cours": "famille"})
+      dim_salle = dimension(["salle", "ville", "gamme"], "salle_id", {})
+      dim_membre = dimension(["membre", "abonnement"], "membre_id", {"membre": "numero"})
+
+      t = pd.to_datetime(journal["horodatage"])
+      fait = (journal.assign(date_id=t.dt.strftime("%Y%m%d").astype(int), heure=t.dt.hour)
+              .merge(dim_cours[["cours_id", "cours"]], on="cours")
+              .merge(dim_salle[["salle_id", "salle"]], on="salle")
+              .merge(dim_membre[["membre_id", "numero"]], left_on="membre", right_on="numero")
+              .rename(columns={"prix_seance": "prix"})
+              [["date_id", "heure", "cours_id", "salle_id", "membre_id", "present", "prix"]])
+      assert len(fait) == len(journal), "Des lignes ont été perdues au chargement"
+
+      dims = {"dim_date": dim_date, "dim_cours": dim_cours, "dim_salle": dim_salle, "dim_membre": dim_membre}
+      for nom, table in {**dims, "fait_reservations": fait}.items():
+          table.to_sql(nom, con, if_exists="append", index=False)
+
+      print(pd.read_sql("""
+      SELECT c.famille, s.gamme, COUNT(*) AS reservations, ROUND(100.0 * AVG(f.present), 1) AS presence_pct
+      FROM fait_reservations f JOIN dim_cours c USING (cours_id) JOIN dim_salle s USING (salle_id)
+      GROUP BY c.famille, s.gamme ORDER BY c.famille, s.gamme""", con))
+      print(pd.read_sql("""
+      SELECT d.jour_semaine, SUM(f.prix * f.present) AS ca
+      FROM fait_reservations f JOIN dim_date d USING (date_id)
+      GROUP BY d.jour_semaine ORDER BY ca DESC""", con))
+      print(pd.read_sql("""
+      SELECT heure, COUNT(*) AS reservations FROM fait_reservations
+      GROUP BY heure ORDER BY reservations DESC LIMIT 1""", con))
+      print(f"Entrepôt chargé : {len(dims)} dimensions")
+      ```
+
+      **Points d'attention**
+
+      - Le **grain** (une réservation) permet toutes les analyses demandées ; l'heure est gardée dans les faits (dimension dégénérée) faute de dimension horaire.
+      - Hypothèse simplificatrice : un membre garde le même abonnement sur la période. Si l'abonnement change, la dimension membre doit historiser ses versions (dimension à évolution lente, chapitre 6).
+      - Le contrôle `len(fait) == len(journal)` détecte toute perte de ligne due à une jointure sans correspondance.
+      - Le chiffre d'affaires ne compte que les présences : c'est une **règle métier** à valider (les absents paient-ils ?).

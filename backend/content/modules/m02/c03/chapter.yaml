@@ -1,0 +1,1140 @@
+# Module 2, chapitre 3 : Window Functions
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# Schéma commun : ventes (magasin, mois, ca) et vendeurs (nom, magasin, ca).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les fonctions de fenêtre SQL.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-row-number
+    title: Numéroter un classement
+    difficulty: facile
+    objective: Numéroter des lignes avec ROW_NUMBER et un critère de départage.
+    statement: |
+      Classez tous les vendeurs par chiffre d'affaires décroissant, en départageant les égalités par ordre alphabétique du nom. Colonnes : `nom`, `ca`, `rang` (avec `ROW_NUMBER`), triées par `rang`.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT *
+      FROM vendeurs
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "`ROW_NUMBER() OVER (ORDER BY ...)` numérote les lignes dans l'ordre indiqué."
+      - "Le départage s'ajoute dans le ORDER BY de la fenêtre : `ORDER BY ca DESC, nom`."
+      - "Triez aussi le résultat final avec `ORDER BY rang`."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT nom, ca,
+             ROW_NUMBER() OVER (ORDER BY ca DESC, nom) AS rang
+      FROM vendeurs
+      ORDER BY rang
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage des deux tables."
+      6: "Le chiffre d'affaires mensuel de chaque magasin, en milliers de MAD."
+      7: "Le chiffre d'affaires de chaque vendeur sur le semestre."
+      8: "Six mois de ventes pour Rabat."
+      9: "Six mois de ventes pour Fès."
+      10: "Six mois de ventes pour Agadir."
+      11: "Huit vendeurs, avec des égalités volontaires."
+      12: "Fin du script SQL."
+      14: "Début de la requête."
+      15: "Le nom et le chiffre d'affaires de chaque vendeur."
+      16: "La fenêtre ordonne tous les vendeurs ; le nom départage Ines et Sara, puis Adil et Nadia."
+      17: "La table interrogée."
+      18: "Le tri final suit le rang calculé."
+      19: "Fin de la requête."
+      20: "Exécution."
+      21: "Affiche les huit vendeurs numérotés de 1 à 8."
+    check: |
+      assert list(resultat.columns) == ["nom", "ca", "rang"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["nom"].tolist() == ["Mehdi", "Ines", "Sara", "Salma", "Adil", "Nadia", "Karim", "Hamza"], f"Ordre : {resultat['nom'].tolist()}."
+      assert resultat["rang"].tolist() == list(range(1, 9)), f"Rangs : {resultat['rang'].tolist()}."
+      assert "ROW_NUMBER" in _code_.upper(), "Utilisez ROW_NUMBER."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-rank-dense
+    title: RANK ou DENSE_RANK ?
+    difficulty: facile
+    objective: Comparer le traitement des égalités par RANK et DENSE_RANK.
+    statement: |
+      Renvoyez `nom`, `ca`, `rang` (avec `RANK`) et `rang_dense` (avec `DENSE_RANK`), les deux par chiffre d'affaires décroissant. Triez le résultat par `ca` décroissant puis par `nom`.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT *
+      FROM vendeurs
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "`RANK() OVER (ORDER BY ca DESC) AS rang`."
+      - "`DENSE_RANK() OVER (ORDER BY ca DESC) AS rang_dense`."
+      - Ne mettez pas le nom dans le ORDER BY des fenêtres, sinon il n'y aurait plus d'égalité.
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT nom, ca,
+             RANK()       OVER (ORDER BY ca DESC) AS rang,
+             DENSE_RANK() OVER (ORDER BY ca DESC) AS rang_dense
+      FROM vendeurs
+      ORDER BY ca DESC, nom
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage des deux tables."
+      6: "Le chiffre d'affaires mensuel de chaque magasin, en milliers de MAD."
+      7: "Le chiffre d'affaires de chaque vendeur sur le semestre."
+      8: "Six mois de ventes pour Rabat."
+      9: "Six mois de ventes pour Fès."
+      10: "Six mois de ventes pour Agadir."
+      11: "Huit vendeurs, avec des égalités volontaires."
+      12: "Fin du script SQL."
+      14: "Début de la requête."
+      15: "Le nom et le chiffre d'affaires."
+      16: "RANK donne le même rang aux ex æquo puis saute des rangs (1, 2, 2, 4)."
+      17: "DENSE_RANK donne le même rang aux ex æquo sans saut (1, 2, 2, 3)."
+      18: "La table interrogée."
+      19: "Tri d'affichage, avec le nom pour un ordre stable."
+      20: "Fin de la requête."
+      21: "Exécution."
+      22: "Affiche les deux classements côte à côte."
+    check: |
+      assert list(resultat.columns) == ["nom", "ca", "rang", "rang_dense"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["rang"].tolist() == [1, 2, 2, 4, 5, 5, 7, 8], f"Rangs : {resultat['rang'].tolist()}."
+      assert resultat["rang_dense"].tolist() == [1, 2, 2, 3, 4, 4, 5, 6], f"Rangs denses : {resultat['rang_dense'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-partition
+    title: Un classement par magasin
+    difficulty: facile
+    objective: Recommencer un classement dans chaque groupe avec PARTITION BY.
+    statement: |
+      Classez les vendeurs **dans leur magasin** avec `RANK`, par chiffre d'affaires décroissant. Colonnes : `magasin`, `nom`, `rang_magasin`, triées par magasin, rang puis nom.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT *
+      FROM vendeurs
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "`PARTITION BY magasin` fait repartir le classement à 1 dans chaque magasin."
+      - "`RANK() OVER (PARTITION BY magasin ORDER BY ca DESC) AS rang_magasin`."
+      - "`ORDER BY magasin, rang_magasin, nom` pour l'affichage."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT magasin, nom,
+             RANK() OVER (PARTITION BY magasin ORDER BY ca DESC) AS rang_magasin
+      FROM vendeurs
+      ORDER BY magasin, rang_magasin, nom
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage des deux tables."
+      6: "Le chiffre d'affaires mensuel de chaque magasin, en milliers de MAD."
+      7: "Le chiffre d'affaires de chaque vendeur sur le semestre."
+      8: "Six mois de ventes pour Rabat."
+      9: "Six mois de ventes pour Fès."
+      10: "Six mois de ventes pour Agadir."
+      11: "Huit vendeurs, avec des égalités volontaires."
+      12: "Fin du script SQL."
+      14: "Début de la requête."
+      15: "Le magasin et le nom du vendeur."
+      16: "Chaque magasin forme une partition indépendante, classée par chiffre d'affaires décroissant."
+      17: "La table interrogée."
+      18: "Tri par magasin, puis par rang, puis par nom pour départager l'affichage."
+      19: "Fin de la requête."
+      20: "Exécution."
+      21: "Affiche Agadir (Adil 1, Nadia 1, Hamza 3), Fès, puis Rabat."
+    check: |
+      assert list(resultat.columns) == ["magasin", "nom", "rang_magasin"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["nom"].tolist() == ["Adil", "Nadia", "Hamza", "Salma", "Karim", "Mehdi", "Ines", "Sara"], f"Ordre : {resultat['nom'].tolist()}."
+      assert resultat["rang_magasin"].tolist() == [1, 1, 3, 1, 2, 1, 2, 2], f"Rangs : {resultat['rang_magasin'].tolist()}."
+      assert "PARTITION BY" in _code_.upper(), "Utilisez PARTITION BY."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-top-par-groupe
+    title: Le meilleur vendeur de chaque magasin
+    difficulty: intermediaire
+    objective: Extraire le top 1 par groupe avec ROW_NUMBER et une CTE.
+    statement: |
+      Renvoyez **un seul** vendeur par magasin : celui qui a le plus gros chiffre d'affaires ; en cas d'égalité, le premier par ordre alphabétique. Colonnes : `magasin`, `nom`, `ca`, triées par magasin.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT *
+      FROM vendeurs
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "Dans une CTE, numérotez : `ROW_NUMBER() OVER (PARTITION BY magasin ORDER BY ca DESC, nom) AS rn`."
+      - Une fonction de fenêtre ne peut pas figurer dans un WHERE ; filtrez dans la requête extérieure.
+      - "`WHERE rn = 1`."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      WITH numerotes AS (
+          SELECT magasin, nom, ca,
+                 ROW_NUMBER() OVER (PARTITION BY magasin ORDER BY ca DESC, nom) AS rn
+          FROM vendeurs
+      )
+      SELECT magasin, nom, ca
+      FROM numerotes
+      WHERE rn = 1
+      ORDER BY magasin
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage des deux tables."
+      6: "Le chiffre d'affaires mensuel de chaque magasin, en milliers de MAD."
+      7: "Le chiffre d'affaires de chaque vendeur sur le semestre."
+      8: "Six mois de ventes pour Rabat."
+      9: "Six mois de ventes pour Fès."
+      10: "Six mois de ventes pour Agadir."
+      11: "Huit vendeurs, avec des égalités volontaires."
+      12: "Fin du script SQL."
+      14: "Début de la requête."
+      15: "Une CTE numérote les vendeurs dans chaque magasin."
+      16: "Les colonnes utiles."
+      17: "ROW_NUMBER garantit un seul numéro 1 par magasin ; le nom départage Adil et Nadia."
+      18: "Depuis la table des vendeurs."
+      19: "Fin de la CTE."
+      20: "La requête extérieure sélectionne les colonnes finales."
+      21: "Depuis la CTE."
+      22: "Le filtre sur le numéro est possible ici, car rn est devenu une colonne ordinaire."
+      23: "Tri par magasin."
+      24: "Fin de la requête."
+      25: "Exécution."
+      26: "Affiche Adil, Salma et Mehdi."
+    check: |
+      assert list(resultat.columns) == ["magasin", "nom", "ca"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["magasin"].tolist() == ["Agadir", "Fès", "Rabat"], f"Magasins : {resultat['magasin'].tolist()}."
+      assert resultat["nom"].tolist() == ["Adil", "Salma", "Mehdi"], f"Vendeurs : {resultat['nom'].tolist()}."
+      assert resultat["ca"].tolist() == [41, 44, 52], f"CA : {resultat['ca'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-cumul
+    title: Un cumul depuis janvier
+    difficulty: intermediaire
+    objective: Calculer un cumul avec SUM et une fenêtre ordonnée.
+    statement: |
+      Pour le magasin de **Rabat**, renvoyez `mois`, `ca` et `ca_cumule` (le cumul depuis janvier), triés par mois.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT *
+      FROM ventes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - Filtrez Rabat dans le WHERE ; la fenêtre ne verra que ses lignes.
+      - "`SUM(ca) OVER (ORDER BY mois)` additionne les lignes du début jusqu'à la ligne courante."
+      - "Précisez `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` pour un cumul ligne à ligne explicite."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT mois, ca,
+             SUM(ca) OVER (ORDER BY mois ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ca_cumule
+      FROM ventes
+      WHERE magasin = 'Rabat'
+      ORDER BY mois
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage des deux tables."
+      6: "Le chiffre d'affaires mensuel de chaque magasin, en milliers de MAD."
+      7: "Le chiffre d'affaires de chaque vendeur sur le semestre."
+      8: "Six mois de ventes pour Rabat."
+      9: "Six mois de ventes pour Fès."
+      10: "Six mois de ventes pour Agadir."
+      11: "Huit vendeurs, avec des égalités volontaires."
+      12: "Fin du script SQL."
+      14: "Début de la requête."
+      15: "Le mois et son chiffre d'affaires."
+      16: "Le cadre va de la première ligne à la ligne courante, dans l'ordre des mois."
+      17: "La table interrogée."
+      18: "Le WHERE est appliqué avant la fenêtre, qui ne voit donc que Rabat."
+      19: "Tri chronologique."
+      20: "Fin de la requête."
+      21: "Exécution."
+      22: "Affiche un cumul qui atteint 853 en juin."
+    check: |
+      assert list(resultat.columns) == ["mois", "ca", "ca_cumule"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["mois"].tolist() == ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"], "Six mois de Rabat, triés."
+      assert resultat["ca_cumule"].tolist() == [120, 255, 383, 533, 695, 853], f"Cumuls : {resultat['ca_cumule'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-lag
+    title: L'évolution d'un mois à l'autre
+    difficulty: intermediaire
+    objective: Comparer chaque ligne à la précédente avec LAG.
+    statement: |
+      Pour le magasin de **Fès**, renvoyez `mois`, `ca`, `ca_prec` (le chiffre d'affaires du mois précédent) et `evolution_pct` (l'évolution en %, arrondie à 1 décimale), triés par mois. Pour janvier, les deux dernières colonnes sont vides.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT *
+      FROM ventes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "`LAG(ca) OVER (ORDER BY mois) AS ca_prec`."
+      - "L'évolution vaut `100.0 * (ca - ca_prec) / ca_prec` ; répétez l'expression LAG ou passez par une CTE."
+      - "`ROUND(..., 1)` arrondit à une décimale ; une division par NULL donne NULL."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      WITH avec_prec AS (
+          SELECT mois, ca, LAG(ca) OVER (ORDER BY mois) AS ca_prec
+          FROM ventes
+          WHERE magasin = 'Fès'
+      )
+      SELECT mois, ca, ca_prec,
+             ROUND(100.0 * (ca - ca_prec) / ca_prec, 1) AS evolution_pct
+      FROM avec_prec
+      ORDER BY mois
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage des deux tables."
+      6: "Le chiffre d'affaires mensuel de chaque magasin, en milliers de MAD."
+      7: "Le chiffre d'affaires de chaque vendeur sur le semestre."
+      8: "Six mois de ventes pour Rabat."
+      9: "Six mois de ventes pour Fès."
+      10: "Six mois de ventes pour Agadir."
+      11: "Huit vendeurs, avec des égalités volontaires."
+      12: "Fin du script SQL."
+      14: "Début de la requête."
+      15: "Une CTE ajoute la valeur du mois précédent à chaque ligne."
+      16: "LAG renvoie le chiffre d'affaires de la ligne précédente dans l'ordre des mois, NULL pour janvier."
+      17: "Depuis la table des ventes."
+      18: "Seul le magasin de Fès est étudié."
+      19: "Fin de la CTE."
+      20: "La requête extérieure réutilise ca_prec sans répéter la fonction de fenêtre."
+      21: "L'évolution en pourcentage ; avec ca_prec NULL, le résultat est NULL."
+      22: "Depuis la CTE."
+      23: "Tri chronologique."
+      24: "Fin de la requête."
+      25: "Exécution."
+      26: "Affiche les évolutions -2.2, 10.2, 8.2, -5.7 et 13.1."
+    check: |
+      import pandas as pd
+      assert list(resultat.columns) == ["mois", "ca", "ca_prec", "evolution_pct"], f"Colonnes : {list(resultat.columns)}."
+      assert pd.isna(resultat.loc[0, "ca_prec"]) and pd.isna(resultat.loc[0, "evolution_pct"]), "Janvier n'a pas de mois précédent : valeurs vides."
+      assert resultat["ca_prec"].tolist()[1:] == [90, 88, 97, 105, 99], f"ca_prec : {resultat['ca_prec'].tolist()}."
+      assert resultat["evolution_pct"].tolist()[1:] == [-2.2, 10.2, 8.2, -5.7, 13.1], f"Évolutions : {resultat['evolution_pct'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-moyenne-mobile
+    title: Une moyenne mobile sur trois mois
+    difficulty: avance
+    objective: Maîtriser le cadre d'une fenêtre avec ROWS BETWEEN.
+    statement: |
+      Pour chaque magasin, calculez la moyenne mobile du chiffre d'affaires sur **trois mois** (le mois courant et les deux précédents), arrondie à 1 décimale, ainsi que `nb_mois`, le nombre de mois réellement pris en compte. Colonnes : `magasin`, `mois`, `ca`, `mm3`, `nb_mois`, triées par magasin puis mois.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT *
+      FROM ventes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "Le cadre s'écrit `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW`."
+      - "N'oubliez pas `PARTITION BY magasin` : la moyenne ne doit pas mélanger deux magasins."
+      - "`COUNT(*)` sur la même fenêtre donne le nombre de mois pris en compte (1, 2, puis 3)."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT magasin, mois, ca,
+             ROUND(AVG(ca) OVER w, 1) AS mm3,
+             COUNT(*) OVER w AS nb_mois
+      FROM ventes
+      WINDOW w AS (PARTITION BY magasin ORDER BY mois ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)
+      ORDER BY magasin, mois
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage des deux tables."
+      6: "Le chiffre d'affaires mensuel de chaque magasin, en milliers de MAD."
+      7: "Le chiffre d'affaires de chaque vendeur sur le semestre."
+      8: "Six mois de ventes pour Rabat."
+      9: "Six mois de ventes pour Fès."
+      10: "Six mois de ventes pour Agadir."
+      11: "Huit vendeurs, avec des égalités volontaires."
+      12: "Fin du script SQL."
+      14: "Début de la requête."
+      15: "Les colonnes d'origine."
+      16: "La moyenne sur la fenêtre w, arrondie à une décimale."
+      17: "Le nombre de lignes de la même fenêtre, pour savoir sur combien de mois porte la moyenne."
+      18: "La table interrogée."
+      19: "La fenêtre nommée, définie une fois, avec une partition par magasin, un ordre chronologique et un cadre de trois lignes."
+      20: "Tri par magasin puis par mois."
+      21: "Fin de la requête."
+      22: "Exécution."
+      23: "Affiche dix-huit lignes ; les deux premiers mois de chaque magasin ont nb_mois inférieur à 3."
+    check: |
+      assert list(resultat.columns) == ["magasin", "mois", "ca", "mm3", "nb_mois"], f"Colonnes : {list(resultat.columns)}."
+      assert len(resultat) == 18, f"Le résultat doit contenir 18 lignes ; il en contient {len(resultat)}."
+      agadir = resultat[resultat["magasin"] == "Agadir"]
+      assert agadir["mm3"].tolist() == [70.0, 76.0, 82.3, 89.3, 96.7, 104.3], f"Moyennes mobiles d'Agadir : {agadir['mm3'].tolist()}."
+      assert agadir["nb_mois"].tolist() == [1, 2, 3, 3, 3, 3], f"nb_mois d'Agadir : {agadir['nb_mois'].tolist()}."
+      assert resultat[resultat["magasin"] == "Fès"]["mm3"].tolist()[0] == 90.0, "La moyenne de Fès en janvier ne doit pas inclure d'autres magasins : ajoutez PARTITION BY."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-part-ecart
+    title: Parts et écarts dans le groupe
+    difficulty: avance
+    objective: Combiner plusieurs agrégats de fenêtre sur une même partition.
+    statement: |
+      Pour chaque vendeur, renvoyez `nom`, `magasin`, `ca`, `part_pct` (sa part du chiffre d'affaires de son magasin, en %, 1 décimale) et `ecart_moyenne` (l'écart à la moyenne de son magasin, 1 décimale). Triez par magasin, `ca` décroissant, puis nom.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT *
+      FROM vendeurs
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "`SUM(ca) OVER (PARTITION BY magasin)` : le total du magasin, répété sur chaque ligne."
+      - "`AVG(ca) OVER (PARTITION BY magasin)` : la moyenne du magasin."
+      - Sans ORDER BY dans la fenêtre, toute la partition est prise en compte.
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE ventes (magasin TEXT, mois TEXT, ca REAL);
+      CREATE TABLE vendeurs (nom TEXT, magasin TEXT, ca REAL);
+      INSERT INTO ventes VALUES ('Rabat','2026-01',120), ('Rabat','2026-02',135), ('Rabat','2026-03',128), ('Rabat','2026-04',150), ('Rabat','2026-05',162), ('Rabat','2026-06',158);
+      INSERT INTO ventes VALUES ('Fès','2026-01',90), ('Fès','2026-02',88), ('Fès','2026-03',97), ('Fès','2026-04',105), ('Fès','2026-05',99), ('Fès','2026-06',112);
+      INSERT INTO ventes VALUES ('Agadir','2026-01',70), ('Agadir','2026-02',82), ('Agadir','2026-03',95), ('Agadir','2026-04',91), ('Agadir','2026-05',104), ('Agadir','2026-06',118);
+      INSERT INTO vendeurs VALUES ('Sara','Rabat',48), ('Mehdi','Rabat',52), ('Ines','Rabat',48), ('Karim','Fès',39), ('Salma','Fès',44), ('Adil','Agadir',41), ('Nadia','Agadir',41), ('Hamza','Agadir',35);
+      """)
+
+      requete = """
+      SELECT nom, magasin, ca,
+             ROUND(100.0 * ca / SUM(ca) OVER (PARTITION BY magasin), 1) AS part_pct,
+             ROUND(ca - AVG(ca) OVER (PARTITION BY magasin), 1)         AS ecart_moyenne
+      FROM vendeurs
+      ORDER BY magasin, ca DESC, nom
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage des deux tables."
+      6: "Le chiffre d'affaires mensuel de chaque magasin, en milliers de MAD."
+      7: "Le chiffre d'affaires de chaque vendeur sur le semestre."
+      8: "Six mois de ventes pour Rabat."
+      9: "Six mois de ventes pour Fès."
+      10: "Six mois de ventes pour Agadir."
+      11: "Huit vendeurs, avec des égalités volontaires."
+      12: "Fin du script SQL."
+      14: "Début de la requête."
+      15: "Les colonnes d'origine."
+      16: "La part du vendeur dans le total de son magasin, calculé par la fenêtre sans regrouper."
+      17: "L'écart entre le chiffre d'affaires du vendeur et la moyenne de son magasin."
+      18: "La table interrogée."
+      19: "Tri par magasin, chiffre d'affaires décroissant, puis nom."
+      20: "Fin de la requête."
+      21: "Exécution."
+      22: "Affiche par exemple Mehdi avec 35.1 % de Rabat et 2.7 au-dessus de la moyenne."
+    check: |
+      assert list(resultat.columns) == ["nom", "magasin", "ca", "part_pct", "ecart_moyenne"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["nom"].tolist() == ["Adil", "Nadia", "Hamza", "Salma", "Karim", "Mehdi", "Ines", "Sara"], f"Ordre : {resultat['nom'].tolist()}."
+      assert resultat["part_pct"].tolist() == [35.0, 35.0, 29.9, 53.0, 47.0, 35.1, 32.4, 32.4], f"Parts : {resultat['part_pct'].tolist()}."
+      assert resultat["ecart_moyenne"].tolist() == [2.0, 2.0, -4.0, 2.5, -2.5, 2.7, -1.3, -1.3], f"Écarts : {resultat['ecart_moyenne'].tolist()}."
+      assert "OVER" in _code_.upper() and "GROUP BY" not in _code_.upper(), "Utilisez des fonctions de fenêtre, sans GROUP BY."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quelle est la différence principale entre une fonction de fenêtre et un GROUP BY ?
+        choices:
+          - text: La fonction de fenêtre conserve chaque ligne d'origine ; le GROUP BY réduit chaque groupe à une ligne.
+            correct: true
+          - text: La fonction de fenêtre est plus lente.
+          - text: Le GROUP BY ne permet pas de calculer une somme.
+          - text: Il n'y a aucune différence.
+        explanation: On obtient le détail et l'agrégat sur la même ligne.
+        review: theorie
+      - type: single
+        prompt: Pour les valeurs 90, 80, 80, 70 triées par ordre décroissant, que donne RANK ?
+        choices:
+          - text: 1, 2, 2, 4
+            correct: true
+          - text: 1, 2, 2, 3
+          - text: 1, 2, 3, 4
+          - text: 1, 1, 2, 3
+        explanation: RANK saute un rang après une égalité ; DENSE_RANK donnerait 1, 2, 2, 3.
+        review: theorie
+      - type: single
+        prompt: À quoi sert PARTITION BY ?
+        choices:
+          - text: À découper les lignes en groupes indépendants dans lesquels la fonction est calculée.
+            correct: true
+          - text: À trier le résultat final.
+          - text: À supprimer les doublons.
+          - text: À limiter le nombre de lignes.
+        explanation: Un classement avec PARTITION BY magasin repart à 1 dans chaque magasin.
+        review: theorie
+      - type: single
+        prompt: Pourquoi faut-il une CTE pour garder les lignes où `ROW_NUMBER() ... = 1` ?
+        choices:
+          - text: Les fonctions de fenêtre sont évaluées après le WHERE ; on filtre donc dans une requête extérieure.
+            correct: true
+          - text: Parce que ROW_NUMBER renvoie du texte.
+          - text: Parce que les CTE sont plus rapides.
+          - text: Ce n'est pas nécessaire.
+        explanation: "`WHERE ROW_NUMBER() OVER (...) = 1` provoque une erreur."
+        review: theorie
+      - type: single
+        prompt: Que renvoie `LAG(ca) OVER (ORDER BY mois)` pour le premier mois ?
+        choices:
+          - text: NULL
+            correct: true
+          - text: 0
+          - text: Le chiffre d'affaires du premier mois
+          - text: Une erreur
+        explanation: Il n'y a pas de ligne précédente ; un troisième argument peut fournir une valeur par défaut.
+        review: theorie
+      - type: single
+        prompt: Quel cadre définit une moyenne mobile sur trois lignes, ligne courante incluse ?
+        choices:
+          - text: "`ROWS BETWEEN 2 PRECEDING AND CURRENT ROW`"
+            correct: true
+          - text: "`ROWS BETWEEN 3 PRECEDING AND CURRENT ROW`"
+          - text: "`ROWS BETWEEN CURRENT ROW AND 3 FOLLOWING`"
+          - text: "`RANGE 3`"
+        explanation: Deux lignes précédentes plus la ligne courante, soit trois lignes.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import sqlite3
+          con = sqlite3.connect(":memory:")
+          con.executescript("CREATE TABLE t (g TEXT, v INT); INSERT INTO t VALUES ('a',1),('a',2),('b',5);")
+          print(con.execute("SELECT COUNT(*) FROM (SELECT v, SUM(v) OVER (PARTITION BY g) FROM t)").fetchone()[0])
+        choices:
+          - text: "`3`"
+            correct: true
+          - text: "`2`"
+          - text: "`1`"
+          - text: "`8`"
+        explanation: La fonction de fenêtre conserve les trois lignes d'origine.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import sqlite3
+          con = sqlite3.connect(":memory:")
+          con.executescript("CREATE TABLE t (m INT, v INT); INSERT INTO t VALUES (1,10),(2,20),(3,30);")
+          print([r[0] for r in con.execute("SELECT SUM(v) OVER (ORDER BY m) FROM t ORDER BY m")])
+        choices:
+          - text: "`[10, 30, 60]`"
+            correct: true
+          - text: "`[60, 60, 60]`"
+          - text: "`[10, 20, 30]`"
+          - text: "`[60, 50, 30]`"
+        explanation: Avec un ORDER BY, le cadre par défaut va du début à la ligne courante, ce qui donne un cumul.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import sqlite3
+          con = sqlite3.connect(":memory:")
+          con.executescript("CREATE TABLE t (m INT, v INT); INSERT INTO t VALUES (1,10),(2,20),(3,30);")
+          print([r[0] for r in con.execute("SELECT SUM(v) OVER () FROM t")])
+        choices:
+          - text: "`[60, 60, 60]`"
+            correct: true
+          - text: "`[10, 30, 60]`"
+          - text: "`[60]`"
+          - text: "`[10, 20, 30]`"
+        explanation: Une fenêtre vide couvre toute la table ; chaque ligne reçoit le total.
+        review: explications
+      - type: single
+        prompt: Pour obtenir exactement un vendeur par magasin même en cas d'égalité, quelle fonction utiliser ?
+        choices:
+          - text: ROW_NUMBER, avec un critère de départage
+            correct: true
+          - text: RANK
+          - text: DENSE_RANK
+          - text: NTILE(1)
+        explanation: RANK et DENSE_RANK donnent le rang 1 à tous les ex æquo.
+        review: explications
+      - type: single
+        prompt: Que calcule `ca - AVG(ca) OVER (PARTITION BY magasin)` ?
+        choices:
+          - text: L'écart de chaque ligne à la moyenne de son magasin.
+            correct: true
+          - text: La moyenne mobile du magasin.
+          - text: L'écart à la moyenne générale.
+          - text: Une erreur, car on ne peut pas soustraire une fenêtre.
+        explanation: Une fonction de fenêtre s'utilise comme n'importe quelle valeur dans une expression.
+        review: explications
+      - type: single
+        prompt: Quel est le cadre par défaut d'un `SUM(...) OVER (ORDER BY d)` ?
+        choices:
+          - text: "`RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, les ex æquo étant inclus ensemble"
+            correct: true
+          - text: "`ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`"
+          - text: La ligne courante seule
+          - text: "`ROWS BETWEEN 1 PRECEDING AND CURRENT ROW`"
+        explanation: Pour un cumul strictement ligne à ligne, précisez ROWS et une clé de tri unique.
+        review: explications
+      - type: single
+        prompt: Quelle expression donne l'évolution en pourcentage par rapport au mois précédent ?
+        choices:
+          - text: "`100.0 * (ca - LAG(ca) OVER w) / LAG(ca) OVER w`"
+            correct: true
+          - text: "`100.0 * (LEAD(ca) OVER w - ca) / ca`"
+          - text: "`100.0 * ca / SUM(ca) OVER w`"
+          - text: "`LAG(100.0 * ca) OVER w`"
+        explanation: LEAD regarderait le mois suivant ; la troisième expression est une part.
+        review: theorie
+      - type: single
+        prompt: À quoi sert la clause `WINDOW w AS (...)` ?
+        choices:
+          - text: À nommer une définition de fenêtre pour la réutiliser dans plusieurs fonctions.
+            correct: true
+          - text: À créer une vue permanente.
+          - text: À filtrer les lignes avant le calcul.
+          - text: À limiter le résultat à une fenêtre de dates.
+        explanation: "On écrit ensuite `OVER w`, ou `OVER (w ROWS BETWEEN ...)` pour ajouter un cadre."
+        review: code
+      - type: single
+        prompt: Dans la détection de sessions, comment numérote-t-on les sessions ?
+        choices:
+          - text: Par le cumul d'un indicateur qui vaut 1 au début de chaque session.
+            correct: true
+          - text: Avec RANK sur l'horodatage.
+          - text: Avec un GROUP BY sur l'heure.
+          - text: Avec NTILE.
+        explanation: Chaque nouveau début incrémente le cumul, qui sert de numéro de session.
+        review: code
+      - type: single
+        prompt: Quel est l'équivalent pandas de `LAG(ca) OVER (PARTITION BY magasin ORDER BY mois)` ?
+        choices:
+          - text: "`df.sort_values('mois').groupby('magasin')['ca'].shift(1)`"
+            correct: true
+          - text: "`df.groupby('magasin')['ca'].cumsum()`"
+          - text: "`df['ca'].rolling(1).mean()`"
+          - text: "`df.groupby('magasin')['ca'].rank()`"
+        explanation: "`shift(1)` décale d'une ligne vers le bas dans chaque groupe."
+        review: demo
+      - type: multiple
+        prompt: Lesquelles de ces fonctions sont des fonctions de fenêtre de classement ?
+        choices:
+          - text: "`ROW_NUMBER()`"
+            correct: true
+          - text: "`DENSE_RANK()`"
+            correct: true
+          - text: "`NTILE(4)`"
+            correct: true
+          - text: "`COALESCE()`"
+        explanation: COALESCE est une fonction scalaire, qui renvoie le premier argument non NULL.
+        review: theorie
+      - type: truefalse
+        prompt: Une fonction de fenêtre peut être utilisée directement dans une clause WHERE.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Elle est évaluée après le WHERE ; on filtre son résultat dans une requête extérieure (CTE).
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m02-c03-tp-agences
+    kind: tp
+    title: Suivi de performance d'un réseau d'agences
+    expected: "Agence la plus régulière :"
+    estimated_hours: 2
+    context: |
+      Un réseau bancaire suit chaque semaine le nombre de comptes ouverts par ses six agences. Le directeur régional veut un suivi complet : classements, cumuls, tendances et alertes (données fictives générées ci-dessous).
+
+      ```python-run
+      import sqlite3
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(21)
+      agences = ["Rabat Agdal", "Rabat Hassan", "Casa Anfa", "Casa Maarif", "Fès Saiss", "Tanger Ville"]
+      base = {"Rabat Agdal": 22, "Rabat Hassan": 15, "Casa Anfa": 30, "Casa Maarif": 26, "Fès Saiss": 14, "Tanger Ville": 18}
+      lignes = []
+      for agence in agences:
+          for semaine in range(1, 27):
+              tendance = 0.25 * semaine if agence in ("Fès Saiss", "Tanger Ville") else 0
+              lignes.append((agence, semaine, int(max(0, rng.normal(base[agence] + tendance, 4)))))
+      ouvertures = pd.DataFrame(lignes, columns=["agence", "semaine", "comptes"])
+      con = sqlite3.connect(":memory:")
+      ouvertures.to_sql("ouvertures", con, index=False)
+      print(pd.read_sql("SELECT COUNT(*) AS lignes, SUM(comptes) AS total FROM ouvertures", con))
+      ```
+    objectives:
+      - Utiliser les fonctions de classement, de cumul et de décalage sur des données réelles
+      - Maîtriser PARTITION BY et le cadre des fenêtres
+      - Transformer des calculs de fenêtre en indicateurs de pilotage
+    steps:
+      - title: Classement hebdomadaire
+        instructions: |
+          Pour chaque semaine, le rang de chaque agence (`RANK`). Combien de fois chaque agence a-t-elle été première ?
+      - title: Cumul
+        instructions: |
+          Le cumul des ouvertures depuis la semaine 1 par agence, et la part de chaque agence dans le total du réseau à la semaine 26.
+      - title: Tendance
+        instructions: |
+          Une moyenne mobile sur 4 semaines par agence, puis l'écart entre la moyenne des 4 dernières et des 4 premières semaines.
+      - title: Alertes
+        instructions: |
+          Les semaines où une agence recule de plus de 30 % par rapport à la semaine précédente (`LAG`).
+      - title: Régularité
+        instructions: |
+          L'agence la plus régulière : le plus petit écart moyen à sa propre moyenne (fenêtre `AVG ... OVER (PARTITION BY agence)`).
+    deliverables:
+      - Le fichier `suivi_agences.sql` (une requête commentée par question)
+      - Une synthèse de 5 lignes pour le directeur régional
+    criteria:
+      - {label: Exactitude des résultats, points: 40}
+      - {label: Choix des fonctions et des cadres de fenêtre, points: 30}
+      - {label: Lisibilité des requêtes, points: 15}
+      - {label: Synthèse, points: 15}
+    solution: |
+      **Résultat attendu** : Casa Anfa est presque toujours première ; Fès Saiss et Tanger Ville progressent nettement entre le début et la fin du semestre ; quelques reculs de plus de 30 % apparaissent, surtout dans les petites agences.
+
+      ```python
+      def q(sql):
+          return pd.read_sql(sql, con)
+
+      print(q("""
+      WITH rangs AS (
+          SELECT agence, semaine, RANK() OVER (PARTITION BY semaine ORDER BY comptes DESC) AS rang
+          FROM ouvertures
+      )
+      SELECT agence, SUM(CASE WHEN rang = 1 THEN 1 ELSE 0 END) AS fois_premiere
+      FROM rangs GROUP BY agence ORDER BY fois_premiere DESC"""))
+
+      print(q("""
+      WITH cumuls AS (
+          SELECT agence, semaine,
+                 SUM(comptes) OVER (PARTITION BY agence ORDER BY semaine) AS cumul
+          FROM ouvertures
+      )
+      SELECT agence, cumul, ROUND(100.0 * cumul / SUM(cumul) OVER (), 1) AS part_pct
+      FROM cumuls WHERE semaine = 26 ORDER BY cumul DESC"""))
+
+      print(q("""
+      WITH mm AS (
+          SELECT agence, semaine,
+                 AVG(comptes) OVER (PARTITION BY agence ORDER BY semaine
+                                    ROWS BETWEEN 3 PRECEDING AND CURRENT ROW) AS mm4
+          FROM ouvertures
+      )
+      SELECT agence,
+             ROUND(MAX(CASE WHEN semaine = 4 THEN mm4 END), 1)  AS debut,
+             ROUND(MAX(CASE WHEN semaine = 26 THEN mm4 END), 1) AS fin,
+             ROUND(MAX(CASE WHEN semaine = 26 THEN mm4 END) - MAX(CASE WHEN semaine = 4 THEN mm4 END), 1) AS progression
+      FROM mm GROUP BY agence ORDER BY progression DESC"""))
+
+      print(q("""
+      WITH evol AS (
+          SELECT agence, semaine, comptes, LAG(comptes) OVER (PARTITION BY agence ORDER BY semaine) AS prec
+          FROM ouvertures
+      )
+      SELECT agence, semaine, prec, comptes, ROUND(100.0 * (comptes - prec) / prec, 1) AS evol_pct
+      FROM evol WHERE prec > 0 AND comptes < 0.7 * prec ORDER BY evol_pct"""))
+
+      regularite = q("""
+      WITH ecarts AS (
+          SELECT agence, ABS(comptes - AVG(comptes) OVER (PARTITION BY agence)) AS ecart
+          FROM ouvertures
+      )
+      SELECT agence, ROUND(AVG(ecart), 2) AS ecart_moyen FROM ecarts GROUP BY agence ORDER BY ecart_moyen""")
+      print(regularite)
+      print("Agence la plus régulière :", regularite.loc[0, "agence"])
+      ```
+
+      **Explications**
+
+      - Le classement hebdomadaire est partitionné **par semaine**, les cumuls **par agence** : la partition dépend de la question.
+      - `MAX(CASE WHEN semaine = 4 THEN mm4 END)` extrait une valeur précise dans un regroupement, un motif de pivot très courant.
+      - L'alerte compare la semaine à la précédente ; la condition `prec > 0` évite une division par zéro.
+      - L'écart moyen à la moyenne mesure la régularité, ce qui équivaut à l'écart absolu moyen vu en statistiques.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m02-c03-projet-retention
+    kind: projet
+    title: Analyse de la rétention d'une application mobile
+    expected: "Rétention à 1 mois de la première cohorte :"
+    estimated_hours: 3
+    context: |
+      Une application mobile de recettes veut comprendre la fidélité de ses utilisateurs. Vous disposez du journal de leurs connexions sur six mois (données fictives générées ci-dessous). L'analyse doit être réalisée en SQL avec les fonctions de fenêtre.
+
+      ```python-run
+      import sqlite3
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(13)
+      lignes = []
+      for utilisateur in range(1, 801):
+          inscription = pd.Timestamp("2026-01-01") + pd.Timedelta(days=int(rng.integers(0, 150)))
+          fidelite = rng.choice([0.05, 0.15, 0.4], p=[0.45, 0.35, 0.2])
+          fin = inscription + pd.Timedelta(days=int(rng.exponential(60)))   # date d'abandon de l'application
+          jour = inscription
+          while jour <= min(fin, pd.Timestamp("2026-06-30")):
+              if jour == inscription or rng.random() < fidelite:
+                  lignes.append((utilisateur, jour.strftime("%Y-%m-%d"), int(rng.integers(1, 6))))
+              jour += pd.Timedelta(days=1)
+      connexions = pd.DataFrame(lignes, columns=["utilisateur", "jour", "recettes_vues"])
+      con = sqlite3.connect(":memory:")
+      connexions.to_sql("connexions", con, index=False)
+      print(pd.read_sql("SELECT COUNT(*) AS connexions, COUNT(DISTINCT utilisateur) AS utilisateurs FROM connexions", con))
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. La date de première connexion de chaque utilisateur (`MIN ... OVER` ou `FIRST_VALUE`) et sa **cohorte** (le mois de cette première connexion).
+      2. Le **tableau de rétention** : pour chaque cohorte, la part des utilisateurs encore actifs 1, 2, 3… mois après leur arrivée.
+      3. Le nombre de jours entre deux connexions successives (`LAG`) et sa médiane approximative par segment d'utilisateurs.
+      4. Les séries de jours consécutifs de connexion (« gaps and islands ») et la plus longue série de chaque utilisateur.
+      5. Le classement des 10 utilisateurs les plus engagés (recettes vues), avec leur quartile d'engagement (`NTILE`).
+      6. Une synthèse avec trois recommandations pour améliorer la rétention.
+
+      **Bonus** : représentez le tableau de rétention sous forme de carte de chaleur avec Seaborn.
+    objectives:
+      - Construire une analyse de cohortes en SQL
+      - Utiliser LAG, cumuls et numérotations pour étudier des séquences
+      - Transformer une analyse technique en recommandations
+    deliverables:
+      - Le script `retention.py` et ses requêtes commentées
+      - Le tableau de rétention (et sa carte de chaleur en bonus)
+      - La synthèse et les recommandations
+    criteria:
+      - {label: Exactitude de l'analyse de cohortes, points: 35}
+      - {label: Maîtrise des fonctions de fenêtre, points: 30}
+      - {label: Analyse des séquences (écarts, séries), points: 20}
+      - {label: Synthèse et recommandations, points: 15}
+    solution: |
+      **Résultats de référence** : environ 60 % des utilisateurs reviennent le mois suivant leur arrivée, moins de 25 % trois mois après ; les cohortes se comportent de façon très semblable, ce qui désigne un problème de produit plutôt que de saison.
+
+      ```python
+      cohortes = """
+      WITH premiers AS (
+          SELECT utilisateur, jour, recettes_vues,
+                 MIN(jour) OVER (PARTITION BY utilisateur) AS premier_jour
+          FROM connexions
+      ),
+      age AS (
+          SELECT utilisateur, substr(premier_jour, 1, 7) AS cohorte,
+                 (CAST(substr(jour, 1, 4) AS INT) - CAST(substr(premier_jour, 1, 4) AS INT)) * 12
+                 + CAST(substr(jour, 6, 2) AS INT) - CAST(substr(premier_jour, 6, 2) AS INT) AS mois_depuis
+          FROM premiers
+      )
+      """
+      retention = pd.read_sql(cohortes + """
+      , actifs AS (
+          SELECT cohorte, mois_depuis, COUNT(DISTINCT utilisateur) AS n FROM age GROUP BY cohorte, mois_depuis
+      )
+      SELECT cohorte, mois_depuis,
+             ROUND(100.0 * n / FIRST_VALUE(n) OVER (PARTITION BY cohorte ORDER BY mois_depuis), 1) AS retention_pct
+      FROM actifs ORDER BY cohorte, mois_depuis""", con)
+      tableau = retention.pivot(index="cohorte", columns="mois_depuis", values="retention_pct")
+      print(tableau)
+
+      print(pd.read_sql("""
+      WITH ecarts AS (
+          SELECT utilisateur,
+                 julianday(jour) - julianday(LAG(jour) OVER (PARTITION BY utilisateur ORDER BY jour)) AS jours
+          FROM connexions
+      ),
+      par_utilisateur AS (
+          SELECT utilisateur, AVG(jours) AS ecart_moyen, COUNT(*) AS connexions FROM ecarts GROUP BY utilisateur
+      )
+      SELECT CASE WHEN connexions >= 20 THEN 'fidèle' WHEN connexions >= 5 THEN 'occasionnel' ELSE 'passager' END AS segment,
+             COUNT(*) AS utilisateurs, ROUND(AVG(ecart_moyen), 1) AS jours_entre_connexions
+      FROM par_utilisateur GROUP BY segment ORDER BY utilisateurs DESC""", con))
+
+      print(pd.read_sql("""
+      WITH numerotes AS (
+          SELECT utilisateur, jour,
+                 julianday(jour) - ROW_NUMBER() OVER (PARTITION BY utilisateur ORDER BY jour) AS ilot
+          FROM connexions
+      ),
+      series AS (
+          SELECT utilisateur, ilot, COUNT(*) AS longueur FROM numerotes GROUP BY utilisateur, ilot
+      )
+      SELECT utilisateur, MAX(longueur) AS plus_longue_serie
+      FROM series GROUP BY utilisateur ORDER BY plus_longue_serie DESC LIMIT 5""", con))
+
+      print(pd.read_sql("""
+      WITH engagement AS (
+          SELECT utilisateur, SUM(recettes_vues) AS recettes FROM connexions GROUP BY utilisateur
+      )
+      SELECT utilisateur, recettes,
+             RANK() OVER (ORDER BY recettes DESC) AS rang,
+             NTILE(4) OVER (ORDER BY recettes DESC) AS quartile
+      FROM engagement ORDER BY rang LIMIT 10""", con))
+
+      print("Rétention à 1 mois de la première cohorte :", tableau.iloc[0][1], "%")
+      ```
+
+      **Points d'attention**
+
+      - Le mois écoulé depuis l'arrivée se calcule à partir des années et des mois, et non en divisant un nombre de jours par 30.
+      - `FIRST_VALUE(n)` sur la cohorte donne la taille initiale de la cohorte, base du pourcentage de rétention.
+      - L'astuce des îlots : pour des jours consécutifs, `jour - ROW_NUMBER()` est constant ; regrouper sur cette valeur donne les séries.
+      - Les dernières cohortes ont peu de recul : leurs pourcentages à 3 ou 4 mois n'existent pas encore et ne doivent pas être comparés aux autres.

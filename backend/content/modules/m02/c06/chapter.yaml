@@ -1,0 +1,1098 @@
+# Module 2, chapitre 6 : Data Warehouse
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les entrepôts de données et les dimensions à évolution lente.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-index
+    title: Accélérer une requête avec un index
+    difficulty: facile
+    objective: Créer un index sur une colonne de filtre et le vérifier dans le plan d'exécution.
+    statement: |
+      La requête `REQUETE` filtre la table de faits sur le magasin. Créez l'index `idx_ventes_magasin` sur la colonne `magasin`, puis stockez dans `plan` le texte du plan d'exécution (la dernière colonne de la première ligne renvoyée par `EXPLAIN QUERY PLAN`).
+    starter_code: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE fait_ventes (date TEXT, magasin INTEGER, montant REAL)")
+      con.executemany("INSERT INTO fait_ventes VALUES (?, ?, ?)",
+                      [(f"2026-06-{j % 28 + 1:02d}", j % 12, 10.0 + j % 90) for j in range(2000)])
+      REQUETE = "SELECT SUM(montant) FROM fait_ventes WHERE magasin = 5"
+
+      plan = ""
+      print(plan)
+    hints:
+      - "`con.execute(\"CREATE INDEX idx_ventes_magasin ON fait_ventes(magasin)\")`."
+      - "`con.execute(\"EXPLAIN QUERY PLAN \" + REQUETE).fetchall()` renvoie une liste de tuples."
+      - "Le texte du plan est le dernier élément du premier tuple : `[0][-1]`."
+    solution: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE fait_ventes (date TEXT, magasin INTEGER, montant REAL)")
+      con.executemany("INSERT INTO fait_ventes VALUES (?, ?, ?)",
+                      [(f"2026-06-{j % 28 + 1:02d}", j % 12, 10.0 + j % 90) for j in range(2000)])
+      REQUETE = "SELECT SUM(montant) FROM fait_ventes WHERE magasin = 5"
+
+      con.execute("CREATE INDEX idx_ventes_magasin ON fait_ventes(magasin)")
+      plan = con.execute("EXPLAIN QUERY PLAN " + REQUETE).fetchall()[0][-1]
+      print(plan)
+    explanations:
+      1: "Import de sqlite3."
+      3: "Base en mémoire."
+      4: "Une table de faits de ventes."
+      5: "Insertion de 2 000 ventes générées."
+      6: "Une date, un magasin de 0 à 11 et un montant, calculés à partir du numéro de ligne."
+      7: "La requête à accélérer, qui filtre sur un magasin."
+      9: "L'index trie les numéros de magasin et pointe vers les lignes correspondantes."
+      10: "EXPLAIN QUERY PLAN décrit la stratégie choisie par le moteur, sans exécuter la requête."
+      11: "Affiche un plan de type SEARCH ... USING INDEX idx_ventes_magasin."
+    check: |
+      index = [r[1] for r in con.execute("PRAGMA index_list(fait_ventes)")]
+      assert "idx_ventes_magasin" in index, f"Index existants : {index}."
+      colonnes = [r[2] for r in con.execute("PRAGMA index_info(idx_ventes_magasin)")]
+      assert colonnes == ["magasin"], f"L'index doit porter sur magasin : {colonnes}."
+      assert isinstance(plan, str) and "INDEX idx_ventes_magasin" in plan, f"Le plan doit utiliser l'index : {plan!r}."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-scd1
+    title: Une correction en SCD 1
+    difficulty: facile
+    objective: Écraser un attribut dans une dimension, sans créer de nouvelle ligne.
+    statement: |
+      Écrivez la fonction `corriger(con, sku, nom)` qui remplace le nom d'un produit de `dim_produit` (SCD de type 1) et renvoie le nombre de lignes modifiées.
+    starter_code: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE dim_produit (produit_sk INTEGER PRIMARY KEY, sku TEXT UNIQUE, nom TEXT);
+      INSERT INTO dim_produit VALUES (1, 'THE-01', 'Thé vret'), (2, 'DAT-02', 'Datte'), (3, 'SAV-03', 'Savon noir');
+      """)
+
+
+      def corriger(con, sku, nom):
+          return 0
+
+
+      print(corriger(con, "THE-01", "Thé vert"))
+      print(con.execute("SELECT * FROM dim_produit").fetchall())
+    hints:
+      - "`UPDATE dim_produit SET nom = ? WHERE sku = ?`."
+      - "`con.execute(...).rowcount` donne le nombre de lignes modifiées."
+      - "N'oubliez pas `con.commit()`."
+    solution: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE dim_produit (produit_sk INTEGER PRIMARY KEY, sku TEXT UNIQUE, nom TEXT);
+      INSERT INTO dim_produit VALUES (1, 'THE-01', 'Thé vret'), (2, 'DAT-02', 'Datte'), (3, 'SAV-03', 'Savon noir');
+      """)
+
+
+      def corriger(con, sku, nom):
+          n = con.execute("UPDATE dim_produit SET nom = ? WHERE sku = ?", (nom, sku)).rowcount
+          con.commit()
+          return n
+
+
+      print(corriger(con, "THE-01", "Thé vert"))
+      print(con.execute("SELECT * FROM dim_produit").fetchall())
+    explanations:
+      1: "Import de sqlite3."
+      3: "Base en mémoire."
+      4: "Création de la dimension."
+      5: "Une ligne par produit, identifiée par sa clé de substitution et sa clé naturelle sku."
+      6: "Trois produits, dont un nom mal orthographié."
+      7: "Fin du script."
+      10: "La fonction reçoit la clé naturelle et le nom corrigé."
+      11: "UPDATE écrase l'ancienne valeur ; rowcount indique combien de lignes ont changé."
+      12: "Valide la modification."
+      13: "Renvoie 1 si le produit existe, 0 sinon."
+      16: "Correction de la faute de frappe."
+      17: "Affiche la dimension, toujours trois lignes."
+    check: |
+      assert corriger(con, "DAT-02", "Dattes") == 1, "corriger doit renvoyer 1 pour un produit existant."
+      assert corriger(con, "XXX-99", "Inconnu") == 0, "corriger doit renvoyer 0 pour un sku inconnu."
+      lignes = dict(con.execute("SELECT sku, nom FROM dim_produit").fetchall())
+      assert lignes == {"THE-01": "Thé vert", "DAT-02": "Dattes", "SAV-03": "Savon noir"}, f"Dimension : {lignes}."
+      assert con.execute("SELECT COUNT(*) FROM dim_produit").fetchone()[0] == 3, "Le type 1 ne crée pas de nouvelle ligne."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-types-mesures
+    title: Additive ou pas ?
+    difficulty: facile
+    objective: Classer des mesures selon leur additivité et en tirer les bons calculs.
+    statement: |
+      1. Complétez le dictionnaire `types` en associant à chaque mesure la valeur `"additive"`, `"semi-additive"` ou `"non additive"`.
+      2. À partir du DataFrame `rayons`, calculez `taux_marge_global` : le taux de marge **du réseau** en %, arrondi à 1 décimale, calculé correctement à partir des mesures additives.
+    starter_code: |
+      import pandas as pd
+
+      types = {
+          "montant_ventes": "",
+          "quantite_vendue": "",
+          "solde_compte": "",
+          "stock_fin_journee": "",
+          "taux_marge": "",
+          "prix_unitaire": "",
+      }
+
+      rayons = pd.DataFrame({"rayon": ["épicerie", "hygiène", "textile"],
+                             "ca": [120000.0, 15000.0, 60000.0], "marge": [24000.0, 6000.0, 27000.0]})
+      taux_marge_global = None
+      print(types, taux_marge_global, sep="\n")
+    hints:
+      - Un montant ou une quantité s'additionnent selon toutes les dimensions.
+      - Un solde ou un stock ne s'additionnent pas dans le temps ; un taux ou un prix ne s'additionnent jamais.
+      - "Le taux global vaut `100 × somme des marges / somme des CA`, et non la moyenne des taux."
+    solution: |
+      import pandas as pd
+
+      types = {
+          "montant_ventes": "additive",
+          "quantite_vendue": "additive",
+          "solde_compte": "semi-additive",
+          "stock_fin_journee": "semi-additive",
+          "taux_marge": "non additive",
+          "prix_unitaire": "non additive",
+      }
+
+      rayons = pd.DataFrame({"rayon": ["épicerie", "hygiène", "textile"],
+                             "ca": [120000.0, 15000.0, 60000.0], "marge": [24000.0, 6000.0, 27000.0]})
+      taux_marge_global = round(100 * rayons["marge"].sum() / rayons["ca"].sum(), 1)
+      print(types, taux_marge_global, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Le dictionnaire de classement des mesures."
+      4: "Un montant s'additionne selon toutes les dimensions."
+      5: "Une quantité aussi."
+      6: "Un solde s'additionne entre comptes, mais pas dans le temps."
+      7: "Un stock non plus, il se lit à une date donnée."
+      8: "Un taux ne s'additionne jamais, il se recalcule."
+      9: "Un prix unitaire non plus."
+      10: "Fin du dictionnaire."
+      12: "Trois rayons avec leur chiffre d'affaires et leur marge, deux mesures additives."
+      13: "Suite des données."
+      14: "Le taux global se recalcule à partir des sommes, ce qui donne 29.2 % ; la moyenne des taux donnerait 36.7 %."
+      15: "Affiche le classement et le taux."
+    check: |
+      attendu = {"montant_ventes": "additive", "quantite_vendue": "additive", "solde_compte": "semi-additive",
+                 "stock_fin_journee": "semi-additive", "taux_marge": "non additive", "prix_unitaire": "non additive"}
+      erreurs = [k for k in attendu if types.get(k) != attendu[k]]
+      assert not erreurs, f"Classement incorrect pour : {erreurs}."
+      assert taux_marge_global == 29.2, f"taux_marge_global vaut {taux_marge_global} au lieu de 29.2 (ne faites pas la moyenne des taux)."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-scd2
+    title: Historiser avec le type 2
+    difficulty: intermediaire
+    objective: Fermer la version courante et créer une nouvelle version dans une dimension SCD 2.
+    statement: |
+      Écrivez la fonction `appliquer_scd2(con, client_id, ville, date_effet)` :
+
+      - si la ville de la version courante (`actuel = 1`) est déjà `ville`, elle ne fait rien et renvoie `False` ;
+      - sinon, elle ferme la version courante (`date_fin` = la veille de `date_effet`, `actuel = 0`), insère une nouvelle version (`date_debut = date_effet`, `date_fin = '9999-12-31'`, `actuel = 1`) et renvoie `True`.
+
+      En SQLite, `date('2026-04-01', '-1 day')` renvoie `'2026-03-31'`.
+    starter_code: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE dim_client (client_sk INTEGER PRIMARY KEY, client_id TEXT, ville TEXT,
+                               date_debut TEXT, date_fin TEXT, actuel INTEGER);
+      INSERT INTO dim_client (client_id, ville, date_debut, date_fin, actuel)
+      VALUES ('C42', 'Rabat', '2024-01-01', '9999-12-31', 1);
+      """)
+
+
+      def appliquer_scd2(con, client_id, ville, date_effet):
+          return False
+
+
+      print(appliquer_scd2(con, "C42", "Casablanca", "2026-04-01"))
+      print(con.execute("SELECT * FROM dim_client").fetchall())
+    hints:
+      - "Lisez la ville courante : `SELECT ville FROM dim_client WHERE client_id = ? AND actuel = 1`."
+      - "Fermeture : `UPDATE dim_client SET date_fin = date(?, '-1 day'), actuel = 0 WHERE client_id = ? AND actuel = 1`."
+      - "Faites la fermeture et l'insertion dans un bloc `with con:`."
+    solution: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE dim_client (client_sk INTEGER PRIMARY KEY, client_id TEXT, ville TEXT,
+                               date_debut TEXT, date_fin TEXT, actuel INTEGER);
+      INSERT INTO dim_client (client_id, ville, date_debut, date_fin, actuel)
+      VALUES ('C42', 'Rabat', '2024-01-01', '9999-12-31', 1);
+      """)
+
+
+      def appliquer_scd2(con, client_id, ville, date_effet):
+          courant = con.execute("SELECT ville FROM dim_client WHERE client_id = ? AND actuel = 1",
+                                (client_id,)).fetchone()
+          if courant is not None and courant[0] == ville:
+              return False
+          with con:
+              con.execute("""UPDATE dim_client SET date_fin = date(?, '-1 day'), actuel = 0
+                             WHERE client_id = ? AND actuel = 1""", (date_effet, client_id))
+              con.execute("""INSERT INTO dim_client (client_id, ville, date_debut, date_fin, actuel)
+                             VALUES (?, ?, ?, '9999-12-31', 1)""", (client_id, ville, date_effet))
+          return True
+
+
+      print(appliquer_scd2(con, "C42", "Casablanca", "2026-04-01"))
+      print(con.execute("SELECT * FROM dim_client").fetchall())
+    explanations:
+      1: "Import de sqlite3."
+      3: "Base en mémoire."
+      4: "Création de la dimension."
+      5: "Une clé de substitution par version et une clé naturelle client_id commune à toutes les versions."
+      6: "Les colonnes techniques de l'historisation."
+      7: "Une première version du client C42."
+      8: "Valable depuis 2024, sans date de fin."
+      9: "Fin du script."
+      12: "La fonction reçoit le client, sa nouvelle ville et la date d'effet."
+      13: "Lecture de la version courante."
+      14: "Suite de la requête paramétrée."
+      15: "Si la ville n'a pas changé, aucune version n'est créée ; la fonction est donc idempotente."
+      16: "Renvoie False."
+      17: "Une transaction regroupe les deux écritures."
+      18: "La version courante est fermée la veille de la date d'effet."
+      19: "Suite de la requête."
+      20: "La nouvelle version devient la version courante."
+      21: "Suite de la requête."
+      22: "Une nouvelle version a été créée."
+      25: "Le client déménage à Casablanca le 1er avril."
+      26: "Affiche deux versions ; la première se termine le 31 mars."
+    check: |
+      con.execute("DELETE FROM dim_client")
+      con.execute("INSERT INTO dim_client (client_id, ville, date_debut, date_fin, actuel) VALUES ('C42', 'Rabat', '2024-01-01', '9999-12-31', 1)")
+      assert appliquer_scd2(con, "C42", "Casablanca", "2026-04-01") is True, "Un changement de ville doit renvoyer True."
+      assert appliquer_scd2(con, "C42", "Casablanca", "2026-05-01") is False, "Sans changement, la fonction doit renvoyer False."
+      assert appliquer_scd2(con, "C42", "Tanger", "2026-09-15") is True
+      lignes = con.execute("SELECT ville, date_debut, date_fin, actuel FROM dim_client ORDER BY client_sk").fetchall()
+      assert lignes == [("Rabat", "2024-01-01", "2026-03-31", 0), ("Casablanca", "2026-04-01", "2026-09-14", 0),
+                        ("Tanger", "2026-09-15", "9999-12-31", 1)], f"Historique : {lignes}."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-a-date
+    title: Une analyse « à date »
+    difficulty: intermediaire
+    objective: Rattacher chaque fait à la version de la dimension valable à sa date.
+    statement: |
+      La table `ventes` contient la clé **naturelle** du client. Écrivez la requête qui calcule le chiffre d'affaires par **segment du client au moment de la vente**. Colonnes : `segment` et `ca`, triées par `segment`.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE dim_client (client_sk INTEGER PRIMARY KEY, client_id TEXT, segment TEXT, date_debut TEXT, date_fin TEXT, actuel INTEGER);
+      INSERT INTO dim_client VALUES (1, 'C1', 'standard', '2025-01-01', '2026-03-31', 0), (2, 'C1', 'premium', '2026-04-01', '9999-12-31', 1),
+                                    (3, 'C2', 'premium', '2025-01-01', '2026-05-31', 0), (4, 'C2', 'standard', '2026-06-01', '9999-12-31', 1),
+                                    (5, 'C3', 'standard', '2025-06-01', '9999-12-31', 1);
+      CREATE TABLE ventes (date TEXT, client_id TEXT, montant REAL);
+      INSERT INTO ventes VALUES ('2026-02-10', 'C1', 400), ('2026-04-15', 'C1', 900), ('2026-05-20', 'C2', 650),
+                                ('2026-06-10', 'C2', 200), ('2026-06-12', 'C3', 300);
+      """)
+
+      requete = """
+      SELECT * FROM ventes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "Joignez sur la clé naturelle : `d.client_id = v.client_id`."
+      - "Ajoutez la condition de validité dans le ON : `AND v.date BETWEEN d.date_debut AND d.date_fin`."
+      - "N'utilisez pas `actuel = 1`, qui donnerait la situation d'aujourd'hui."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE dim_client (client_sk INTEGER PRIMARY KEY, client_id TEXT, segment TEXT, date_debut TEXT, date_fin TEXT, actuel INTEGER);
+      INSERT INTO dim_client VALUES (1, 'C1', 'standard', '2025-01-01', '2026-03-31', 0), (2, 'C1', 'premium', '2026-04-01', '9999-12-31', 1),
+                                    (3, 'C2', 'premium', '2025-01-01', '2026-05-31', 0), (4, 'C2', 'standard', '2026-06-01', '9999-12-31', 1),
+                                    (5, 'C3', 'standard', '2025-06-01', '9999-12-31', 1);
+      CREATE TABLE ventes (date TEXT, client_id TEXT, montant REAL);
+      INSERT INTO ventes VALUES ('2026-02-10', 'C1', 400), ('2026-04-15', 'C1', 900), ('2026-05-20', 'C2', 650),
+                                ('2026-06-10', 'C2', 200), ('2026-06-12', 'C3', 300);
+      """)
+
+      requete = """
+      SELECT d.segment, SUM(v.montant) AS ca
+      FROM ventes AS v
+      JOIN dim_client AS d
+        ON d.client_id = v.client_id
+       AND v.date BETWEEN d.date_debut AND d.date_fin
+      GROUP BY d.segment
+      ORDER BY d.segment
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création des tables."
+      6: "Une dimension client historisée en SCD 2."
+      7: "C1 passe premium en avril."
+      8: "C2 redevient standard en juin."
+      9: "C3 n'a qu'une version."
+      10: "Les ventes portent la clé naturelle du client."
+      11: "Cinq ventes réparties sur l'année."
+      12: "Suite des ventes."
+      13: "Fin du script."
+      15: "Début de la requête."
+      16: "Le segment et le chiffre d'affaires."
+      17: "Depuis les ventes."
+      18: "Jointure avec la dimension."
+      19: "Sur la clé naturelle, qui relie la vente à toutes les versions du client."
+      20: "La condition de validité ne garde que la version en vigueur à la date de la vente."
+      21: "Un total par segment."
+      22: "Tri alphabétique."
+      23: "Fin de la requête."
+      24: "Exécution."
+      25: "Affiche premium 1550 et standard 900."
+    check: |
+      assert list(resultat.columns) == ["segment", "ca"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["segment"].tolist() == ["premium", "standard"], f"Segments : {resultat['segment'].tolist()}."
+      assert resultat["ca"].tolist() == [1550.0, 900.0], f"CA : {resultat['ca'].tolist()} (premium : 900 + 650 ; standard : 400 + 200 + 300)."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-agregat
+    title: Une table d'agrégats contrôlée
+    difficulty: intermediaire
+    objective: Construire une table pré-agrégée et vérifier sa cohérence avec les faits.
+    statement: |
+      1. Écrivez dans `AGREGAT` le SQL qui (re)crée la table `agg_ventes_mois(mois, magasin, tickets, ca)` à partir de `fait_ventes` (le mois est `AAAA-MM`).
+      2. Calculez `coherent`, un booléen qui vaut `True` si le chiffre d'affaires total et le nombre total de tickets sont identiques dans les deux tables.
+    starter_code: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE fait_ventes (date TEXT, magasin TEXT, montant REAL)")
+      con.executemany("INSERT INTO fait_ventes VALUES (?, ?, ?)", [
+          ("2026-05-03", "Rabat", 120.0), ("2026-05-17", "Rabat", 80.0), ("2026-05-20", "Fès", 60.0),
+          ("2026-06-02", "Rabat", 200.0), ("2026-06-11", "Fès", 45.5), ("2026-06-28", "Fès", 30.0)])
+
+      AGREGAT = """
+      CREATE TABLE agg_ventes_mois AS SELECT * FROM fait_ventes;
+      """
+      con.executescript(AGREGAT)
+      coherent = None
+      print(con.execute("SELECT * FROM agg_ventes_mois").fetchall(), coherent)
+    hints:
+      - "Commencez par `DROP TABLE IF EXISTS agg_ventes_mois;` pour pouvoir recalculer."
+      - "`SELECT substr(date, 1, 7) AS mois, magasin, COUNT(*) AS tickets, SUM(montant) AS ca FROM fait_ventes GROUP BY mois, magasin`."
+      - "Comparez `SELECT SUM(montant), COUNT(*) FROM fait_ventes` et `SELECT SUM(ca), SUM(tickets) FROM agg_ventes_mois`."
+    solution: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE fait_ventes (date TEXT, magasin TEXT, montant REAL)")
+      con.executemany("INSERT INTO fait_ventes VALUES (?, ?, ?)", [
+          ("2026-05-03", "Rabat", 120.0), ("2026-05-17", "Rabat", 80.0), ("2026-05-20", "Fès", 60.0),
+          ("2026-06-02", "Rabat", 200.0), ("2026-06-11", "Fès", 45.5), ("2026-06-28", "Fès", 30.0)])
+
+      AGREGAT = """
+      DROP TABLE IF EXISTS agg_ventes_mois;
+      CREATE TABLE agg_ventes_mois AS
+      SELECT substr(date, 1, 7) AS mois, magasin, COUNT(*) AS tickets, SUM(montant) AS ca
+      FROM fait_ventes
+      GROUP BY mois, magasin;
+      """
+      con.executescript(AGREGAT)
+      totaux_faits = con.execute("SELECT SUM(montant), COUNT(*) FROM fait_ventes").fetchone()
+      totaux_agg = con.execute("SELECT SUM(ca), SUM(tickets) FROM agg_ventes_mois").fetchone()
+      coherent = totaux_faits == totaux_agg
+      print(con.execute("SELECT * FROM agg_ventes_mois").fetchall(), coherent)
+    explanations:
+      1: "Import de sqlite3."
+      3: "Base en mémoire."
+      4: "La table de faits détaillée."
+      5: "Insertion de six ventes."
+      6: "Ventes de mai."
+      7: "Ventes de juin."
+      9: "Le script de construction de l'agrégat."
+      10: "Supprime l'ancienne version, ce qui rend le recalcul rejouable."
+      11: "Crée la table à partir d'une requête."
+      12: "Le mois, le magasin, le nombre de tickets et le chiffre d'affaires."
+      13: "Depuis les faits."
+      14: "Une ligne par mois et par magasin."
+      15: "Fin du script."
+      16: "Construction de l'agrégat."
+      17: "Totaux calculés sur les faits."
+      18: "Mêmes totaux calculés sur l'agrégat."
+      19: "Les deux tuples doivent être identiques."
+      20: "Affiche quatre lignes d'agrégats et True."
+    check: |
+      import sqlite3
+      try:
+          con.executescript(AGREGAT)
+      except sqlite3.OperationalError:
+          raise AssertionError("Le script doit pouvoir être rejoué : commencez par DROP TABLE IF EXISTS.")
+      lignes = con.execute("SELECT mois, magasin, tickets, ca FROM agg_ventes_mois ORDER BY mois, magasin").fetchall()
+      assert lignes == [("2026-05", "Fès", 1, 60.0), ("2026-05", "Rabat", 2, 200.0),
+                        ("2026-06", "Fès", 2, 75.5), ("2026-06", "Rabat", 1, 200.0)], f"Agrégat : {lignes}."
+      assert coherent is True, f"coherent vaut {coherent}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-semi-additif
+    title: Des soldes de fin de mois
+    difficulty: avance
+    objective: Agréger correctement une mesure semi-additive dans le temps.
+    statement: |
+      `fait_solde` contient le solde de chaque compte chaque jour (instantané périodique). Écrivez la requête qui renvoie, par mois :
+
+      - `solde_fin_mois` : la somme des soldes de tous les comptes au **dernier jour** disponible du mois ;
+      - `solde_moyen` : la moyenne, sur les jours du mois, du solde total de la banque (arrondie à 1 décimale).
+
+      Colonnes : `mois`, `solde_fin_mois`, `solde_moyen`, triées par mois.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE fait_solde (jour TEXT, compte TEXT, solde REAL);
+      INSERT INTO fait_solde VALUES
+        ('2026-05-30','A',1000), ('2026-05-31','A',1200), ('2026-06-29','A',900), ('2026-06-30','A',1500),
+        ('2026-05-30','B',500),  ('2026-05-31','B',450),  ('2026-06-29','B',700), ('2026-06-30','B',650);
+      """)
+
+      requete = """
+      SELECT substr(jour, 1, 7) AS mois, SUM(solde) AS solde_fin_mois
+      FROM fait_solde GROUP BY mois
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "Première CTE : le solde total de la banque par jour (`SUM(solde)` groupé par `jour`)."
+      - "Deuxième CTE : le dernier jour de chaque mois (`MAX(jour)` groupé par mois)."
+      - "Le solde de fin de mois est le total du dernier jour ; le solde moyen est la moyenne des totaux quotidiens du mois."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE fait_solde (jour TEXT, compte TEXT, solde REAL);
+      INSERT INTO fait_solde VALUES
+        ('2026-05-30','A',1000), ('2026-05-31','A',1200), ('2026-06-29','A',900), ('2026-06-30','A',1500),
+        ('2026-05-30','B',500),  ('2026-05-31','B',450),  ('2026-06-29','B',700), ('2026-06-30','B',650);
+      """)
+
+      requete = """
+      WITH total_jour AS (
+          SELECT jour, substr(jour, 1, 7) AS mois, SUM(solde) AS total
+          FROM fait_solde GROUP BY jour
+      ),
+      dernier AS (
+          SELECT mois, MAX(jour) AS jour FROM total_jour GROUP BY mois
+      )
+      SELECT t.mois,
+             MAX(CASE WHEN t.jour = d.jour THEN t.total END) AS solde_fin_mois,
+             ROUND(AVG(t.total), 1) AS solde_moyen
+      FROM total_jour AS t JOIN dernier AS d ON d.mois = t.mois
+      GROUP BY t.mois
+      ORDER BY t.mois
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création de l'instantané périodique."
+      6: "Une ligne par compte et par jour."
+      7: "Les soldes quotidiens de deux comptes."
+      8: "Compte A."
+      9: "Compte B."
+      10: "Fin du script."
+      12: "Début de la requête."
+      13: "Première étape, le solde total de la banque chaque jour."
+      14: "Les soldes s'additionnent entre comptes pour un même jour."
+      15: "Depuis les faits, un total par jour."
+      16: "Fin de la première CTE."
+      17: "Deuxième étape, le dernier jour disponible de chaque mois."
+      18: "MAX sur une date ISO renvoie la plus récente."
+      19: "Fin de la deuxième CTE."
+      20: "Le résultat, par mois."
+      21: "Le total du dernier jour, isolé par un CASE dans le regroupement."
+      22: "La moyenne des totaux quotidiens, et non leur somme."
+      23: "Chaque total quotidien connaît le dernier jour de son mois."
+      24: "Une ligne par mois."
+      25: "Tri chronologique."
+      26: "Fin de la requête."
+      27: "Exécution."
+      28: "Affiche mai 1650 et 1575, juin 2150 et 1875."
+    check: |
+      assert list(resultat.columns) == ["mois", "solde_fin_mois", "solde_moyen"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["mois"].tolist() == ["2026-05", "2026-06"], f"Mois : {resultat['mois'].tolist()}."
+      assert resultat["solde_fin_mois"].tolist() == [1650.0, 2150.0], f"Soldes de fin de mois : {resultat['solde_fin_mois'].tolist()} (ne pas additionner les jours)."
+      assert resultat["solde_moyen"].tolist() == [1575.0, 1875.0], f"Soldes moyens : {resultat['solde_moyen'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-membre-inconnu
+    title: Charger des faits avec un membre inconnu
+    difficulty: avance
+    objective: Rechercher les clés de substitution et rattacher les orphelins au membre -1 sans perdre de fait.
+    statement: |
+      Écrivez la fonction `charger_faits(con, ventes)` qui :
+
+      1. remplace le `sku` de chaque vente par la `produit_sk` correspondante de `dim_produit` ;
+      2. utilise `-1` (le membre inconnu) quand le sku n'existe pas dans la dimension ;
+      3. insère les lignes `(date, produit_sk, montant)` dans `fait_ventes` ;
+      4. renvoie le nombre de ventes rattachées au membre inconnu.
+
+      Aucune vente ne doit être perdue ni dupliquée.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE dim_produit (produit_sk INTEGER PRIMARY KEY, sku TEXT UNIQUE, nom TEXT);
+      INSERT INTO dim_produit VALUES (-1, 'INCONNU', 'Produit inconnu'), (1, 'THE-01', 'Thé vert'), (2, 'DAT-02', 'Dattes');
+      CREATE TABLE fait_ventes (date TEXT, produit_sk INTEGER NOT NULL, montant REAL);
+      """)
+      ventes = pd.DataFrame({"date": ["2026-06-01", "2026-06-01", "2026-06-02", "2026-06-02"],
+                             "sku": ["THE-01", "NEW-77", "DAT-02", "NEW-88"],
+                             "montant": [90.0, 40.0, 95.0, 15.0]})
+
+
+      def charger_faits(con, ventes):
+          return 0
+
+
+      print(charger_faits(con, ventes))
+      print(con.execute("SELECT * FROM fait_ventes").fetchall())
+    hints:
+      - "`dim = pd.read_sql(\"SELECT produit_sk, sku FROM dim_produit\", con)`."
+      - "`ventes.merge(dim, on=\"sku\", how=\"left\")` garde toutes les ventes ; les sku inconnus ont une clé NaN."
+      - "`.fillna({\"produit_sk\": -1}).astype({\"produit_sk\": int})`, puis `to_sql(..., if_exists=\"append\")`."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE dim_produit (produit_sk INTEGER PRIMARY KEY, sku TEXT UNIQUE, nom TEXT);
+      INSERT INTO dim_produit VALUES (-1, 'INCONNU', 'Produit inconnu'), (1, 'THE-01', 'Thé vert'), (2, 'DAT-02', 'Dattes');
+      CREATE TABLE fait_ventes (date TEXT, produit_sk INTEGER NOT NULL, montant REAL);
+      """)
+      ventes = pd.DataFrame({"date": ["2026-06-01", "2026-06-01", "2026-06-02", "2026-06-02"],
+                             "sku": ["THE-01", "NEW-77", "DAT-02", "NEW-88"],
+                             "montant": [90.0, 40.0, 95.0, 15.0]})
+
+
+      def charger_faits(con, ventes):
+          dim = pd.read_sql("SELECT produit_sk, sku FROM dim_produit", con)
+          fait = (ventes.merge(dim, on="sku", how="left")
+                  .fillna({"produit_sk": -1})
+                  .astype({"produit_sk": int})
+                  [["date", "produit_sk", "montant"]])
+          assert len(fait) == len(ventes), "Des ventes ont été perdues ou dupliquées"
+          fait.to_sql("fait_ventes", con, if_exists="append", index=False)
+          return int((fait["produit_sk"] == -1).sum())
+
+
+      print(charger_faits(con, ventes))
+      print(con.execute("SELECT * FROM fait_ventes").fetchall())
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création de la dimension et des faits."
+      6: "La dimension produit."
+      7: "Le membre inconnu, de clé -1, et deux produits réels."
+      8: "La table de faits, dont la clé produit est obligatoire."
+      9: "Fin du script."
+      10: "Le lot de ventes à charger, avec deux sku inconnus."
+      11: "Les sku vendus."
+      12: "Les montants."
+      15: "La fonction reçoit la connexion et le lot."
+      16: "Lecture de la correspondance entre sku et clé de substitution."
+      17: "La jointure gauche conserve toutes les ventes."
+      18: "Les ventes sans correspondance sont rattachées au membre inconnu."
+      19: "La clé redevient entière, car le NaN l'avait rendue décimale."
+      20: "Seules les colonnes de la table de faits sont gardées."
+      21: "Contrôle, le nombre de lignes doit être inchangé."
+      22: "Chargement dans la table de faits."
+      23: "Le nombre de ventes à rattacher plus tard à un vrai produit."
+      26: "Affiche 2."
+      27: "Affiche les quatre faits chargés."
+    check: |
+      import pandas as pd
+      con.execute("DELETE FROM fait_ventes")
+      n = charger_faits(con, ventes)
+      assert n == 2, f"charger_faits doit renvoyer 2 ; il renvoie {n}."
+      lignes = con.execute("SELECT date, produit_sk, montant FROM fait_ventes ORDER BY rowid").fetchall()
+      assert lignes == [("2026-06-01", 1, 90.0), ("2026-06-01", -1, 40.0), ("2026-06-02", 2, 95.0), ("2026-06-02", -1, 15.0)], f"Faits : {lignes}."
+      assert con.execute("SELECT SUM(montant) FROM fait_ventes").fetchone()[0] == 240.0, "Le montant total doit être conservé."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Qu'est-ce qu'une dimension conforme ?
+        choices:
+          - text: Une dimension partagée par plusieurs tables de faits, qui permet de croiser les domaines.
+            correct: true
+          - text: Une dimension sans valeurs manquantes.
+          - text: Une dimension en troisième forme normale.
+          - text: Une dimension validée par un auditeur.
+        explanation: La même dim_date et la même dim_produit pour les ventes et les stocks permettent de les comparer.
+        review: theorie
+      - type: single
+        prompt: Le stock en fin de journée est une mesure…
+        choices:
+          - text: semi-additive
+            correct: true
+          - text: additive
+          - text: non additive
+          - text: dégénérée
+        explanation: On peut additionner les stocks de plusieurs produits un même jour, mais pas les stocks de plusieurs jours.
+        review: theorie
+      - type: single
+        prompt: Que fait une SCD de type 2 quand un client change de ville ?
+        choices:
+          - text: Elle ferme la version courante et ajoute une nouvelle ligne avec une nouvelle clé de substitution.
+            correct: true
+          - text: Elle écrase l'ancienne ville.
+          - text: Elle ajoute une colonne ville_precedente.
+          - text: Elle supprime le client.
+        explanation: Les faits passés restent rattachés à l'ancienne version.
+        review: theorie
+      - type: single
+        prompt: Pourquoi rattacher une vente à un « membre inconnu » plutôt que de l'ignorer ?
+        choices:
+          - text: Pour ne perdre aucun fait et garder des totaux justes, tout en signalant l'anomalie.
+            correct: true
+          - text: Pour réduire la taille de la dimension.
+          - text: Parce que SQL interdit les jointures externes.
+          - text: Pour masquer l'erreur.
+        explanation: Le membre -1 rend le problème visible dans les rapports sans fausser le chiffre d'affaires.
+        review: explications
+      - type: single
+        prompt: Que montre `SEARCH ... USING INDEX` dans un plan d'exécution ?
+        choices:
+          - text: Que le moteur accède directement aux lignes utiles grâce à l'index.
+            correct: true
+          - text: Que la table est lue entièrement.
+          - text: Que l'index est corrompu.
+          - text: Que la requête a échoué.
+        explanation: "`SCAN` signifie au contraire une lecture complète de la table."
+        review: theorie
+      - type: single
+        prompt: Comment calculer correctement le taux de marge d'un réseau de magasins ?
+        choices:
+          - text: Somme des marges divisée par somme des chiffres d'affaires.
+            correct: true
+          - text: Moyenne des taux de marge des magasins.
+          - text: Somme des taux de marge.
+          - text: Taux de marge du plus grand magasin.
+        explanation: Une mesure non additive se recalcule à partir de ses composantes additives.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelles sont les quatre caractéristiques d'un entrepôt de données selon Inmon ?
+        choices:
+          - text: Orienté sujets, intégré, historisé, non volatile
+            correct: true
+          - text: Rapide, distribué, chiffré, normalisé
+          - text: Transactionnel, normalisé, temps réel, volatile
+          - text: Relationnel, en étoile, en flocon, en colonnes
+        explanation: L'entrepôt réunit et historise des données harmonisées, organisées par thème métier.
+        review: theorie
+      - type: single
+        prompt: Une table suit chaque commande de sa création à sa livraison, mise à jour à chaque étape. De quel type de faits s'agit-il ?
+        choices:
+          - text: Un instantané cumulatif
+            correct: true
+          - text: Un fait de transaction
+          - text: Un instantané périodique
+          - text: Une dimension
+        explanation: Une ligne par processus, avec une date par étape.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import sqlite3
+          con = sqlite3.connect(":memory:")
+          print(con.execute("SELECT date('2026-03-01', '-1 day')").fetchone()[0])
+        choices:
+          - text: "`2026-02-28`"
+            correct: true
+          - text: "`2026-02-29`"
+          - text: "`2026-03-00`"
+          - text: "`2026-02-30`"
+        explanation: SQLite gère le calendrier ; 2026 n'est pas bissextile.
+        review: explications
+      - type: single
+        prompt: Dans une dimension SCD 2, que valent habituellement `date_fin` et `actuel` pour la version courante ?
+        choices:
+          - text: "`9999-12-31` et 1"
+            correct: true
+          - text: NULL et 0
+          - text: La date du jour et 1
+          - text: "`1900-01-01` et 0"
+        explanation: Une date de fin très lointaine simplifie les conditions BETWEEN.
+        review: theorie
+      - type: single
+        prompt: Pour savoir combien on a vendu aux clients premium **au moment de la vente**, comment joindre les ventes (clé naturelle) à la dimension SCD 2 ?
+        choices:
+          - text: Sur la clé naturelle et `date de vente BETWEEN date_debut AND date_fin`.
+            correct: true
+          - text: Sur la clé naturelle et `actuel = 1`.
+          - text: Sur la clé naturelle uniquement.
+          - text: Sur la date uniquement.
+        explanation: "`actuel = 1` répondrait à une autre question : la valeur des clients premium d'aujourd'hui."
+        review: explications
+      - type: single
+        prompt: Qu'est-ce qui distingue la clé de substitution de la clé naturelle dans une dimension SCD 2 ?
+        choices:
+          - text: La clé de substitution est unique par version, la clé naturelle est commune à toutes les versions.
+            correct: true
+          - text: Elles sont toujours égales.
+          - text: La clé naturelle change à chaque version.
+          - text: La clé de substitution est un texte.
+        explanation: Les faits pointent vers une version précise grâce à la clé de substitution.
+        review: theorie
+      - type: single
+        prompt: "Un index existe sur `(date, magasin)`. Quelle requête ne peut pas en profiter ?"
+        choices:
+          - text: "`WHERE magasin = 3`"
+            correct: true
+          - text: "`WHERE date = '2026-06-01'`"
+          - text: "`WHERE date = '2026-06-01' AND magasin = 3`"
+          - text: "`WHERE date BETWEEN '2026-06-01' AND '2026-06-07'`"
+        explanation: Un index composite s'utilise à partir de sa première colonne.
+        review: demo
+      - type: single
+        prompt: Quel est l'intérêt principal du partitionnement d'une table de faits par date ?
+        choices:
+          - text: Ne lire que les partitions concernées par une requête et gérer chaque période séparément.
+            correct: true
+          - text: Supprimer les doublons.
+          - text: Chiffrer les données anciennes.
+          - text: Rendre la table plus petite sur le disque.
+        explanation: Lecture ciblée, rechargement d'une période et purge instantanée.
+        review: demo
+      - type: single
+        prompt: Pourquoi faut-il éviter `SELECT *` sur un entrepôt cloud en colonnes ?
+        choices:
+          - text: Parce que chaque colonne est stockée séparément ; lire toutes les colonnes coûte plus cher et prend plus de temps.
+            correct: true
+          - text: Parce que la syntaxe est interdite.
+          - text: Parce que les colonnes sont dans le désordre.
+          - text: Parce que les résultats seraient faux.
+        explanation: Les entrepôts facturent souvent au volume lu.
+        review: theorie
+      - type: multiple
+        prompt: Quelles mesures sont non additives ?
+        choices:
+          - text: Un taux de conversion
+            correct: true
+          - text: Un prix unitaire
+            correct: true
+          - text: Un nombre de commandes
+          - text: Un montant de ventes
+        explanation: Les taux et les prix se recalculent à partir de mesures additives.
+        review: theorie
+      - type: single
+        prompt: Après le recalcul d'une table d'agrégats, quel contrôle est indispensable ?
+        choices:
+          - text: Vérifier que ses totaux sont égaux à ceux de la table de faits.
+            correct: true
+          - text: Vérifier qu'elle contient autant de lignes que les faits.
+          - text: Vérifier qu'elle a un index.
+          - text: Aucun contrôle n'est nécessaire.
+        explanation: Un agrégat incohérent produirait des tableaux de bord faux.
+        review: explications
+      - type: truefalse
+        prompt: Une fonction qui applique une SCD 2 doit pouvoir être relancée sans créer de version en double.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Elle ne crée une version que si un attribut suivi a réellement changé.
+        review: code
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m02-c06-tp-banque
+    kind: tp
+    title: Historiser les clients d'une banque
+    expected: "Versions créées : 3"
+    estimated_hours: 2
+    context: |
+      Une banque reçoit chaque mois l'extrait complet de son référentiel clients et les opérations du mois. Elle veut un entrepôt qui conserve l'historique des segments et des agences, pour analyser les opérations selon la situation du client **au moment** de l'opération (données fictives ci-dessous).
+
+      ```python-run
+      import pandas as pd
+
+      extrait_avril = pd.DataFrame({
+          "client_id": ["K01", "K02", "K03", "K04"],
+          "agence": ["Rabat Agdal", "Casa Anfa", "Fès Saiss", "Casa Anfa"],
+          "segment": ["particulier", "premium", "particulier", "professionnel"],
+      })
+      extrait_mai = pd.DataFrame({
+          "client_id": ["K01", "K02", "K03", "K04", "K05"],
+          "agence": ["Rabat Agdal", "Casa Anfa", "Casa Maarif", "Casa Anfa", "Tanger Ville"],
+          "segment": ["premium", "premium", "particulier", "professionnel", "particulier"],
+      })
+      operations = pd.DataFrame({
+          "date": ["2026-04-10", "2026-04-18", "2026-04-25", "2026-05-06", "2026-05-12", "2026-05-20", "2026-05-28", "2026-05-29"],
+          "client_id": ["K01", "K03", "K02", "K01", "K03", "K05", "K04", "K09"],
+          "montant": [5000, 1200, 15000, 8000, 2500, 900, 22000, 300],
+      })
+      print(extrait_avril, extrait_mai, operations, sep="\n\n")
+      ```
+    objectives:
+      - Construire et faire évoluer une dimension SCD 2
+      - Charger des faits avec recherche de clés « à date » et membre inconnu
+      - Comparer une analyse historique et une analyse selon la situation actuelle
+    steps:
+      - title: Schéma
+        instructions: |
+          Créez `dim_client` (SCD 2, avec membre inconnu -1) et `fait_operations`.
+      - title: Chargement d'avril
+        instructions: |
+          Chargez l'extrait d'avril (date d'effet 2026-04-01), puis les opérations d'avril.
+      - title: Chargement de mai
+        instructions: |
+          Synchronisez l'extrait de mai (date d'effet 2026-05-01) : nouvelles versions pour les clients modifiés, insertion des nouveaux. Combien de versions sont créées ?
+      - title: Faits de mai
+        instructions: |
+          Chargez les opérations de mai avec la recherche de clé à date ; rattachez les clients inconnus au membre -1.
+      - title: Analyses
+        instructions: |
+          Montant des opérations par segment au moment de l'opération, puis selon le segment actuel. Expliquez la différence.
+    deliverables:
+      - Le script `entrepot_banque.py`
+      - Les deux analyses et un paragraphe d'explication
+    criteria:
+      - {label: Dimension SCD 2 correcte, points: 35}
+      - {label: Chargement des faits (clés à date, membre inconnu), points: 30}
+      - {label: Analyses et explication, points: 20}
+      - {label: Idempotence et qualité du code, points: 15}
+    solution: |
+      **Résultat attendu** : la synchronisation de mai crée 3 versions (K01 change de segment, K03 change d'agence, K05 est nouveau) ; l'opération du client inconnu K09 est rattachée au membre -1.
+
+      ```python
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE dim_client (client_sk INTEGER PRIMARY KEY, client_id TEXT, agence TEXT, segment TEXT,
+                               date_debut TEXT, date_fin TEXT, actuel INTEGER);
+      INSERT INTO dim_client VALUES (-1, 'INCONNU', 'inconnue', 'inconnu', '1900-01-01', '9999-12-31', 1);
+      CREATE TABLE fait_operations (date TEXT, client_sk INTEGER NOT NULL, montant REAL);
+      """)
+      SUIVIS = ["agence", "segment"]
+
+      def synchroniser(extrait, date_effet):
+          courants = pd.read_sql("SELECT client_id, agence, segment FROM dim_client WHERE actuel = 1 AND client_sk <> -1", con)
+          comp = extrait.merge(courants, on="client_id", how="left", suffixes=("", "_dim"), indicator=True)
+          nouveaux = comp[comp["_merge"] == "left_only"]
+          modifies = comp[(comp["_merge"] == "both") & comp[SUIVIS].ne(comp[[c + "_dim" for c in SUIVIS]].values).any(axis=1)]
+          with con:
+              for cid in modifies["client_id"]:
+                  con.execute("UPDATE dim_client SET date_fin = date(?, '-1 day'), actuel = 0 WHERE client_id = ? AND actuel = 1",
+                              (date_effet, cid))
+              lignes = pd.concat([nouveaux, modifies])[["client_id"] + SUIVIS]
+              con.executemany("INSERT INTO dim_client (client_id, agence, segment, date_debut, date_fin, actuel) "
+                              "VALUES (?, ?, ?, ?, '9999-12-31', 1)",
+                              [(*l, date_effet) for l in lignes.itertuples(index=False, name=None)])
+          return len(lignes)
+
+      def charger_operations(ops):
+          dim = pd.read_sql("SELECT client_sk, client_id, date_debut, date_fin FROM dim_client WHERE client_sk <> -1", con)
+          cand = ops.reset_index().merge(dim, on="client_id", how="left")
+          ok = cand[(cand["date"] >= cand["date_debut"]) & (cand["date"] <= cand["date_fin"])]
+          fait = (ops.reset_index().merge(ok[["index", "client_sk"]], on="index", how="left")
+                  .fillna({"client_sk": -1}).astype({"client_sk": int})[["date", "client_sk", "montant"]])
+          assert len(fait) == len(ops)
+          fait.to_sql("fait_operations", con, if_exists="append", index=False)
+
+      synchroniser(extrait_avril, "2026-04-01")
+      charger_operations(operations[operations["date"] < "2026-05-01"])
+      versions_mai = synchroniser(extrait_mai, "2026-05-01")
+      charger_operations(operations[operations["date"] >= "2026-05-01"])
+
+      print(pd.read_sql("""SELECT d.segment, SUM(f.montant) AS montant_au_moment
+                           FROM fait_operations f JOIN dim_client d USING (client_sk) GROUP BY d.segment""", con))
+      print(pd.read_sql("""SELECT a.segment, SUM(f.montant) AS montant_segment_actuel
+                           FROM fait_operations f JOIN dim_client d USING (client_sk)
+                           JOIN dim_client a ON a.client_id = d.client_id AND a.actuel = 1
+                           GROUP BY a.segment""", con))
+      print("Versions créées :", versions_mai)
+      ```
+
+      **Explications**
+
+      - Les opérations d'avril de K01 restent rattachées au segment « particulier » dans l'analyse historique ; dans l'analyse « segment actuel », elles basculent en « premium ».
+      - La recherche de clé exclut le membre -1 (`client_sk <> -1`) puis y rattache les orphelins. Attention : après une clé -1, SQLite attribue la clé 0 à la ligne suivante ; un filtre `client_sk > 0` exclurait donc à tort le premier client.
+      - Relancer `synchroniser(extrait_mai, ...)` renverrait 0 : la synchronisation est idempotente.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m02-c06-projet-pharmacies
+    kind: projet
+    title: L'entrepôt d'une chaîne de pharmacies
+    expected: "Contrôle des totaux : OK"
+    estimated_hours: 3
+    context: |
+      Une chaîne de douze pharmacies veut un entrepôt pour piloter ses ventes et ses stocks. Vous disposez des ventes (transactions), des relevés de stock quotidiens (instantanés) et d'un référentiel produits dont les prix et les catégories évoluent (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(23)
+      produits_v1 = pd.DataFrame({
+          "code": [f"P{i:03d}" for i in range(1, 41)],
+          "categorie": rng.choice(["médicament", "parapharmacie", "hygiène", "bébé"], 40, p=[0.5, 0.2, 0.2, 0.1]),
+          "prix": rng.choice([25, 39, 49, 65, 89, 120], 40).astype(float),
+      })
+      produits_v2 = produits_v1.copy()
+      produits_v2.loc[[3, 8, 15], "prix"] *= 1.1                      # hausse de prix au 1er mai
+      produits_v2.loc[[20], "categorie"] = "parapharmacie"           # reclassement
+      jours = pd.date_range("2026-04-01", "2026-05-31", freq="D")
+      n = 8000
+      ventes = pd.DataFrame({
+          "date": rng.choice(jours.strftime("%Y-%m-%d"), n),
+          "pharmacie": rng.integers(1, 13, n),
+          "code": rng.choice(produits_v1["code"].tolist() + ["P999"], n, p=[0.0249] * 40 + [0.004]),
+          "quantite": rng.integers(1, 4, n),
+      })
+      stocks = pd.DataFrame([(j.strftime("%Y-%m-%d"), ph, c, int(rng.integers(0, 60)))
+                             for j in jours[::7] for ph in range(1, 13) for c in produits_v1["code"]],
+                            columns=["date", "pharmacie", "code", "quantite"])
+      print(len(ventes), "ventes ;", len(stocks), "relevés de stock")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un schéma en étoile avec deux tables de faits (`fait_ventes` de transaction, `fait_stock` instantané hebdomadaire) et des dimensions **conformes** (date, pharmacie, produit).
+      2. Une dimension produit en **SCD 2** (prix et catégorie historisés) chargée en deux temps (avril puis mai) ; le montant d'une vente utilise le prix **en vigueur** à sa date.
+      3. Un membre inconnu pour les ventes d'un code absent du référentiel.
+      4. Les index utiles et une table d'agrégats `agg_ventes_mois_categorie`, avec un contrôle des totaux.
+      5. Les analyses : chiffre d'affaires par catégorie et par mois, stock moyen et stock de fin de mois par catégorie (mesure semi-additive), taux de rotation (ventes / stock moyen).
+      6. Un document d'architecture d'une page.
+
+      **Bonus** : mesurez le gain de l'index et de la table d'agrégats sur la requête du tableau de bord mensuel.
+    objectives:
+      - Concevoir un entrepôt à deux tables de faits et dimensions conformes
+      - Mettre en œuvre une dimension SCD 2 et la recherche de clés à date
+      - Traiter correctement mesures additives et semi-additives
+    deliverables:
+      - Le script `entrepot_pharmacies.py`
+      - Le document d'architecture
+    criteria:
+      - {label: Modèle (faits, dimensions conformes, SCD 2), points: 35}
+      - {label: Chargements et contrôles, points: 25}
+      - {label: Analyses (dont mesures semi-additives), points: 25}
+      - {label: Performance et documentation, points: 15}
+    solution: |
+      **Résultats de référence** : la dimension produit contient 40 versions d'avril, 4 versions de mai et le membre inconnu ; les ventes du code P999 sont rattachées au membre -1 ; les totaux de l'agrégat égalent ceux des faits.
+
+      ```python
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE dim_produit (produit_sk INTEGER PRIMARY KEY, code TEXT, categorie TEXT, prix REAL,
+                                date_debut TEXT, date_fin TEXT, actuel INTEGER);
+      INSERT INTO dim_produit VALUES (-1, 'INCONNU', 'inconnue', 0, '1900-01-01', '9999-12-31', 1);
+      CREATE TABLE fait_ventes (date TEXT, pharmacie INTEGER, produit_sk INTEGER NOT NULL, quantite INTEGER, montant REAL);
+      CREATE TABLE fait_stock (date TEXT, pharmacie INTEGER, produit_sk INTEGER NOT NULL, quantite INTEGER);
+      """)
+      SUIVIS = ["categorie", "prix"]
+
+      def synchroniser(extrait, date_effet):
+          cour = pd.read_sql("SELECT code, categorie, prix FROM dim_produit WHERE actuel = 1 AND produit_sk <> -1", con)
+          comp = extrait.merge(cour, on="code", how="left", suffixes=("", "_dim"), indicator=True)
+          nouv = comp[comp["_merge"] == "left_only"]
+          modif = comp[(comp["_merge"] == "both") & comp[SUIVIS].ne(comp[[c + "_dim" for c in SUIVIS]].values).any(axis=1)]
+          with con:
+              for code in modif["code"]:
+                  con.execute("UPDATE dim_produit SET date_fin = date(?, '-1 day'), actuel = 0 WHERE code = ? AND actuel = 1",
+                              (date_effet, code))
+              con.executemany("INSERT INTO dim_produit (code, categorie, prix, date_debut, date_fin, actuel) VALUES (?, ?, ?, ?, '9999-12-31', 1)",
+                              [(*l, date_effet) for l in pd.concat([nouv, modif])[["code"] + SUIVIS].itertuples(index=False, name=None)])
+
+      def cles_a_date(df):
+          dim = pd.read_sql("SELECT produit_sk, code, prix, date_debut, date_fin FROM dim_produit WHERE produit_sk <> -1", con)
+          c = df.reset_index().merge(dim, on="code", how="left")
+          ok = c[(c["date"] >= c["date_debut"]) & (c["date"] <= c["date_fin"])]
+          out = df.reset_index().merge(ok[["index", "produit_sk", "prix"]], on="index", how="left")
+          return out.fillna({"produit_sk": -1, "prix": 0}).astype({"produit_sk": int})
+
+      synchroniser(produits_v1, "2026-04-01")
+      synchroniser(produits_v2, "2026-05-01")
+      v = cles_a_date(ventes).assign(montant=lambda d: d["quantite"] * d["prix"])
+      v[["date", "pharmacie", "produit_sk", "quantite", "montant"]].to_sql("fait_ventes", con, if_exists="append", index=False)
+      cles_a_date(stocks)[["date", "pharmacie", "produit_sk", "quantite"]].to_sql("fait_stock", con, if_exists="append", index=False)
+      con.executescript("""
+      CREATE INDEX idx_ventes_date ON fait_ventes(date);
+      CREATE INDEX idx_ventes_produit ON fait_ventes(produit_sk);
+      DROP TABLE IF EXISTS agg_ventes_mois_categorie;
+      CREATE TABLE agg_ventes_mois_categorie AS
+      SELECT substr(f.date, 1, 7) AS mois, p.categorie, SUM(f.quantite) AS quantite, SUM(f.montant) AS ca
+      FROM fait_ventes f JOIN dim_produit p USING (produit_sk) GROUP BY mois, p.categorie;
+      """)
+      print(pd.read_sql("SELECT COUNT(*) AS versions, SUM(produit_sk = -1) AS inconnu FROM dim_produit", con))
+      print(pd.read_sql("SELECT * FROM agg_ventes_mois_categorie ORDER BY mois, ca DESC", con))
+      print(pd.read_sql("""
+      WITH total_jour AS (
+          SELECT s.date, substr(s.date, 1, 7) AS mois, p.categorie, SUM(s.quantite) AS stock
+          FROM fait_stock s JOIN dim_produit p USING (produit_sk) GROUP BY s.date, p.categorie
+      ), dernier AS (SELECT mois, MAX(date) AS date FROM total_jour GROUP BY mois)
+      SELECT t.mois, t.categorie, ROUND(AVG(t.stock)) AS stock_moyen,
+             MAX(CASE WHEN t.date = d.date THEN t.stock END) AS stock_fin_mois
+      FROM total_jour t JOIN dernier d USING (mois) GROUP BY t.mois, t.categorie ORDER BY t.mois, t.categorie""", con))
+      faits = con.execute("SELECT ROUND(SUM(montant), 2), SUM(quantite) FROM fait_ventes").fetchone()
+      agg = con.execute("SELECT ROUND(SUM(ca), 2), SUM(quantite) FROM agg_ventes_mois_categorie").fetchone()
+      print("Contrôle des totaux :", "OK" if faits == agg else f"ÉCART {faits} / {agg}")
+      ```
+
+      **Points d'attention**
+
+      - Le **prix en vigueur** à la date de la vente est lu dans la version de la dimension : les ventes de mai des produits augmentés sont valorisées au nouveau prix.
+      - Les stocks sont des instantanés : leur agrégation mensuelle utilise la moyenne et la dernière valeur, jamais la somme.
+      - Les mêmes dimensions servent aux deux tables de faits : on peut calculer un taux de rotation en croisant ventes et stocks par catégorie et par mois.
+      - Les relevés de stock sont recherchés à date eux aussi : un produit reclassé change de catégorie à partir du 1er mai.

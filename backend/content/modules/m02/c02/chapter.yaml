@@ -1,0 +1,1233 @@
+# Module 2, chapitre 2 : Jointures et sous-requêtes
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# Schéma commun : clients, produits, commandes, lignes (base SQLite en mémoire).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les jointures et les sous-requêtes.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-inner-join
+    title: Une première jointure
+    difficulty: facile
+    objective: Associer deux tables avec INNER JOIN et des alias.
+    statement: |
+      Renvoyez, pour chaque commande dont le client existe, les colonnes `commande` (l'identifiant de la commande), `nom` (le nom du client) et `date`, triées par numéro de commande.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      SELECT *
+      FROM commandes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "`FROM commandes AS co JOIN clients AS cl ON cl.id = co.client_id`."
+      - "Renommez l'identifiant : `co.id AS commande`."
+      - La commande 6, dont le client n'existe pas, disparaît naturellement avec un INNER JOIN.
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      SELECT co.id AS commande, cl.nom, co.date
+      FROM commandes AS co
+      INNER JOIN clients AS cl ON cl.id = co.client_id
+      ORDER BY co.id
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création des quatre tables du schéma."
+      6: "Les clients."
+      7: "Le catalogue des produits."
+      8: "Les commandes ; client_id référence clients.id."
+      9: "Les lignes de commande relient une commande à un produit, avec une quantité."
+      10: "Six clients, dont Karim et Nadia qui n'ont jamais commandé."
+      11: "Cinq produits ; deux apostrophes représentent une apostrophe dans un texte SQL."
+      12: "Sept commandes ; la commande 6 référence un client 7 qui n'existe pas."
+      13: "Les onze lignes de commande."
+      14: "Fin du script SQL."
+      16: "Début de la requête."
+      17: "Trois colonnes issues de deux tables ; l'alias commande évite l'ambiguïté avec clients.id."
+      18: "La table de départ, avec l'alias co."
+      19: "Chaque commande est associée au client dont l'id égale son client_id."
+      20: "Tri par numéro de commande."
+      21: "Fin de la requête."
+      22: "Exécution."
+      23: "Affiche six commandes, la commande orpheline est absente."
+    check: |
+      assert list(resultat.columns) == ["commande", "nom", "date"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["commande"].tolist() == [1, 2, 3, 4, 5, 7], f"Commandes : {resultat['commande'].tolist()}."
+      assert resultat["nom"].tolist() == ["Sara", "Mehdi", "Sara", "Ines", "Salma", "Mehdi"], f"Noms : {resultat['nom'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-anti-jointure
+    title: Les clients sans commande
+    difficulty: facile
+    objective: Trouver les lignes sans correspondance avec LEFT JOIN et IS NULL.
+    statement: |
+      Renvoyez la colonne `nom` des clients qui n'ont **jamais** passé de commande, triés par nom. Utilisez un `LEFT JOIN`.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      SELECT *
+      FROM clients
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "`FROM clients cl LEFT JOIN commandes co ON co.client_id = cl.id` garde tous les clients."
+      - Pour les clients sans commande, toutes les colonnes de `co` valent NULL.
+      - "Filtrez avec `WHERE co.id IS NULL`."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      SELECT cl.nom
+      FROM clients AS cl
+      LEFT JOIN commandes AS co ON co.client_id = cl.id
+      WHERE co.id IS NULL
+      ORDER BY cl.nom
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création des quatre tables du schéma."
+      6: "Les clients."
+      7: "Le catalogue des produits."
+      8: "Les commandes ; client_id référence clients.id."
+      9: "Les lignes de commande relient une commande à un produit, avec une quantité."
+      10: "Six clients, dont Karim et Nadia qui n'ont jamais commandé."
+      11: "Cinq produits ; deux apostrophes représentent une apostrophe dans un texte SQL."
+      12: "Sept commandes ; la commande 6 référence un client 7 qui n'existe pas."
+      13: "Les onze lignes de commande."
+      14: "Fin du script SQL."
+      16: "Début de la requête."
+      17: "Seul le nom du client est demandé."
+      18: "La table de gauche, dont toutes les lignes sont conservées."
+      19: "Le LEFT JOIN ajoute les commandes, ou des NULL quand il n'y en a pas."
+      20: "Ne garde que les clients pour lesquels aucune commande n'a été trouvée."
+      21: "Tri alphabétique."
+      22: "Fin de la requête."
+      23: "Exécution."
+      24: "Affiche Karim et Nadia."
+    check: |
+      assert list(resultat.columns) == ["nom"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["nom"].tolist() == ["Karim", "Nadia"], f"Noms : {resultat['nom'].tolist()}."
+      assert "LEFT JOIN" in _code_.upper(), "Utilisez un LEFT JOIN."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-montant-commande
+    title: Le montant de chaque commande
+    difficulty: facile
+    objective: Joindre une table de lignes à un catalogue et agréger.
+    statement: |
+      Calculez le montant de chaque commande (somme des `quantite × prix`). Colonnes : `commande_id` et `montant`, triées par `commande_id`.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      SELECT *
+      FROM lignes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - Le prix est dans `produits`, la quantité dans `lignes` ; joignez-les sur `produits.id = lignes.produit_id`.
+      - "`SUM(li.quantite * pr.prix) AS montant`."
+      - "Regroupez par `li.commande_id`."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      SELECT li.commande_id, SUM(li.quantite * pr.prix) AS montant
+      FROM lignes AS li
+      JOIN produits AS pr ON pr.id = li.produit_id
+      GROUP BY li.commande_id
+      ORDER BY li.commande_id
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création des quatre tables du schéma."
+      6: "Les clients."
+      7: "Le catalogue des produits."
+      8: "Les commandes ; client_id référence clients.id."
+      9: "Les lignes de commande relient une commande à un produit, avec une quantité."
+      10: "Six clients, dont Karim et Nadia qui n'ont jamais commandé."
+      11: "Cinq produits ; deux apostrophes représentent une apostrophe dans un texte SQL."
+      12: "Sept commandes ; la commande 6 référence un client 7 qui n'existe pas."
+      13: "Les onze lignes de commande."
+      14: "Fin du script SQL."
+      16: "Début de la requête."
+      17: "Le montant d'une commande est la somme des montants de ses lignes."
+      18: "La table des lignes de commande."
+      19: "Chaque ligne récupère le prix de son produit."
+      20: "Une ligne de résultat par commande."
+      21: "Tri par numéro de commande."
+      22: "Fin de la requête."
+      23: "Exécution."
+      24: "Affiche les sept montants, de 270 à 360 MAD."
+    check: |
+      assert list(resultat.columns) == ["commande_id", "montant"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["commande_id"].tolist() == [1, 2, 3, 4, 5, 6, 7], f"Commandes : {resultat['commande_id'].tolist()}."
+      assert resultat["montant"].tolist() == [270, 285, 280, 320, 360, 95, 95], f"Montants : {resultat['montant'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-ca-tous-clients
+    title: Le chiffre d'affaires de tous les clients
+    difficulty: intermediaire
+    objective: Enchaîner plusieurs jointures en conservant les lignes sans correspondance.
+    statement: |
+      Renvoyez **tous** les clients avec leur chiffre d'affaires (0 pour ceux qui n'ont rien acheté). Colonnes : `nom` et `ca`, triées par `ca` décroissant puis par `nom`.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      SELECT *
+      FROM clients
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "Calculez d'abord le CA par `client_id` dans une CTE (commandes ⋈ lignes ⋈ produits)."
+      - "Partez ensuite de `clients` et faites un LEFT JOIN sur cette CTE."
+      - "`COALESCE(ca, 0)` remplace le NULL des clients sans achat."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      WITH ca_client AS (
+          SELECT co.client_id, SUM(li.quantite * pr.prix) AS ca
+          FROM commandes AS co
+          JOIN lignes AS li ON li.commande_id = co.id
+          JOIN produits AS pr ON pr.id = li.produit_id
+          GROUP BY co.client_id
+      )
+      SELECT cl.nom, COALESCE(c.ca, 0) AS ca
+      FROM clients AS cl
+      LEFT JOIN ca_client AS c ON c.client_id = cl.id
+      ORDER BY ca DESC, cl.nom
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création des quatre tables du schéma."
+      6: "Les clients."
+      7: "Le catalogue des produits."
+      8: "Les commandes ; client_id référence clients.id."
+      9: "Les lignes de commande relient une commande à un produit, avec une quantité."
+      10: "Six clients, dont Karim et Nadia qui n'ont jamais commandé."
+      11: "Cinq produits ; deux apostrophes représentent une apostrophe dans un texte SQL."
+      12: "Sept commandes ; la commande 6 référence un client 7 qui n'existe pas."
+      13: "Les onze lignes de commande."
+      14: "Fin du script SQL."
+      16: "Début de la requête."
+      17: "Une CTE calcule le chiffre d'affaires de chaque client ayant commandé."
+      18: "Le client et la somme de ses lignes."
+      19: "Depuis les commandes."
+      20: "Chaque commande est associée à ses lignes."
+      21: "Chaque ligne récupère son prix."
+      22: "Une ligne par client."
+      23: "Fin de la CTE."
+      24: "COALESCE affiche 0 au lieu de NULL pour les clients sans achat."
+      25: "La table des clients est à gauche, tous les clients sont conservés."
+      26: "Le LEFT JOIN ajoute le chiffre d'affaires quand il existe."
+      27: "Tri par chiffre d'affaires décroissant, puis par nom pour départager les égalités."
+      28: "Fin de la requête."
+      29: "Exécution."
+      30: "Affiche Sara, Mehdi, Salma, Ines, puis Karim et Nadia à 0."
+    check: |
+      assert list(resultat.columns) == ["nom", "ca"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["nom"].tolist() == ["Sara", "Mehdi", "Salma", "Ines", "Karim", "Nadia"], f"Noms : {resultat['nom'].tolist()}."
+      assert resultat["ca"].tolist() == [550, 380, 360, 320, 0, 0], f"CA : {resultat['ca'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-sous-requete-in
+    title: Une sous-requête avec IN
+    difficulty: intermediaire
+    objective: Filtrer une table à partir du résultat d'une autre requête.
+    statement: |
+      Renvoyez la colonne `nom` des clients qui ont acheté **au moins un produit cosmétique**, triés par nom. Utilisez au moins une sous-requête avec `IN`.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      SELECT *
+      FROM clients
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "La sous-requête la plus interne : `SELECT id FROM produits WHERE categorie = 'cosmétique'`."
+      - "Au niveau intermédiaire : les `client_id` des commandes qui contiennent une ligne avec l'un de ces produits."
+      - "Au niveau extérieur : `SELECT nom FROM clients WHERE id IN (...)`."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      SELECT nom
+      FROM clients
+      WHERE id IN (
+          SELECT co.client_id
+          FROM commandes AS co
+          JOIN lignes AS li ON li.commande_id = co.id
+          WHERE li.produit_id IN (SELECT id FROM produits WHERE categorie = 'cosmétique')
+      )
+      ORDER BY nom
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création des quatre tables du schéma."
+      6: "Les clients."
+      7: "Le catalogue des produits."
+      8: "Les commandes ; client_id référence clients.id."
+      9: "Les lignes de commande relient une commande à un produit, avec une quantité."
+      10: "Six clients, dont Karim et Nadia qui n'ont jamais commandé."
+      11: "Cinq produits ; deux apostrophes représentent une apostrophe dans un texte SQL."
+      12: "Sept commandes ; la commande 6 référence un client 7 qui n'existe pas."
+      13: "Les onze lignes de commande."
+      14: "Fin du script SQL."
+      16: "Début de la requête."
+      17: "Le résultat ne contient que des noms de clients."
+      18: "La table extérieure."
+      19: "Le client est retenu si son identifiant figure dans la liste renvoyée par la sous-requête."
+      20: "La sous-requête renvoie les clients des commandes concernées."
+      21: "Les commandes."
+      22: "Associées à leurs lignes."
+      23: "Seules les lignes d'un produit cosmétique sont gardées, grâce à une seconde sous-requête."
+      24: "Fin de la sous-requête."
+      25: "Tri alphabétique."
+      26: "Fin de la requête."
+      27: "Exécution."
+      28: "Affiche Mehdi, Salma et Sara ; un client qui apparaît plusieurs fois dans la sous-requête n'est listé qu'une fois."
+    check: |
+      assert list(resultat.columns) == ["nom"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["nom"].tolist() == ["Mehdi", "Salma", "Sara"], f"Noms : {resultat['nom'].tolist()}."
+      assert " IN " in _code_.upper().replace("\n", " "), "Utilisez une sous-requête avec IN."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-duplication
+    title: Déjouer la duplication
+    difficulty: intermediaire
+    objective: Compter correctement des entités après une jointure 1-n.
+    statement: |
+      Pour chaque client ayant commandé, renvoyez `nom`, `nb_commandes` (le **vrai** nombre de commandes) et `nb_lignes` (le nombre de lignes de commande), triés par nom. Les deux comptes doivent venir de la même requête, après jointure des clients, commandes et lignes.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      SELECT *
+      FROM clients
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - Après la jointure avec `lignes`, une commande de deux lignes apparaît deux fois.
+      - "`COUNT(DISTINCT co.id)` compte les commandes distinctes."
+      - "`COUNT(*)` compte les lignes du résultat intermédiaire, c'est-à-dire les lignes de commande."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      SELECT cl.nom,
+             COUNT(DISTINCT co.id) AS nb_commandes,
+             COUNT(*)              AS nb_lignes
+      FROM clients AS cl
+      JOIN commandes AS co ON co.client_id = cl.id
+      JOIN lignes AS li ON li.commande_id = co.id
+      GROUP BY cl.id, cl.nom
+      ORDER BY cl.nom
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création des quatre tables du schéma."
+      6: "Les clients."
+      7: "Le catalogue des produits."
+      8: "Les commandes ; client_id référence clients.id."
+      9: "Les lignes de commande relient une commande à un produit, avec une quantité."
+      10: "Six clients, dont Karim et Nadia qui n'ont jamais commandé."
+      11: "Cinq produits ; deux apostrophes représentent une apostrophe dans un texte SQL."
+      12: "Sept commandes ; la commande 6 référence un client 7 qui n'existe pas."
+      13: "Les onze lignes de commande."
+      14: "Fin du script SQL."
+      16: "Début de la requête."
+      17: "Le nom du client."
+      18: "DISTINCT ne compte chaque commande qu'une fois, même si elle apparaît sur plusieurs lignes."
+      19: "COUNT(*) compte toutes les lignes du résultat intermédiaire, une par ligne de commande."
+      20: "La table des clients."
+      21: "Chaque client est associé à ses commandes."
+      22: "Chaque commande est associée à ses lignes ; c'est ici que la duplication apparaît."
+      23: "Regroupement par identifiant, plus sûr qu'un regroupement par nom seul."
+      24: "Tri alphabétique."
+      25: "Fin de la requête."
+      26: "Exécution."
+      27: "Affiche par exemple Sara avec 2 commandes et 4 lignes."
+    check: |
+      assert list(resultat.columns) == ["nom", "nb_commandes", "nb_lignes"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["nom"].tolist() == ["Ines", "Mehdi", "Salma", "Sara"], f"Noms : {resultat['nom'].tolist()}."
+      assert resultat["nb_commandes"].tolist() == [1, 2, 1, 2], f"nb_commandes : {resultat['nb_commandes'].tolist()}."
+      assert resultat["nb_lignes"].tolist() == [2, 3, 1, 4], f"nb_lignes : {resultat['nb_lignes'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-correlee
+    title: La plus grosse commande de chaque client
+    difficulty: avance
+    objective: Écrire une sous-requête corrélée sur une CTE.
+    statement: |
+      Pour chaque client, renvoyez sa commande au **montant le plus élevé** : colonnes `nom`, `commande` et `montant`, triées par nom. Utilisez une CTE qui calcule le montant de chaque commande, puis une sous-requête **corrélée** avec `MAX`.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      SELECT *
+      FROM commandes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "CTE `montants` : `co.id`, `co.client_id` et `SUM(li.quantite * pr.prix) AS montant`, groupés par commande."
+      - "Joignez `montants` à `clients` pour obtenir le nom (la commande orpheline disparaît)."
+      - "Condition : `m.montant = (SELECT MAX(m2.montant) FROM montants m2 WHERE m2.client_id = m.client_id)`."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+      requete = """
+      WITH montants AS (
+          SELECT co.id, co.client_id, SUM(li.quantite * pr.prix) AS montant
+          FROM commandes AS co
+          JOIN lignes AS li ON li.commande_id = co.id
+          JOIN produits AS pr ON pr.id = li.produit_id
+          GROUP BY co.id, co.client_id
+      )
+      SELECT cl.nom, m.id AS commande, m.montant
+      FROM montants AS m
+      JOIN clients AS cl ON cl.id = m.client_id
+      WHERE m.montant = (SELECT MAX(m2.montant) FROM montants AS m2 WHERE m2.client_id = m.client_id)
+      ORDER BY cl.nom
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création des quatre tables du schéma."
+      6: "Les clients."
+      7: "Le catalogue des produits."
+      8: "Les commandes ; client_id référence clients.id."
+      9: "Les lignes de commande relient une commande à un produit, avec une quantité."
+      10: "Six clients, dont Karim et Nadia qui n'ont jamais commandé."
+      11: "Cinq produits ; deux apostrophes représentent une apostrophe dans un texte SQL."
+      12: "Sept commandes ; la commande 6 référence un client 7 qui n'existe pas."
+      13: "Les onze lignes de commande."
+      14: "Fin du script SQL."
+      16: "Début de la requête."
+      17: "La CTE calcule le montant de chaque commande."
+      18: "Une ligne par commande, avec son client et son montant."
+      19: "Depuis les commandes."
+      20: "Associées à leurs lignes."
+      21: "Chaque ligne récupère son prix."
+      22: "Regroupement par commande."
+      23: "Fin de la CTE."
+      24: "Le nom du client, le numéro et le montant de la commande."
+      25: "Depuis la CTE, avec l'alias m."
+      26: "La jointure avec clients apporte le nom et écarte la commande orpheline."
+      27: "La sous-requête utilise m.client_id, la ligne en cours ; elle renvoie le maximum de ce client."
+      28: "Tri alphabétique."
+      29: "Fin de la requête."
+      30: "Exécution."
+      31: "Affiche Ines 4, Mehdi 2, Salma 5 et Sara 3."
+    check: |
+      assert list(resultat.columns) == ["nom", "commande", "montant"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["nom"].tolist() == ["Ines", "Mehdi", "Salma", "Sara"], f"Noms : {resultat['nom'].tolist()}."
+      assert resultat["commande"].tolist() == [4, 2, 5, 3], f"Commandes : {resultat['commande'].tolist()}."
+      assert resultat["montant"].tolist() == [320, 285, 360, 280], f"Montants : {resultat['montant'].tolist()}."
+      assert "MAX(" in _code_.upper(), "Utilisez une sous-requête avec MAX."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-controles
+    title: Un audit d'intégrité
+    difficulty: avance
+    objective: Écrire des anti-jointures avec NOT EXISTS et les regrouper dans une fonction.
+    statement: |
+      Écrivez la fonction `audit(con)` qui renvoie un dictionnaire de trois listes :
+
+      - `"commandes_orphelines"` : les identifiants des commandes dont le client n'existe pas ;
+      - `"produits_jamais_vendus"` : les noms des produits qui n'apparaissent dans aucune ligne ;
+      - `"clients_sans_commande"` : les noms des clients sans commande, triés.
+
+      Utilisez `NOT EXISTS` pour au moins un des contrôles.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+
+      def audit(con):
+          return {}
+
+
+      print(audit(con))
+    hints:
+      - "Commandes orphelines : `SELECT co.id FROM commandes co WHERE NOT EXISTS (SELECT 1 FROM clients cl WHERE cl.id = co.client_id)`."
+      - "Le même motif s'applique aux produits (avec `lignes`) et aux clients (avec `commandes`)."
+      - "`[ligne[0] for ligne in con.execute(requete)]` transforme un résultat en liste."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE clients (id INTEGER PRIMARY KEY, nom TEXT, ville TEXT);
+      CREATE TABLE produits (id INTEGER PRIMARY KEY, nom TEXT, categorie TEXT, prix REAL);
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client_id INTEGER, date TEXT);
+      CREATE TABLE lignes (commande_id INTEGER, produit_id INTEGER, quantite INTEGER);
+      INSERT INTO clients VALUES (1,'Sara','Rabat'), (2,'Mehdi','Fès'), (3,'Ines','Rabat'), (4,'Karim','Agadir'), (5,'Salma','Casablanca'), (6,'Nadia','Marrakech');
+      INSERT INTO produits VALUES (1,'Huile d''argan','cosmétique',180), (2,'Dattes','épicerie',95), (3,'Thé vert','épicerie',45), (4,'Savon noir','cosmétique',25), (5,'Caftan brodé','textile',950);
+      INSERT INTO commandes VALUES (1,1,'2026-01-04'), (2,2,'2026-01-09'), (3,1,'2026-02-02'), (4,3,'2026-02-11'), (5,5,'2026-02-18'), (6,7,'2026-03-01'), (7,2,'2026-03-10');
+      INSERT INTO lignes VALUES (1,1,1), (1,3,2), (2,2,3), (3,4,4), (3,1,1), (4,2,1), (4,3,5), (5,1,2), (6,2,1), (7,4,2), (7,3,1);
+      """)
+
+
+      def audit(con):
+          requetes = {
+              "commandes_orphelines": """SELECT co.id FROM commandes co
+                  WHERE NOT EXISTS (SELECT 1 FROM clients cl WHERE cl.id = co.client_id)""",
+              "produits_jamais_vendus": """SELECT pr.nom FROM produits pr
+                  WHERE NOT EXISTS (SELECT 1 FROM lignes li WHERE li.produit_id = pr.id)""",
+              "clients_sans_commande": """SELECT cl.nom FROM clients cl
+                  WHERE NOT EXISTS (SELECT 1 FROM commandes co WHERE co.client_id = cl.id)
+                  ORDER BY cl.nom""",
+          }
+          return {nom: [ligne[0] for ligne in con.execute(sql)] for nom, sql in requetes.items()}
+
+
+      print(audit(con))
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création des quatre tables du schéma."
+      6: "Les clients."
+      7: "Le catalogue des produits."
+      8: "Les commandes ; client_id référence clients.id."
+      9: "Les lignes de commande relient une commande à un produit, avec une quantité."
+      10: "Six clients, dont Karim et Nadia qui n'ont jamais commandé."
+      11: "Cinq produits ; deux apostrophes représentent une apostrophe dans un texte SQL."
+      12: "Sept commandes ; la commande 6 référence un client 7 qui n'existe pas."
+      13: "Les onze lignes de commande."
+      14: "Fin du script SQL."
+      17: "La fonction reçoit une connexion, elle peut donc auditer n'importe quelle base de même schéma."
+      18: "Un dictionnaire associe le nom de chaque contrôle à sa requête."
+      19: "Les commandes pour lesquelles aucun client correspondant n'existe."
+      20: "NOT EXISTS est vrai quand la sous-requête corrélée ne renvoie aucune ligne."
+      21: "Les produits qui n'apparaissent dans aucune ligne de commande."
+      22: "Même motif, appliqué aux lignes."
+      23: "Les clients sans commande."
+      24: "Même motif, appliqué aux commandes."
+      25: "Tri alphabétique des noms."
+      26: "Fin du dictionnaire."
+      27: "Exécute chaque requête et transforme ses lignes en liste de valeurs."
+      30: "Affiche les trois listes d'anomalies."
+    check: |
+      r = audit(con)
+      assert isinstance(r, dict) and set(r) == {"commandes_orphelines", "produits_jamais_vendus", "clients_sans_commande"}, f"Clés : {list(r) if isinstance(r, dict) else r}."
+      assert r["commandes_orphelines"] == [6], f"commandes_orphelines : {r['commandes_orphelines']}."
+      assert r["produits_jamais_vendus"] == ["Caftan brodé"], f"produits_jamais_vendus : {r['produits_jamais_vendus']}."
+      assert r["clients_sans_commande"] == ["Karim", "Nadia"], f"clients_sans_commande : {r['clients_sans_commande']}."
+      assert "NOT EXISTS" in _code_.upper(), "Utilisez NOT EXISTS pour au moins un contrôle."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Pourquoi répartir les données dans plusieurs tables reliées par des clés ?
+        choices:
+          - text: Pour stocker chaque information à un seul endroit et éviter les incohérences.
+            correct: true
+          - text: Pour que les requêtes soient plus courtes.
+          - text: Parce qu'une table ne peut pas dépasser dix colonnes.
+          - text: Pour chiffrer les données.
+        explanation: Un client qui déménage se met à jour sur une seule ligne de la table clients.
+        review: theorie
+      - type: single
+        prompt: Que renvoie un INNER JOIN entre commandes et clients ?
+        choices:
+          - text: Uniquement les commandes dont le client existe, associées à ce client.
+            correct: true
+          - text: Toutes les commandes, avec NULL si le client n'existe pas.
+          - text: Tous les clients, même sans commande.
+          - text: Le produit cartésien des deux tables.
+        explanation: Les lignes sans correspondance disparaissent d'un INNER JOIN.
+        review: theorie
+      - type: single
+        prompt: Comment trouver les clients qui n'ont jamais commandé ?
+        choices:
+          - text: "`LEFT JOIN commandes ... WHERE commandes.id IS NULL`"
+            correct: true
+          - text: "`INNER JOIN commandes ... WHERE commandes.id IS NULL`"
+          - text: "`LEFT JOIN commandes ... WHERE commandes.id = NULL`"
+          - text: "`SELECT * FROM clients WHERE commandes IS EMPTY`"
+        explanation: C'est l'anti-jointure ; `NOT EXISTS` est une alternative équivalente.
+        review: theorie
+      - type: single
+        prompt: Après une jointure clients ⋈ commandes ⋈ lignes, pourquoi `COUNT(co.id)` surestime-t-il le nombre de commandes ?
+        choices:
+          - text: Parce qu'une commande apparaît une fois par ligne de commande.
+            correct: true
+          - text: Parce que COUNT compte les NULL.
+          - text: Parce que la jointure ajoute des commandes fictives.
+          - text: Il ne surestime rien.
+        explanation: La jointure 1-n duplique les commandes ; il faut `COUNT(DISTINCT co.id)`.
+        review: theorie
+      - type: single
+        prompt: Qu'est-ce qu'une sous-requête corrélée ?
+        choices:
+          - text: Une sous-requête qui fait référence à une colonne de la requête extérieure.
+            correct: true
+          - text: Une sous-requête qui calcule un coefficient de corrélation.
+          - text: Une sous-requête placée dans le FROM.
+          - text: Deux requêtes reliées par UNION.
+        explanation: Elle est logiquement réévaluée pour chaque ligne de la requête extérieure.
+        review: theorie
+      - type: single
+        prompt: Pourquoi préférer NOT EXISTS à NOT IN ?
+        choices:
+          - text: NOT IN ne renvoie rien si la sous-requête contient un NULL.
+            correct: true
+          - text: NOT IN n'existe pas en SQLite.
+          - text: NOT EXISTS trie automatiquement le résultat.
+          - text: NOT IN ne fonctionne qu'avec des nombres.
+        explanation: Une comparaison avec NULL est « inconnue », ce qui rend la condition NOT IN jamais vraie.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Une table `inscriptions(etudiant_id, cours_id)` relie des étudiants et des cours. Quelle relation réalise-t-elle ?
+        choices:
+          - text: Une relation n-n entre étudiants et cours.
+            correct: true
+          - text: Une relation 1-1.
+          - text: Une relation 1-n des cours vers les étudiants.
+          - text: Aucune relation.
+        explanation: Un étudiant suit plusieurs cours et un cours a plusieurs étudiants ; une table d'association est nécessaire.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import sqlite3
+          con = sqlite3.connect(":memory:")
+          con.executescript("""
+          CREATE TABLE a (id INTEGER); CREATE TABLE b (a_id INTEGER);
+          INSERT INTO a VALUES (1), (2), (3); INSERT INTO b VALUES (1), (1), (2), (4);
+          """)
+          print(con.execute("SELECT COUNT(*) FROM a JOIN b ON b.a_id = a.id").fetchone()[0],
+                con.execute("SELECT COUNT(*) FROM a LEFT JOIN b ON b.a_id = a.id").fetchone()[0])
+        choices:
+          - text: "`3 4`"
+            correct: true
+          - text: "`3 3`"
+          - text: "`4 4`"
+          - text: "`2 3`"
+        explanation: "INNER : 1 correspond deux fois, 2 une fois, soit 3 lignes. LEFT : on ajoute la ligne de 3, sans correspondance, soit 4."
+        review: explications
+      - type: single
+        prompt: Que se passe-t-il si l'on écrit la condition `co.date LIKE '2026-02%'` dans le WHERE d'un LEFT JOIN clients → commandes ?
+        choices:
+          - text: Les clients sans commande de février disparaissent ; la jointure se comporte comme un INNER JOIN.
+            correct: true
+          - text: Tous les clients restent, avec NULL pour les autres mois.
+          - text: La requête renvoie une erreur.
+          - text: Seules les commandes de février sont dupliquées.
+        explanation: Pour garder tous les clients, la condition doit être placée dans le ON.
+        review: explications
+      - type: single
+        prompt: Quelle stratégie évite de compter plusieurs fois des frais de port stockés dans la table commandes ?
+        choices:
+          - text: Agréger les lignes par commande dans une CTE, puis joindre une ligne par commande.
+            correct: true
+          - text: Utiliser SUM(DISTINCT frais_port).
+          - text: Remplacer JOIN par LEFT JOIN.
+          - text: Trier le résultat avant d'additionner.
+        explanation: "Agréger avant de joindre préserve la granularité. `SUM(DISTINCT)` serait faux si deux commandes ont les mêmes frais."
+        review: explications
+      - type: single
+        prompt: "Qu'affiche ce programme ?"
+        code: |
+          import sqlite3
+          con = sqlite3.connect(":memory:")
+          con.executescript("""
+          CREATE TABLE p (id INTEGER); CREATE TABLE v (pid INTEGER);
+          INSERT INTO p VALUES (1), (2), (3); INSERT INTO v VALUES (1), (NULL);
+          """)
+          print(len(con.execute("SELECT id FROM p WHERE id NOT IN (SELECT pid FROM v)").fetchall()))
+        choices:
+          - text: "`0`"
+            correct: true
+          - text: "`2`"
+          - text: "`1`"
+          - text: "`3`"
+        explanation: Le NULL de la sous-requête rend la condition NOT IN inconnue pour toutes les lignes.
+        review: demo
+      - type: single
+        prompt: À quoi sert la condition `a.produit_id < b.produit_id` dans une auto-jointure de lignes de commande ?
+        choices:
+          - text: À éviter d'associer un produit à lui-même et de compter chaque paire deux fois.
+            correct: true
+          - text: À trier les produits par prix.
+          - text: À accélérer la jointure.
+          - text: À exclure les produits les plus chers.
+        explanation: Sans elle, on obtiendrait (A, A), (A, B) et (B, A).
+        review: demo
+      - type: single
+        prompt: Quelle est la différence entre UNION et UNION ALL ?
+        choices:
+          - text: UNION supprime les doublons, UNION ALL les conserve.
+            correct: true
+          - text: UNION ALL supprime les doublons, UNION les conserve.
+          - text: UNION ALL joint les tables, UNION les empile.
+          - text: Aucune.
+        explanation: UNION ALL est plus rapide quand les doublons sont impossibles ou souhaités.
+        review: demo
+      - type: single
+        prompt: "Une requête renvoie le chiffre d'affaires par client avec `GROUP BY cl.nom`. Quel risque ?"
+        choices:
+          - text: Deux clients homonymes seraient fusionnés en un seul groupe.
+            correct: true
+          - text: Les clients sans commande seraient dupliqués.
+          - text: Le tri serait impossible.
+          - text: Aucun risque.
+        explanation: On regroupe sur l'identifiant (`GROUP BY cl.id, cl.nom`).
+        review: theorie
+      - type: single
+        prompt: Que vaut `EXISTS (sous-requête)` ?
+        choices:
+          - text: Vrai dès que la sous-requête renvoie au moins une ligne.
+            correct: true
+          - text: Le nombre de lignes de la sous-requête.
+          - text: Vrai si la sous-requête ne contient aucun NULL.
+          - text: La première valeur de la sous-requête.
+        explanation: C'est pourquoi on écrit souvent `SELECT 1` dans la sous-requête, le contenu n'a pas d'importance.
+        review: theorie
+      - type: multiple
+        prompt: Quelles requêtes trouvent les produits jamais vendus ?
+        choices:
+          - text: "`SELECT p.nom FROM produits p LEFT JOIN lignes l ON l.produit_id = p.id WHERE l.produit_id IS NULL`"
+            correct: true
+          - text: "`SELECT p.nom FROM produits p WHERE NOT EXISTS (SELECT 1 FROM lignes l WHERE l.produit_id = p.id)`"
+            correct: true
+          - text: "`SELECT p.nom FROM produits p JOIN lignes l ON l.produit_id = p.id WHERE l.produit_id IS NULL`"
+          - text: "`SELECT p.nom FROM produits p WHERE p.id = NULL`"
+        explanation: Un INNER JOIN ne peut pas produire de correspondance NULL ; `= NULL` n'est jamais vrai.
+        review: code
+      - type: single
+        prompt: Pourquoi séparer l'en-tête et le détail d'une facture en deux requêtes ?
+        choices:
+          - text: Parce qu'ils n'ont pas la même granularité (une ligne par commande, une ligne par produit).
+            correct: true
+          - text: Parce qu'une requête ne peut pas joindre plus de deux tables.
+          - text: Pour que la facture soit triée.
+          - text: Parce que SQLite l'impose.
+        explanation: Une seule requête répéterait l'en-tête sur chaque ligne de produit.
+        review: code
+      - type: truefalse
+        prompt: Un LEFT JOIN peut renvoyer plus de lignes que la table de gauche n'en contient.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Si une ligne de gauche a plusieurs correspondances à droite, elle est répétée.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m02-c02-tp-location
+    kind: tp
+    title: Analyse d'une base de location de voitures
+    expected: "Agence la plus rentable : Tanger"
+    estimated_hours: 2
+    context: |
+      Une société de location de voitures possède quatre agences. Sa base relie agences, véhicules, clients et locations (données fictives générées ci-dessous). La direction vous pose une série de questions qui demandent toutes des jointures.
+
+      ```python-run
+      import sqlite3
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(5)
+      agences = pd.DataFrame({"id": [1, 2, 3, 4], "ville": ["Casablanca", "Marrakech", "Agadir", "Tanger"]})
+      vehicules = pd.DataFrame({
+          "id": range(1, 31),
+          "agence_id": rng.choice([1, 2, 3, 4], 30, p=[0.3, 0.3, 0.2, 0.2]),
+          "categorie": rng.choice(["citadine", "berline", "SUV", "utilitaire"], 30, p=[0.4, 0.25, 0.25, 0.1]),
+      })
+      tarif = {"citadine": 250, "berline": 420, "SUV": 600, "utilitaire": 480}
+      vehicules["tarif_jour"] = vehicules["categorie"].map(tarif)
+      clients = pd.DataFrame({"id": range(1, 121), "pays": rng.choice(["Maroc", "France", "Espagne", "Autre"], 120, p=[0.5, 0.25, 0.1, 0.15])})
+      n = 400
+      locations = pd.DataFrame({
+          "id": range(1, n + 1),
+          "vehicule_id": rng.integers(1, 29, n),
+          "client_id": rng.integers(1, 125, n),
+          "debut": (pd.to_datetime("2026-04-01") + pd.to_timedelta(rng.integers(0, 90, n), unit="D")).strftime("%Y-%m-%d"),
+          "jours": rng.integers(1, 15, n),
+      })
+      con = sqlite3.connect(":memory:")
+      for nom, df in {"agences": agences, "vehicules": vehicules, "clients": clients, "locations": locations}.items():
+          df.to_sql(nom, con, index=False)
+      print({t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ["agences", "vehicules", "clients", "locations"]})
+      ```
+    objectives:
+      - Parcourir un schéma de quatre tables avec des jointures
+      - Choisir entre INNER et LEFT JOIN selon la question
+      - Contrôler l'intégrité des données avant l'analyse
+    steps:
+      - title: Intégrité
+        instructions: |
+          Comptez les locations dont le client n'existe pas, puis les véhicules jamais loués. Décidez comment traiter les locations orphelines dans la suite.
+      - title: Chiffre d'affaires par agence
+        instructions: |
+          Le montant d'une location vaut `jours × tarif_jour`. Calculez le chiffre d'affaires, le nombre de locations et la durée moyenne par agence.
+      - title: Taux d'utilisation
+        instructions: |
+          Pour chaque agence : nombre de véhicules, nombre de véhicules loués au moins une fois (LEFT JOIN), et leur rapport.
+      - title: Clientèle
+        instructions: |
+          Chiffre d'affaires par pays de client (locations dont le client existe), et part de chaque pays.
+      - title: Meilleur véhicule par agence
+        instructions: |
+          Avec une CTE et une sous-requête corrélée, le véhicule au plus fort chiffre d'affaires de chaque agence.
+    deliverables:
+      - Le fichier `analyse_location.sql` (une requête commentée par question)
+      - Une synthèse de 5 lignes pour la direction
+    criteria:
+      - {label: Exactitude des résultats, points: 40}
+      - {label: Choix des jointures et gestion des orphelins, points: 30}
+      - {label: Lisibilité des requêtes, points: 15}
+      - {label: Synthèse, points: 15}
+    solution: |
+      **Résultat attendu** : 10 locations référencent des clients inexistants (identifiants 121 à 124) et deux véhicules ne sont jamais loués ; l'agence de Tanger réalise le plus gros chiffre d'affaires, de peu devant Casablanca.
+
+      ```python
+      def q(sql):
+          return pd.read_sql(sql, con)
+
+      print(q("""
+      SELECT (SELECT COUNT(*) FROM locations lo
+              WHERE NOT EXISTS (SELECT 1 FROM clients c WHERE c.id = lo.client_id)) AS locations_orphelines,
+             (SELECT COUNT(*) FROM vehicules v
+              WHERE NOT EXISTS (SELECT 1 FROM locations lo WHERE lo.vehicule_id = v.id)) AS vehicules_jamais_loues"""))
+
+      par_agence = q("""
+      SELECT a.ville, COUNT(*) AS locations, SUM(lo.jours * v.tarif_jour) AS ca, ROUND(AVG(lo.jours), 1) AS duree_moy
+      FROM locations lo
+      JOIN vehicules v ON v.id = lo.vehicule_id
+      JOIN agences a   ON a.id = v.agence_id
+      GROUP BY a.id, a.ville
+      ORDER BY ca DESC""")
+      print(par_agence)
+
+      print(q("""
+      SELECT a.ville, COUNT(DISTINCT v.id) AS vehicules, COUNT(DISTINCT lo.vehicule_id) AS loues,
+             ROUND(100.0 * COUNT(DISTINCT lo.vehicule_id) / COUNT(DISTINCT v.id), 1) AS taux_pct
+      FROM agences a
+      JOIN vehicules v ON v.agence_id = a.id
+      LEFT JOIN locations lo ON lo.vehicule_id = v.id
+      GROUP BY a.id, a.ville"""))
+
+      print(q("""
+      WITH ca_pays AS (
+          SELECT c.pays, SUM(lo.jours * v.tarif_jour) AS ca
+          FROM locations lo
+          JOIN clients c   ON c.id = lo.client_id
+          JOIN vehicules v ON v.id = lo.vehicule_id
+          GROUP BY c.pays
+      )
+      SELECT pays, ca, ROUND(100.0 * ca / (SELECT SUM(ca) FROM ca_pays), 1) AS part_pct
+      FROM ca_pays ORDER BY ca DESC"""))
+
+      print(q("""
+      WITH ca_vehicule AS (
+          SELECT v.id, v.agence_id, v.categorie, SUM(lo.jours * v.tarif_jour) AS ca
+          FROM vehicules v JOIN locations lo ON lo.vehicule_id = v.id
+          GROUP BY v.id, v.agence_id, v.categorie
+      )
+      SELECT a.ville, cv.id AS vehicule, cv.categorie, cv.ca
+      FROM ca_vehicule cv JOIN agences a ON a.id = cv.agence_id
+      WHERE cv.ca = (SELECT MAX(ca) FROM ca_vehicule x WHERE x.agence_id = cv.agence_id)
+      ORDER BY cv.ca DESC"""))
+
+      print("Agence la plus rentable :", par_agence.loc[0, "ville"])
+      ```
+
+      **Explications**
+
+      - Les locations orphelines sont **conservées** pour le chiffre d'affaires par agence (le véhicule et l'agence existent) mais **exclues** de l'analyse par pays (le pays est inconnu). C'est une décision à documenter.
+      - Le taux d'utilisation part des véhicules avec un LEFT JOIN : un véhicule jamais loué compte au dénominateur.
+      - `COUNT(DISTINCT ...)` est indispensable après la jointure avec les locations, qui duplique les véhicules.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m02-c02-projet-bibliotheque
+    kind: projet
+    title: Audit et analyse d'une base de bibliothèque
+    expected: "Anomalies détectées : 4 types"
+    estimated_hours: 3
+    context: |
+      Le réseau de bibliothèques d'une ville migre vers un nouveau logiciel. Avant la migration, il vous demande un **audit** de la base actuelle (anomalies d'intégrité) puis une analyse des emprunts (données fictives générées ci-dessous).
+
+      ```python-run
+      import sqlite3
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(8)
+      genres = ["roman", "policier", "BD", "science", "histoire", "jeunesse"]
+      livres = pd.DataFrame({"id": range(1, 201), "genre": rng.choice(genres, 200), "annee": rng.integers(1950, 2026, 200)})
+      exemplaires = pd.DataFrame({"id": range(1, 351), "livre_id": rng.integers(1, 206, 350),
+                                  "site": rng.choice(["Centre", "Nord", "Sud"], 350)})
+      adherents = pd.DataFrame({"id": range(1, 401), "age": rng.integers(6, 85, 400),
+                                "quartier": rng.choice(["Centre", "Nord", "Sud", "Est"], 400)})
+      n = 3000
+      debut = pd.to_datetime("2026-01-01") + pd.to_timedelta(rng.integers(0, 180, n), unit="D")
+      emprunts = pd.DataFrame({
+          "id": range(1, n + 1),
+          "exemplaire_id": rng.integers(1, 356, n),
+          "adherent_id": rng.integers(1, 405, n),
+          "date_emprunt": debut.strftime("%Y-%m-%d"),
+          "date_retour": np.where(rng.random(n) < 0.9, (debut + pd.to_timedelta(rng.integers(-2, 40, n), unit="D")).strftime("%Y-%m-%d"), None),
+      })
+      con = sqlite3.connect(":memory:")
+      for nom, df in {"livres": livres, "exemplaires": exemplaires, "adherents": adherents, "emprunts": emprunts}.items():
+          df.to_sql(nom, con, index=False)
+      print({t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ["livres", "exemplaires", "adherents", "emprunts"]})
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un audit qui détecte au moins : les exemplaires d'un livre inexistant, les emprunts d'un exemplaire inexistant, les emprunts d'un adhérent inexistant, les retours antérieurs à l'emprunt. Chaque contrôle renvoie le nombre et des exemples d'identifiants.
+      2. Le nombre d'emprunts par genre et par site, en n'utilisant que des données valides.
+      3. Les 10 livres les plus empruntés, avec leur genre et le nombre d'exemplaires.
+      4. Les adhérents inactifs (aucun emprunt) par quartier et par tranche d'âge (`CASE`).
+      5. Les emprunts en retard : non rendus ou rendus plus de 21 jours après l'emprunt.
+      6. Un rapport final (DataFrame ou texte) qui récapitule l'audit et les indicateurs.
+
+      **Bonus** : proposez le script SQL de création du nouveau schéma avec les contraintes (`PRIMARY KEY`, `FOREIGN KEY`, `CHECK`) qui auraient empêché chaque anomalie.
+    objectives:
+      - Auditer l'intégrité référentielle d'une base réelle
+      - Combiner jointures, anti-jointures et sous-requêtes dans une analyse
+      - Recommander des contraintes pour prévenir les anomalies
+    deliverables:
+      - Le script `audit_bibliotheque.py` et ses requêtes commentées
+      - Le rapport d'audit et d'analyse
+      - Le script SQL du schéma cible (bonus)
+    criteria:
+      - {label: Exhaustivité et exactitude de l'audit, points: 35}
+      - {label: Exactitude des analyses, points: 30}
+      - {label: Qualité des requêtes (jointures adaptées, lisibilité), points: 20}
+      - {label: Rapport et recommandations, points: 15}
+    solution: |
+      **Résultats de référence** : les quatre types d'anomalies sont présents ; les analyses portent sur les seuls emprunts dont l'exemplaire, le livre et l'adhérent existent.
+
+      ```python
+      controles = {
+          "exemplaire sans livre": """SELECT e.id FROM exemplaires e
+              WHERE NOT EXISTS (SELECT 1 FROM livres l WHERE l.id = e.livre_id)""",
+          "emprunt sans exemplaire": """SELECT em.id FROM emprunts em
+              WHERE NOT EXISTS (SELECT 1 FROM exemplaires e WHERE e.id = em.exemplaire_id)""",
+          "emprunt sans adhérent": """SELECT em.id FROM emprunts em
+              WHERE NOT EXISTS (SELECT 1 FROM adherents a WHERE a.id = em.adherent_id)""",
+          "retour avant emprunt": """SELECT id FROM emprunts WHERE date_retour < date_emprunt""",
+      }
+      audit = []
+      for nom, sql in controles.items():
+          ids = [r[0] for r in con.execute(sql)]
+          audit.append({"controle": nom, "nombre": len(ids), "exemples": ids[:5]})
+      audit = pd.DataFrame(audit)
+      print(audit.to_string(index=False))
+
+      valides = """
+      WITH valides AS (
+          SELECT em.*, e.site, l.id AS livre_id, l.genre, a.age, a.quartier
+          FROM emprunts em
+          JOIN exemplaires e ON e.id = em.exemplaire_id
+          JOIN livres l      ON l.id = e.livre_id
+          JOIN adherents a   ON a.id = em.adherent_id
+          WHERE em.date_retour IS NULL OR em.date_retour >= em.date_emprunt
+      )
+      """
+      print(pd.read_sql(valides + """
+      SELECT genre,
+             SUM(CASE WHEN site = 'Centre' THEN 1 ELSE 0 END) AS centre,
+             SUM(CASE WHEN site = 'Nord' THEN 1 ELSE 0 END) AS nord,
+             SUM(CASE WHEN site = 'Sud' THEN 1 ELSE 0 END) AS sud,
+             COUNT(*) AS total
+      FROM valides GROUP BY genre ORDER BY total DESC""", con))
+
+      print(pd.read_sql(valides + """
+      SELECT v.livre_id, v.genre, COUNT(*) AS emprunts,
+             (SELECT COUNT(*) FROM exemplaires e WHERE e.livre_id = v.livre_id) AS exemplaires
+      FROM valides v GROUP BY v.livre_id, v.genre ORDER BY emprunts DESC, v.livre_id LIMIT 10""", con))
+
+      print(pd.read_sql("""
+      SELECT quartier,
+             CASE WHEN age < 18 THEN 'moins de 18 ans' WHEN age < 60 THEN '18-59 ans' ELSE '60 ans et plus' END AS tranche,
+             COUNT(*) AS inactifs
+      FROM adherents a
+      WHERE NOT EXISTS (SELECT 1 FROM emprunts em WHERE em.adherent_id = a.id)
+      GROUP BY quartier, tranche ORDER BY inactifs DESC""", con))
+
+      print(pd.read_sql(valides + """
+      SELECT COUNT(*) AS retards,
+             SUM(CASE WHEN date_retour IS NULL THEN 1 ELSE 0 END) AS non_rendus
+      FROM valides
+      WHERE date_retour IS NULL OR julianday(date_retour) - julianday(date_emprunt) > 21""", con))
+
+      print(f"Anomalies détectées : {int((audit['nombre'] > 0).sum())} types")
+      ```
+
+      **Points d'attention**
+
+      - La CTE `valides` est définie **une fois** et réutilisée : toutes les analyses portent sur le même périmètre.
+      - `julianday` (SQLite) convertit une date en nombre de jours ; la différence donne une durée. PostgreSQL écrirait `date_retour - date_emprunt`.
+      - Le bonus : `FOREIGN KEY (livre_id) REFERENCES livres(id)` et `CHECK (date_retour IS NULL OR date_retour >= date_emprunt)` auraient empêché ces anomalies.

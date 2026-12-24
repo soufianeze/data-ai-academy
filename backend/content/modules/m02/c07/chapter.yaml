@@ -1,0 +1,1181 @@
+# Module 2, chapitre 7 : Data Pipelines et introduction à Apache Airflow
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# Airflow ne tourne pas dans le navigateur : les exercices simulent ses mécanismes en Python pur.
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur l'orchestration de pipelines avec Apache Airflow.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-racines-feuilles
+    title: Lire un DAG
+    difficulty: facile
+    objective: Identifier les tâches de départ et de fin d'un graphe de dépendances.
+    statement: |
+      Le DAG est décrit par un dictionnaire `tâche -> liste de ses tâches amont`. Calculez :
+
+      - `racines` : la liste triée des tâches qui n'ont **aucune** tâche amont (elles démarrent en premier) ;
+      - `feuilles` : la liste triée des tâches dont **aucune** autre tâche ne dépend (elles terminent le pipeline).
+    starter_code: |
+      dag = {
+          "extraire_clients": [],
+          "extraire_commandes": [],
+          "nettoyer": ["extraire_clients", "extraire_commandes"],
+          "charger": ["nettoyer"],
+          "archiver_brut": ["extraire_commandes"],
+          "rapport": ["charger"],
+      }
+
+      racines = []
+      feuilles = []
+      print(racines, feuilles)
+    hints:
+      - "Une racine est une clé dont la liste d'amont est vide : `not amont`."
+      - "Rassemblez toutes les tâches qui apparaissent comme amont dans un ensemble."
+      - "Une feuille est une tâche absente de cet ensemble ; triez avec `sorted`."
+    solution: |
+      dag = {
+          "extraire_clients": [],
+          "extraire_commandes": [],
+          "nettoyer": ["extraire_clients", "extraire_commandes"],
+          "charger": ["nettoyer"],
+          "archiver_brut": ["extraire_commandes"],
+          "rapport": ["charger"],
+      }
+
+      racines = sorted(tache for tache, amont in dag.items() if not amont)
+      utilisees = {a for amont in dag.values() for a in amont}
+      feuilles = sorted(tache for tache in dag if tache not in utilisees)
+      print(racines, feuilles)
+    explanations:
+      1: "Le DAG, chaque tâche associée à la liste de ses tâches amont."
+      2: "Une extraction sans dépendance."
+      3: "Une seconde extraction indépendante."
+      4: "Le nettoyage attend les deux extractions."
+      5: "Le chargement attend le nettoyage."
+      6: "L'archivage du brut ne dépend que des commandes."
+      7: "Le rapport termine la branche principale."
+      8: "Fin du dictionnaire."
+      10: "Les racines sont les tâches sans amont."
+      11: "Ensemble de toutes les tâches dont au moins une autre dépend."
+      12: "Les feuilles ne sont l'amont d'aucune tâche."
+      13: "Affiche les deux extractions, puis archiver_brut et rapport."
+    check: |
+      assert racines == ["extraire_clients", "extraire_commandes"], f"racines : {racines}."
+      assert feuilles == ["archiver_brut", "rapport"], f"feuilles : {feuilles}."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-intervalle
+    title: L'intervalle de données
+    difficulty: facile
+    objective: Calculer l'intervalle de données et la date de déclenchement d'une exécution.
+    statement: |
+      Écrivez la fonction `intervalle(ds, frequence)` qui reçoit une date logique `ds` (texte `AAAA-MM-JJ`) et une fréquence (`"daily"` ou `"weekly"`) et renvoie le tuple `(debut, fin)` de l'intervalle de données, au format `AAAA-MM-JJ`. L'exécution est déclenchée à la date `fin`.
+
+      Exemple : `intervalle("2026-06-01", "daily")` renvoie `("2026-06-01", "2026-06-02")`.
+    starter_code: |
+      from datetime import date, timedelta
+
+
+      def intervalle(ds, frequence):
+          return ds, ds
+
+
+      print(intervalle("2026-06-01", "daily"))
+      print(intervalle("2026-06-29", "weekly"))
+    hints:
+      - "`date.fromisoformat(ds)` convertit le texte en date."
+      - "Associez à chaque fréquence une durée : `{\"daily\": timedelta(days=1), \"weekly\": timedelta(weeks=1)}`."
+      - "`.isoformat()` reconvertit une date en texte."
+    solution: |
+      from datetime import date, timedelta
+
+
+      def intervalle(ds, frequence):
+          duree = {"daily": timedelta(days=1), "weekly": timedelta(weeks=1)}[frequence]
+          debut = date.fromisoformat(ds)
+          return debut.isoformat(), (debut + duree).isoformat()
+
+
+      print(intervalle("2026-06-01", "daily"))
+      print(intervalle("2026-06-29", "weekly"))
+    explanations:
+      1: "Les types date et timedelta du module datetime."
+      4: "La fonction reçoit la date logique et la fréquence."
+      5: "La durée d'un intervalle selon la fréquence."
+      6: "La date logique est le début de l'intervalle."
+      7: "La fin de l'intervalle est aussi le moment où l'exécution est déclenchée."
+      10: "Affiche ('2026-06-01', '2026-06-02')."
+      11: "Un intervalle hebdomadaire qui change de mois, ('2026-06-29', '2026-07-06')."
+    check: |
+      assert intervalle("2026-06-01", "daily") == ("2026-06-01", "2026-06-02"), f"Obtenu : {intervalle('2026-06-01', 'daily')}."
+      assert intervalle("2026-12-31", "daily") == ("2026-12-31", "2027-01-01"), "Gérez le changement d'année."
+      assert intervalle("2026-06-29", "weekly") == ("2026-06-29", "2026-07-06"), f"Obtenu : {intervalle('2026-06-29', 'weekly')}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-gabarits
+    title: Rendre un gabarit
+    difficulty: facile
+    objective: Remplacer les variables de gabarit d'Airflow par leurs valeurs.
+    statement: |
+      Écrivez la fonction `rendre(gabarit, ds)` qui remplace dans le texte `gabarit` :
+
+      - `{{ ds }}` par la date logique (`2026-06-01`) ;
+      - `{{ ds_nodash }}` par la même date sans tirets (`20260601`) ;
+      - `{{ next_ds }}` par le lendemain (`2026-06-02`).
+    starter_code: |
+      from datetime import date, timedelta
+
+
+      def rendre(gabarit, ds):
+          return gabarit
+
+
+      print(rendre("s3://lac/raw/ventes/{{ ds_nodash }}.csv", "2026-06-01"))
+      print(rendre("WHERE date >= '{{ ds }}' AND date < '{{ next_ds }}'", "2026-06-30"))
+    hints:
+      - "`ds.replace(\"-\", \"\")` donne la date sans tirets."
+      - "Le lendemain : `(date.fromisoformat(ds) + timedelta(days=1)).isoformat()`."
+      - "Enchaînez les `str.replace` pour chaque variable, en gardant les espaces : `\"{{ ds }}\"`."
+    solution: |
+      from datetime import date, timedelta
+
+
+      def rendre(gabarit, ds):
+          valeurs = {
+              "ds": ds,
+              "ds_nodash": ds.replace("-", ""),
+              "next_ds": (date.fromisoformat(ds) + timedelta(days=1)).isoformat(),
+          }
+          for nom, valeur in valeurs.items():
+              gabarit = gabarit.replace("{{ " + nom + " }}", valeur)
+          return gabarit
+
+
+      print(rendre("s3://lac/raw/ventes/{{ ds_nodash }}.csv", "2026-06-01"))
+      print(rendre("WHERE date >= '{{ ds }}' AND date < '{{ next_ds }}'", "2026-06-30"))
+    explanations:
+      1: "Les types date et timedelta."
+      4: "La fonction reçoit le gabarit et la date logique."
+      5: "Le dictionnaire des variables disponibles."
+      6: "La date logique telle quelle."
+      7: "La date sans tirets, pratique pour les noms de fichiers."
+      8: "Le lendemain, calculé avec les dates et non par manipulation de texte."
+      9: "Fin du dictionnaire."
+      10: "Parcours des variables."
+      11: "Remplacement de chaque variable, avec les espaces de la syntaxe Jinja."
+      12: "Renvoie le texte rendu."
+      15: "Affiche le chemin du fichier du 1er juin."
+      16: "Affiche une condition SQL qui change de mois, du 30 juin au 1er juillet."
+    check: |
+      assert rendre("s3://lac/raw/ventes/{{ ds_nodash }}.csv", "2026-06-01") == "s3://lac/raw/ventes/20260601.csv"
+      r = rendre("WHERE date >= '{{ ds }}' AND date < '{{ next_ds }}'", "2026-06-30")
+      assert r == "WHERE date >= '2026-06-30' AND date < '2026-07-01'", f"Obtenu : {r}."
+      assert rendre("rien à remplacer", "2026-06-01") == "rien à remplacer"
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-tri-topologique
+    title: Un ordre d'exécution
+    difficulty: intermediaire
+    objective: Implémenter un tri topologique et détecter les cycles.
+    statement: |
+      Écrivez, **sans utiliser `graphlib`**, la fonction `ordre_execution(dag)` qui renvoie la liste des tâches dans un ordre d'exécution valide. Le DAG est un dictionnaire `tâche -> liste de ses amonts`.
+
+      - À chaque étape, parmi les tâches prêtes (tous leurs amonts déjà placés), placez celle qui vient en premier par ordre alphabétique.
+      - Si le graphe contient un cycle, levez une `ValueError`.
+    starter_code: |
+      def ordre_execution(dag):
+          return list(dag)
+
+
+      dag = {"charger": ["transformer"], "transformer": ["extraire_a", "extraire_b"],
+             "extraire_b": [], "extraire_a": [], "rapport": ["charger"]}
+      print(ordre_execution(dag))
+    hints:
+      - "Gardez une liste `ordre` et un ensemble `faites` des tâches déjà placées."
+      - "Les tâches prêtes : `[t for t in dag if t not in faites and all(a in faites for a in dag[t])]`."
+      - "Si aucune tâche n'est prête alors qu'il en reste, il y a un cycle."
+    solution: |
+      def ordre_execution(dag):
+          ordre, faites = [], set()
+          while len(ordre) < len(dag):
+              pretes = sorted(t for t in dag if t not in faites and all(a in faites for a in dag[t]))
+              if not pretes:
+                  raise ValueError("Le graphe contient un cycle")
+              ordre.append(pretes[0])
+              faites.add(pretes[0])
+          return ordre
+
+
+      dag = {"charger": ["transformer"], "transformer": ["extraire_a", "extraire_b"],
+             "extraire_b": [], "extraire_a": [], "rapport": ["charger"]}
+      print(ordre_execution(dag))
+    explanations:
+      1: "La fonction reçoit le DAG sous forme de dictionnaire."
+      2: "La liste résultat et l'ensemble des tâches déjà placées."
+      3: "On continue tant que toutes les tâches ne sont pas placées."
+      4: "Les tâches prêtes sont celles dont tous les amonts sont faits, triées par ordre alphabétique."
+      5: "Aucune tâche prête alors qu'il en reste, c'est un cycle."
+      6: "Le graphe est invalide."
+      7: "La première tâche prête est placée."
+      8: "Elle est marquée comme faite."
+      9: "Renvoie l'ordre complet."
+      12: "Un DAG dont les clés ne sont pas dans l'ordre d'exécution."
+      13: "Suite du DAG."
+      14: "Affiche extraire_a, extraire_b, transformer, charger, rapport."
+    check: |
+      dag_test = {"charger": ["transformer"], "transformer": ["extraire_a", "extraire_b"],
+                  "extraire_b": [], "extraire_a": [], "rapport": ["charger"]}
+      assert ordre_execution(dag_test) == ["extraire_a", "extraire_b", "transformer", "charger", "rapport"], f"Ordre : {ordre_execution(dag_test)}."
+      assert ordre_execution({"b": [], "a": [], "c": ["b"]}) == ["a", "b", "c"], "En cas d'égalité, l'ordre alphabétique départage."
+      try:
+          ordre_execution({"a": ["b"], "b": ["a"]})
+      except ValueError:
+          pass
+      else:
+          raise AssertionError("Un cycle doit lever une ValueError.")
+      assert "graphlib" not in _code_, "Implémentez le tri sans graphlib."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-reprises
+    title: Des reprises automatiques
+    difficulty: intermediaire
+    objective: Relancer une tâche qui échoue, dans la limite d'un nombre de reprises.
+    statement: |
+      Écrivez la fonction `executer_avec_reprises(fonction, retries)` qui appelle `fonction()` :
+
+      - si l'appel réussit, elle renvoie `("success", tentatives)` ;
+      - si l'appel lève une exception, elle recommence, au maximum `retries` fois en plus du premier essai ;
+      - si toutes les tentatives échouent, elle renvoie `("failed", tentatives)`.
+
+      `tentatives` est le nombre d'appels effectués.
+    starter_code: |
+      def executer_avec_reprises(fonction, retries):
+          return "success", 1
+
+
+      def fabriquer_api(pannes):
+          """Renvoie une fonction qui échoue `pannes` fois avant de réussir."""
+          compteur = {"n": 0}
+          def appel():
+              compteur["n"] += 1
+              if compteur["n"] <= pannes:
+                  raise ConnectionError("API indisponible")
+              return "ok"
+          return appel
+
+
+      print(executer_avec_reprises(fabriquer_api(2), retries=3))
+      print(executer_avec_reprises(fabriquer_api(5), retries=3))
+    hints:
+      - "Une boucle `for tentative in range(1, retries + 2)` fait le premier essai et les reprises."
+      - "Dans un bloc `try`, renvoyez `(\"success\", tentative)` dès que l'appel réussit."
+      - "Après la boucle, toutes les tentatives ont échoué : renvoyez `(\"failed\", retries + 1)`."
+    solution: |
+      def executer_avec_reprises(fonction, retries):
+          for tentative in range(1, retries + 2):
+              try:
+                  fonction()
+                  return "success", tentative
+              except Exception:
+                  continue
+          return "failed", retries + 1
+
+
+      def fabriquer_api(pannes):
+          """Renvoie une fonction qui échoue `pannes` fois avant de réussir."""
+          compteur = {"n": 0}
+          def appel():
+              compteur["n"] += 1
+              if compteur["n"] <= pannes:
+                  raise ConnectionError("API indisponible")
+              return "ok"
+          return appel
+
+
+      print(executer_avec_reprises(fabriquer_api(2), retries=3))
+      print(executer_avec_reprises(fabriquer_api(5), retries=3))
+    explanations:
+      1: "La fonction reçoit la tâche à exécuter et le nombre de reprises autorisées."
+      2: "Le premier essai, puis jusqu'à retries reprises."
+      3: "On tente l'appel."
+      4: "Appel de la tâche."
+      5: "Si aucune exception n'est levée, la tâche a réussi."
+      6: "En cas d'échec, quelle que soit l'exception."
+      7: "On passe à la tentative suivante."
+      8: "Toutes les tentatives ont échoué."
+      11: "Une fabrique de fausses API pour tester."
+      12: "La documentation de la fabrique."
+      13: "Un compteur d'appels partagé avec la fonction interne."
+      14: "La fonction renvoyée."
+      15: "Chaque appel incrémente le compteur."
+      16: "Les premiers appels échouent."
+      17: "Une erreur réseau simulée."
+      18: "Les suivants réussissent."
+      19: "Renvoie la fausse API."
+      22: "Deux pannes et trois reprises, succès à la troisième tentative."
+      23: "Cinq pannes, échec après quatre tentatives."
+    check: |
+      assert executer_avec_reprises(fabriquer_api(0), retries=2) == ("success", 1)
+      assert executer_avec_reprises(fabriquer_api(2), retries=3) == ("success", 3), f"Obtenu : {executer_avec_reprises(fabriquer_api(2), retries=3)}."
+      assert executer_avec_reprises(fabriquer_api(5), retries=3) == ("failed", 4), f"Obtenu : {executer_avec_reprises(fabriquer_api(5), retries=3)}."
+      assert executer_avec_reprises(fabriquer_api(1), retries=0) == ("failed", 1), "Avec retries=0, une seule tentative."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-catchup
+    title: Les exécutions à rattraper
+    difficulty: intermediaire
+    objective: Calculer les dates logiques manquées d'un DAG quotidien.
+    statement: |
+      Écrivez la fonction `a_rattraper(start_date, maintenant, deja_faites)` qui renvoie la liste triée des dates logiques (texte `AAAA-MM-JJ`) d'un DAG quotidien qui :
+
+      - sont postérieures ou égales à `start_date` ;
+      - ont un intervalle **terminé** (`date logique + 1 jour <= maintenant`) ;
+      - ne figurent pas dans `deja_faites`.
+
+      `start_date` et `maintenant` sont des objets `datetime`.
+    starter_code: |
+      from datetime import datetime, timedelta
+
+
+      def a_rattraper(start_date, maintenant, deja_faites):
+          return []
+
+
+      print(a_rattraper(datetime(2026, 6, 1), datetime(2026, 6, 6, 8, 0), {"2026-06-01", "2026-06-03"}))
+    hints:
+      - "Partez de `jour = start_date` et avancez de `timedelta(days=1)`."
+      - "Continuez tant que `jour + timedelta(days=1) <= maintenant`."
+      - "`jour.strftime(\"%Y-%m-%d\")` donne la date logique en texte."
+    solution: |
+      from datetime import datetime, timedelta
+
+
+      def a_rattraper(start_date, maintenant, deja_faites):
+          manquees = []
+          jour = start_date
+          while jour + timedelta(days=1) <= maintenant:
+              ds = jour.strftime("%Y-%m-%d")
+              if ds not in deja_faites:
+                  manquees.append(ds)
+              jour += timedelta(days=1)
+          return manquees
+
+
+      print(a_rattraper(datetime(2026, 6, 1), datetime(2026, 6, 6, 8, 0), {"2026-06-01", "2026-06-03"}))
+    explanations:
+      1: "Les types datetime et timedelta."
+      4: "La fonction reçoit la date de début du DAG, l'instant présent et les dates déjà exécutées."
+      5: "La liste des dates logiques manquées."
+      6: "On part de la date de début."
+      7: "Un intervalle n'est exécutable que lorsqu'il est terminé."
+      8: "La date logique en texte."
+      9: "Seules les dates non encore exécutées sont à rattraper."
+      10: "Ajout à la liste."
+      11: "Intervalle suivant."
+      12: "Renvoie les dates dans l'ordre chronologique."
+      15: "Le 6 juin à 8 h, les intervalles du 1er au 5 juin sont terminés ; le 1er et le 3 sont déjà faits."
+    check: |
+      r = a_rattraper(datetime(2026, 6, 1), datetime(2026, 6, 6, 8, 0), {"2026-06-01", "2026-06-03"})
+      assert r == ["2026-06-02", "2026-06-04", "2026-06-05"], f"Obtenu : {r}."
+      assert a_rattraper(datetime(2026, 6, 1), datetime(2026, 6, 1, 23, 59), set()) == [], "L'intervalle du 1er juin n'est pas encore terminé."
+      assert a_rattraper(datetime(2026, 6, 1), datetime(2026, 6, 2), set()) == ["2026-06-01"], "Un intervalle qui vient de se terminer est exécutable."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-executer-dag
+    title: Exécuter un DAG avec propagation des échecs
+    difficulty: avance
+    objective: Exécuter des tâches dans l'ordre et appliquer la règle all_success.
+    statement: |
+      Écrivez la fonction `executer_dag(dag, fonctions)` :
+
+      - `dag` : dictionnaire `tâche -> liste de ses amonts` ; `fonctions` : dictionnaire `tâche -> fonction sans argument` ;
+      - les tâches sont exécutées dans un ordre topologique (`graphlib.TopologicalSorter` est autorisé) ;
+      - une tâche dont **au moins un** amont n'est pas `"success"` n'est pas exécutée et prend l'état `"upstream_failed"` ;
+      - sinon, elle prend l'état `"success"` si sa fonction s'exécute sans erreur, `"failed"` sinon.
+
+      La fonction renvoie le dictionnaire des états.
+    starter_code: |
+      from graphlib import TopologicalSorter
+
+
+      def executer_dag(dag, fonctions):
+          return {}
+
+
+      def ok():
+          pass
+
+
+      def panne():
+          raise RuntimeError("source indisponible")
+
+
+      dag = {"extraire_a": [], "extraire_b": [], "transformer_a": ["extraire_a"],
+             "transformer_b": ["extraire_b"], "fusionner": ["transformer_a", "transformer_b"]}
+      fonctions = {"extraire_a": ok, "extraire_b": panne, "transformer_a": ok, "transformer_b": ok, "fusionner": ok}
+      print(executer_dag(dag, fonctions))
+    hints:
+      - "`TopologicalSorter(dag).static_order()` donne un ordre valide (les listes d'amonts sont acceptées)."
+      - "Pour chaque tâche : `if any(etats[a] != \"success\" for a in dag[tache])`."
+      - "Exécutez la fonction dans un `try` / `except Exception`."
+    solution: |
+      from graphlib import TopologicalSorter
+
+
+      def executer_dag(dag, fonctions):
+          etats = {}
+          for tache in TopologicalSorter(dag).static_order():
+              if any(etats[a] != "success" for a in dag[tache]):
+                  etats[tache] = "upstream_failed"
+                  continue
+              try:
+                  fonctions[tache]()
+                  etats[tache] = "success"
+              except Exception:
+                  etats[tache] = "failed"
+          return etats
+
+
+      def ok():
+          pass
+
+
+      def panne():
+          raise RuntimeError("source indisponible")
+
+
+      dag = {"extraire_a": [], "extraire_b": [], "transformer_a": ["extraire_a"],
+             "transformer_b": ["extraire_b"], "fusionner": ["transformer_a", "transformer_b"]}
+      fonctions = {"extraire_a": ok, "extraire_b": panne, "transformer_a": ok, "transformer_b": ok, "fusionner": ok}
+      print(executer_dag(dag, fonctions))
+    explanations:
+      1: "Le tri topologique de la bibliothèque standard."
+      4: "La fonction reçoit le graphe et les fonctions des tâches."
+      5: "Le dictionnaire des états."
+      6: "Les tâches sont parcourues dans un ordre où chaque amont précède ses dépendances."
+      7: "Si un amont n'a pas réussi, la règle all_success interdit l'exécution."
+      8: "La tâche n'est pas lancée."
+      9: "On passe à la tâche suivante."
+      10: "Sinon on exécute la tâche."
+      11: "Appel de sa fonction."
+      12: "Aucune exception, la tâche a réussi."
+      13: "En cas d'exception."
+      14: "La tâche a échoué."
+      15: "Renvoie les états de toutes les tâches."
+      18: "Une tâche qui réussit toujours."
+      19: "Elle ne fait rien."
+      22: "Une tâche qui échoue toujours."
+      23: "Elle lève une exception."
+      26: "Deux branches parallèles qui se rejoignent."
+      27: "Suite du DAG."
+      28: "L'extraction b tombe en panne."
+      29: "La branche a réussit ; transformer_b et fusionner passent en upstream_failed."
+    check: |
+      e = executer_dag(dag, fonctions)
+      attendu = {"extraire_a": "success", "extraire_b": "failed", "transformer_a": "success",
+                 "transformer_b": "upstream_failed", "fusionner": "upstream_failed"}
+      assert e == attendu, f"États : {e}."
+      appels = []
+      def trace(nom):
+          def f():
+              appels.append(nom)
+          return f
+      d2 = {"c": ["b"], "b": ["a"], "a": []}
+      assert executer_dag(d2, {n: trace(n) for n in d2}) == {"a": "success", "b": "success", "c": "success"}
+      assert appels == ["a", "b", "c"], f"Ordre d'exécution : {appels}."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-backfill
+    title: Un backfill idempotent
+    difficulty: avance
+    objective: Exécuter un pipeline sur une plage de dates logiques sans créer de doublons.
+    statement: |
+      La fonction `source(ds)` simule les commandes d'un jour. Écrivez :
+
+      1. `charger_partition(con, ds)` : charge les commandes du jour `ds` dans la table `commandes(ds, id, montant)` en **remplaçant** la partition du jour (supprimer puis insérer, dans une transaction) et renvoie le nombre de lignes chargées ;
+      2. `backfill(con, debut, fin)` : appelle `charger_partition` pour chaque jour de `debut` à `fin` inclus (textes `AAAA-MM-JJ`) et renvoie le total des lignes chargées.
+    starter_code: |
+      import sqlite3
+      from datetime import date, timedelta
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE commandes (ds TEXT, id INTEGER, montant REAL)")
+
+
+      def source(ds):
+          jour = date.fromisoformat(ds).day
+          return [(ds, jour * 100 + i, 50.0 * i) for i in range(1, jour % 4 + 2)]
+
+
+      def charger_partition(con, ds):
+          lignes = source(ds)
+          con.executemany("INSERT INTO commandes VALUES (?, ?, ?)", lignes)
+          return len(lignes)
+
+
+      def backfill(con, debut, fin):
+          return 0
+
+
+      print(backfill(con, "2026-06-01", "2026-06-05"))
+      print(backfill(con, "2026-06-01", "2026-06-05"))
+      print(con.execute("SELECT COUNT(*) FROM commandes").fetchone())
+    hints:
+      - "Dans `charger_partition`, utilisez `with con:` puis `DELETE FROM commandes WHERE ds = ?` avant l'insertion."
+      - "Dans `backfill`, convertissez les bornes avec `date.fromisoformat` et avancez d'un jour avec `timedelta(days=1)`."
+      - "Additionnez les valeurs renvoyées par `charger_partition`."
+    solution: |
+      import sqlite3
+      from datetime import date, timedelta
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE commandes (ds TEXT, id INTEGER, montant REAL)")
+
+
+      def source(ds):
+          jour = date.fromisoformat(ds).day
+          return [(ds, jour * 100 + i, 50.0 * i) for i in range(1, jour % 4 + 2)]
+
+
+      def charger_partition(con, ds):
+          lignes = source(ds)
+          with con:
+              con.execute("DELETE FROM commandes WHERE ds = ?", (ds,))
+              con.executemany("INSERT INTO commandes VALUES (?, ?, ?)", lignes)
+          return len(lignes)
+
+
+      def backfill(con, debut, fin):
+          total = 0
+          jour = date.fromisoformat(debut)
+          while jour <= date.fromisoformat(fin):
+              total += charger_partition(con, jour.isoformat())
+              jour += timedelta(days=1)
+          return total
+
+
+      print(backfill(con, "2026-06-01", "2026-06-05"))
+      print(backfill(con, "2026-06-01", "2026-06-05"))
+      print(con.execute("SELECT COUNT(*) FROM commandes").fetchone())
+    explanations:
+      1: "Import de sqlite3."
+      2: "Les types date et timedelta."
+      4: "La base cible."
+      5: "La table des commandes, partitionnée logiquement par date ds."
+      8: "La source simulée."
+      9: "Le numéro du jour sert à générer des données reproductibles."
+      10: "Entre 1 et 4 commandes selon le jour, toujours les mêmes pour une date donnée."
+      13: "Le chargement d'une partition."
+      14: "Extraction des commandes du jour."
+      15: "Une transaction pour la suppression et l'insertion."
+      16: "La partition du jour est vidée."
+      17: "Puis rechargée."
+      18: "Le nombre de lignes chargées."
+      21: "Le backfill sur une plage de dates logiques."
+      22: "Le compteur de lignes."
+      23: "Premier jour de la plage."
+      24: "Jusqu'au dernier jour inclus."
+      25: "Chaque jour est chargé avec sa propre date logique."
+      26: "Jour suivant."
+      27: "Renvoie le total."
+      30: "Premier backfill, 12 lignes."
+      31: "Second backfill identique, de nouveau 12 lignes chargées."
+      32: "Mais la table ne contient toujours que 12 lignes."
+    check: |
+      con.execute("DELETE FROM commandes")
+      assert backfill(con, "2026-06-01", "2026-06-05") == 12, "Le premier backfill doit charger 12 lignes."
+      backfill(con, "2026-06-01", "2026-06-05")
+      backfill(con, "2026-06-03", "2026-06-04")
+      assert con.execute("SELECT COUNT(*) FROM commandes").fetchone()[0] == 12, "Rejouer des jours ne doit pas créer de doublons."
+      assert con.execute("SELECT COUNT(DISTINCT ds) FROM commandes").fetchone()[0] == 5
+      assert backfill(con, "2026-06-30", "2026-07-01") == 5, "La plage doit pouvoir changer de mois (bornes incluses)."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Que signifie « acyclique » dans DAG ?
+        choices:
+          - text: Aucun chemin de dépendances ne revient à son point de départ.
+            correct: true
+          - text: Le DAG ne s'exécute qu'une fois.
+          - text: Les tâches s'exécutent en parallèle.
+          - text: Le DAG n'a pas de planification.
+        explanation: Un cycle empêcherait toute tâche du cycle de démarrer.
+        review: theorie
+      - type: single
+        prompt: Un DAG quotidien a pour date logique le 1er juin. Quand s'exécute-t-il ?
+        choices:
+          - text: Le 2 juin, une fois l'intervalle du 1er juin terminé.
+            correct: true
+          - text: Le 1er juin à minuit.
+          - text: Le 31 mai.
+          - text: Immédiatement à la création du DAG.
+        explanation: La date logique est le début de l'intervalle de données ; l'exécution a lieu à sa fin.
+        review: theorie
+      - type: single
+        prompt: Que signifie l'expression cron `0 6 * * 1` ?
+        choices:
+          - text: Chaque lundi à 6 h 00.
+            correct: true
+          - text: Le 6 de chaque mois.
+          - text: Toutes les 6 heures.
+          - text: Chaque jour à 1 h 06.
+        explanation: Les champs sont minute, heure, jour du mois, mois et jour de la semaine (1 = lundi).
+        review: theorie
+      - type: single
+        prompt: Avec la règle par défaut `all_success`, que devient une tâche dont un amont a échoué ?
+        choices:
+          - text: Elle passe à l'état upstream_failed sans être exécutée.
+            correct: true
+          - text: Elle s'exécute quand même.
+          - text: Elle est supprimée du DAG.
+          - text: Elle attend indéfiniment.
+        explanation: La règle all_done permettrait au contraire de l'exécuter quoi qu'il arrive.
+        review: explications
+      - type: single
+        prompt: Que faut-il passer entre deux tâches par XCom ?
+        choices:
+          - text: De petites métadonnées, comme un chemin de fichier ou un nombre de lignes.
+            correct: true
+          - text: Le DataFrame complet.
+          - text: Le fichier CSV entier.
+          - text: Le mot de passe de la base.
+        explanation: Les XCom sont stockés dans la base de métadonnées d'Airflow.
+        review: explications
+      - type: single
+        prompt: Pourquoi les reprises ne corrigent-elles pas une erreur de données (fichier vide) ?
+        choices:
+          - text: Parce que la même erreur se reproduit à chaque tentative ; il faut corriger la source.
+            correct: true
+          - text: Parce que les reprises sont désactivées par défaut.
+          - text: Parce qu'Airflow ignore les erreurs de données.
+          - text: Elles la corrigent toujours.
+        explanation: Les reprises sont faites pour les pannes passagères (réseau, service saturé).
+        review: code
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quel problème un orchestrateur résout-il par rapport à une simple tâche cron par script ?
+        choices:
+          - text: La gestion des dépendances, des reprises, de l'historique et de la supervision.
+            correct: true
+          - text: La vitesse d'exécution des requêtes SQL.
+          - text: Le stockage des données.
+          - text: La modélisation des tables.
+        explanation: Cron sait lancer un script à une heure donnée, pas gérer un graphe de tâches.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          from graphlib import TopologicalSorter
+          dag = {"c": {"a", "b"}, "b": {"a"}, "a": set()}
+          print(list(TopologicalSorter(dag).static_order()))
+        choices:
+          - text: "`['a', 'b', 'c']`"
+            correct: true
+          - text: "`['c', 'b', 'a']`"
+          - text: "`['a', 'c', 'b']`"
+          - text: Une erreur de cycle
+        explanation: a n'a pas d'amont, b dépend de a, c dépend de a et de b.
+        review: theorie
+      - type: single
+        prompt: Que contient la variable de gabarit `{{ ds }}` ?
+        choices:
+          - text: La date logique de l'exécution, au format AAAA-MM-JJ.
+            correct: true
+          - text: La date du jour où la tâche s'exécute réellement.
+          - text: Le nom du DAG.
+          - text: La durée de la tâche.
+        explanation: C'est le début de l'intervalle de données ; elle permet de traiter la bonne partition.
+        review: explications
+      - type: single
+        prompt: Pourquoi ne pas utiliser `date.today()` dans une tâche ?
+        choices:
+          - text: Parce qu'un backfill ou une reprise traiterait les données du jour réel au lieu de la date logique.
+            correct: true
+          - text: Parce que cette fonction est interdite dans Airflow.
+          - text: Parce qu'elle est lente.
+          - text: Parce qu'elle renvoie une date en UTC.
+        explanation: Une tâche doit dépendre uniquement de sa date logique pour être reproductible.
+        review: demo
+      - type: single
+        prompt: "Un DAG a `start_date` au 1er mars, `catchup=True`, et il est activé le 10 mars. Que se passe-t-il ?"
+        choices:
+          - text: Airflow crée les exécutions des intervalles manqués depuis le 1er mars.
+            correct: true
+          - text: Seule l'exécution du 10 mars est créée.
+          - text: Le DAG est refusé.
+          - text: Les exécutions passées sont marquées comme réussies sans être lancées.
+        explanation: Avec catchup=False, seule la dernière exécution serait créée.
+        review: theorie
+      - type: single
+        prompt: Quelle règle de déclenchement convient à une tâche de nettoyage qui doit toujours s'exécuter ?
+        choices:
+          - text: all_done
+            correct: true
+          - text: all_success
+          - text: one_success
+          - text: none_failed
+        explanation: all_done attend que les amonts soient terminés, quel que soit leur état.
+        review: explications
+      - type: single
+        prompt: Quel composant d'Airflow décide quand créer une exécution et quelles tâches sont prêtes ?
+        choices:
+          - text: Le scheduler
+            correct: true
+          - text: L'interface web
+          - text: Le worker
+          - text: La base de métadonnées
+        explanation: Les workers exécutent, la base enregistre, l'interface affiche.
+        review: theorie
+      - type: single
+        prompt: Que fait un capteur (sensor) ?
+        choices:
+          - text: Il attend qu'une condition soit remplie (fichier présent, partition disponible) avant de laisser la suite démarrer.
+            correct: true
+          - text: Il mesure la durée des tâches.
+          - text: Il envoie des alertes.
+          - text: Il compresse les journaux.
+        explanation: Un capteur vérifie périodiquement la condition et échoue après un délai maximal.
+        review: demo
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          tentatives = 0
+          def tache():
+              global tentatives
+              tentatives += 1
+              raise ConnectionError()
+          for essai in range(1, 3 + 2):
+              try:
+                  tache()
+                  break
+              except ConnectionError:
+                  pass
+          print(tentatives)
+        choices:
+          - text: "`4`"
+            correct: true
+          - text: "`3`"
+          - text: "`5`"
+          - text: "`1`"
+        explanation: Avec 3 reprises, la tâche est tentée 4 fois au total.
+        review: code
+      - type: multiple
+        prompt: Quelles pratiques rendent une tâche Airflow sûre à relancer ?
+        choices:
+          - text: Remplacer la partition de sa date logique plutôt que d'ajouter des lignes
+            correct: true
+          - text: Utiliser les gabarits de date plutôt que l'horloge
+            correct: true
+          - text: Faire une seule chose, de façon atomique
+            correct: true
+          - text: Stocker les données intermédiaires dans un XCom
+        explanation: Les XCom ne doivent contenir que de petites métadonnées.
+        review: theorie
+      - type: single
+        prompt: Pourquoi un fichier DAG ne doit-il pas exécuter de requête au niveau du module, hors des tâches ?
+        choices:
+          - text: Parce que le scheduler relit régulièrement le fichier ; la requête serait lancée à chaque lecture.
+            correct: true
+          - text: Parce que Python l'interdit.
+          - text: Parce que les requêtes ne fonctionnent que dans les capteurs.
+          - text: Parce que cela empêche les reprises.
+        explanation: Le code de haut niveau doit seulement déclarer le DAG.
+        review: theorie
+      - type: truefalse
+        prompt: Dans un DAG, deux tâches sans dépendance entre elles peuvent s'exécuter en parallèle.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: C'est l'un des gains d'un orchestrateur ; la durée minimale est celle du chemin critique.
+        review: demo
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m02-c07-tp-cooperative
+    kind: tp
+    title: Orchestrer le pipeline d'une coopérative agricole
+    expected: "Exécutions réussies après reprise : 7/7"
+    estimated_hours: 2
+    context: |
+      Une coopérative agricole reçoit chaque jour les pesées de ses centres de collecte (un fichier par centre) et les prix du marché (une API instable). Elle veut un pipeline orchestré qui produit chaque jour la valeur de la collecte. Vous construisez un mini-orchestrateur, l'exécutez sur une semaine, gérez les échecs, puis écrivez le DAG Airflow équivalent (simulation ci-dessous).
+
+      ```python-run
+      import numpy as np
+
+      CENTRES = ["Meknès", "Berkane", "Taroudant"]
+      jours = [f"2026-06-{j:02d}" for j in range(1, 8)]
+      rng = np.random.default_rng(12)
+      STOCKAGE = {}                                                   # simule le lac de données : chemin -> contenu
+      for ds in jours:
+          for centre in CENTRES:
+              if (ds, centre) == ("2026-06-04", "Berkane"):
+                  continue                                            # fichier non déposé ce jour-là
+              STOCKAGE[f"raw/pesees/{ds}/{centre}.csv"] = [(centre, "olive", float(rng.integers(800, 2500))),
+                                                            (centre, "agrume", float(rng.integers(300, 1500)))]
+      PANNES_API = {"2026-06-02": 2, "2026-06-05": 1}                 # nombre d'appels qui échouent avant succès
+      PRIX = {"olive": 6.5, "agrume": 3.2}                            # MAD par kg
+      print(len(STOCKAGE), "fichiers de pesées ;", PANNES_API)
+      ```
+    objectives:
+      - Décrire un pipeline sous forme de DAG et l'exécuter dans le bon ordre
+      - Gérer reprises, propagation des échecs et relance ciblée
+      - Traduire le pipeline en DAG Airflow
+    steps:
+      - title: Les tâches
+        instructions: |
+          Écrivez une fonction par tâche, chacune paramétrée par la date logique `ds` : `verifier_fichiers` (échoue si un centre manque), `extraire_prix` (appelle l'API simulée), `calculer_valeur` (pesées × prix), `charger` (remplace la partition du jour dans une table SQLite) et `rapport`.
+      - title: Le DAG
+        instructions: |
+          `calculer_valeur` dépend de `verifier_fichiers` et `extraire_prix` ; `charger` de `calculer_valeur` ; `rapport` de `charger`.
+      - title: Le mini-orchestrateur
+        instructions: |
+          Exécutez les tâches dans l'ordre topologique, avec 2 reprises pour `extraire_prix`, et la règle all_success.
+      - title: Une semaine d'exécutions
+        instructions: |
+          Lancez le DAG pour les 7 jours et affichez l'état de chaque exécution.
+      - title: Reprise
+        instructions: |
+          Le fichier manquant est déposé : relancez uniquement le jour en échec, puis vérifiez que la table contient bien 7 jours sans doublon.
+      - title: Le DAG Airflow
+        instructions: |
+          Écrivez le fichier DAG Airflow équivalent avec l'API TaskFlow.
+    deliverables:
+      - Le script du mini-orchestrateur et ses exécutions
+      - Le fichier `dag_cooperative.py` pour Airflow
+    criteria:
+      - {label: Tâches paramétrées par la date logique et idempotentes, points: 30}
+      - {label: Ordre, reprises et propagation des échecs, points: 30}
+      - {label: Relance ciblée et contrôle final, points: 20}
+      - {label: DAG Airflow, points: 20}
+    solution: |
+      **Résultat attendu** : les pannes passagères de l'API sont absorbées par les reprises (les 2 et 5 juin) ; le 4 juin échoue à cause du fichier manquant de Berkane, et `calculer_valeur`, `charger` et `rapport` passent en `upstream_failed`. Après dépôt du fichier, la relance du 4 juin réussit : 7 exécutions sur 7.
+
+      ```python
+      import sqlite3
+      from graphlib import TopologicalSorter
+
+      con = sqlite3.connect(":memory:")
+      con.execute("CREATE TABLE collecte (ds TEXT, centre TEXT, produit TEXT, kg REAL, valeur REAL)")
+      appels_api = {}
+      xcom = {}
+
+      def verifier_fichiers(ds):
+          manquants = [c for c in CENTRES if f"raw/pesees/{ds}/{c}.csv" not in STOCKAGE]
+          if manquants:
+              raise FileNotFoundError(f"fichiers manquants : {manquants}")
+
+      def extraire_prix(ds):
+          appels_api[ds] = appels_api.get(ds, 0) + 1
+          if appels_api[ds] <= PANNES_API.get(ds, 0):
+              raise ConnectionError("API des prix indisponible")
+          xcom[("extraire_prix", ds)] = PRIX
+
+      def calculer_valeur(ds):
+          prix = xcom[("extraire_prix", ds)]
+          lignes = [l for c in CENTRES for l in STOCKAGE[f"raw/pesees/{ds}/{c}.csv"]]
+          xcom[("calculer_valeur", ds)] = [(ds, c, p, kg, kg * prix[p]) for c, p, kg in lignes]
+
+      def charger(ds):
+          with con:
+              con.execute("DELETE FROM collecte WHERE ds = ?", (ds,))
+              con.executemany("INSERT INTO collecte VALUES (?, ?, ?, ?, ?)", xcom[("calculer_valeur", ds)])
+
+      def rapport(ds):
+          total = con.execute("SELECT SUM(valeur) FROM collecte WHERE ds = ?", (ds,)).fetchone()[0]
+          print(f"  rapport {ds} : {total:,.0f} MAD")
+
+      DAG = {"verifier_fichiers": [], "extraire_prix": [], "calculer_valeur": ["verifier_fichiers", "extraire_prix"],
+             "charger": ["calculer_valeur"], "rapport": ["charger"]}
+      FONCTIONS = {f.__name__: f for f in (verifier_fichiers, extraire_prix, calculer_valeur, charger, rapport)}
+      RETRIES = {"extraire_prix": 2}
+
+      def executer(ds):
+          etats = {}
+          for tache in TopologicalSorter(DAG).static_order():
+              if any(etats[a] != "success" for a in DAG[tache]):
+                  etats[tache] = "upstream_failed"
+                  continue
+              for tentative in range(1, RETRIES.get(tache, 0) + 2):
+                  try:
+                      FONCTIONS[tache](ds)
+                      etats[tache] = "success"
+                      break
+                  except Exception as erreur:
+                      etats[tache] = "failed"
+                      print(f"  {ds} {tache} tentative {tentative} : {erreur}")
+          return "success" if all(e == "success" for e in etats.values()) else "failed"
+
+      resultats = {ds: executer(ds) for ds in jours}
+      print({ds: r for ds, r in resultats.items()})
+      print(f"Exécutions réussies : {sum(r == 'success' for r in resultats.values())}/7")
+
+      STOCKAGE["raw/pesees/2026-06-04/Berkane.csv"] = [("Berkane", "olive", 1500.0), ("Berkane", "agrume", 900.0)]
+      for ds in [d for d, r in resultats.items() if r == "failed"]:
+          resultats[ds] = executer(ds)
+      print(con.execute("SELECT COUNT(DISTINCT ds), COUNT(*) FROM collecte").fetchone())
+      print(f"Exécutions réussies après reprise : {sum(r == 'success' for r in resultats.values())}/7")
+      ```
+
+      **Le DAG Airflow équivalent**
+
+      ```python
+      from datetime import datetime, timedelta
+      from airflow.decorators import dag, task
+
+
+      @dag(schedule="0 6 * * *", start_date=datetime(2026, 6, 1), catchup=True, max_active_runs=1)
+      def cooperative_collecte():
+
+          @task(retries=0)
+          def verifier_fichiers(ds=None): ...
+
+          @task(retries=2, retry_delay=timedelta(minutes=10), retry_exponential_backoff=True)
+          def extraire_prix(ds=None): ...
+
+          @task
+          def calculer_valeur(prix, ds=None): ...
+
+          @task
+          def charger(chemin, ds=None): ...
+
+          @task
+          def rapport(ds=None): ...
+
+          controle = verifier_fichiers()
+          valeur = calculer_valeur(extraire_prix())
+          controle >> valeur
+          charger(valeur) >> rapport()
+
+
+      cooperative_collecte()
+      ```
+
+      **Explications**
+
+      - Chaque tâche reçoit `ds` : la relance du 4 juin traite exactement les fichiers du 4 juin.
+      - `charger` remplace la partition du jour : la relance ne crée pas de doublon (21 lignes pour 7 jours).
+      - En production, `verifier_fichiers` serait un **capteur** qui attend le fichier quelques heures avant d'échouer.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m02-c07-projet-qualite-air
+    kind: projet
+    title: Un mini-orchestrateur pour un pipeline de qualité de l'air
+    expected: "Taux de succès des exécutions :"
+    estimated_hours: 3
+    context: |
+      Un réseau de capteurs de qualité de l'air publie chaque heure des mesures de particules fines (PM2.5) pour plusieurs villes. Vous construisez un **mini-orchestrateur** réutilisable, puis le pipeline horaire qui agrège les mesures et déclenche des alertes. Vous fournirez aussi le DAG Airflow équivalent (données simulées ci-dessous).
+
+      ```python-run
+      import numpy as np
+
+      rng = np.random.default_rng(8)
+      VILLES = ["Casablanca", "Rabat", "Marrakech", "Tanger"]
+      heures = [f"2026-06-10T{h:02d}:00" for h in range(24)]
+      MESURES = {}
+      for h in heures:
+          for ville in VILLES:
+              base = {"Casablanca": 28, "Rabat": 18, "Marrakech": 24, "Tanger": 15}[ville]
+              pic = 25 if ville == "Casablanca" and "T07" <= h[10:] < "T09" else 0
+              MESURES[(h, ville)] = [round(float(base + pic + rng.normal(0, 4)), 1) for _ in range(12)]
+      MESURES[("2026-06-10T13:00", "Rabat")] = []                    # capteur en panne pendant une heure
+      INSTABLE = {"2026-06-10T03:00": 1, "2026-06-10T15:00": 4}      # pannes de l'API de publication
+      print(len(MESURES), "paquets de mesures")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Des classes `Tache` et `DAG` : dépendances déclarées avec `>>`, détection des cycles, ordre topologique.
+      2. L'exécution d'un DAG run pour une date logique, avec reprises, règles `all_success` et `all_done`, et un journal (`logging`) de chaque tentative.
+      3. Le pipeline horaire : `extraire` (toutes les villes), `valider` (échoue si une ville n'a aucune mesure), `agreger` (moyenne horaire par ville), `alerter` (seuil de 35 µg/m³), `publier` (API instable, 2 reprises) et `nettoyer` (règle `all_done`).
+      4. L'exécution sur les 24 heures, un tableau de supervision des états et des tentatives, et le taux de succès.
+      5. La relance des heures en échec après correction (le capteur de Rabat renvoie ses mesures).
+      6. Le fichier DAG Airflow équivalent.
+
+      **Bonus** : calculer le chemin critique à partir de durées simulées, et une tâche `rapport_journalier` qui ne s'exécute qu'à 23 h.
+    objectives:
+      - Implémenter les mécanismes essentiels d'un orchestrateur
+      - Concevoir un pipeline horaire robuste avec alertes
+      - Superviser et relancer des exécutions
+    deliverables:
+      - Le module `mini_orchestrateur.py` et le pipeline
+      - Le tableau de supervision
+      - Le fichier `dag_qualite_air.py`
+    criteria:
+      - {label: Mini-orchestrateur (ordre, cycles, reprises, règles), points: 35}
+      - {label: Pipeline et alertes, points: 25}
+      - {label: Supervision et relance, points: 20}
+      - {label: DAG Airflow et qualité du code, points: 20}
+    solution: |
+      **Résultats de référence** : sur 24 exécutions, deux échouent la première fois (13 h : capteur de Rabat en panne ; 15 h : API de publication indisponible au-delà des reprises). Le pic du matin à Casablanca (7 h et 8 h) déclenche deux alertes.
+
+      ```python
+      import logging
+      from graphlib import CycleError, TopologicalSorter
+
+      import pandas as pd
+
+      journal = logging.getLogger("orchestrateur")
+      journal.handlers.clear()
+      journal.addHandler(logging.StreamHandler())
+      journal.setLevel(logging.WARNING)
+      journal.propagate = False
+
+
+      class Tache:
+          def __init__(self, dag, nom, fonction, retries=0, regle="all_success"):
+              self.nom, self.fonction, self.retries, self.regle = nom, fonction, retries, regle
+              self.amont = set()
+              dag.taches[nom] = self
+
+          def __rshift__(self, autre):
+              autre.amont.add(self.nom)
+              return autre
+
+
+      class DAG:
+          def __init__(self, nom):
+              self.nom, self.taches = nom, {}
+
+          def ordre(self):
+              try:
+                  return list(TopologicalSorter({n: t.amont for n, t in self.taches.items()}).static_order())
+              except CycleError as e:
+                  raise ValueError(f"cycle dans {self.nom} : {e.args[1]}")
+
+          def executer(self, ds, contexte):
+              etats, tentatives = {}, {}
+              for nom in self.ordre():
+                  t = self.taches[nom]
+                  amonts = [etats[a] for a in t.amont]
+                  if t.regle == "all_success" and any(e != "success" for e in amonts):
+                      etats[nom], tentatives[nom] = "upstream_failed", 0
+                      continue
+                  for essai in range(1, t.retries + 2):
+                      tentatives[nom] = essai
+                      try:
+                          t.fonction(ds, contexte)
+                          etats[nom] = "success"
+                          break
+                      except Exception as erreur:
+                          etats[nom] = "failed"
+                          journal.warning("%s %s tentative %d : %s", ds, nom, essai, erreur)
+              return etats, tentatives
+
+
+      appels_publication, alertes = {}, []
+
+      def extraire(ds, ctx):
+          ctx["mesures"] = {v: MESURES[(ds, v)] for v in VILLES}
+
+      def valider(ds, ctx):
+          vides = [v for v, m in ctx["mesures"].items() if not m]
+          if vides:
+              raise ValueError(f"aucune mesure pour {vides}")
+
+      def agreger(ds, ctx):
+          ctx["moyennes"] = {v: round(sum(m) / len(m), 1) for v, m in ctx["mesures"].items()}
+
+      def alerter(ds, ctx):
+          alertes.extend((ds, v, x) for v, x in ctx["moyennes"].items() if x > 35)
+
+      def publier(ds, ctx):
+          appels_publication[ds] = appels_publication.get(ds, 0) + 1
+          if appels_publication[ds] <= INSTABLE.get(ds, 0):
+              raise ConnectionError("API de publication indisponible")
+
+      def nettoyer(ds, ctx):
+          ctx.clear()
+
+      dag = DAG("qualite_air_horaire")
+      t_ext, t_val, t_agr = Tache(dag, "extraire", extraire), Tache(dag, "valider", valider), Tache(dag, "agreger", agreger)
+      t_ale, t_pub = Tache(dag, "alerter", alerter), Tache(dag, "publier", publier, retries=2)
+      t_net = Tache(dag, "nettoyer", nettoyer, regle="all_done")
+      t_ext >> t_val >> t_agr
+      t_agr >> t_ale
+      t_agr >> t_pub >> t_net
+      t_ale >> t_net
+
+      lignes = []
+      for h in heures:
+          etats, essais = dag.executer(h, {})
+          lignes.append({"heure": h[11:16], **{f"{n}": e for n, e in etats.items()},
+                         "tentatives_publier": essais["publier"]})
+      supervision = pd.DataFrame(lignes).set_index("heure")
+      echecs = supervision[(supervision.drop(columns=["tentatives_publier", "nettoyer"]) != "success").any(axis=1)]
+      print(echecs)
+      print("Alertes :", alertes)
+
+      MESURES[("2026-06-10T13:00", "Rabat")] = [17.5] * 12
+      for heure in echecs.index:
+          etats, _ = dag.executer(f"2026-06-10T{heure}", {})
+          supervision.loc[heure, list(etats)] = list(etats.values())
+      reussies = (supervision.drop(columns=["tentatives_publier"]) == "success").all(axis=1).mean()
+      print(f"Taux de succès des exécutions : {reussies:.0%}")
+      ```
+
+      **Le DAG Airflow équivalent (extrait)**
+
+      ```python
+      from datetime import datetime, timedelta
+      from airflow.decorators import dag, task
+      from airflow.utils.trigger_rule import TriggerRule
+
+
+      @dag(schedule="@hourly", start_date=datetime(2026, 6, 10), catchup=False, max_active_runs=2)
+      def qualite_air_horaire():
+          @task
+          def extraire(data_interval_start=None): ...
+          @task
+          def valider(chemin): ...
+          @task
+          def agreger(chemin): ...
+          @task
+          def alerter(moyennes): ...
+          @task(retries=2, retry_delay=timedelta(minutes=2))
+          def publier(moyennes): ...
+          @task(trigger_rule=TriggerRule.ALL_DONE)
+          def nettoyer(): ...
+
+          chemin = extraire()
+          moyennes = agreger(valider(chemin))
+          [alerter(moyennes), publier(moyennes)] >> nettoyer()
+
+
+      qualite_air_horaire()
+      ```
+
+      **Points d'attention**
+
+      - `__rshift__` reproduit l'opérateur `>>` d'Airflow : `a >> b` ajoute `a` aux amonts de `b` et renvoie `b`, ce qui permet d'enchaîner.
+      - Le contexte (`ctx`) joue le rôle des XCom ; il est vidé par `nettoyer`, qui s'exécute même en cas d'échec.
+      - La panne de 15 h dépasse les reprises : seule une relance ultérieure la résout, ce que la supervision met en évidence.
