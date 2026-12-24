@@ -1,0 +1,983 @@
+# Module 5, chapitre 3 : Arbres de décision et Random Forest
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la construction des arbres de décision, le bagging et les forêts aléatoires.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-gini
+    title: L'impureté de Gini
+    difficulty: facile
+    objective: Mesurer la pureté d'un groupe d'observations.
+    statement: |
+      Écrivez la fonction `gini(y)` qui renvoie $1 - \sum_k p_k^2$, où $p_k$ est la proportion de chaque classe présente dans `y`. Pour un tableau vide, renvoyez 0.
+    starter_code: |
+      import numpy as np
+
+
+      def gini(y):
+          return 0.5
+
+
+      print(gini(np.array([1, 1, 0, 0])), gini(np.array([1, 1, 1])))
+    hints:
+      - "`np.unique(y, return_counts=True)` donne les effectifs de chaque classe."
+      - "`p = effectifs / len(y)`."
+      - "`return 1 - np.sum(p ** 2)`."
+    solution: |
+      import numpy as np
+
+
+      def gini(y):
+          if len(y) == 0:
+              return 0.0
+          _, effectifs = np.unique(y, return_counts=True)
+          p = effectifs / len(y)
+          return float(1 - np.sum(p ** 2))
+
+
+      print(gini(np.array([1, 1, 0, 0])), gini(np.array([1, 1, 1])))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les classes d'un groupe."
+      5: "Un groupe vide."
+      6: "Est considéré comme pur."
+      7: "Les effectifs de chaque classe présente."
+      8: "Les proportions."
+      9: "L'impureté de Gini."
+      12: "Affiche 0.5 pour un groupe moitié-moitié et 0.0 pour un groupe pur."
+    check: |
+      import numpy as np
+      assert gini(np.array([1, 1, 0, 0])) == 0.5 and gini(np.array([1, 1, 1])) == 0.0
+      assert abs(gini(np.array(["a", "b", "c"])) - 2 / 3) < 1e-12, "La fonction doit gérer plus de deux classes."
+      assert gini(np.array([])) == 0.0
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-gain
+    title: Le gain d'une division
+    difficulty: facile
+    objective: Évaluer la qualité d'une division d'un nœud.
+    statement: |
+      Écrivez la fonction `gain(gauche, droite)` qui renvoie la baisse d'impureté de Gini obtenue en divisant le groupe `parent = gauche + droite` en deux :
+
+      $$G(\text{parent}) - \frac{n_g}{n} G(\text{gauche}) - \frac{n_d}{n} G(\text{droite})$$
+
+      La fonction `gini` est fournie.
+    starter_code: |
+      import numpy as np
+
+
+      def gini(y):
+          if len(y) == 0:
+              return 0.0
+          _, effectifs = np.unique(y, return_counts=True)
+          p = effectifs / len(y)
+          return float(1 - np.sum(p ** 2))
+
+
+      def gain(gauche, droite):
+          return 0.0
+
+
+      print(gain(np.array([1] * 30 + [0] * 10), np.array([1] * 10 + [0] * 50)))
+    hints:
+      - "`parent = np.concatenate([gauche, droite])`."
+      - "Les poids : `len(gauche) / len(parent)` et `len(droite) / len(parent)`."
+      - "Soustrayez l'impureté pondérée des enfants à celle du parent."
+    solution: |
+      import numpy as np
+
+
+      def gini(y):
+          if len(y) == 0:
+              return 0.0
+          _, effectifs = np.unique(y, return_counts=True)
+          p = effectifs / len(y)
+          return float(1 - np.sum(p ** 2))
+
+
+      def gain(gauche, droite):
+          parent = np.concatenate([gauche, droite])
+          n = len(parent)
+          return gini(parent) - len(gauche) / n * gini(gauche) - len(droite) / n * gini(droite)
+
+
+      print(gain(np.array([1] * 30 + [0] * 10), np.array([1] * 10 + [0] * 50)))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction d'impureté fournie."
+      5: "Un groupe vide."
+      6: "Est pur."
+      7: "Les effectifs de chaque classe."
+      8: "Les proportions."
+      9: "L'impureté de Gini."
+      12: "La fonction reçoit les deux groupes créés par la division."
+      13: "Le groupe parent réunit les deux enfants."
+      14: "Le nombre total d'observations."
+      15: "L'impureté du parent moins l'impureté moyenne pondérée des enfants."
+      18: "Affiche environ 0.163."
+    check: |
+      import numpy as np
+      g = gain(np.array([1] * 30 + [0] * 10), np.array([1] * 10 + [0] * 50))
+      attendu = 0.48 - 0.4 * 0.375 - 0.6 * (1 - (1 / 6) ** 2 - (5 / 6) ** 2)
+      assert abs(g - attendu) < 1e-12, f"Obtenu {g}, attendu {attendu}."
+      assert abs(gain(np.array([1, 1]), np.array([0, 0])) - 0.5) < 1e-12, "Une division parfaite d'un groupe 50/50 donne un gain de 0,5."
+      assert abs(gain(np.array([1, 0]), np.array([1, 0]))) < 1e-12
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-bootstrap
+    title: Un échantillon bootstrap
+    difficulty: facile
+    objective: Construire l'échantillon d'un arbre et ses observations hors sac.
+    statement: |
+      Écrivez la fonction `bootstrap(n, graine)` qui tire `n` indices **avec remise** parmi `0 … n-1` avec `np.random.default_rng(graine).integers(0, n, n)` et renvoie `(tires, hors_sac)` : les indices tirés (avec répétitions) et le tableau **trié** des indices jamais tirés.
+    starter_code: |
+      import numpy as np
+
+
+      def bootstrap(n, graine):
+          return np.arange(n), np.array([], dtype=int)
+
+
+      tires, hors_sac = bootstrap(1000, 0)
+      print(len(hors_sac) / 1000)
+    hints:
+      - "`tires = np.random.default_rng(graine).integers(0, n, n)`."
+      - "`np.setdiff1d(np.arange(n), tires)` renvoie les indices absents, triés."
+      - "Environ 37 % des observations sont hors sac."
+    solution: |
+      import numpy as np
+
+
+      def bootstrap(n, graine):
+          tires = np.random.default_rng(graine).integers(0, n, n)
+          hors_sac = np.setdiff1d(np.arange(n), tires)
+          return tires, hors_sac
+
+
+      tires, hors_sac = bootstrap(1000, 0)
+      print(len(hors_sac) / 1000)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit le nombre d'observations et une graine."
+      5: "Un tirage avec remise de n indices."
+      6: "Les indices qui n'ont jamais été tirés."
+      7: "Renvoie les deux tableaux."
+      10: "Un échantillon bootstrap de 1 000 observations."
+      11: "Affiche environ 0.37."
+    check: |
+      import numpy as np
+      t, h = bootstrap(1000, 0)
+      assert len(t) == 1000 and list(t) == list(np.random.default_rng(0).integers(0, 1000, 1000)), "Utilisez le tirage demandé."
+      assert set(h).isdisjoint(t) and len(set(h) | set(t)) == 1000, "hors_sac doit contenir exactement les indices jamais tirés."
+      assert list(h) == sorted(h) and 0.33 < len(h) / 1000 < 0.41
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-meilleur-seuil
+    title: Trouver la meilleure division
+    difficulty: intermediaire
+    objective: Reproduire la recherche d'un nœud d'arbre sur une variable.
+    statement: |
+      Écrivez la fonction `meilleur_seuil(x, y)` qui essaie comme seuils les **milieux entre deux valeurs distinctes consécutives** de `x` (triées) et renvoie `(seuil, gain)` pour la division `x <= seuil` / `x > seuil` de plus grand gain de Gini (le premier en cas d'égalité). Les fonctions `gini` et `gain` sont fournies.
+    starter_code: |
+      import numpy as np
+
+
+      def gini(y):
+          if len(y) == 0:
+              return 0.0
+          _, effectifs = np.unique(y, return_counts=True)
+          p = effectifs / len(y)
+          return float(1 - np.sum(p ** 2))
+
+
+      def gain(gauche, droite):
+          parent = np.concatenate([gauche, droite])
+          n = len(parent)
+          return gini(parent) - len(gauche) / n * gini(gauche) - len(droite) / n * gini(droite)
+
+
+      def meilleur_seuil(x, y):
+          return float(np.median(x)), 0.0
+
+
+      x = np.array([2, 8, 3, 9, 1, 7, 4, 10])
+      y = np.array([0, 1, 0, 1, 0, 1, 0, 1])
+      print(meilleur_seuil(x, y))
+    hints:
+      - "`valeurs = np.unique(x)` puis `seuils = (valeurs[:-1] + valeurs[1:]) / 2`."
+      - "Pour chaque seuil : `gain(y[x <= s], y[x > s])`."
+      - "Gardez le seuil dont le gain est strictement supérieur au meilleur trouvé."
+    solution: |
+      import numpy as np
+
+
+      def gini(y):
+          if len(y) == 0:
+              return 0.0
+          _, effectifs = np.unique(y, return_counts=True)
+          p = effectifs / len(y)
+          return float(1 - np.sum(p ** 2))
+
+
+      def gain(gauche, droite):
+          parent = np.concatenate([gauche, droite])
+          n = len(parent)
+          return gini(parent) - len(gauche) / n * gini(gauche) - len(droite) / n * gini(droite)
+
+
+      def meilleur_seuil(x, y):
+          valeurs = np.unique(x)
+          meilleur, meilleur_gain = None, -1.0
+          for s in (valeurs[:-1] + valeurs[1:]) / 2:
+              g = gain(y[x <= s], y[x > s])
+              if g > meilleur_gain:
+                  meilleur, meilleur_gain = float(s), g
+          return meilleur, meilleur_gain
+
+
+      x = np.array([2, 8, 3, 9, 1, 7, 4, 10])
+      y = np.array([0, 1, 0, 1, 0, 1, 0, 1])
+      print(meilleur_seuil(x, y))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction d'impureté fournie."
+      5: "Un groupe vide."
+      6: "Est pur."
+      7: "Les effectifs de chaque classe."
+      8: "Les proportions."
+      9: "L'impureté de Gini."
+      12: "La fonction de gain fournie."
+      13: "Le groupe parent."
+      14: "Son effectif."
+      15: "La baisse d'impureté."
+      18: "La fonction reçoit une variable et les classes."
+      19: "Les valeurs distinctes, triées."
+      20: "Aucun seuil retenu pour l'instant."
+      21: "Chaque milieu entre deux valeurs consécutives est un seuil candidat."
+      22: "Le gain de la division à ce seuil."
+      23: "S'il améliore le meilleur gain."
+      24: "On retient ce seuil."
+      25: "Renvoie le meilleur seuil et son gain."
+      28: "Une variable dont les petites valeurs sont de classe 0."
+      29: "Les classes."
+      30: "Affiche (5.5, 0.5) - une séparation parfaite."
+    check: |
+      import numpy as np
+      assert meilleur_seuil(x, y) == (5.5, 0.5), f"Obtenu {meilleur_seuil(x, y)}."
+      rng = np.random.default_rng(1)
+      xx = rng.uniform(0, 10, 200); yy = ((xx > 6.3) ^ (rng.random(200) < 0.1)).astype(int)
+      s, g = meilleur_seuil(xx, yy)
+      from sklearn.tree import DecisionTreeClassifier
+      ref = DecisionTreeClassifier(max_depth=1).fit(xx[:, None], yy)
+      assert abs(s - ref.tree_.threshold[0]) < 1e-6, f"Seuil {s}, scikit-learn trouve {ref.tree_.threshold[0]}."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-lire-arbre
+    title: Lire la racine d'un arbre
+    difficulty: intermediaire
+    objective: Entraîner un arbre et extraire sa première règle.
+    statement: |
+      Entraînez `arbre`, un `DecisionTreeClassifier(max_depth=2, random_state=0)`, sur `clients` (cible `defaut`, toutes les autres colonnes comme variables). Renseignez :
+
+      - `variable_racine` : le **nom** de la variable de la première question ;
+      - `seuil_racine` : son seuil ;
+      - `nb_feuilles` : le nombre de feuilles de l'arbre.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.tree import DecisionTreeClassifier
+
+      rng = np.random.default_rng(0)
+      n = 2000
+      clients = pd.DataFrame({"retards": rng.poisson(0.8, n), "taux_effort": rng.uniform(0.05, 0.6, n).round(2),
+                              "anciennete": rng.integers(0, 20, n)})
+      p = 0.05 + 0.5 * (clients["retards"] >= 2) + 0.25 * (clients["taux_effort"] > 0.4)
+      clients["defaut"] = (rng.random(n) < p.clip(0, 0.95)).astype(int)
+
+      arbre = None
+      variable_racine = seuil_racine = nb_feuilles = None
+      print(variable_racine, seuil_racine, nb_feuilles)
+    hints:
+      - "`X = clients.drop(columns=\"defaut\")` puis `fit(X, clients[\"defaut\"])`."
+      - "`arbre.tree_.feature[0]` est l'indice de la variable de la racine ; `X.columns[...]` donne son nom."
+      - "`arbre.tree_.threshold[0]` et `arbre.get_n_leaves()`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.tree import DecisionTreeClassifier
+
+      rng = np.random.default_rng(0)
+      n = 2000
+      clients = pd.DataFrame({"retards": rng.poisson(0.8, n), "taux_effort": rng.uniform(0.05, 0.6, n).round(2),
+                              "anciennete": rng.integers(0, 20, n)})
+      p = 0.05 + 0.5 * (clients["retards"] >= 2) + 0.25 * (clients["taux_effort"] > 0.4)
+      clients["defaut"] = (rng.random(n) < p.clip(0, 0.95)).astype(int)
+
+      X = clients.drop(columns="defaut")
+      arbre = DecisionTreeClassifier(max_depth=2, random_state=0).fit(X, clients["defaut"])
+      variable_racine = X.columns[arbre.tree_.feature[0]]
+      seuil_racine = arbre.tree_.threshold[0]
+      nb_feuilles = arbre.get_n_leaves()
+      print(variable_racine, seuil_racine, nb_feuilles)
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      3: "L'arbre de classification."
+      5: "Générateur reproductible."
+      6: "Deux mille clients."
+      7: "Leurs retards passés et leur taux d'effort."
+      8: "Leur ancienneté, sans effet sur le défaut."
+      9: "La probabilité de défaut dépend des retards et du taux d'effort."
+      10: "Le défaut observé."
+      12: "Les variables explicatives."
+      13: "Un arbre de deux niveaux."
+      14: "Le nom de la variable de la première question."
+      15: "Le seuil de la première question."
+      16: "Le nombre de feuilles."
+      17: "Affiche retards, 1.5 et 4."
+    check: |
+      from sklearn.tree import DecisionTreeClassifier
+      assert isinstance(arbre, DecisionTreeClassifier) and arbre.get_depth() == 2, "Entraînez un arbre de profondeur 2."
+      assert variable_racine == "retards", f"variable_racine vaut {variable_racine!r} ; utilisez le nom de la colonne."
+      assert seuil_racine == 1.5 and nb_feuilles == 4, f"Seuil {seuil_racine}, feuilles {nb_feuilles}."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-bagging
+    title: Un bagging fait main
+    difficulty: intermediaire
+    objective: Moyenner des arbres entraînés sur des échantillons bootstrap.
+    statement: |
+      Écrivez la fonction `bagging_predire(X_tr, y_tr, X_te, n_arbres, graine)` qui, avec `rng = np.random.default_rng(graine)`, répète `n_arbres` fois :
+
+      1. tirer un échantillon bootstrap `idx = rng.integers(0, n, n)` ;
+      2. entraîner un `DecisionTreeRegressor(random_state=0)` sur `X_tr[idx]`, `y_tr[idx]` ;
+      3. prédire `X_te`,
+
+      puis renvoie la **moyenne** des prédictions des arbres.
+    starter_code: |
+      import numpy as np
+      from sklearn.model_selection import train_test_split
+      from sklearn.tree import DecisionTreeRegressor
+
+      rng0 = np.random.default_rng(3)
+      X = rng0.uniform(0, 10, (500, 2))
+      y = np.sin(X[:, 0]) * 3 + X[:, 1] + rng0.normal(0, 1, 500)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0)
+
+
+      def bagging_predire(X_tr, y_tr, X_te, n_arbres, graine):
+          return DecisionTreeRegressor(random_state=0).fit(X_tr, y_tr).predict(X_te)
+
+
+      pred = bagging_predire(X_tr, y_tr, X_te, 50, 0)
+      print(np.mean((pred - y_te) ** 2))
+    hints:
+      - "Créez `rng` une seule fois, avant la boucle."
+      - "Accumulez les prédictions dans une liste."
+      - "`np.mean(predictions, axis=0)` moyenne les arbres pour chaque observation."
+    solution: |
+      import numpy as np
+      from sklearn.model_selection import train_test_split
+      from sklearn.tree import DecisionTreeRegressor
+
+      rng0 = np.random.default_rng(3)
+      X = rng0.uniform(0, 10, (500, 2))
+      y = np.sin(X[:, 0]) * 3 + X[:, 1] + rng0.normal(0, 1, 500)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0)
+
+
+      def bagging_predire(X_tr, y_tr, X_te, n_arbres, graine):
+          rng = np.random.default_rng(graine)
+          n = len(X_tr)
+          predictions = []
+          for _ in range(n_arbres):
+              idx = rng.integers(0, n, n)
+              arbre = DecisionTreeRegressor(random_state=0).fit(X_tr[idx], y_tr[idx])
+              predictions.append(arbre.predict(X_te))
+          return np.mean(predictions, axis=0)
+
+
+      pred = bagging_predire(X_tr, y_tr, X_te, 50, 0)
+      print(np.mean((pred - y_te) ** 2))
+    explanations:
+      1: "Import de NumPy."
+      2: "La fonction de découpage."
+      3: "L'arbre de régression."
+      5: "Générateur reproductible pour les données."
+      6: "Deux variables explicatives."
+      7: "Une cible non linéaire bruitée."
+      8: "Le découpage entraînement / test."
+      11: "La fonction reçoit les données, le nombre d'arbres et une graine."
+      12: "Le générateur des tirages bootstrap."
+      13: "Le nombre d'observations d'entraînement."
+      14: "Les prédictions de chaque arbre."
+      15: "Pour chaque arbre."
+      16: "Un échantillon bootstrap."
+      17: "Un arbre profond entraîné sur cet échantillon."
+      18: "Ses prédictions sur le test."
+      19: "La moyenne des arbres, observation par observation."
+      22: "Les prédictions d'un bagging de cinquante arbres."
+      23: "Affiche une erreur nettement plus faible que celle d'un arbre seul."
+    check: |
+      import numpy as np
+      from sklearn.tree import DecisionTreeRegressor
+      p = bagging_predire(X_tr, y_tr, X_te, 5, 1)
+      rng = np.random.default_rng(1)
+      ref = np.mean([DecisionTreeRegressor(random_state=0).fit(X_tr[i], y_tr[i]).predict(X_te) for i in [rng.integers(0, len(X_tr), len(X_tr)) for _ in range(5)]], axis=0)
+      assert p.shape == (len(X_te),) and np.allclose(p, ref), "Suivez exactement la procédure demandée."
+      seul = np.mean((DecisionTreeRegressor(random_state=0).fit(X_tr, y_tr).predict(X_te) - y_te) ** 2)
+      assert np.mean((bagging_predire(X_tr, y_tr, X_te, 50, 0) - y_te) ** 2) < 0.8 * seul, "Le bagging doit réduire nettement l'erreur."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-oob
+    title: Régler une forêt avec l'erreur out-of-bag
+    difficulty: avance
+    objective: Choisir un hyperparamètre sans jeu de validation.
+    statement: |
+      Écrivez la fonction `meilleur_max_features(X, y, options)` qui entraîne, pour chaque valeur `m` de `options`, une `RandomForestClassifier(n_estimators=200, max_features=m, oob_score=True, random_state=0)` et renvoie le tuple `(m, score)` de **meilleur score out-of-bag** (`oob_score_`), le premier en cas d'égalité.
+    starter_code: |
+      from sklearn.datasets import make_classification
+      from sklearn.ensemble import RandomForestClassifier
+
+      X, y = make_classification(n_samples=800, n_features=12, n_informative=4, flip_y=0.05, random_state=2)
+
+
+      def meilleur_max_features(X, y, options):
+          return options[0], 0.0
+
+
+      print(meilleur_max_features(X, y, [1, 3, 6, 12]))
+    hints:
+      - "Après `fit`, l'attribut `oob_score_` contient l'exactitude out-of-bag."
+      - "Stockez les scores dans un dictionnaire `{m: score}`."
+      - "`max(scores, key=scores.get)` renvoie la première meilleure option."
+    solution: |
+      from sklearn.datasets import make_classification
+      from sklearn.ensemble import RandomForestClassifier
+
+      X, y = make_classification(n_samples=800, n_features=12, n_informative=4, flip_y=0.05, random_state=2)
+
+
+      def meilleur_max_features(X, y, options):
+          scores = {}
+          for m in options:
+              foret = RandomForestClassifier(n_estimators=200, max_features=m, oob_score=True, random_state=0).fit(X, y)
+              scores[m] = foret.oob_score_
+          meilleur = max(scores, key=scores.get)
+          return meilleur, scores[meilleur]
+
+
+      print(meilleur_max_features(X, y, [1, 3, 6, 12]))
+    explanations:
+      1: "Un jeu de données de classification synthétique."
+      2: "La forêt aléatoire."
+      4: "Huit cents observations, douze variables dont quatre informatives."
+      7: "La fonction reçoit les données et les valeurs de max_features à essayer."
+      8: "Le score out-of-bag de chaque option."
+      9: "Pour chaque option."
+      10: "Une forêt qui calcule son score sur les observations hors sac de chaque arbre."
+      11: "L'exactitude out-of-bag."
+      12: "L'option de meilleur score."
+      13: "Renvoie l'option et son score."
+      16: "Affiche la meilleure valeur de max_features et son exactitude out-of-bag."
+    check: |
+      from sklearn.ensemble import RandomForestClassifier
+      m, s = meilleur_max_features(X, y, [1, 3, 6, 12])
+      ref = {k: RandomForestClassifier(n_estimators=200, max_features=k, oob_score=True, random_state=0).fit(X, y).oob_score_ for k in [1, 3, 6, 12]}
+      assert m == max(ref, key=ref.get) and abs(s - ref[m]) < 1e-12, f"Obtenu {(m, s)} ; scores attendus {ref}."
+      assert meilleur_max_features(X, y, [2])[0] == 2
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-permutation
+    title: L'importance par permutation
+    difficulty: avance
+    objective: Mesurer la contribution d'une variable à la performance.
+    statement: |
+      Écrivez la fonction `importance_permutation(modele, X, y, colonne, graine)` (X est un DataFrame) qui renvoie la **baisse du score** (`modele.score`) quand la colonne `colonne` de `X` est mélangée avec `np.random.default_rng(graine).permutation`. Ne modifiez pas `X` lui-même.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.ensemble import RandomForestRegressor
+      from sklearn.model_selection import train_test_split
+
+      rng = np.random.default_rng(30)
+      X = pd.DataFrame({"surface": rng.uniform(50, 300, 1500), "distance": rng.exponential(8, 1500),
+                        "identifiant": rng.permutation(1500)})
+      y = 8 * X["surface"] * np.exp(-0.05 * X["distance"]) + rng.normal(0, 100, 1500)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0)
+      foret = RandomForestRegressor(n_estimators=100, random_state=0).fit(X_tr, y_tr)
+
+
+      def importance_permutation(modele, X, y, colonne, graine):
+          return 0.0
+
+
+      for c in X.columns:
+          print(c, round(importance_permutation(foret, X_te, y_te, c, 0), 3))
+    hints:
+      - "Le score de référence : `modele.score(X, y)`."
+      - "`X_melange = X.copy()` puis `X_melange[colonne] = rng.permutation(X_melange[colonne].values)`."
+      - "Renvoyez `reference - modele.score(X_melange, y)`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.ensemble import RandomForestRegressor
+      from sklearn.model_selection import train_test_split
+
+      rng = np.random.default_rng(30)
+      X = pd.DataFrame({"surface": rng.uniform(50, 300, 1500), "distance": rng.exponential(8, 1500),
+                        "identifiant": rng.permutation(1500)})
+      y = 8 * X["surface"] * np.exp(-0.05 * X["distance"]) + rng.normal(0, 100, 1500)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0)
+      foret = RandomForestRegressor(n_estimators=100, random_state=0).fit(X_tr, y_tr)
+
+
+      def importance_permutation(modele, X, y, colonne, graine):
+          reference = modele.score(X, y)
+          X_melange = X.copy()
+          X_melange[colonne] = np.random.default_rng(graine).permutation(X_melange[colonne].values)
+          return reference - modele.score(X_melange, y)
+
+
+      for c in X.columns:
+          print(c, round(importance_permutation(foret, X_te, y_te, c, 0), 3))
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      3: "La forêt de régression."
+      4: "La fonction de découpage."
+      6: "Générateur reproductible."
+      7: "La surface et la distance au centre."
+      8: "Un identifiant sans aucun lien avec le prix."
+      9: "Le prix dépend de la surface et de la distance."
+      10: "Le découpage entraînement / test."
+      11: "Une forêt entraînée."
+      14: "La fonction reçoit un modèle entraîné, des données, une colonne et une graine."
+      15: "Le score sur les données intactes."
+      16: "Une copie, pour ne pas modifier les données d'origine."
+      17: "La colonne est mélangée, ce qui casse son lien avec la cible."
+      18: "La perte de score mesure l'importance de la colonne."
+      21: "Pour chaque variable."
+      22: "Affiche une forte importance pour la surface, plus faible pour la distance, quasi nulle pour l'identifiant."
+    check: |
+      import numpy as np
+      avant = X_te.copy()
+      s = importance_permutation(foret, X_te, y_te, "surface", 0)
+      assert X_te.equals(avant), "La fonction ne doit pas modifier X."
+      Xm = X_te.copy(); Xm["surface"] = np.random.default_rng(0).permutation(Xm["surface"].values)
+      assert abs(s - (foret.score(X_te, y_te) - foret.score(Xm, y_te))) < 1e-12, f"Obtenu {s}."
+      assert s > 0.5 and abs(importance_permutation(foret, X_te, y_te, "identifiant", 0)) < 0.05
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Que vaut l'impureté de Gini d'un groupe ne contenant qu'une seule classe ?
+        choices:
+          - text: "0"
+            correct: true
+          - text: "0,5"
+          - text: "1"
+          - text: Elle n'est pas définie.
+        explanation: Un groupe pur a une impureté nulle.
+        review: theorie
+      - type: single
+        prompt: Comment un arbre choisit-il la division d'un nœud ?
+        choices:
+          - text: Il essaie toutes les variables et tous les seuils et garde la plus forte baisse d'impureté.
+            correct: true
+          - text: Il choisit une variable au hasard.
+          - text: Il prend toujours la première variable.
+          - text: Il demande à l'utilisateur.
+        explanation: C'est une recherche gloutonne du meilleur gain.
+        review: theorie
+      - type: single
+        prompt: Un arbre sans limite de profondeur atteint 100 % sur l'entraînement et 78 % sur le test. C'est…
+        choices:
+          - text: du sur-apprentissage
+            correct: true
+          - text: du sous-apprentissage
+          - text: un modèle idéal
+          - text: un problème de standardisation
+        explanation: L'arbre a mémorisé les données d'entraînement.
+        review: explications
+      - type: single
+        prompt: Quelle part des observations un échantillon bootstrap laisse-t-il de côté en moyenne ?
+        choices:
+          - text: Environ 37 %
+            correct: true
+          - text: 50 %
+          - text: 10 %
+          - text: Aucune
+        explanation: (1 − 1/n)ⁿ tend vers 1/e ≈ 0,37.
+        review: explications
+      - type: single
+        prompt: Qu'ajoute la forêt aléatoire au bagging ?
+        choices:
+          - text: Un sous-ensemble aléatoire de variables à chaque division.
+            correct: true
+          - text: Des arbres plus profonds.
+          - text: Une pondération des observations.
+          - text: Une standardisation.
+        explanation: Cela décorrèle les arbres et réduit encore la variance.
+        review: theorie
+      - type: single
+        prompt: Pourquoi l'importance par impureté peut-elle être trompeuse ?
+        choices:
+          - text: Elle favorise les variables à nombreuses valeurs distinctes, même inutiles.
+            correct: true
+          - text: Elle est toujours nulle.
+          - text: Elle ne fonctionne qu'en régression.
+          - text: Elle nécessite des données standardisées.
+        explanation: L'importance par permutation sur des données de validation est plus fiable.
+        review: code
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          p = np.array([0.5, 0.25, 0.25])
+          print(1 - np.sum(p ** 2))
+        choices:
+          - text: "`0.625`"
+            correct: true
+          - text: "`0.375`"
+          - text: "`0.5`"
+          - text: "`0.75`"
+        explanation: 1 − (0,25 + 0,0625 + 0,0625) = 0,625.
+        review: code
+      - type: single
+        prompt: Quel hyperparamètre limite directement la complexité d'un arbre ?
+        choices:
+          - text: "`max_depth`"
+            correct: true
+          - text: "`random_state`"
+          - text: "`n_jobs`"
+          - text: "`criterion`"
+        explanation: min_samples_leaf et ccp_alpha jouent un rôle similaire.
+        review: theorie
+      - type: single
+        prompt: Faut-il standardiser les variables avant un arbre de décision ?
+        choices:
+          - text: Non, les divisions ne dépendent que de l'ordre des valeurs.
+            correct: true
+          - text: Oui, toujours.
+          - text: Seulement pour la régression.
+          - text: Seulement pour les variables catégorielles.
+        explanation: Un changement d'échelle ne change pas les divisions possibles.
+        review: theorie
+      - type: single
+        prompt: Pourquoi le bagging réduit-il l'erreur d'un arbre profond ?
+        choices:
+          - text: La moyenne de modèles variés réduit la variance.
+            correct: true
+          - text: Il réduit le biais.
+          - text: Il supprime le bruit des données.
+          - text: Il ajoute des variables.
+        explanation: Chaque arbre sur-apprend différemment ; leurs erreurs se compensent en partie.
+        review: theorie
+      - type: single
+        prompt: Que se passe-t-il si l'on augmente `n_estimators` d'une forêt de 200 à 2 000 ?
+        choices:
+          - text: Les prédictions se stabilisent, le calcul est plus long, sans sur-apprentissage supplémentaire.
+            correct: true
+          - text: La forêt sur-apprend fortement.
+          - text: L'exactitude diminue toujours.
+          - text: Les arbres deviennent plus profonds.
+        explanation: Le nombre d'arbres ne crée pas de sur-apprentissage ; au-delà d'un certain nombre, le gain devient négligeable.
+        review: theorie
+      - type: single
+        prompt: À quoi sert `oob_score=True` ?
+        choices:
+          - text: À estimer la performance sur les observations non tirées par chaque arbre.
+            correct: true
+          - text: À accélérer l'entraînement.
+          - text: À supprimer les arbres inutiles.
+          - text: À calculer l'importance des variables.
+        explanation: Une évaluation sans jeu de validation séparé.
+        review: code
+      - type: single
+        prompt: Une forêt est entraînée sur des prix de 2015 à 2023. Que prédit-elle pour un bien de 2030 dont les caractéristiques dépassent les valeurs vues ?
+        choices:
+          - text: Une valeur proche des plus grandes vues à l'entraînement, sans prolonger la tendance.
+            correct: true
+          - text: Une extrapolation linéaire de la tendance.
+          - text: Une erreur.
+          - text: Zéro.
+        explanation: Les feuilles contiennent des moyennes d'observations d'entraînement.
+        review: demo
+      - type: single
+        prompt: Une variable d'identifiant reçoit 15 % d'importance par impureté et 0 % par permutation. Que conclure ?
+        choices:
+          - text: Le modèle l'utilise pour sur-apprendre, mais elle n'aide pas sur de nouvelles données.
+            correct: true
+          - text: C'est une variable très utile.
+          - text: L'importance par permutation est fausse.
+          - text: Il faut la dupliquer.
+        explanation: Il vaut mieux la retirer.
+        review: code
+      - type: single
+        prompt: Pourquoi un arbre de décision est-il instable ?
+        choices:
+          - text: Un petit changement des données peut modifier une division haute et donc tout l'arbre.
+            correct: true
+          - text: Parce qu'il utilise des nombres aléatoires à la prédiction.
+          - text: Parce qu'il ne peut pas être entraîné deux fois.
+          - text: Il est parfaitement stable.
+        explanation: C'est sa variance élevée.
+        review: demo
+      - type: multiple
+        prompt: Quels sont des avantages des forêts aléatoires ?
+        choices:
+          - text: Robustes avec peu de réglages
+            correct: true
+          - text: Captent les non-linéarités et les interactions
+            correct: true
+          - text: Fournissent une erreur out-of-bag
+            correct: true
+          - text: Extrapolent bien les tendances
+        explanation: Elles n'extrapolent pas au-delà des valeurs d'entraînement.
+        review: theorie
+      - type: single
+        prompt: Quel est le gain de Gini d'une division parfaite d'un groupe de deux classes à 50/50 ?
+        choices:
+          - text: "0,5"
+            correct: true
+          - text: "1"
+          - text: "0"
+          - text: "0,25"
+        explanation: On passe d'une impureté de 0,5 à deux groupes purs.
+        review: explications
+      - type: truefalse
+        prompt: Une variable très importante dans une forêt aléatoire est nécessairement une cause de la cible.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: L'importance mesure ce que le modèle utilise, pas une relation causale.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m05-c03-tp-pannes
+    kind: tp
+    title: La prédiction de pannes de machines industrielles
+    expected: "Variable la plus importante (permutation) :"
+    estimated_hours: 2
+    context: |
+      Une usine de composants automobiles veut anticiper les pannes de ses machines pour planifier la maintenance. Pour 4 000 relevés de capteurs, vous savez si une panne est survenue dans les 7 jours suivants (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(77)
+      n = 4000
+      releves = pd.DataFrame({
+          "type_machine": rng.choice(["presse", "tour", "fraiseuse"], n, p=[0.4, 0.35, 0.25]),
+          "temperature_c": rng.normal(70, 8, n).round(1),
+          "vibration_mm_s": rng.gamma(3, 1.2, n).round(2),
+          "heures_depuis_maintenance": rng.integers(0, 2000, n),
+          "couple_nm": rng.normal(40, 10, n).round(1),
+          "vitesse_tr_min": rng.normal(1500, 200, n).round(),
+          "numero_serie": rng.integers(100000, 999999, n),
+      })
+      risque = (-5 + 2.2 * (releves["vibration_mm_s"] > 6) + 2.5 * (releves["temperature_c"] > 82)
+                + 0.002 * releves["heures_depuis_maintenance"]
+                + 3.5 * ((releves["couple_nm"] > 55) & (releves["vitesse_tr_min"] < 1350))
+                + releves["type_machine"].map({"presse": 0.6, "tour": 0, "fraiseuse": 0.3}))
+      releves["panne_7j"] = (rng.random(n) < 1 / (1 + np.exp(-risque))).astype(int)
+      print(releves.head())
+      print(f"Taux de panne : {releves['panne_7j'].mean():.1%}")
+      ```
+    objectives:
+      - Entraîner et lire un arbre de décision
+      - Régler une forêt aléatoire
+      - Interpréter l'importance des variables avec prudence
+    steps:
+      - title: Arbre lisible
+        instructions: |
+          Entraînez un arbre de profondeur 3 et affichez ses règles avec `export_text`. Quelles conditions mènent aux feuilles les plus risquées ?
+      - title: Complexité
+        instructions: |
+          Tracez l'exactitude d'entraînement et de validation croisée en fonction de `max_depth`. Quelle profondeur retenir ?
+      - title: Forêt
+        instructions: |
+          Entraînez une forêt aléatoire, réglez `max_features` et `min_samples_leaf` avec l'erreur out-of-bag, et comparez son AUC de test à celle de l'arbre.
+      - title: Importance
+        instructions: |
+          Comparez l'importance par impureté et par permutation. Que se passe-t-il pour `numero_serie` ?
+      - title: Recommandations
+        instructions: |
+          Proposez trois règles de maintenance préventive tirées de l'analyse.
+    deliverables:
+      - Le notebook commenté
+      - Une note d'une page pour le responsable maintenance
+    criteria:
+      - {label: Arbre et règles, points: 20}
+      - {label: Diagnostic de complexité, points: 20}
+      - {label: Forêt réglée et évaluée, points: 30}
+      - {label: Importance et recommandations, points: 30}
+    solution: |
+      **Résultat attendu** : l'arbre retrouve les seuils critiques (vibrations, température, heures depuis la maintenance) ; la forêt est plus performante. L'identifiant `numero_serie` reçoit une importance par impureté trompeuse mais une importance par permutation nulle.
+
+      ```python
+      from sklearn.ensemble import RandomForestClassifier
+      from sklearn.inspection import permutation_importance
+      from sklearn.metrics import roc_auc_score
+      from sklearn.model_selection import train_test_split
+      from sklearn.tree import DecisionTreeClassifier, export_text
+
+      X = pd.get_dummies(releves.drop(columns="panne_7j"), columns=["type_machine"], dtype=int)
+      y = releves["panne_7j"]
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+
+      arbre = DecisionTreeClassifier(max_depth=3, min_samples_leaf=30, random_state=0).fit(X_tr, y_tr)
+      print(export_text(arbre, feature_names=list(X.columns)))
+      print(f"AUC de l'arbre : {roc_auc_score(y_te, arbre.predict_proba(X_te)[:, 1]):.3f}")
+
+      resultats = {}
+      for mf in ["sqrt", 0.5]:
+          for leaf in [1, 5, 20]:
+              f = RandomForestClassifier(n_estimators=300, max_features=mf, min_samples_leaf=leaf, oob_score=True,
+                                         random_state=0, n_jobs=-1).fit(X_tr, y_tr)
+              resultats[(mf, leaf)] = f.oob_score_
+      meilleur = max(resultats, key=resultats.get)
+      print("Meilleur réglage (out-of-bag) :", meilleur)
+      foret = RandomForestClassifier(n_estimators=300, max_features=meilleur[0], min_samples_leaf=meilleur[1],
+                                     random_state=0, n_jobs=-1).fit(X_tr, y_tr)
+      print(f"AUC de la forêt : {roc_auc_score(y_te, foret.predict_proba(X_te)[:, 1]):.3f}")
+
+      perm = permutation_importance(foret, X_te, y_te, scoring="roc_auc", n_repeats=10, random_state=0)
+      imp = pd.DataFrame({"impurete": foret.feature_importances_, "permutation": perm.importances_mean}, index=X.columns).round(3)
+      print(imp.sort_values("permutation", ascending=False))
+      print("Variable la plus importante (permutation) :", imp["permutation"].idxmax())
+      ```
+
+      **Explications**
+
+      - L'AUC (chapitre 7) mesure la capacité à classer les relevés à risque avant les autres ; elle est plus adaptée que l'exactitude pour une classe minoritaire.
+      - L'interaction « couple élevé et vitesse basse » est captée naturellement par les arbres, alors qu'un modèle linéaire devrait la construire explicitement.
+      - Règles de maintenance possibles : intervenir au-delà d'un seuil d'heures depuis la dernière maintenance, surveiller les vibrations supérieures à 6 mm/s et les températures supérieures à 82 °C.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m05-c03-projet-vehicules
+    kind: projet
+    title: L'estimation de la valeur de véhicules d'occasion
+    expected: "Erreur absolue moyenne de la forêt sur le test :"
+    estimated_hours: 3
+    context: |
+      Une plateforme de vente de véhicules d'occasion veut proposer automatiquement une estimation de prix aux vendeurs. Vous disposez de 6 000 annonces vendues (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(88)
+      n = 6000
+      marques = {"Dacia": 140000, "Renault": 180000, "Peugeot": 200000, "Toyota": 240000, "Volkswagen": 260000, "Mercedes": 480000}
+      vehicules = pd.DataFrame({
+          "marque": rng.choice(list(marques), n, p=[0.25, 0.2, 0.2, 0.12, 0.13, 0.1]),
+          "annee": rng.integers(2008, 2025, n),
+          "carburant": rng.choice(["diesel", "essence", "hybride"], n, p=[0.6, 0.3, 0.1]),
+          "boite": rng.choice(["manuelle", "automatique"], n, p=[0.7, 0.3]),
+          "ville": rng.choice(["Casablanca", "Rabat", "Marrakech", "Tanger", "Fès", "Agadir"], n),
+          "premiere_main": rng.random(n) < 0.45,
+      })
+      age = 2025 - vehicules["annee"]
+      vehicules["kilometrage"] = (age * rng.normal(17000, 5000, n)).clip(1000).round(-2)
+      prix_neuf = vehicules["marque"].map(marques)
+      vehicules["prix_mad"] = (prix_neuf * 0.86 ** age * np.exp(-vehicules["kilometrage"] / 600000)
+                               * (1 + 0.12 * (vehicules["boite"] == "automatique")) * (1 + 0.18 * (vehicules["carburant"] == "hybride"))
+                               * (1 + 0.05 * vehicules["premiere_main"]) * rng.lognormal(0, 0.1, n)).round(-2)
+      print(vehicules.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Une **exploration** : dépréciation selon l'âge et le kilométrage, par marque.
+      2. Une **référence** : régression linéaire sur le logarithme du prix (avec encodage).
+      3. Un **arbre de décision** réglé (profondeur, taille des feuilles) par validation croisée.
+      4. Une **forêt aléatoire** réglée par erreur out-of-bag ; comparaison des erreurs absolues moyennes en dirhams sur le test.
+      5. L'**importance par permutation** et un graphique de **dépendance partielle** (`PartialDependenceDisplay`) pour l'âge et le kilométrage.
+      6. Une analyse des **plus grosses erreurs** et une réflexion sur l'extrapolation : que se passe-t-il pour un véhicule de 2025 avec 0 km, ou une marque absente des données ?
+
+      **Bonus** : produisez un intervalle de prix à partir des prédictions individuelles des arbres de la forêt (percentiles 10 et 90).
+    objectives:
+      - Comparer modèle linéaire, arbre et forêt sur une régression
+      - Régler et interpréter une forêt aléatoire
+      - Identifier les limites d'un modèle à base d'arbres
+    deliverables:
+      - Le notebook complet
+      - Une note de deux pages pour l'équipe produit
+    criteria:
+      - {label: Exploration et référence, points: 20}
+      - {label: Arbre et forêt réglés, points: 30}
+      - {label: Interprétation (importance, dépendance partielle), points: 25}
+      - {label: Analyse des erreurs et limites, points: 25}
+    solution: |
+      **Résultats de référence** : la forêt fait nettement mieux que l'arbre seul ; la régression linéaire sur le logarithme du prix est ici très compétitive, car les données suivent une loi multiplicative : un résultat à présenter honnêtement.
+
+      ```python
+      from sklearn.ensemble import RandomForestRegressor
+      from sklearn.linear_model import LinearRegression
+      from sklearn.metrics import mean_absolute_error
+      from sklearn.model_selection import GridSearchCV, train_test_split
+      from sklearn.tree import DecisionTreeRegressor
+
+      vehicules["age"] = 2025 - vehicules["annee"]
+      X = pd.get_dummies(vehicules.drop(columns=["prix_mad", "annee"]), columns=["marque", "carburant", "boite", "ville"], dtype=int)
+      y = vehicules["prix_mad"]
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0)
+
+      lin = LinearRegression().fit(X_tr, np.log(y_tr))
+      print(f"Régression linéaire (log) : {mean_absolute_error(y_te, np.exp(lin.predict(X_te))):,.0f} MAD")
+
+      grille = GridSearchCV(DecisionTreeRegressor(random_state=0), {"max_depth": [4, 8, 12, None], "min_samples_leaf": [1, 10, 30]},
+                            cv=5, scoring="neg_mean_absolute_error").fit(X_tr, y_tr)
+      print(f"Arbre {grille.best_params_} : {mean_absolute_error(y_te, grille.predict(X_te)):,.0f} MAD")
+
+      oob = {mf: RandomForestRegressor(n_estimators=300, max_features=mf, oob_score=True, random_state=0, n_jobs=-1).fit(X_tr, y_tr).oob_score_
+             for mf in [0.3, 0.6, 1.0]}
+      mf = max(oob, key=oob.get)
+      foret = RandomForestRegressor(n_estimators=300, max_features=mf, random_state=0, n_jobs=-1).fit(X_tr, y_tr)
+      erreurs = (y_te - foret.predict(X_te)).abs()
+      print("Plus grosses erreurs :")
+      print(vehicules.loc[erreurs.nlargest(3).index, ["marque", "annee", "kilometrage", "prix_mad"]])
+      print(f"max_features retenu : {mf}")
+      print(f"Erreur absolue moyenne de la forêt sur le test : {erreurs.mean():,.0f} MAD")
+      ```
+
+      **Points d'attention**
+
+      - Les plus grosses erreurs portent sur des véhicules récents, donc chers : une erreur relative modeste y représente beaucoup de dirhams. Modéliser le logarithme du prix avec la forêt réduirait ce problème.
+      - Pour une marque absente ou un véhicule neuf, la forêt ne peut que renvoyer des moyennes de cas déjà vus : il faut détecter ces cas et prévenir l'utilisateur.
+      - La dépendance partielle montre une décote d'environ 14 % par an, conforme à la logique métier.

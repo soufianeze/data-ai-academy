@@ -1,0 +1,883 @@
+# Module 5, chapitre 7 : Évaluation des modèles et validation croisée
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les métriques de régression et de classification, les courbes ROC et précision-rappel et la validation croisée.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-regression
+    title: Les métriques de régression
+    difficulty: facile
+    objective: Calculer MAE, RMSE et R² à la main.
+    statement: |
+      Écrivez la fonction `metriques(y, pred)` qui renvoie le dictionnaire `{"mae": ..., "rmse": ..., "r2": ...}` calculé avec NumPy (sans scikit-learn).
+    starter_code: |
+      import numpy as np
+
+
+      def metriques(y, pred):
+          return {"mae": 0.0, "rmse": 0.0, "r2": 0.0}
+
+
+      y = np.array([10.0, 12.0, 15.0, 20.0])
+      print(metriques(y, np.array([11.0, 12.0, 13.0, 22.0])))
+    hints:
+      - "MAE : `np.mean(np.abs(y - pred))`."
+      - "RMSE : `np.sqrt(np.mean((y - pred) ** 2))`."
+      - "R² : `1 - np.sum((y - pred) ** 2) / np.sum((y - y.mean()) ** 2)`."
+    solution: |
+      import numpy as np
+
+
+      def metriques(y, pred):
+          erreurs = y - pred
+          return {"mae": float(np.mean(np.abs(erreurs))),
+                  "rmse": float(np.sqrt(np.mean(erreurs ** 2))),
+                  "r2": float(1 - np.sum(erreurs ** 2) / np.sum((y - y.mean()) ** 2))}
+
+
+      y = np.array([10.0, 12.0, 15.0, 20.0])
+      print(metriques(y, np.array([11.0, 12.0, 13.0, 22.0])))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les valeurs réelles et les prédictions."
+      5: "Les erreurs de prédiction."
+      6: "L'erreur absolue moyenne."
+      7: "La racine de l'erreur quadratique moyenne."
+      8: "La part de variance expliquée."
+      11: "Quatre valeurs réelles."
+      12: "Affiche une MAE de 1.25, une RMSE d'environ 1.5 et un R² d'environ 0.91."
+    check: |
+      import numpy as np
+      from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+      rng = np.random.default_rng(0); a = rng.normal(10, 3, 50); b = a + rng.normal(0, 1, 50)
+      m = metriques(a, b)
+      assert abs(m["mae"] - mean_absolute_error(a, b)) < 1e-9, f"MAE : {m['mae']}."
+      assert abs(m["rmse"] - np.sqrt(mean_squared_error(a, b))) < 1e-9, f"RMSE : {m['rmse']}."
+      assert abs(m["r2"] - r2_score(a, b)) < 1e-9, f"R² : {m['r2']}."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-confusion
+    title: La matrice de confusion à la main
+    difficulty: facile
+    objective: Compter vrais et faux positifs et négatifs.
+    statement: |
+      Écrivez la fonction `confusion(y, pred)` qui renvoie le dictionnaire `{"vn": ..., "fp": ..., "fn": ..., "vp": ...}` (des entiers).
+    starter_code: |
+      import numpy as np
+
+
+      def confusion(y, pred):
+          return {"vn": 0, "fp": 0, "fn": 0, "vp": 0}
+
+
+      y = np.array([0, 0, 1, 1, 1, 0, 1, 0])
+      pred = np.array([0, 1, 1, 0, 1, 0, 1, 0])
+      print(confusion(y, pred))
+    hints:
+      - "Un vrai positif : `(y == 1) & (pred == 1)`."
+      - "Un faux positif : `(y == 0) & (pred == 1)`."
+      - "`int(((y == 1) & (pred == 1)).sum())` compte les vrais positifs."
+    solution: |
+      import numpy as np
+
+
+      def confusion(y, pred):
+          return {"vn": int(((y == 0) & (pred == 0)).sum()), "fp": int(((y == 0) & (pred == 1)).sum()),
+                  "fn": int(((y == 1) & (pred == 0)).sum()), "vp": int(((y == 1) & (pred == 1)).sum())}
+
+
+      y = np.array([0, 0, 1, 1, 1, 0, 1, 0])
+      pred = np.array([0, 1, 1, 0, 1, 0, 1, 0])
+      print(confusion(y, pred))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les classes réelles et prédites."
+      5: "Les vrais négatifs et les faux positifs."
+      6: "Les faux négatifs et les vrais positifs."
+      9: "Huit classes réelles."
+      10: "Huit prédictions."
+      11: "Affiche 3 vrais négatifs, 1 faux positif, 1 faux négatif et 3 vrais positifs."
+    check: |
+      import numpy as np
+      assert confusion(y, pred) == {"vn": 3, "fp": 1, "fn": 1, "vp": 3}, f"Obtenu {confusion(y, pred)}."
+      assert confusion(np.array([1, 1]), np.array([0, 0])) == {"vn": 0, "fp": 0, "fn": 2, "vp": 0}
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-precision-rappel
+    title: Précision, rappel et F1
+    difficulty: facile
+    objective: Calculer les métriques d'une matrice de confusion.
+    statement: |
+      Écrivez la fonction `scores(vp, fp, fn)` qui renvoie `(precision, rappel, f1)`. Si un dénominateur est nul, la métrique vaut 0.
+    starter_code: |
+      def scores(vp, fp, fn):
+          return 0.0, 0.0, 0.0
+
+
+      print(scores(40, 10, 20))
+    hints:
+      - "Précision : `vp / (vp + fp)`."
+      - "Rappel : `vp / (vp + fn)`."
+      - "F1 : `2 * p * r / (p + r)`, en vérifiant chaque dénominateur."
+    solution: |
+      def scores(vp, fp, fn):
+          precision = vp / (vp + fp) if vp + fp else 0.0
+          rappel = vp / (vp + fn) if vp + fn else 0.0
+          f1 = 2 * precision * rappel / (precision + rappel) if precision + rappel else 0.0
+          return precision, rappel, f1
+
+
+      print(scores(40, 10, 20))
+    explanations:
+      1: "La fonction reçoit les vrais positifs, les faux positifs et les faux négatifs."
+      2: "La part de vraies alertes parmi les alertes."
+      3: "La part de positifs détectés."
+      4: "La moyenne harmonique de la précision et du rappel."
+      5: "Renvoie les trois métriques."
+      8: "Affiche une précision de 0.8, un rappel d'environ 0.67 et un F1 d'environ 0.73."
+    check: |
+      p, r, f = scores(40, 10, 20)
+      assert abs(p - 0.8) < 1e-12 and abs(r - 40 / 60) < 1e-12, f"Obtenu {(p, r)}."
+      assert abs(f - 2 * 0.8 * (2 / 3) / (0.8 + 2 / 3)) < 1e-12
+      assert scores(0, 0, 5) == (0.0, 0.0, 0.0), "Sans alerte, la précision vaut 0 par convention."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-auc
+    title: L'AUC comme probabilité
+    difficulty: intermediaire
+    objective: Comprendre ce que mesure l'AUC.
+    statement: |
+      L'AUC est la probabilité qu'un positif ait un score **supérieur** à celui d'un négatif (une égalité compte pour 1/2). Écrivez la fonction `auc_paires(y, score)` qui la calcule en comparant **toutes** les paires (positif, négatif).
+    starter_code: |
+      import numpy as np
+
+
+      def auc_paires(y, score):
+          return 0.5
+
+
+      y = np.array([0, 0, 1, 1, 0, 1])
+      score = np.array([0.1, 0.4, 0.35, 0.8, 0.2, 0.4])
+      print(auc_paires(y, score))
+    hints:
+      - "`pos = score[y == 1]` et `neg = score[y == 0]`."
+      - "`pos[:, None] > neg[None, :]` compare toutes les paires d'un coup."
+      - "Ajoutez la moitié des égalités, puis prenez la moyenne."
+    solution: |
+      import numpy as np
+
+
+      def auc_paires(y, score):
+          pos, neg = score[y == 1], score[y == 0]
+          superieur = (pos[:, None] > neg[None, :]).mean()
+          egal = (pos[:, None] == neg[None, :]).mean()
+          return float(superieur + 0.5 * egal)
+
+
+      y = np.array([0, 0, 1, 1, 0, 1])
+      score = np.array([0.1, 0.4, 0.35, 0.8, 0.2, 0.4])
+      print(auc_paires(y, score))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les classes et les scores."
+      5: "Les scores des positifs et des négatifs."
+      6: "La part des paires où le positif a le score le plus élevé."
+      7: "La part des paires à égalité."
+      8: "Une égalité compte pour une demi-victoire."
+      11: "Six observations."
+      12: "Leurs scores, dont une égalité entre un positif et un négatif."
+      13: "Affiche environ 0.83."
+    check: |
+      import numpy as np
+      from sklearn.metrics import roc_auc_score
+      assert abs(auc_paires(y, score) - roc_auc_score(y, score)) < 1e-12, f"Obtenu {auc_paires(y, score)}."
+      rng = np.random.default_rng(1); yy = rng.integers(0, 2, 200); ss = yy + rng.normal(0, 1, 200)
+      assert abs(auc_paires(yy, ss) - roc_auc_score(yy, ss)) < 1e-12
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-seuil-cout
+    title: Le seuil qui minimise le coût
+    difficulty: intermediaire
+    objective: Traduire des coûts métier en seuil de décision.
+    statement: |
+      Écrivez la fonction `meilleur_seuil(y, proba, cout_fn, cout_fp, seuils)` qui renvoie `(seuil, cout)` : le seuil de la liste `seuils` qui minimise `cout_fn × FN + cout_fp × FP` (prédiction positive si `proba >= seuil`), et ce coût. En cas d'égalité, le premier seuil de la liste gagne.
+    starter_code: |
+      import numpy as np
+
+      rng = np.random.default_rng(3)
+      y = (rng.random(2000) < 0.1).astype(int)
+      proba = np.clip(0.1 + 0.5 * y + rng.normal(0, 0.15, 2000), 0, 1)
+
+
+      def meilleur_seuil(y, proba, cout_fn, cout_fp, seuils):
+          return 0.5, 0.0
+
+
+      print(meilleur_seuil(y, proba, 500, 50, np.round(np.arange(0.05, 1.0, 0.05), 2)))
+    hints:
+      - "Pour un seuil : `pred = proba >= s`."
+      - "`fn = ((y == 1) & ~pred).sum()` et `fp = ((y == 0) & pred).sum()`."
+      - "Gardez le seuil seulement si son coût est **strictement** inférieur au meilleur."
+    solution: |
+      import numpy as np
+
+      rng = np.random.default_rng(3)
+      y = (rng.random(2000) < 0.1).astype(int)
+      proba = np.clip(0.1 + 0.5 * y + rng.normal(0, 0.15, 2000), 0, 1)
+
+
+      def meilleur_seuil(y, proba, cout_fn, cout_fp, seuils):
+          meilleur = (None, float("inf"))
+          for s in seuils:
+              pred = proba >= s
+              cout = cout_fn * int(((y == 1) & ~pred).sum()) + cout_fp * int(((y == 0) & pred).sum())
+              if cout < meilleur[1]:
+                  meilleur = (float(s), cout)
+          return meilleur
+
+
+      print(meilleur_seuil(y, proba, 500, 50, np.round(np.arange(0.05, 1.0, 0.05), 2)))
+    explanations:
+      1: "Import de NumPy."
+      3: "Générateur reproductible."
+      4: "Dix pour cent de positifs."
+      5: "Des probabilités plus élevées pour les positifs, avec du bruit."
+      8: "La fonction reçoit les classes, les probabilités, les deux coûts et les seuils à essayer."
+      9: "Aucun seuil retenu pour l'instant."
+      10: "Pour chaque seuil."
+      11: "Les prédictions positives à ce seuil."
+      12: "Le coût des faux négatifs et des faux positifs."
+      13: "Si ce seuil fait mieux que le meilleur trouvé."
+      14: "On le retient."
+      15: "Renvoie le meilleur seuil et son coût."
+      18: "Affiche un seuil inférieur à 0.5, car les faux négatifs coûtent dix fois plus cher."
+    check: |
+      import numpy as np
+      seuils = np.round(np.arange(0.05, 1.0, 0.05), 2)
+      s, c = meilleur_seuil(y, proba, 500, 50, seuils)
+      couts = [500 * ((y == 1) & (proba < t)).sum() + 50 * ((y == 0) & (proba >= t)).sum() for t in seuils]
+      assert c == min(couts) and s == float(seuils[int(np.argmin(couts))]), f"Obtenu {(s, c)}."
+      assert s < 0.5
+      assert meilleur_seuil(y, proba, 50, 500, seuils)[0] > s, "Quand les faux positifs coûtent plus, le seuil doit monter."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-kfold
+    title: Une validation croisée faite main
+    difficulty: intermediaire
+    objective: Comprendre le découpage en plis.
+    statement: |
+      Écrivez la fonction `validation_croisee(modele, X, y, k)` qui découpe les indices `0 … n-1` en `k` plis **consécutifs** avec `np.array_split(np.arange(len(X)), k)`. Pour chaque pli, elle entraîne une **copie** du modèle (`sklearn.base.clone`) sur les autres plis et calcule le R² (`modele.score`) sur le pli. Elle renvoie la liste des `k` scores.
+    starter_code: |
+      import numpy as np
+      from sklearn.base import clone
+      from sklearn.datasets import make_regression
+      from sklearn.linear_model import LinearRegression
+
+      X, y = make_regression(n_samples=200, n_features=5, noise=20, random_state=0)
+
+
+      def validation_croisee(modele, X, y, k):
+          return [modele.fit(X, y).score(X, y)] * k
+
+
+      print(np.round(validation_croisee(LinearRegression(), X, y, 5), 3))
+    hints:
+      - "`plis = np.array_split(np.arange(len(X)), k)`."
+      - "Pour le pli `val`, les indices d'entraînement : `np.setdiff1d(np.arange(len(X)), val)`."
+      - "`m = clone(modele).fit(X[tr], y[tr])` puis `m.score(X[val], y[val])`."
+    solution: |
+      import numpy as np
+      from sklearn.base import clone
+      from sklearn.datasets import make_regression
+      from sklearn.linear_model import LinearRegression
+
+      X, y = make_regression(n_samples=200, n_features=5, noise=20, random_state=0)
+
+
+      def validation_croisee(modele, X, y, k):
+          scores = []
+          for val in np.array_split(np.arange(len(X)), k):
+              tr = np.setdiff1d(np.arange(len(X)), val)
+              m = clone(modele).fit(X[tr], y[tr])
+              scores.append(m.score(X[val], y[val]))
+          return scores
+
+
+      print(np.round(validation_croisee(LinearRegression(), X, y, 5), 3))
+    explanations:
+      1: "Import de NumPy."
+      2: "La copie d'un modèle non entraîné."
+      3: "Un jeu de régression synthétique."
+      4: "Le modèle évalué."
+      6: "Deux cents observations."
+      9: "La fonction reçoit un modèle, les données et le nombre de plis."
+      10: "Le score de chaque pli."
+      11: "Pour chaque pli de validation."
+      12: "Les indices d'entraînement sont tous les autres."
+      13: "Une copie neuve du modèle, entraînée sans le pli."
+      14: "Son R² sur le pli de validation."
+      15: "Renvoie les k scores."
+      18: "Affiche cinq R² proches les uns des autres."
+    check: |
+      import numpy as np
+      from sklearn.linear_model import LinearRegression
+      from sklearn.model_selection import KFold, cross_val_score
+      s = validation_croisee(LinearRegression(), X, y, 5)
+      assert len(s) == 5 and np.allclose(s, cross_val_score(LinearRegression(), X, y, cv=KFold(5))), f"Obtenu {s}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-groupes
+    title: Une validation par groupes
+    difficulty: avance
+    objective: Éviter la fuite entre lignes d'un même groupe.
+    statement: |
+      Les données contiennent plusieurs lignes par client (`groupes`). Calculez :
+
+      - `score_aleatoire` : le R² moyen de `RandomForestRegressor(n_estimators=100, random_state=0)` avec `KFold(5, shuffle=True, random_state=0)` ;
+      - `score_groupes` : le R² moyen du même modèle avec `GroupKFold(5)` et `groups=groupes`.
+    starter_code: |
+      import numpy as np
+      from sklearn.ensemble import RandomForestRegressor
+      from sklearn.model_selection import GroupKFold, KFold, cross_val_score
+
+      rng = np.random.default_rng(0)
+      groupes = np.repeat(np.arange(50), 12)
+      niveau = rng.normal(0, 5, 50)[groupes]
+      X = np.column_stack([rng.normal(size=600), groupes * 1.0 + rng.normal(0, 0.01, 600)])
+      y = 2 * X[:, 0] + niveau + rng.normal(0, 1, 600)
+
+      score_aleatoire = score_groupes = None
+      print(score_aleatoire, score_groupes)
+    hints:
+      - "`cross_val_score(modele, X, y, cv=KFold(5, shuffle=True, random_state=0)).mean()`."
+      - "Avec `GroupKFold`, passez `groups=groupes` à `cross_val_score`."
+      - "La deuxième variable identifie le client : avec un découpage aléatoire, le modèle le reconnaît."
+    solution: |
+      import numpy as np
+      from sklearn.ensemble import RandomForestRegressor
+      from sklearn.model_selection import GroupKFold, KFold, cross_val_score
+
+      rng = np.random.default_rng(0)
+      groupes = np.repeat(np.arange(50), 12)
+      niveau = rng.normal(0, 5, 50)[groupes]
+      X = np.column_stack([rng.normal(size=600), groupes * 1.0 + rng.normal(0, 0.01, 600)])
+      y = 2 * X[:, 0] + niveau + rng.normal(0, 1, 600)
+
+      modele = RandomForestRegressor(n_estimators=100, random_state=0)
+      score_aleatoire = cross_val_score(modele, X, y, cv=KFold(5, shuffle=True, random_state=0)).mean()
+      score_groupes = cross_val_score(modele, X, y, cv=GroupKFold(5), groups=groupes).mean()
+      print(score_aleatoire, score_groupes)
+    explanations:
+      1: "Import de NumPy."
+      2: "La forêt aléatoire."
+      3: "Les deux découpages et la validation croisée."
+      5: "Générateur reproductible."
+      6: "Cinquante clients de douze lignes chacun."
+      7: "Chaque client a son propre niveau."
+      8: "Une variable utile et une variable qui identifie le client."
+      9: "La cible dépend de la variable utile et du niveau du client."
+      11: "Le modèle évalué."
+      12: "Le découpage aléatoire met les lignes d'un même client des deux côtés."
+      13: "Le découpage par groupes garde chaque client entier dans un seul pli."
+      14: "Affiche un score aléatoire élevé et un score par groupes bien plus faible."
+    check: |
+      assert score_aleatoire is not None and score_groupes is not None, "Calculez les deux scores."
+      assert score_aleatoire > 0.7, f"score_aleatoire vaut {score_aleatoire}."
+      assert score_groupes < score_aleatoire - 0.3, f"score_groupes vaut {score_groupes} : utilisez GroupKFold avec groups=groupes."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-calibration
+    title: La calibration par tranche
+    difficulty: avance
+    objective: Vérifier que les probabilités ont un sens.
+    statement: |
+      Écrivez la fonction `calibration(y, proba, n_tranches)` qui découpe `[0, 1]` en `n_tranches` intervalles de même largeur et renvoie un DataFrame (une ligne par tranche **non vide**, dans l'ordre) avec les colonnes `proba_moyenne`, `frequence_observee` et `effectif`. Utilisez `np.minimum((proba * n_tranches).astype(int), n_tranches - 1)` pour le numéro de tranche.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(5)
+      proba = rng.random(5000)
+      y = (rng.random(5000) < proba ** 2).astype(int)
+
+
+      def calibration(y, proba, n_tranches):
+          return pd.DataFrame()
+
+
+      print(calibration(y, proba, 5).round(3))
+    hints:
+      - "`tranche = np.minimum((proba * n_tranches).astype(int), n_tranches - 1)`."
+      - "`pd.DataFrame({\"proba\": proba, \"y\": y, \"tranche\": tranche}).groupby(\"tranche\")`."
+      - "`.agg(proba_moyenne=(\"proba\", \"mean\"), frequence_observee=(\"y\", \"mean\"), effectif=(\"y\", \"size\"))`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(5)
+      proba = rng.random(5000)
+      y = (rng.random(5000) < proba ** 2).astype(int)
+
+
+      def calibration(y, proba, n_tranches):
+          tranche = np.minimum((proba * n_tranches).astype(int), n_tranches - 1)
+          d = pd.DataFrame({"proba": proba, "y": y, "tranche": tranche})
+          return d.groupby("tranche").agg(proba_moyenne=("proba", "mean"), frequence_observee=("y", "mean"),
+                                          effectif=("y", "size"))
+
+
+      print(calibration(y, proba, 5).round(3))
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Générateur reproductible."
+      5: "Des probabilités annoncées uniformes."
+      6: "La vraie probabilité est le carré de la probabilité annoncée - le modèle est mal calibré."
+      9: "La fonction reçoit les classes, les probabilités et le nombre de tranches."
+      10: "Le numéro de tranche de chaque observation, la valeur 1 tombant dans la dernière."
+      11: "Un tableau de travail."
+      12: "Par tranche, la probabilité moyenne annoncée…"
+      13: "… la fréquence réelle et l'effectif."
+      16: "Affiche des fréquences observées inférieures aux probabilités annoncées - le modèle surestime les risques."
+    check: |
+      import numpy as np
+      from sklearn.calibration import calibration_curve
+      c = calibration(y, proba, 5)
+      assert list(c.columns) == ["proba_moyenne", "frequence_observee", "effectif"], f"Colonnes : {list(c.columns)}."
+      fo, pm = calibration_curve(y, proba, n_bins=5)
+      assert np.allclose(c["frequence_observee"], fo) and np.allclose(c["proba_moyenne"], pm), "Comparez avec calibration_curve."
+      assert c["effectif"].sum() == 5000
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quelle métrique de régression pénalise le plus les grosses erreurs ?
+        choices:
+          - text: La RMSE
+            correct: true
+          - text: La MAE
+          - text: La médiane des erreurs absolues
+          - text: Le nombre d'erreurs
+        explanation: Les erreurs sont élevées au carré avant d'être moyennées.
+        review: theorie
+      - type: single
+        prompt: Un modèle a une exactitude de 98 % sur des données comptant 2 % de positifs. Que peut-on conclure ?
+        choices:
+          - text: "Rien sans la matrice de confusion : il ne détecte peut-être aucun positif."
+            correct: true
+          - text: Il est excellent.
+          - text: Il sur-apprend.
+          - text: Son rappel est de 98 %.
+        explanation: Le modèle qui prédit toujours négatif obtient aussi 98 %.
+        review: explications
+      - type: single
+        prompt: Que mesure le rappel ?
+        choices:
+          - text: La part des vrais positifs que le modèle détecte.
+            correct: true
+          - text: La part de vraies alertes parmi les alertes.
+          - text: La part de négatifs bien classés.
+          - text: L'exactitude globale.
+        explanation: VP / (VP + FN).
+        review: theorie
+      - type: single
+        prompt: Quand préférer la courbe précision-rappel à la courbe ROC ?
+        choices:
+          - text: Quand les positifs sont rares.
+            correct: true
+          - text: En régression.
+          - text: Quand les classes sont parfaitement équilibrées.
+          - text: Jamais.
+        explanation: L'AUC ROC peut être élevée malgré une précision faible.
+        review: theorie
+      - type: single
+        prompt: Un faux négatif coûte bien plus qu'un faux positif. Comment ajuster le seuil ?
+        choices:
+          - text: Le baisser.
+            correct: true
+          - text: Le monter.
+          - text: Le laisser à 0,5.
+          - text: Le fixer à 1.
+        explanation: On accepte plus de fausses alertes pour rater moins de positifs.
+        review: explications
+      - type: single
+        prompt: "Plusieurs lignes par patient : quel découpage utiliser ?"
+        choices:
+          - text: "`GroupKFold`"
+            correct: true
+          - text: "`KFold` mélangé"
+          - text: "`TimeSeriesSplit`"
+          - text: Aucun découpage
+        explanation: Un patient entier doit être dans un seul pli.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Que signifie un R² négatif sur le test ?
+        choices:
+          - text: Le modèle fait pire que la prédiction constante par la moyenne.
+            correct: true
+          - text: Le calcul est faux.
+          - text: Le modèle est parfait.
+          - text: La cible est négative.
+        explanation: Le R² compare le modèle à la moyenne.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          vp, fp, fn = 30, 10, 30
+          print(vp / (vp + fp), vp / (vp + fn))
+        choices:
+          - text: "`0.75 0.5`"
+            correct: true
+          - text: "`0.5 0.75`"
+          - text: "`0.75 0.75`"
+          - text: "`0.3 0.3`"
+        explanation: Précision 30/40, rappel 30/60.
+        review: code
+      - type: single
+        prompt: Que vaut l'AUC d'un classement aléatoire ?
+        choices:
+          - text: "0,5"
+            correct: true
+          - text: "0"
+          - text: "1"
+          - text: Le taux de positifs
+        explanation: Un positif a une chance sur deux d'être devant un négatif.
+        review: theorie
+      - type: single
+        prompt: Quelle est la référence d'une courbe précision-rappel ?
+        choices:
+          - text: Le taux de positifs
+            correct: true
+          - text: "0,5"
+          - text: "1"
+          - text: "0"
+        explanation: C'est la précision d'un classement aléatoire.
+        review: theorie
+      - type: single
+        prompt: Sur quel jeu faut-il choisir le seuil de décision ?
+        choices:
+          - text: Le jeu de validation
+            correct: true
+          - text: Le jeu de test
+          - text: Le jeu d'entraînement uniquement
+          - text: Peu importe
+        explanation: Le test sert à l'évaluation finale, avec le seuil déjà fixé.
+        review: explications
+      - type: single
+        prompt: Un modèle annonce 30 % de risque pour 1 000 clients, dont 300 sont effectivement positifs. Il est…
+        choices:
+          - text: bien calibré pour cette tranche.
+            correct: true
+          - text: mal calibré.
+          - text: sur-appris.
+          - text: biaisé.
+        explanation: La fréquence observée égale la probabilité annoncée.
+        review: theorie
+      - type: single
+        prompt: Pourquoi `TimeSeriesSplit` donne-t-il souvent une erreur plus élevée qu'un `KFold` mélangé ?
+        choices:
+          - text: Parce qu'il oblige le modèle à prévoir le futur, comme en production.
+            correct: true
+          - text: Parce qu'il utilise moins de plis.
+          - text: Parce qu'il est bogué.
+          - text: Parce qu'il mélange les données.
+        explanation: Le KFold mélangé laisse le modèle interpoler entre des dates connues.
+        review: demo
+      - type: single
+        prompt: Deux modèles ont une AUC de 0,861 ± 0,025 et 0,866 ± 0,024 en validation croisée. Que conclure ?
+        choices:
+          - text: La différence n'est pas significative.
+            correct: true
+          - text: Le second est nettement meilleur.
+          - text: Le premier est meilleur.
+          - text: Il faut choisir le second sans discussion.
+        explanation: L'écart est bien inférieur à la dispersion entre plis.
+        review: demo
+      - type: single
+        prompt: Que donne `DummyClassifier(strategy="prior")` ?
+        choices:
+          - text: Une référence qui prédit toujours la fréquence des classes.
+            correct: true
+          - text: Le meilleur modèle possible.
+          - text: Une régression logistique.
+          - text: Une forêt aléatoire.
+        explanation: Tout modèle utile doit la battre nettement.
+        review: code
+      - type: single
+        prompt: Pourquoi stratifier la validation croisée en classification déséquilibrée ?
+        choices:
+          - text: Pour que chaque pli contienne la même proportion de positifs.
+            correct: true
+          - text: Pour accélérer l'entraînement.
+          - text: Pour équilibrer les classes.
+          - text: Pour supprimer les doublons.
+        explanation: Sinon un pli peut contenir très peu de positifs et donner un score instable.
+        review: theorie
+      - type: multiple
+        prompt: Que fait `classification_report` ?
+        choices:
+          - text: Il affiche la précision par classe
+            correct: true
+          - text: Il affiche le rappel par classe
+            correct: true
+          - text: Il affiche le F1 par classe
+            correct: true
+          - text: Il choisit le meilleur seuil
+        explanation: Il utilise les prédictions qu'on lui donne, donc le seuil déjà choisi.
+        review: code
+      - type: truefalse
+        prompt: La MAPE est fiable même quand la cible prend des valeurs proches de zéro.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Diviser par une valeur proche de zéro fait exploser l'erreur relative.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m05-c07-tp-depistage
+    kind: tp
+    title: L'évaluation d'un modèle de dépistage
+    expected: "Seuil retenu :"
+    estimated_hours: 1.5
+    context: |
+      Un réseau de centres de santé veut dépister le diabète de type 2 à partir d'examens de routine, pour orienter les patients à risque vers un test de confirmation. Un patient diabétique non détecté coûte cher (complications) ; un test de confirmation inutile coûte peu. Vous évaluez le modèle proposé (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(151)
+      n = 8000
+      patients = pd.DataFrame({
+          "age": rng.integers(25, 80, n),
+          "imc": rng.normal(27, 5, n).round(1),
+          "glycemie_jeun": rng.normal(1.0, 0.18, n).round(2),
+          "tension_sys": rng.normal(130, 17, n).round(),
+          "antecedents_familiaux": rng.random(n) < 0.25,
+          "activite_physique_h": rng.gamma(2, 1.5, n).round(1),
+          "centre": rng.choice([f"C{i:02d}" for i in range(1, 21)], n),
+      })
+      score = (-8.5 + 0.04 * patients["age"] + 0.08 * patients["imc"] + 3.2 * (patients["glycemie_jeun"] - 1)
+               + 0.01 * patients["tension_sys"] + 0.9 * patients["antecedents_familiaux"] - 0.15 * patients["activite_physique_h"])
+      patients["diabete"] = (rng.random(n) < 1 / (1 + np.exp(-score))).astype(int)
+      print(patients.head())
+      print(f"Prévalence : {patients['diabete'].mean():.1%}")
+      ```
+    objectives:
+      - Choisir les métriques adaptées à un dépistage
+      - Choisir un seuil selon les coûts
+      - Vérifier la calibration et la stabilité
+    steps:
+      - title: Protocole
+        instructions: |
+          Découpez les patients en entraînement (60 %), validation (20 %) et test (20 %), de façon stratifiée.
+      - title: Modèle et référence
+        instructions: |
+          Entraînez une régression logistique (variables standardisées) et comparez-la à la référence `DummyClassifier`. Donnez AUC et AUC-PR.
+      - title: Seuil
+        instructions: |
+          Un diabète non détecté coûte 20 000 MAD, un test de confirmation 300 MAD. Choisissez le seuil sur la validation.
+      - title: Test
+        instructions: |
+          Au seuil retenu, donnez sur le test : matrice de confusion, rappel, précision, nombre de tests de confirmation pour 1 000 patients.
+      - title: Calibration et équité
+        instructions: |
+          Le modèle est-il calibré ? Le rappel est-il comparable selon la tranche d'âge (moins de 45 ans, 45-60, plus de 60) ?
+    deliverables:
+      - Le notebook commenté
+      - Une fiche de synthèse pour les médecins (seuil, rappel attendu, nombre de tests)
+    criteria:
+      - {label: Protocole et référence, points: 20}
+      - {label: Choix du seuil, points: 30}
+      - {label: Évaluation sur le test, points: 25}
+      - {label: Calibration et analyse par groupe, points: 25}
+    solution: |
+      **Résultat attendu** : vu l'écart de coûts, le seuil retenu est bas : on oriente beaucoup de patients vers un test de confirmation pour ne rater que peu de diabétiques. Le modèle est bien calibré ; le rappel est plus faible chez les patients jeunes, dont le risque prédit est plus bas.
+
+      ```python
+      from sklearn.calibration import calibration_curve
+      from sklearn.dummy import DummyClassifier
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import average_precision_score, confusion_matrix, roc_auc_score
+      from sklearn.model_selection import train_test_split
+      from sklearn.pipeline import make_pipeline
+      from sklearn.preprocessing import StandardScaler
+
+      variables = ["age", "imc", "glycemie_jeun", "tension_sys", "antecedents_familiaux", "activite_physique_h"]
+      X, y = patients[variables].astype(float), patients["diabete"]
+      X_tmp, X_te, y_tmp, y_te = train_test_split(X, y, test_size=0.2, random_state=0, stratify=y)
+      X_tr, X_val, y_tr, y_val = train_test_split(X_tmp, y_tmp, test_size=0.25, random_state=0, stratify=y_tmp)
+
+      modele = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)).fit(X_tr, y_tr)
+      ref = DummyClassifier(strategy="prior").fit(X_tr, y_tr)
+      for nom, m in [("référence", ref), ("logistique", modele)]:
+          p = m.predict_proba(X_val)[:, 1]
+          print(f"{nom:<11} AUC {roc_auc_score(y_val, p):.3f} | AUC-PR {average_precision_score(y_val, p):.3f}")
+
+      p_val = modele.predict_proba(X_val)[:, 1]
+      seuils = np.round(np.arange(0.01, 0.6, 0.01), 2)
+      couts = [20000 * ((y_val == 1) & (p_val < s)).sum() + 300 * ((y_val == 0) & (p_val >= s)).sum() for s in seuils]
+      seuil = float(seuils[int(np.argmin(couts))])
+
+      p_te = modele.predict_proba(X_te)[:, 1]
+      pred = (p_te >= seuil).astype(int)
+      vn, fp, fn, vp = confusion_matrix(y_te, pred).ravel()
+      print(f"Test : rappel {vp / (vp + fn):.1%} | précision {vp / (vp + fp):.1%} | tests pour 1 000 patients : {1000 * pred.mean():.0f}")
+      fo, pm = calibration_curve(y_te, p_te, n_bins=5, strategy="quantile")
+      print("Calibration :", [(round(float(a), 2), round(float(b), 2)) for a, b in zip(pm, fo)])
+      tranche = pd.cut(X_te["age"], [0, 45, 60, 100], labels=["<45", "45-60", ">60"])
+      rappel = pd.DataFrame({"y": y_te, "pred": pred, "tranche": tranche})[lambda d: d["y"] == 1].groupby("tranche", observed=True)["pred"].mean()
+      print("Rappel par tranche d'âge :", rappel.round(2).to_dict())
+      print("Seuil retenu :", seuil)
+      ```
+
+      **Explications**
+
+      - Le coût d'un faux négatif est 67 fois celui d'un faux positif : le seuil théorique serait 300 / 20 300 ≈ 0,015. Le seuil trouvé sur la validation est du même ordre.
+      - Le nombre de tests de confirmation est le **coût opérationnel** du dépistage : il doit être validé avec les centres de santé.
+      - La variable `centre` n'est pas utilisée : si le modèle devait être déployé dans de nouveaux centres, il faudrait l'évaluer avec `GroupKFold` par centre.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m05-c07-projet-ventes
+    kind: projet
+    title: Le protocole d'évaluation d'un modèle de prévision des ventes
+    expected: "Meilleur modèle en validation temporelle :"
+    estimated_hours: 3
+    context: |
+      Une enseigne de distribution prévoit les ventes hebdomadaires de 30 magasins pour ses commandes. Un prestataire annonce un modèle à l'erreur très faible. Vous devez construire un **protocole d'évaluation honnête** et comparer plusieurs modèles (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(161)
+      semaines = pd.date_range("2022-01-03", periods=156, freq="W-MON")
+      lignes = []
+      for m in range(30):
+          base = rng.uniform(80, 300)
+          croissance = rng.normal(0.002, 0.002)
+          for i, s in enumerate(semaines):
+              saison = 1 + 0.2 * np.sin(2 * np.pi * (s.dayofyear - 80) / 365) + 0.35 * (s.month == 12) + 0.25 * (s.month in (3, 4) and m % 2 == 0)
+              promo = rng.random() < 0.15
+              lignes.append({"magasin": f"M{m:02d}", "semaine": s, "promo": promo, "temperature": round(22 + 9 * np.sin(2 * np.pi * (s.dayofyear - 110) / 365) + rng.normal(0, 2), 1),
+                             "ventes_kmad": round(base * (1 + croissance) ** i * saison * (1.3 if promo else 1) * rng.lognormal(0, 0.08), 1)})
+      ventes = pd.DataFrame(lignes)
+      print(ventes.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. La **reproduction de l'erreur annoncée** : montrez qu'un découpage aléatoire des lignes, avec le magasin comme variable, donne une erreur flatteuse.
+      2. Un **protocole temporel** : validation croisée glissante (`TimeSeriesSplit` sur les semaines) et un test final sur les 26 dernières semaines.
+      3. Des **références** : les ventes de la même semaine l'an dernier, et la moyenne des 4 dernières semaines.
+      4. Au moins **deux modèles** (régression linéaire sur variables construites, gradient boosting), avec des variables calculées **uniquement à partir du passé** (décalages, moyennes glissantes).
+      5. Des **métriques adaptées** : MAE, MAPE et biais moyen (sous- ou sur-prévision), globalement et par magasin.
+      6. Une **note** au directeur des achats : quelle erreur attendre réellement, et quelle confiance accorder à l'annonce du prestataire.
+
+      **Bonus** : évaluez les modèles sur un magasin **jamais vu** (validation par groupes de magasins) pour une ouverture prochaine.
+    objectives:
+      - Construire un protocole d'évaluation sans fuite
+      - Comparer des modèles à des références simples
+      - Communiquer une erreur réaliste
+    deliverables:
+      - Le notebook complet
+      - Une note d'une page au directeur des achats
+    criteria:
+      - {label: Démonstration de la fuite, points: 20}
+      - {label: Protocole temporel et références, points: 30}
+      - {label: Modèles et variables sans fuite, points: 25}
+      - {label: Métriques et note, points: 25}
+    solution: |
+      **Résultats de référence** : avec les mêmes variables naïves, le découpage aléatoire donne une erreur bien plus flatteuse que la validation temporelle. Les variables calculées sur le passé réduisent fortement l'erreur, et le gradient boosting bat les références simples.
+
+      ```python
+      from sklearn.ensemble import HistGradientBoostingRegressor
+      from sklearn.linear_model import Ridge
+      from sklearn.metrics import mean_absolute_percentage_error
+      from sklearn.model_selection import KFold, TimeSeriesSplit, cross_val_score
+
+      d = ventes.sort_values(["magasin", "semaine"]).copy()
+      g = d.groupby("magasin")["ventes_kmad"]
+      d["lag_1"] = g.shift(1)
+      d["lag_52"] = g.shift(52)
+      d["moy_4"] = g.transform(lambda s: s.shift(1).rolling(4).mean())
+      d["semaine_annee"] = d["semaine"].dt.isocalendar().week.astype(int)
+      d["mois"] = d["semaine"].dt.month
+      d["code_magasin"] = d["magasin"].str[1:].astype(int)
+      d["promo"] = d["promo"].astype(int)
+      d = d.dropna().sort_values("semaine").reset_index(drop=True)
+
+      semaines_uniques = np.sort(d["semaine"].unique())
+      test = d["semaine"] >= semaines_uniques[-26]
+      dev = d[~test]
+      s_dev = np.sort(dev["semaine"].unique())
+
+
+      def mape_temporelle(modele, colonnes):
+          erreurs = []
+          for tr, va in TimeSeriesSplit(4).split(s_dev):
+              a, b = dev["semaine"].isin(s_dev[tr]), dev["semaine"].isin(s_dev[va])
+              modele.fit(dev.loc[a, colonnes], dev.loc[a, "ventes_kmad"])
+              erreurs.append(mean_absolute_percentage_error(dev.loc[b, "ventes_kmad"], modele.predict(dev.loc[b, colonnes])))
+          return np.mean(erreurs), np.std(erreurs)
+
+
+      naif = ["code_magasin", "semaine_annee", "mois", "promo", "temperature"]
+      gb = HistGradientBoostingRegressor(random_state=0)
+      aleatoire = -cross_val_score(gb, dev[naif], dev["ventes_kmad"], cv=KFold(5, shuffle=True, random_state=0),
+                                   scoring="neg_mean_absolute_percentage_error").mean()
+      print(f"Variables naïves, découpage aléatoire (comme le prestataire) : MAPE {aleatoire:.1%}")
+      print(f"Variables naïves, validation temporelle                      : MAPE {mape_temporelle(gb, naif)[0]:.1%}")
+
+      variables = ["lag_1", "lag_52", "moy_4", "semaine_annee", "mois", "promo", "temperature"]
+      resultats = {}
+      for nom, modele in [("Ridge", Ridge(alpha=1.0)), ("Gradient boosting", HistGradientBoostingRegressor(random_state=0))]:
+          moyenne, ecart = mape_temporelle(modele, variables)
+          resultats[nom] = moyenne
+          print(f"{nom:<18} (variables du passé), validation temporelle : MAPE {moyenne:.1%} ± {ecart:.1%}")
+      for nom, col in [("Même semaine N-1", "lag_52"), ("Moyenne 4 semaines", "moy_4")]:
+          print(f"Référence {nom:<18} sur le test : MAPE {mean_absolute_percentage_error(d.loc[test, 'ventes_kmad'], d.loc[test, col]):.1%}")
+      meilleur = min(resultats, key=resultats.get)
+      final = (HistGradientBoostingRegressor(random_state=0) if meilleur == "Gradient boosting" else Ridge(alpha=1.0)).fit(dev[variables], dev["ventes_kmad"])
+      erreur = d.loc[test, "ventes_kmad"] - final.predict(d.loc[test, variables])
+      print(f"{meilleur} sur le test : MAPE {mean_absolute_percentage_error(d.loc[test, 'ventes_kmad'], final.predict(d.loc[test, variables])):.1%} | biais moyen {-erreur.mean():+.1f} kMAD")
+      print("Meilleur modèle en validation temporelle :", meilleur)
+      ```
+
+      **Points d'attention**
+
+      - Avec un découpage aléatoire, le modèle voit des semaines voisines du même magasin : il interpole au lieu de prévoir. L'erreur annoncée par le prestataire est probablement mesurée ainsi.
+      - Les variables de décalage doivent être calculées **par magasin** et ne jamais utiliser la semaine à prévoir : `shift(1)` avant `rolling`.
+      - Le test final sur les 26 dernières semaines n'est utilisé qu'une fois, après le choix du modèle.

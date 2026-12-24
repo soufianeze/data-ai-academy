@@ -1,0 +1,885 @@
+# Module 5, chapitre 2 : Régression linéaire et logistique
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la régression linéaire, la régression logistique et la régularisation.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-droite
+    title: Les moindres carrés à la main
+    difficulty: facile
+    objective: Calculer la droite de régression d'une variable.
+    statement: |
+      Écrivez la fonction `droite(x, y)` qui renvoie `(pente, ordonnee)` de la droite des moindres carrés :
+
+      $$\text{pente} = \frac{\sum (x_i - \bar{x})(y_i - \bar{y})}{\sum (x_i - \bar{x})^2} \qquad \text{ordonnée} = \bar{y} - \text{pente} \times \bar{x}$$
+    starter_code: |
+      import numpy as np
+
+
+      def droite(x, y):
+          return 0.0, float(np.mean(y))
+
+
+      print(droite(np.array([1, 2, 3, 4]), np.array([3, 5, 7, 9])))
+    hints:
+      - "`dx = x - x.mean()` et `dy = y - y.mean()`."
+      - "`pente = (dx * dy).sum() / (dx ** 2).sum()`."
+      - "`ordonnee = y.mean() - pente * x.mean()`."
+    solution: |
+      import numpy as np
+
+
+      def droite(x, y):
+          dx, dy = x - x.mean(), y - y.mean()
+          pente = (dx * dy).sum() / (dx ** 2).sum()
+          ordonnee = y.mean() - pente * x.mean()
+          return float(pente), float(ordonnee)
+
+
+      print(droite(np.array([1, 2, 3, 4]), np.array([3, 5, 7, 9])))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit deux tableaux de même longueur."
+      5: "Les écarts à la moyenne."
+      6: "La covariance divisée par la variance de x."
+      7: "La droite passe par le point moyen."
+      8: "Renvoie la pente et l'ordonnée à l'origine."
+      11: "Affiche (2.0, 1.0), car y = 2x + 1 exactement."
+    check: |
+      import numpy as np
+      assert droite(np.array([1, 2, 3, 4]), np.array([3, 5, 7, 9])) == (2.0, 1.0)
+      rng = np.random.default_rng(0)
+      x = rng.normal(size=50); y = 3 * x - 1 + rng.normal(size=50)
+      a, b = droite(x, y)
+      pa, pb = np.polyfit(x, y, 1)
+      assert abs(a - pa) < 1e-9 and abs(b - pb) < 1e-9, "Le résultat doit égaler celui de np.polyfit."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-sigmoide
+    title: La fonction sigmoïde
+    difficulty: facile
+    objective: Transformer un score en probabilité.
+    statement: |
+      Écrivez la fonction `sigmoide(z)` qui renvoie $\frac{1}{1 + e^{-z}}$ et fonctionne aussi sur un tableau NumPy. Calculez ensuite `probas` : la sigmoïde des scores `[-2, 0, 2]`.
+    starter_code: |
+      import numpy as np
+
+
+      def sigmoide(z):
+          return z
+
+
+      probas = sigmoide(np.array([-2, 0, 2]))
+      print(probas)
+    hints:
+      - "`np.exp(-z)` calcule l'exponentielle élément par élément."
+      - "`return 1 / (1 + np.exp(-z))`."
+      - "La sigmoïde de 0 vaut 0,5."
+    solution: |
+      import numpy as np
+
+
+      def sigmoide(z):
+          return 1 / (1 + np.exp(-z))
+
+
+      probas = sigmoide(np.array([-2, 0, 2]))
+      print(probas)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit un nombre ou un tableau."
+      5: "La sigmoïde ramène tout score réel entre 0 et 1."
+      8: "Les probabilités de trois scores."
+      9: "Affiche environ [0.12, 0.5, 0.88], symétriques autour de 0,5."
+    check: |
+      import numpy as np
+      assert np.allclose(probas, [0.11920292, 0.5, 0.88079708]), f"probas : {probas}."
+      assert sigmoide(0) == 0.5 and sigmoide(50) > 0.999 and sigmoide(-50) < 0.001
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-cotes
+    title: Rapports de cotes
+    difficulty: facile
+    objective: Traduire un coefficient logistique en effet sur une probabilité.
+    statement: |
+      Écrivez la fonction `nouvelle_proba(p, beta, delta)` qui renvoie la probabilité obtenue quand une variable de coefficient logistique `beta` augmente de `delta` unités, partant d'une probabilité `p`. Les cotes $\frac{p}{1-p}$ sont multipliées par $e^{\beta \times \delta}$.
+    starter_code: |
+      import math
+
+
+      def nouvelle_proba(p, beta, delta):
+          return p * math.exp(beta * delta)
+
+
+      print(nouvelle_proba(0.2, math.log(2), 1))
+    hints:
+      - "Les cotes de départ : `cotes = p / (1 - p)`."
+      - "Les nouvelles cotes : `cotes * math.exp(beta * delta)`."
+      - "Revenir à une probabilité : `c / (1 + c)`."
+    solution: |
+      import math
+
+
+      def nouvelle_proba(p, beta, delta):
+          cotes = p / (1 - p) * math.exp(beta * delta)
+          return cotes / (1 + cotes)
+
+
+      print(nouvelle_proba(0.2, math.log(2), 1))
+    explanations:
+      1: "Le module math pour l'exponentielle."
+      4: "La fonction reçoit la probabilité de départ, le coefficient et la variation de la variable."
+      5: "Les cotes de départ multipliées par le rapport de cotes."
+      6: "La conversion des cotes en probabilité."
+      9: "Affiche environ 0.333 - doubler les cotes fait passer de 20 % à 33 %, pas à 40 %."
+    check: |
+      import math
+      assert abs(nouvelle_proba(0.2, math.log(2), 1) - 1 / 3) < 1e-12, f"Obtenu {nouvelle_proba(0.2, math.log(2), 1)}."
+      assert abs(nouvelle_proba(0.5, 0.7, 0) - 0.5) < 1e-12
+      assert nouvelle_proba(0.9, 2, 3) < 1, "Une probabilité ne peut dépasser 1 : passez par les cotes."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-interpreter
+    title: Interpréter une régression avec des catégories
+    difficulty: intermediaire
+    objective: Lire les coefficients d'un modèle avec variables encodées.
+    statement: |
+      Entraînez une `LinearRegression` nommée `modele` sur `X` (déjà encodé, modalité de référence : quartier A) et la cible `prix_k`. Puis renseignez :
+
+      - `effet_m2` : le coefficient de `surface` ;
+      - `ecart_B` : de combien un appartement du quartier B est plus cher qu'un appartement identique du quartier A ;
+      - `ecart_C_B` : de combien un appartement du quartier C est plus cher qu'un appartement identique du quartier B (négatif s'il est moins cher).
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.linear_model import LinearRegression
+
+      rng = np.random.default_rng(0)
+      n = 500
+      appart = pd.DataFrame({"surface": rng.uniform(40, 160, n), "quartier": rng.choice(["A", "B", "C"], n)})
+      appart["prix_k"] = 12 * appart["surface"] + appart["quartier"].map({"A": 0, "B": 150, "C": -80}) + rng.normal(0, 60, n)
+      X = pd.get_dummies(appart[["surface", "quartier"]], columns=["quartier"], drop_first=True, dtype=int)
+
+      modele = None
+      effet_m2 = ecart_B = ecart_C_B = None
+      print(effet_m2, ecart_B, ecart_C_B)
+    hints:
+      - "`modele = LinearRegression().fit(X, appart[\"prix_k\"])`."
+      - "`coefs = pd.Series(modele.coef_, index=X.columns)` ; la colonne `quartier_B` mesure l'écart avec A."
+      - "L'écart C − B est la différence des deux coefficients."
+    solution: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.linear_model import LinearRegression
+
+      rng = np.random.default_rng(0)
+      n = 500
+      appart = pd.DataFrame({"surface": rng.uniform(40, 160, n), "quartier": rng.choice(["A", "B", "C"], n)})
+      appart["prix_k"] = 12 * appart["surface"] + appart["quartier"].map({"A": 0, "B": 150, "C": -80}) + rng.normal(0, 60, n)
+      X = pd.get_dummies(appart[["surface", "quartier"]], columns=["quartier"], drop_first=True, dtype=int)
+
+      modele = LinearRegression().fit(X, appart["prix_k"])
+      coefs = pd.Series(modele.coef_, index=X.columns)
+      effet_m2, ecart_B, ecart_C_B = coefs["surface"], coefs["quartier_B"], coefs["quartier_C"] - coefs["quartier_B"]
+      print(effet_m2, ecart_B, ecart_C_B)
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      3: "Le modèle linéaire."
+      5: "Générateur reproductible."
+      6: "Cinq cents appartements."
+      7: "Une surface et un quartier."
+      8: "Le prix en milliers de dirhams."
+      9: "L'encodage one-hot, avec A comme modalité de référence."
+      11: "L'apprentissage."
+      12: "Les coefficients nommés."
+      13: "L'effet du m², l'écart B − A, et l'écart C − B obtenu par différence."
+      14: "Affiche environ 12, 150 et -230."
+    check: |
+      from sklearn.linear_model import LinearRegression
+      assert isinstance(modele, LinearRegression) and hasattr(modele, "coef_"), "Entraînez modele."
+      assert abs(effet_m2 - 12) < 0.5, f"effet_m2 vaut {effet_m2}."
+      assert abs(ecart_B - 150) < 20, f"ecart_B vaut {ecart_B}."
+      assert abs(ecart_C_B + 230) < 25, f"ecart_C_B vaut {ecart_C_B} ; c'est quartier_C − quartier_B."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-seuil
+    title: Choisir un seuil de décision
+    difficulty: intermediaire
+    objective: Adapter le seuil à un objectif métier.
+    statement: |
+      Écrivez la fonction `seuil_maximal(probas, y, rappel_min, seuils)` qui renvoie le **plus grand** seuil de la liste `seuils` pour lequel la décision `probas >= seuil` détecte au moins la proportion `rappel_min` des vrais cas positifs (`y == 1`). Renvoyez `None` si aucun seuil ne convient.
+    starter_code: |
+      import numpy as np
+
+      probas = np.array([0.9, 0.8, 0.65, 0.4, 0.35, 0.3, 0.2, 0.1])
+      y = np.array([1, 1, 0, 1, 0, 1, 0, 0])
+
+
+      def seuil_maximal(probas, y, rappel_min, seuils):
+          return 0.5
+
+
+      print(seuil_maximal(probas, y, 0.75, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]))
+    hints:
+      - "Le rappel d'un seuil : `((probas >= s) & (y == 1)).sum() / (y == 1).sum()`."
+      - "Parcourez les seuils du plus grand au plus petit : `sorted(seuils, reverse=True)`."
+      - "Renvoyez le premier seuil qui atteint le rappel voulu."
+    solution: |
+      import numpy as np
+
+      probas = np.array([0.9, 0.8, 0.65, 0.4, 0.35, 0.3, 0.2, 0.1])
+      y = np.array([1, 1, 0, 1, 0, 1, 0, 0])
+
+
+      def seuil_maximal(probas, y, rappel_min, seuils):
+          positifs = (y == 1).sum()
+          for s in sorted(seuils, reverse=True):
+              rappel = ((probas >= s) & (y == 1)).sum() / positifs
+              if rappel >= rappel_min:
+                  return s
+          return None
+
+
+      print(seuil_maximal(probas, y, 0.75, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]))
+    explanations:
+      1: "Import de NumPy."
+      3: "Les probabilités prédites pour huit dossiers."
+      4: "Les vraies classes."
+      7: "La fonction reçoit les probabilités, les classes, le rappel visé et les seuils candidats."
+      8: "Le nombre de vrais cas positifs."
+      9: "Du seuil le plus exigeant au moins exigeant."
+      10: "La part des vrais positifs détectés à ce seuil."
+      11: "Dès que l'objectif est atteint."
+      12: "On garde ce seuil, le plus élevé possible, pour limiter les fausses alertes."
+      13: "Aucun seuil ne convient."
+      16: "Affiche 0.4, qui détecte trois des quatre cas positifs."
+    check: |
+      s = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+      assert seuil_maximal(probas, y, 0.75, s) == 0.4, f"Obtenu {seuil_maximal(probas, y, 0.75, s)}."
+      assert seuil_maximal(probas, y, 1.0, s) == 0.3
+      assert seuil_maximal(probas, y, 0.5, s) == 0.8
+      assert seuil_maximal(probas, y, 1.0, [0.95]) is None
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-ridgecv
+    title: Ridge avec choix automatique de α
+    difficulty: intermediaire
+    objective: Régulariser un modèle dans un pipeline.
+    statement: |
+      Construisez `modele` : un pipeline `make_pipeline(StandardScaler(), RidgeCV(alphas=alphas))`, entraînez-le sur `X_tr`, `y_tr`, puis renseignez `alpha_choisi` (l'α retenu) et `r2_test` (le R² sur le test).
+    starter_code: |
+      import numpy as np
+      from sklearn.linear_model import RidgeCV
+      from sklearn.model_selection import train_test_split
+      from sklearn.pipeline import make_pipeline
+      from sklearn.preprocessing import StandardScaler
+
+      rng = np.random.default_rng(11)
+      X = rng.normal(size=(150, 40))
+      y = 4 * X[:, 0] - 3 * X[:, 1] + 2 * X[:, 2] + rng.normal(0, 2, 150)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0)
+      alphas = np.logspace(-3, 3, 50)
+
+      modele = None
+      alpha_choisi = r2_test = None
+      print(alpha_choisi, r2_test)
+    hints:
+      - "`modele = make_pipeline(StandardScaler(), RidgeCV(alphas=alphas)).fit(X_tr, y_tr)`."
+      - "La dernière étape du pipeline : `modele[-1]` ; son attribut `alpha_`."
+      - "`modele.score(X_te, y_te)`."
+    solution: |
+      import numpy as np
+      from sklearn.linear_model import RidgeCV
+      from sklearn.model_selection import train_test_split
+      from sklearn.pipeline import make_pipeline
+      from sklearn.preprocessing import StandardScaler
+
+      rng = np.random.default_rng(11)
+      X = rng.normal(size=(150, 40))
+      y = 4 * X[:, 0] - 3 * X[:, 1] + 2 * X[:, 2] + rng.normal(0, 2, 150)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0)
+      alphas = np.logspace(-3, 3, 50)
+
+      modele = make_pipeline(StandardScaler(), RidgeCV(alphas=alphas)).fit(X_tr, y_tr)
+      alpha_choisi = modele[-1].alpha_
+      r2_test = modele.score(X_te, y_te)
+      print(alpha_choisi, r2_test)
+    explanations:
+      1: "Import de NumPy."
+      2: "Ridge avec validation croisée intégrée."
+      3: "La fonction de découpage."
+      4: "La construction d'un pipeline."
+      5: "La standardisation."
+      7: "Générateur reproductible."
+      8: "Quarante variables pour cent cinquante observations."
+      9: "Seules trois variables comptent."
+      10: "Le découpage entraînement / test."
+      11: "Les forces de régularisation candidates."
+      13: "Standardisation puis Ridge, α choisi par validation croisée sur l'entraînement."
+      14: "L'α retenu."
+      15: "Le R² sur le test."
+      16: "Affiche l'α choisi et un R² de test élevé."
+    check: |
+      from sklearn.linear_model import RidgeCV
+      assert modele is not None and isinstance(modele[-1], RidgeCV), "La dernière étape doit être un RidgeCV."
+      assert alpha_choisi == modele[-1].alpha_ and alpha_choisi in alphas
+      assert abs(r2_test - modele.score(X_te, y_te)) < 1e-12 and r2_test > 0.75, f"r2_test vaut {r2_test}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-lasso
+    title: Sélectionner des variables avec le Lasso
+    difficulty: avance
+    objective: Utiliser la pénalité L1 pour identifier les variables utiles.
+    statement: |
+      Écrivez la fonction `variables_lasso(X, y, alpha)` (X est un DataFrame) qui standardise `X`, entraîne `Lasso(alpha=alpha)` et renvoie la **liste des noms de colonnes** dont le coefficient est non nul, triée par **valeur absolue décroissante** du coefficient.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.linear_model import Lasso
+      from sklearn.preprocessing import StandardScaler
+
+      rng = np.random.default_rng(7)
+      X = pd.DataFrame(rng.normal(size=(300, 8)), columns=["prix", "pub", "meteo", "bruit1", "concurrence", "bruit2", "bruit3", "saison"])
+      y = 5 * X["pub"] - 3 * X["prix"] + 2 * X["saison"] + rng.normal(0, 1, 300)
+
+
+      def variables_lasso(X, y, alpha):
+          return list(X.columns)
+
+
+      print(variables_lasso(X, y, 0.3))
+    hints:
+      - "`Xs = StandardScaler().fit_transform(X)`."
+      - "`coefs = pd.Series(Lasso(alpha=alpha).fit(Xs, y).coef_, index=X.columns)`."
+      - "`coefs[coefs != 0].abs().sort_values(ascending=False).index.tolist()`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.linear_model import Lasso
+      from sklearn.preprocessing import StandardScaler
+
+      rng = np.random.default_rng(7)
+      X = pd.DataFrame(rng.normal(size=(300, 8)), columns=["prix", "pub", "meteo", "bruit1", "concurrence", "bruit2", "bruit3", "saison"])
+      y = 5 * X["pub"] - 3 * X["prix"] + 2 * X["saison"] + rng.normal(0, 1, 300)
+
+
+      def variables_lasso(X, y, alpha):
+          Xs = StandardScaler().fit_transform(X)
+          coefs = pd.Series(Lasso(alpha=alpha).fit(Xs, y).coef_, index=X.columns)
+          return coefs[coefs != 0].abs().sort_values(ascending=False).index.tolist()
+
+
+      print(variables_lasso(X, y, 0.3))
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      3: "Le modèle Lasso."
+      4: "La standardisation."
+      6: "Générateur reproductible."
+      7: "Huit variables candidates."
+      8: "Seules la publicité, le prix et la saison comptent."
+      11: "La fonction reçoit les données et la force de régularisation."
+      12: "Les variables sont mises à la même échelle."
+      13: "Les coefficients du Lasso, nommés."
+      14: "Les variables conservées, de la plus influente à la moins influente."
+      17: "Affiche pub, prix et saison."
+    check: |
+      r = variables_lasso(X, y, 0.3)
+      assert r == ["pub", "prix", "saison"], f"Obtenu {r}."
+      assert variables_lasso(X, y, 3.5) == ["pub"], "Avec une forte régularisation, seule la variable la plus forte reste."
+      assert len(variables_lasso(X, y, 0.0001)) == 8
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-gradient-logistique
+    title: Entraîner une régression logistique par descente de gradient
+    difficulty: avance
+    objective: Comprendre comment les coefficients logistiques sont appris.
+    statement: |
+      Écrivez la fonction `entrainer_logistique(X, y, pas, iterations)` qui renvoie le vecteur `w` (de taille nombre de colonnes + 1, la constante en premier), initialisé à zéro et mis à jour `iterations` fois par :
+
+      $$w \leftarrow w - \text{pas} \times \frac{1}{n} \tilde{X}^\top (\sigma(\tilde{X} w) - y)$$
+
+      où $\tilde{X}$ est `X` précédé d'une colonne de 1 et $\sigma$ la sigmoïde. C'est le gradient de la log-loss moyenne.
+    starter_code: |
+      import numpy as np
+
+      rng = np.random.default_rng(4)
+      X = rng.normal(size=(1000, 2))
+      y = (rng.random(1000) < 1 / (1 + np.exp(-(0.5 + 2 * X[:, 0] - X[:, 1])))).astype(int)
+
+
+      def entrainer_logistique(X, y, pas, iterations):
+          return np.zeros(X.shape[1] + 1)
+
+
+      print(entrainer_logistique(X, y, 0.5, 3000))
+    hints:
+      - "`Xt = np.column_stack([np.ones(len(X)), X])` et `w = np.zeros(Xt.shape[1])`."
+      - "À chaque itération : `p = 1 / (1 + np.exp(-Xt @ w))`."
+      - "`w -= pas * Xt.T @ (p - y) / len(y)`."
+    solution: |
+      import numpy as np
+
+      rng = np.random.default_rng(4)
+      X = rng.normal(size=(1000, 2))
+      y = (rng.random(1000) < 1 / (1 + np.exp(-(0.5 + 2 * X[:, 0] - X[:, 1])))).astype(int)
+
+
+      def entrainer_logistique(X, y, pas, iterations):
+          Xt = np.column_stack([np.ones(len(X)), X])
+          w = np.zeros(Xt.shape[1])
+          for _ in range(iterations):
+              p = 1 / (1 + np.exp(-Xt @ w))
+              w -= pas * Xt.T @ (p - y) / len(y)
+          return w
+
+
+      print(entrainer_logistique(X, y, 0.5, 3000))
+    explanations:
+      1: "Import de NumPy."
+      3: "Générateur reproductible."
+      4: "Deux variables explicatives."
+      5: "Une cible binaire générée avec des coefficients connus 0,5, 2 et -1."
+      8: "La fonction reçoit les données, le pas d'apprentissage et le nombre d'itérations."
+      9: "Une colonne de 1 pour la constante."
+      10: "Les poids de départ sont nuls."
+      11: "Les itérations de la descente."
+      12: "Les probabilités prédites avec les poids actuels."
+      13: "Un pas dans la direction opposée au gradient de la log-loss."
+      14: "Renvoie les poids appris."
+      17: "Affiche des poids proches de [0.5, 2, -1]."
+    check: |
+      import numpy as np
+      from sklearn.linear_model import LogisticRegression
+      w = entrainer_logistique(X, y, 0.5, 3000)
+      ref = LogisticRegression(C=1e12, max_iter=1000).fit(X, y)
+      attendu = np.r_[ref.intercept_, ref.coef_[0]]
+      assert w.shape == (3,), f"w doit contenir 3 poids, obtenu {w.shape}."
+      assert np.allclose(w, attendu, atol=0.02), f"Poids {w.round(3)} ; scikit-learn trouve {attendu.round(3)}."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Que minimise la régression linéaire ordinaire ?
+        choices:
+          - text: La somme des carrés des résidus
+            correct: true
+          - text: La somme des résidus
+          - text: Le nombre de variables
+          - text: La log-loss
+        explanation: C'est la méthode des moindres carrés.
+        review: theorie
+      - type: single
+        prompt: Un coefficient de 12 pour la surface (en m²) signifie…
+        choices:
+          - text: qu'un m² de plus ajoute 12 unités à la prédiction, les autres variables restant égales.
+            correct: true
+          - text: que la surface explique 12 % de la cible.
+          - text: que la surface est la variable la plus importante.
+          - text: que la prédiction vaut 12 pour toute surface.
+        explanation: Les coefficients s'interprètent « toutes choses égales par ailleurs ».
+        review: explications
+      - type: single
+        prompt: Que vaut la sigmoïde en 0 ?
+        choices:
+          - text: "0,5"
+            correct: true
+          - text: "0"
+          - text: "1"
+          - text: "e"
+        explanation: 1 / (1 + e⁰) = 1/2.
+        review: theorie
+      - type: single
+        prompt: Un coefficient logistique de ln(2) signifie qu'une unité de plus…
+        choices:
+          - text: double les cotes.
+            correct: true
+          - text: double la probabilité.
+          - text: ajoute 2 points de probabilité.
+          - text: n'a aucun effet.
+        explanation: e^β est le rapport de cotes.
+        review: explications
+      - type: single
+        prompt: Quelle régularisation peut annuler exactement des coefficients ?
+        choices:
+          - text: Le Lasso (L1)
+            correct: true
+          - text: Ridge (L2)
+          - text: Les moindres carrés
+          - text: Aucune
+        explanation: La pénalité L1 produit des solutions creuses.
+        review: theorie
+      - type: single
+        prompt: Pourquoi standardiser avant une régression régularisée ?
+        choices:
+          - text: Pour que la pénalité traite toutes les variables équitablement, quelle que soit leur unité.
+            correct: true
+          - text: Pour accélérer l'affichage.
+          - text: Pour supprimer les valeurs aberrantes.
+          - text: Ce n'est pas utile.
+        explanation: Sans standardisation, la pénalité dépend de l'unité choisie.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Les résidus d'une régression dessinent une forme en U en fonction des prédictions. Que faire ?
+        choices:
+          - text: Ajouter des termes non linéaires (carrés) ou transformer les variables.
+            correct: true
+          - text: Rien, c'est normal.
+          - text: Augmenter la régularisation.
+          - text: Supprimer les observations du milieu.
+        explanation: Une structure dans les résidus signale une relation non linéaire non captée.
+        review: explications
+      - type: single
+        prompt: Pour une variable quartier encodée en one-hot avec A en référence, que mesure le coefficient de quartier_B ?
+        choices:
+          - text: L'écart de prédiction entre B et A, à autres variables égales.
+            correct: true
+          - text: Le prix moyen du quartier B.
+          - text: L'écart entre B et la moyenne générale.
+          - text: Le nombre de logements du quartier B.
+        explanation: Chaque indicatrice se lit par rapport à la modalité de référence.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import math
+          p = 0.5
+          cotes = p / (1 - p) * math.exp(math.log(3))
+          print(round(cotes / (1 + cotes), 2))
+        choices:
+          - text: "`0.75`"
+            correct: true
+          - text: "`1.5`"
+          - text: "`0.5`"
+          - text: "`0.67`"
+        explanation: Les cotes passent de 1 à 3, soit une probabilité de 3/4.
+        review: code
+      - type: single
+        prompt: Quel est l'effet d'un α très grand dans Ridge ?
+        choices:
+          - text: Des coefficients proches de zéro et un risque de sous-apprentissage.
+            correct: true
+          - text: Un sur-apprentissage.
+          - text: Des coefficients très grands.
+          - text: Aucun effet.
+        explanation: Une forte pénalité simplifie trop le modèle.
+        review: theorie
+      - type: single
+        prompt: Dans `LogisticRegression` de scikit-learn, que représente le paramètre C ?
+        choices:
+          - text: L'inverse de la force de régularisation.
+            correct: true
+          - text: Le nombre de classes.
+          - text: Le seuil de décision.
+          - text: Le nombre d'itérations.
+        explanation: Un C grand signifie peu de régularisation.
+        review: code
+      - type: single
+        prompt: Deux variables presque identiques reçoivent des coefficients +40 et -37 en moindres carrés. Que se passe-t-il ?
+        choices:
+          - text: La colinéarité rend les coefficients instables ; Ridge les stabiliserait.
+            correct: true
+          - text: Les deux variables ont des effets opposés.
+          - text: Le modèle est parfait.
+          - text: Il faut augmenter le nombre de variables.
+        explanation: Avec des variables quasi identiques, de nombreuses combinaisons donnent la même prédiction.
+        review: explications
+      - type: single
+        prompt: Pourquoi abaisser le seuil de décision d'un modèle de détection de fraude ?
+        choices:
+          - text: Pour détecter plus de fraudes, au prix de plus de fausses alertes.
+            correct: true
+          - text: Pour réduire les fausses alertes.
+          - text: Pour améliorer le R².
+          - text: Pour accélérer les prédictions.
+        explanation: Le seuil arbitre entre les deux types d'erreurs.
+        review: explications
+      - type: single
+        prompt: Quelle frontière de décision produit une régression logistique sur les variables brutes ?
+        choices:
+          - text: Une frontière linéaire (une droite en deux dimensions).
+            correct: true
+          - text: Un cercle.
+          - text: Une frontière en escalier.
+          - text: Aucune frontière.
+        explanation: Le score est linéaire ; la frontière p = 0,5 correspond à un score nul.
+        review: demo
+      - type: single
+        prompt: Comment choisir la force de régularisation α ?
+        choices:
+          - text: Par validation croisée sur les données d'entraînement.
+            correct: true
+          - text: En maximisant le score sur le test.
+          - text: En prenant toujours α = 1.
+          - text: Au hasard.
+        explanation: RidgeCV, LassoCV et LogisticRegressionCV l'automatisent.
+        review: code
+      - type: multiple
+        prompt: Quelles affirmations sur le Lasso sont vraies ?
+        choices:
+          - text: Il peut servir à sélectionner des variables.
+            correct: true
+          - text: Il annule les coefficients des variables les moins utiles quand α augmente.
+            correct: true
+          - text: Il nécessite des variables standardisées pour une pénalité équitable.
+            correct: true
+          - text: Il ne fonctionne qu'avec deux variables.
+        explanation: La pénalité L1 rend le modèle creux.
+        review: demo
+      - type: single
+        prompt: Que calcule `predict_proba(X)[:, 1]` pour un classifieur binaire ?
+        choices:
+          - text: La probabilité estimée de la classe 1 pour chaque observation.
+            correct: true
+          - text: La classe prédite.
+          - text: Le coefficient de chaque variable.
+          - text: L'exactitude du modèle.
+        explanation: La seconde colonne correspond à la classe 1.
+        review: code
+      - type: truefalse
+        prompt: La régression logistique de scikit-learn est régularisée par défaut.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Pénalité L2 avec C = 1 par défaut.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m05-c02-tp-energie
+    kind: tp
+    title: La prédiction de la consommation énergétique de bâtiments
+    expected: "R² sur le test (Ridge) :"
+    estimated_hours: 2
+    context: |
+      Un bureau d'études veut estimer la consommation énergétique annuelle de bâtiments tertiaires à partir de leurs caractéristiques, pour prioriser les rénovations. Vous disposez de 1 200 bâtiments (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(55)
+      n = 1200
+      batiments = pd.DataFrame({
+          "surface_m2": rng.lognormal(7.2, 0.6, n).round(),
+          "annee_construction": rng.integers(1960, 2024, n),
+          "etages": rng.integers(1, 15, n),
+          "usage": rng.choice(["bureaux", "commerce", "enseignement", "santé"], n, p=[0.45, 0.25, 0.2, 0.1]),
+          "climatisation": rng.random(n) < 0.6,
+          "isolation_renovee": rng.random(n) < 0.3,
+          "zone_climatique": rng.choice(["littoral", "intérieur", "montagne"], n, p=[0.5, 0.35, 0.15]),
+      })
+      for i in range(12):
+          batiments[f"capteur_{i:02d}"] = rng.normal(0, 1, n)          # des mesures sans lien avec la consommation
+      intensite = (120 + 0.9 * (2024 - batiments["annee_construction"]) + 35 * batiments["climatisation"]
+                   - 30 * batiments["isolation_renovee"]
+                   + batiments["usage"].map({"bureaux": 0, "commerce": 40, "enseignement": -15, "santé": 90})
+                   + batiments["zone_climatique"].map({"littoral": 0, "intérieur": 25, "montagne": 45}))
+      batiments["conso_mwh"] = (batiments["surface_m2"] * intensite / 1000 * rng.lognormal(0, 0.12, n)).round(1)
+      print(batiments.iloc[:, :8].head())
+      ```
+    objectives:
+      - Entraîner et interpréter une régression linéaire
+      - Transformer la cible pour respecter les hypothèses
+      - Régulariser et comparer les modèles
+    steps:
+      - title: Exploration
+        instructions: |
+          Étudiez la distribution de `conso_mwh` et sa relation avec la surface. Une transformation logarithmique est-elle pertinente ?
+      - title: Modèle de base
+        instructions: |
+          Entraînez une régression linéaire sur toutes les variables (encodage one-hot, standardisation). Comparez les R² d'entraînement et de test.
+      - title: Intensité énergétique
+        instructions: |
+          Modélisez plutôt le logarithme de la consommation, avec le logarithme de la surface comme variable. Analysez les résidus.
+      - title: Régularisation
+        instructions: |
+          Comparez `RidgeCV` et `LassoCV`. Quelles variables le Lasso élimine-t-il ?
+      - title: Interprétation
+        instructions: |
+          Traduisez les coefficients du modèle sur le logarithme en pourcentages : de combien une isolation rénovée réduit-elle la consommation ?
+    deliverables:
+      - Le notebook commenté
+      - Un tableau des coefficients interprétés
+    criteria:
+      - {label: Exploration et choix de la transformation, points: 20}
+      - {label: Modèles et protocole d'évaluation, points: 30}
+      - {label: Régularisation et sélection, points: 25}
+      - {label: Interprétation des coefficients, points: 25}
+    solution: |
+      **Résultat attendu** : la consommation est très asymétrique et proportionnelle à la surface. Le modèle sur les logarithmes est bien meilleur (R² de test d'environ 0,95 contre 0,79) et s'interprète en pourcentages ; le Lasso réduit les capteurs sans lien avec la cible à des coefficients quasi nuls.
+
+      ```python
+      from sklearn.compose import ColumnTransformer
+      from sklearn.linear_model import LassoCV, LinearRegression, RidgeCV
+      from sklearn.metrics import r2_score
+      from sklearn.model_selection import train_test_split
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+      batiments["log_surface"] = np.log(batiments["surface_m2"])
+      batiments["age"] = 2024 - batiments["annee_construction"]
+      capteurs = [c for c in batiments if c.startswith("capteur")]
+      num = ["log_surface", "age", "etages"] + capteurs
+      cat = ["usage", "zone_climatique"]
+      bools = ["climatisation", "isolation_renovee"]
+      X, y = batiments[num + cat + bools], batiments["conso_mwh"]
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0)
+
+      def pipeline(reg):
+          prep = ColumnTransformer([("num", StandardScaler(), num), ("cat", OneHotEncoder(drop="first"), cat), ("b", "passthrough", bools)])
+          return Pipeline([("prep", prep), ("reg", reg)])
+
+      brut = pipeline(LinearRegression()).fit(X_tr, y_tr)
+      print(f"Linéaire sur la consommation brute : R² test {brut.score(X_te, y_te):.3f}")
+
+      alphas = np.logspace(-4, 2, 40)
+      ridge = pipeline(RidgeCV(alphas=alphas)).fit(X_tr, np.log(y_tr))
+      lasso = pipeline(LassoCV(alphas=alphas, cv=5, random_state=0)).fit(X_tr, np.log(y_tr))
+      noms = ridge.named_steps["prep"].get_feature_names_out()
+      coefs = pd.Series(lasso.named_steps["reg"].coef_, index=noms)
+      print(f"α retenu par le Lasso : {lasso.named_steps['reg'].alpha_:.4f}")
+      sans_effet = [n for n in noms if "capteur" in n or "etages" in n]
+      print(f"Plus grand coefficient d'une variable sans effet (capteurs, étages) : {coefs[sans_effet].abs().max():.4f}")
+      print(f"Plus petit coefficient d'une variable utile : {coefs.drop(sans_effet).abs().min():.4f}")
+
+      effets = pd.Series(100 * (np.exp(ridge.named_steps["reg"].coef_) - 1), index=noms).round(1)
+      print(effets[["b__isolation_renovee", "b__climatisation", "cat__usage_santé", "cat__zone_climatique_montagne"]])
+      print(f"R² sur le test (Ridge) : {r2_score(y_te, np.exp(ridge.predict(X_te))):.3f} (prédictions ramenées en MWh)")
+      ```
+
+      **Explications**
+
+      - Sur le logarithme, les effets multiplicatifs (surface × intensité) deviennent additifs : c'est la bonne forme pour un modèle linéaire.
+      - Un coefficient β sur le logarithme correspond à une variation de $e^{\beta} - 1$ en pourcentage : l'isolation rénovée réduit la consommation d'environ 16 %, la climatisation l'augmente d'environ 22 %, un bâtiment de santé consomme environ 50 % de plus qu'un bureau.
+      - La validation croisée retient ici un α faible : le Lasso conserve les capteurs et le nombre d'étages (sans effet dans ces données), mais avec des coefficients bien plus petits que ceux des variables utiles. Avec un α un peu plus grand, il les annulerait sans perte de performance : comparez les deux scores pour décider.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m05-c02-projet-microcredit
+    kind: projet
+    title: Un score d'octroi de microcrédit interprétable
+    expected: "Taux de défaut parmi les dossiers acceptés :"
+    estimated_hours: 3
+    context: |
+      Une association de microcrédit souhaite un score de risque **interprétable**, que ses agents pourront expliquer aux emprunteurs, pour décider de l'octroi des prêts. Elle vous confie 5 000 prêts passés (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(64)
+      n = 5000
+      prets = pd.DataFrame({
+          "montant_mad": rng.choice([5000, 10000, 15000, 20000, 30000], n, p=[0.3, 0.3, 0.2, 0.12, 0.08]),
+          "duree_mois": rng.choice([6, 12, 18, 24], n),
+          "revenu_mensuel": rng.lognormal(8.1, 0.4, n).round(-1),
+          "activite": rng.choice(["commerce", "artisanat", "agriculture", "services"], n, p=[0.4, 0.25, 0.2, 0.15]),
+          "prets_anterieurs": rng.poisson(1.2, n),
+          "retards_anterieurs": rng.poisson(0.4, n),
+          "garant": rng.random(n) < 0.35,
+          "milieu": rng.choice(["urbain", "rural"], n, p=[0.6, 0.4]),
+      })
+      mensualite = prets["montant_mad"] / prets["duree_mois"]
+      score = (-2.4 + 2.5 * mensualite / prets["revenu_mensuel"] + 0.6 * prets["retards_anterieurs"] - 0.25 * prets["prets_anterieurs"]
+               - 0.7 * prets["garant"] + prets["activite"].map({"commerce": 0, "artisanat": 0.2, "agriculture": 0.5, "services": -0.1}))
+      prets["defaut"] = (rng.random(n) < 1 / (1 + np.exp(-score))).astype(int)
+      print(prets.head())
+      print(f"Taux de défaut historique : {prets['defaut'].mean():.1%}")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Des **variables construites** pertinentes : mensualité, taux d'effort (mensualité / revenu), indicateur de premier prêt.
+      2. Une **régression logistique régularisée** (`LogisticRegressionCV`) dans un pipeline, avec découpage stratifié.
+      3. Un **tableau des rapports de cotes** pour une hausse d'un écart-type (variables numériques) ou pour la présence de la caractéristique (variables binaires), traduit en phrases simples.
+      4. Une **grille de score** : transformer les coefficients en points (par exemple 600 points de base, 20 points pour doubler les cotes) pour un usage sans ordinateur.
+      5. Le choix d'un **seuil d'acceptation** : l'association accepte au plus 80 % des demandes et vise le taux de défaut le plus bas parmi les dossiers acceptés.
+      6. Une réflexion sur l'**équité** : le taux d'acceptation diffère-t-il entre milieu urbain et rural ? Faut-il utiliser cette variable ?
+
+      **Bonus** : comparez avec un modèle Lasso logistique (`penalty="l1"`, `solver="liblinear"`) : quelles variables sont éliminées ?
+    objectives:
+      - Construire un modèle de classification interprétable
+      - Traduire des coefficients en décisions et en grille de score
+      - Choisir un seuil selon une contrainte métier et en examiner l'équité
+    deliverables:
+      - Le notebook complet
+      - Une fiche d'explication du score destinée aux agents
+    criteria:
+      - {label: Variables et modèle, points: 25}
+      - {label: Interprétation et grille de score, points: 30}
+      - {label: Choix du seuil, points: 20}
+      - {label: Analyse d'équité, points: 25}
+    solution: |
+      **Résultats de référence** : le taux d'effort et les retards antérieurs sont les facteurs les plus défavorables ; la présence d'un garant et l'historique de prêts remboursés réduisent le risque. En acceptant 80 % des demandes les moins risquées, le taux de défaut parmi les dossiers acceptés est nettement inférieur au taux historique.
+
+      ```python
+      from sklearn.compose import ColumnTransformer
+      from sklearn.linear_model import LogisticRegressionCV
+      from sklearn.model_selection import train_test_split
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+      prets["mensualite"] = prets["montant_mad"] / prets["duree_mois"]
+      prets["taux_effort"] = prets["mensualite"] / prets["revenu_mensuel"]
+      prets["premier_pret"] = prets["prets_anterieurs"] == 0
+      num = ["taux_effort", "montant_mad", "duree_mois", "revenu_mensuel", "prets_anterieurs", "retards_anterieurs"]
+      cat = ["activite"]
+      bools = ["garant", "premier_pret"]
+      X, y = prets[num + cat + bools], prets["defaut"]
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0, stratify=y)
+
+      prep = ColumnTransformer([("num", StandardScaler(), num), ("cat", OneHotEncoder(drop="first"), cat), ("b", "passthrough", bools)])
+      modele = Pipeline([("prep", prep), ("lr", LogisticRegressionCV(Cs=20, cv=5, scoring="neg_log_loss", max_iter=2000))]).fit(X_tr, y_tr)
+      noms = [n.split("__")[1] for n in modele.named_steps["prep"].get_feature_names_out()]
+      coefs = pd.Series(modele.named_steps["lr"].coef_[0], index=noms)
+      tableau = pd.DataFrame({"coef": coefs.round(3), "rapport_de_cotes": np.exp(coefs).round(2),
+                              "points": (-20 * coefs / np.log(2)).round()}).sort_values("coef")
+      print(tableau)
+
+      probas = modele.predict_proba(X_te)[:, 1]
+      seuil = np.quantile(probas, 0.8)
+      acceptes = probas <= seuil
+      print(f"Seuil de probabilité : {seuil:.3f} ; acceptés : {acceptes.mean():.0%}")
+      milieu = prets.loc[X_te.index, "milieu"]
+      print("Taux d'acceptation par milieu :", pd.Series(acceptes, index=X_te.index).groupby(milieu).mean().round(3).to_dict())
+      print(f"Taux de défaut historique (test) : {y_te.mean():.1%}")
+      print(f"Taux de défaut parmi les dossiers acceptés : {y_te[acceptes].mean():.1%}")
+      ```
+
+      **Points d'attention**
+
+      - La grille de score : 20 points pour un doublement des cotes de **remboursement** ; un coefficient de défaut β enlève donc 20β / ln 2 points. Les agents additionnent les points de chaque caractéristique.
+      - Le milieu (urbain / rural) n'est pas utilisé comme variable, mais le taux d'acceptation aurait pu différer à cause de variables corrélées (activité agricole, revenus). Il faut toujours le mesurer : ici, les taux sont proches (environ 80 % dans les deux milieux).
+      - Le seuil est fixé sur la contrainte métier (80 % d'acceptation), pas sur le seuil par défaut de 0,5.

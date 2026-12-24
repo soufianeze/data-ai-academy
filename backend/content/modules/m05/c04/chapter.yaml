@@ -1,0 +1,875 @@
+# Module 5, chapitre 4 : Gradient Boosting et XGBoost
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# XGBoost n'étant pas disponible dans le navigateur, les blocs exécutables utilisent le gradient boosting de scikit-learn.
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le principe du gradient boosting, ses réglages et XGBoost.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-residus
+    title: La première étape du boosting
+    difficulty: facile
+    objective: Calculer la prédiction initiale et les premiers résidus.
+    statement: |
+      Écrivez la fonction `depart(y)` qui renvoie `(F0, residus)` : `F0` est un tableau de même longueur que `y` rempli de la **moyenne** de `y`, et `residus` vaut `y - F0`.
+    starter_code: |
+      import numpy as np
+
+
+      def depart(y):
+          return np.zeros(len(y)), y
+
+
+      print(depart(np.array([10.0, 14.0, 12.0, 20.0])))
+    hints:
+      - "`np.full(len(y), y.mean())` crée un tableau constant."
+      - "Les résidus sont ce que la prédiction n'explique pas : `y - F0`."
+      - "La somme des résidus de départ vaut toujours 0."
+    solution: |
+      import numpy as np
+
+
+      def depart(y):
+          F0 = np.full(len(y), y.mean())
+          return F0, y - F0
+
+
+      print(depart(np.array([10.0, 14.0, 12.0, 20.0])))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit la cible d'entraînement."
+      5: "La prédiction de départ est la moyenne, la meilleure constante pour l'erreur quadratique."
+      6: "Les résidus que le premier arbre devra apprendre."
+      9: "Affiche des prédictions de 14 et des résidus -4, 0, -2 et 6."
+    check: |
+      import numpy as np
+      F0, r = depart(np.array([10.0, 14.0, 12.0, 20.0]))
+      assert list(F0) == [14.0] * 4, f"F0 vaut {F0}."
+      assert list(r) == [-4.0, 0.0, -2.0, 6.0], f"Résidus : {r}."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-gradient-logloss
+    title: Le gradient de la log-loss
+    difficulty: facile
+    objective: Comprendre ce qu'apprend chaque arbre en classification.
+    statement: |
+      En classification, le boosting travaille sur un **score** $F$ dont la probabilité est $p = \sigma(F)$. Le gradient négatif de la log-loss par rapport à $F$ vaut $y - p$. Écrivez la fonction `pseudo_residus(y, score)` qui le renvoie.
+    starter_code: |
+      import numpy as np
+
+
+      def pseudo_residus(y, score):
+          return y - score
+
+
+      print(pseudo_residus(np.array([1, 0, 1]), np.array([0.0, 2.0, 3.0])))
+    hints:
+      - "La probabilité : `p = 1 / (1 + np.exp(-score))`."
+      - "Le pseudo-résidu : `y - p`."
+      - "Une observation bien classée avec confiance a un pseudo-résidu proche de 0."
+    solution: |
+      import numpy as np
+
+
+      def pseudo_residus(y, score):
+          p = 1 / (1 + np.exp(-score))
+          return y - p
+
+
+      print(pseudo_residus(np.array([1, 0, 1]), np.array([0.0, 2.0, 3.0])))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les classes réelles et les scores actuels du modèle."
+      5: "Les probabilités correspondant aux scores."
+      6: "L'écart entre la classe réelle et la probabilité, que le prochain arbre apprendra."
+      9: "Affiche environ [0.5, -0.88, 0.05]."
+    check: |
+      import numpy as np
+      r = pseudo_residus(np.array([1, 0, 1]), np.array([0.0, 2.0, 3.0]))
+      assert np.allclose(r, [0.5, -0.8807970779778823, 0.04742587317756678]), f"Obtenu {r}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-pas
+    title: Taux d'apprentissage et nombre d'arbres
+    difficulty: facile
+    objective: Relier le taux d'apprentissage au nombre d'itérations.
+    statement: |
+      Dans un cas simplifié, chaque arbre corrige une fraction `eta` de l'erreur restante : après `m` arbres, il reste $(1 - \eta)^m$ de l'erreur initiale. Écrivez la fonction `arbres_necessaires(eta, part_restante)` qui renvoie le **plus petit** entier `m` tel que $(1 - \eta)^m \le$ `part_restante`.
+    starter_code: |
+      def arbres_necessaires(eta, part_restante):
+          return 1
+
+
+      print(arbres_necessaires(0.3, 0.01), arbres_necessaires(0.05, 0.01))
+    hints:
+      - "Une boucle `while` : multipliez l'erreur restante par `1 - eta` à chaque arbre."
+      - "Comptez les arbres jusqu'à passer sous `part_restante`."
+      - "Partez d'une erreur restante de 1 et de 0 arbre."
+    solution: |
+      def arbres_necessaires(eta, part_restante):
+          restante, m = 1.0, 0
+          while restante > part_restante:
+              restante *= 1 - eta
+              m += 1
+          return m
+
+
+      print(arbres_necessaires(0.3, 0.01), arbres_necessaires(0.05, 0.01))
+    explanations:
+      1: "La fonction reçoit le taux d'apprentissage et l'erreur résiduelle visée."
+      2: "Au départ, toute l'erreur reste et aucun arbre n'est construit."
+      3: "Tant que l'objectif n'est pas atteint."
+      4: "Le nouvel arbre corrige une fraction eta de l'erreur restante."
+      5: "Un arbre de plus."
+      6: "Renvoie le nombre d'arbres."
+      9: "Affiche 13 et 90 - diviser le taux par six multiplie presque par sept le nombre d'arbres."
+    check: |
+      assert arbres_necessaires(0.3, 0.01) == 13, f"Obtenu {arbres_necessaires(0.3, 0.01)}."
+      assert arbres_necessaires(0.05, 0.01) == 90
+      assert arbres_necessaires(0.5, 1.0) == 0
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-boosting-main
+    title: Un gradient boosting fait main
+    difficulty: intermediaire
+    objective: Implémenter l'algorithme de boosting pour la régression.
+    statement: |
+      Écrivez la fonction `boosting_predire(X_tr, y_tr, X_te, n_arbres, eta, profondeur)` qui :
+
+      1. part de la moyenne de `y_tr` (pour l'entraînement **et** le test) ;
+      2. répète `n_arbres` fois : entraîner `DecisionTreeRegressor(max_depth=profondeur, random_state=0)` sur les résidus d'entraînement, puis ajouter `eta ×` ses prédictions aux prédictions d'entraînement et de test ;
+      3. renvoie les prédictions de test.
+    starter_code: |
+      import numpy as np
+      from sklearn.tree import DecisionTreeRegressor
+
+      rng = np.random.default_rng(0)
+      X = rng.uniform(0, 6, (400, 1))
+      y = np.sin(X[:, 0]) * 3 + 0.5 * X[:, 0] + rng.normal(0, 0.4, 400)
+      X_tr, X_te, y_tr, y_te = X[:300], X[300:], y[:300], y[300:]
+
+
+      def boosting_predire(X_tr, y_tr, X_te, n_arbres, eta, profondeur):
+          return np.full(len(X_te), y_tr.mean())
+
+
+      pred = boosting_predire(X_tr, y_tr, X_te, 100, 0.1, 2)
+      print(np.mean((pred - y_te) ** 2))
+    hints:
+      - "`F_tr = np.full(len(X_tr), y_tr.mean())` et de même `F_te` pour le test."
+      - "Dans la boucle : `arbre = DecisionTreeRegressor(...).fit(X_tr, y_tr - F_tr)`."
+      - "`F_tr += eta * arbre.predict(X_tr)` et `F_te += eta * arbre.predict(X_te)`."
+    solution: |
+      import numpy as np
+      from sklearn.tree import DecisionTreeRegressor
+
+      rng = np.random.default_rng(0)
+      X = rng.uniform(0, 6, (400, 1))
+      y = np.sin(X[:, 0]) * 3 + 0.5 * X[:, 0] + rng.normal(0, 0.4, 400)
+      X_tr, X_te, y_tr, y_te = X[:300], X[300:], y[:300], y[300:]
+
+
+      def boosting_predire(X_tr, y_tr, X_te, n_arbres, eta, profondeur):
+          F_tr = np.full(len(X_tr), y_tr.mean())
+          F_te = np.full(len(X_te), y_tr.mean())
+          for _ in range(n_arbres):
+              arbre = DecisionTreeRegressor(max_depth=profondeur, random_state=0).fit(X_tr, y_tr - F_tr)
+              F_tr += eta * arbre.predict(X_tr)
+              F_te += eta * arbre.predict(X_te)
+          return F_te
+
+
+      pred = boosting_predire(X_tr, y_tr, X_te, 100, 0.1, 2)
+      print(np.mean((pred - y_te) ** 2))
+    explanations:
+      1: "Import de NumPy."
+      2: "L'arbre de régression, modèle faible du boosting."
+      4: "Générateur reproductible."
+      5: "Une variable explicative."
+      6: "Une cible non linéaire bruitée."
+      7: "Trois cents observations d'entraînement et cent de test."
+      10: "La fonction reçoit les données et les réglages du boosting."
+      11: "La prédiction de départ sur l'entraînement."
+      12: "La même constante pour le test."
+      13: "Pour chaque arbre."
+      14: "Un arbre peu profond apprend les résidus actuels."
+      15: "Les prédictions d'entraînement avancent d'un petit pas."
+      16: "Les prédictions de test suivent les mêmes pas."
+      17: "Renvoie les prédictions de test."
+      20: "Un boosting de cent arbres de profondeur 2."
+      21: "Affiche une erreur proche de la variance du bruit (environ 0,16 à 0,2)."
+    check: |
+      import numpy as np
+      from sklearn.tree import DecisionTreeRegressor
+      p = boosting_predire(X_tr, y_tr, X_te, 20, 0.3, 2)
+      Ftr = np.full(300, y_tr.mean()); Fte = np.full(100, y_tr.mean())
+      for _ in range(20):
+          a = DecisionTreeRegressor(max_depth=2, random_state=0).fit(X_tr, y_tr - Ftr)
+          Ftr += 0.3 * a.predict(X_tr); Fte += 0.3 * a.predict(X_te)
+      assert p.shape == (100,) and np.allclose(p, Fte), "Suivez exactement l'algorithme demandé."
+      assert np.mean((boosting_predire(X_tr, y_tr, X_te, 100, 0.1, 2) - y_te) ** 2) < 0.3
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-staged
+    title: Le meilleur nombre d'arbres
+    difficulty: intermediaire
+    objective: Suivre l'erreur de validation arbre après arbre.
+    statement: |
+      Écrivez la fonction `meilleur_nombre(gb, X_val, y_val)` qui, pour un `GradientBoostingRegressor` déjà entraîné, parcourt `gb.staged_predict(X_val)` et renvoie `(m, erreur)` : le **nombre d'arbres** (à partir de 1) qui minimise l'erreur quadratique moyenne de validation, et cette erreur.
+    starter_code: |
+      import numpy as np
+      from sklearn.datasets import make_regression
+      from sklearn.ensemble import GradientBoostingRegressor
+      from sklearn.model_selection import train_test_split
+
+      X, y = make_regression(n_samples=1000, n_features=8, n_informative=5, noise=30, random_state=1)
+      X_tr, X_val, y_tr, y_val = train_test_split(X, y, test_size=0.3, random_state=0)
+      gb = GradientBoostingRegressor(n_estimators=400, learning_rate=0.3, max_depth=3, random_state=0).fit(X_tr, y_tr)
+
+
+      def meilleur_nombre(gb, X_val, y_val):
+          return gb.n_estimators, float(np.mean((gb.predict(X_val) - y_val) ** 2))
+
+
+      print(meilleur_nombre(gb, X_val, y_val))
+    hints:
+      - "`staged_predict` renvoie les prédictions après 1, 2, 3… arbres."
+      - "`erreurs = [np.mean((p - y_val) ** 2) for p in gb.staged_predict(X_val)]`."
+      - "`int(np.argmin(erreurs)) + 1` donne le nombre d'arbres."
+    solution: |
+      import numpy as np
+      from sklearn.datasets import make_regression
+      from sklearn.ensemble import GradientBoostingRegressor
+      from sklearn.model_selection import train_test_split
+
+      X, y = make_regression(n_samples=1000, n_features=8, n_informative=5, noise=30, random_state=1)
+      X_tr, X_val, y_tr, y_val = train_test_split(X, y, test_size=0.3, random_state=0)
+      gb = GradientBoostingRegressor(n_estimators=400, learning_rate=0.3, max_depth=3, random_state=0).fit(X_tr, y_tr)
+
+
+      def meilleur_nombre(gb, X_val, y_val):
+          erreurs = [np.mean((p - y_val) ** 2) for p in gb.staged_predict(X_val)]
+          i = int(np.argmin(erreurs))
+          return i + 1, float(erreurs[i])
+
+
+      print(meilleur_nombre(gb, X_val, y_val))
+    explanations:
+      1: "Import de NumPy."
+      2: "Un jeu de régression synthétique."
+      3: "Le gradient boosting de scikit-learn."
+      4: "La fonction de découpage."
+      6: "Mille observations bruitées."
+      7: "Un jeu d'entraînement et un jeu de validation."
+      8: "Un boosting de 400 arbres avec un taux d'apprentissage élevé."
+      11: "La fonction reçoit un modèle entraîné et les données de validation."
+      12: "L'erreur de validation après chaque arbre."
+      13: "La position de la plus petite erreur."
+      14: "Le nombre d'arbres correspondant et son erreur."
+      17: "Affiche un nombre d'arbres bien inférieur à 400."
+    check: |
+      import numpy as np
+      m, e = meilleur_nombre(gb, X_val, y_val)
+      err = [np.mean((p - y_val) ** 2) for p in gb.staged_predict(X_val)]
+      assert m == int(np.argmin(err)) + 1 and abs(e - min(err)) < 1e-9, f"Obtenu {(m, e)}."
+      assert m < 400, "Le meilleur nombre d'arbres doit être inférieur au total : le modèle finit par sur-apprendre."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-patience
+    title: L'arrêt anticipé avec patience
+    difficulty: intermediaire
+    objective: Implémenter la règle d'arrêt anticipé.
+    statement: |
+      `erreurs[i]` est l'erreur de validation après `i + 1` arbres. Écrivez la fonction `arret_anticipe(erreurs, patience)` qui parcourt les erreurs dans l'ordre et **s'arrête** dès que `patience` itérations consécutives n'ont pas **strictement** amélioré la meilleure erreur. Elle renvoie le **nombre d'arbres** de la meilleure itération vue jusqu'à l'arrêt.
+    starter_code: |
+      def arret_anticipe(erreurs, patience):
+          return len(erreurs)
+
+
+      erreurs = [10, 8, 7, 7.5, 6.9, 7.2, 7.4, 7.3, 6.5, 6.0]
+      print(arret_anticipe(erreurs, 3), arret_anticipe(erreurs, 5))
+    hints:
+      - "Mémorisez la meilleure erreur, son nombre d'arbres et un compteur sans amélioration."
+      - "Si l'erreur s'améliore, remettez le compteur à 0 ; sinon augmentez-le."
+      - "Quand le compteur atteint `patience`, sortez de la boucle avec `break`."
+    solution: |
+      def arret_anticipe(erreurs, patience):
+          meilleure, meilleur_m, sans_progres = float("inf"), 0, 0
+          for i, e in enumerate(erreurs):
+              if e < meilleure:
+                  meilleure, meilleur_m, sans_progres = e, i + 1, 0
+              else:
+                  sans_progres += 1
+                  if sans_progres >= patience:
+                      break
+          return meilleur_m
+
+
+      erreurs = [10, 8, 7, 7.5, 6.9, 7.2, 7.4, 7.3, 6.5, 6.0]
+      print(arret_anticipe(erreurs, 3), arret_anticipe(erreurs, 5))
+    explanations:
+      1: "La fonction reçoit les erreurs de validation successives et la patience."
+      2: "Aucune erreur vue, aucun arbre retenu, aucun échec pour l'instant."
+      3: "Les erreurs dans l'ordre des arbres."
+      4: "Si l'erreur bat la meilleure."
+      5: "On la retient et on remet le compteur à zéro."
+      6: "Sinon."
+      7: "Une itération de plus sans progrès."
+      8: "Si la patience est épuisée."
+      9: "On arrête l'entraînement."
+      10: "Renvoie le nombre d'arbres de la meilleure itération."
+      13: "Des erreurs qui stagnent puis s'améliorent à nouveau."
+      14: "Affiche 5 et 10 - une patience trop courte s'arrête avant l'amélioration finale."
+    check: |
+      e = [10, 8, 7, 7.5, 6.9, 7.2, 7.4, 7.3, 6.5, 6.0]
+      assert arret_anticipe(e, 3) == 5, f"Obtenu {arret_anticipe(e, 3)}."
+      assert arret_anticipe(e, 5) == 10
+      assert arret_anticipe([5, 5, 5], 1) == 1, "Une égalité n'est pas une amélioration."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-histgb
+    title: Un modèle avec arrêt anticipé
+    difficulty: avance
+    objective: Configurer et évaluer un HistGradientBoostingClassifier.
+    statement: |
+      Entraînez `modele`, un `HistGradientBoostingClassifier` avec `learning_rate=0.05`, `max_iter=1000`, `max_depth=3`, `early_stopping=True`, `validation_fraction=0.2`, `n_iter_no_change=20`, `scoring="roc_auc"` et `random_state=0`, sur `X_tr`, `y_tr`. Renseignez `n_arbres` (le nombre d'itérations effectivement réalisées) et `auc_test` (l'AUC sur le test, avec `roc_auc_score`).
+    starter_code: |
+      from sklearn.datasets import make_classification
+      from sklearn.ensemble import HistGradientBoostingClassifier
+      from sklearn.metrics import roc_auc_score
+      from sklearn.model_selection import train_test_split
+
+      X, y = make_classification(n_samples=5000, n_features=15, n_informative=6, flip_y=0.05, random_state=3)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+
+      modele = None
+      n_arbres = auc_test = None
+      print(n_arbres, auc_test)
+    hints:
+      - "Passez tous les paramètres demandés au constructeur puis appelez `.fit(X_tr, y_tr)`."
+      - "Le nombre d'itérations réalisées : `modele.n_iter_`."
+      - "`roc_auc_score(y_te, modele.predict_proba(X_te)[:, 1])`."
+    solution: |
+      from sklearn.datasets import make_classification
+      from sklearn.ensemble import HistGradientBoostingClassifier
+      from sklearn.metrics import roc_auc_score
+      from sklearn.model_selection import train_test_split
+
+      X, y = make_classification(n_samples=5000, n_features=15, n_informative=6, flip_y=0.05, random_state=3)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+
+      modele = HistGradientBoostingClassifier(learning_rate=0.05, max_iter=1000, max_depth=3, early_stopping=True,
+                                              validation_fraction=0.2, n_iter_no_change=20, scoring="roc_auc",
+                                              random_state=0).fit(X_tr, y_tr)
+      n_arbres = modele.n_iter_
+      auc_test = roc_auc_score(y_te, modele.predict_proba(X_te)[:, 1])
+      print(n_arbres, auc_test)
+    explanations:
+      1: "Un jeu de classification synthétique."
+      2: "Le gradient boosting à histogrammes de scikit-learn."
+      3: "L'AUC, mesure de la qualité du classement."
+      4: "La fonction de découpage."
+      6: "Cinq mille observations."
+      7: "Un découpage stratifié."
+      9: "Le modèle avec de petits pas, des arbres peu profonds et un plafond de 1 000 itérations."
+      10: "L'arrêt anticipé sur 20 % de l'entraînement, avec une patience de 20 itérations."
+      11: "Évalué par l'AUC."
+      12: "Le nombre d'itérations réellement effectuées."
+      13: "L'AUC sur le test."
+      14: "Affiche un nombre d'arbres bien inférieur à 1 000 et une AUC élevée."
+    check: |
+      from sklearn.ensemble import HistGradientBoostingClassifier
+      assert isinstance(modele, HistGradientBoostingClassifier) and modele.early_stopping is True, "Activez l'arrêt anticipé."
+      assert modele.learning_rate == 0.05 and modele.max_depth == 3 and modele.n_iter_no_change == 20
+      assert n_arbres == modele.n_iter_ and n_arbres < 1000, f"n_arbres vaut {n_arbres}."
+      assert auc_test > 0.9, f"auc_test vaut {auc_test}."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-poids
+    title: Pondérer puis corriger les probabilités
+    difficulty: avance
+    objective: Gérer le déséquilibre sans perdre l'interprétation des probabilités.
+    statement: |
+      Écrivez deux fonctions :
+
+      - `poids_positifs(y)` : le rapport nombre de négatifs / nombre de positifs (la valeur conseillée pour `scale_pos_weight` de XGBoost) ;
+      - `corriger(p, poids)` : la probabilité corrigée d'un modèle entraîné avec les positifs pondérés par `poids`. Les cotes pondérées sont divisées par `poids` : $c = \frac{p}{1-p} / \text{poids}$, puis la probabilité corrigée vaut $\frac{c}{1+c}$.
+    starter_code: |
+      import numpy as np
+
+
+      def poids_positifs(y):
+          return 1.0
+
+
+      def corriger(p, poids):
+          return p
+
+
+      y = np.array([0] * 95 + [1] * 5)
+      w = poids_positifs(y)
+      print(w, corriger(0.5, w))
+    hints:
+      - "`(y == 0).sum() / (y == 1).sum()`."
+      - "`cotes = p / (1 - p) / poids`."
+      - "`return cotes / (1 + cotes)`."
+    solution: |
+      import numpy as np
+
+
+      def poids_positifs(y):
+          return float((y == 0).sum() / (y == 1).sum())
+
+
+      def corriger(p, poids):
+          cotes = p / (1 - p) / poids
+          return cotes / (1 + cotes)
+
+
+      y = np.array([0] * 95 + [1] * 5)
+      w = poids_positifs(y)
+      print(w, corriger(0.5, w))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les classes d'entraînement."
+      5: "Le nombre de négatifs pour un positif."
+      8: "La fonction reçoit une probabilité pondérée et le poids utilisé."
+      9: "Les cotes sont ramenées à l'échelle d'origine."
+      10: "La probabilité corrigée."
+      13: "Cinq positifs pour cent observations."
+      14: "Le poids conseillé."
+      15: "Affiche 19.0 et 0.05 - une probabilité pondérée de 50 % correspond au taux de base réel."
+    check: |
+      import numpy as np
+      assert poids_positifs(np.array([0] * 95 + [1] * 5)) == 19.0
+      assert abs(corriger(0.5, 19.0) - 0.05) < 1e-12, f"Obtenu {corriger(0.5, 19.0)}."
+      assert abs(corriger(0.3, 1.0) - 0.3) < 1e-12, "Avec un poids de 1, la probabilité ne change pas."
+      assert np.allclose(corriger(np.array([0.5, 0.9]), 3.0), [0.25, 0.75])
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Qu'apprend chaque nouvel arbre d'un gradient boosting en régression quadratique ?
+        choices:
+          - text: Les résidus des arbres précédents.
+            correct: true
+          - text: La cible d'origine.
+          - text: Un échantillon bootstrap de la cible.
+          - text: Les prédictions de la forêt.
+        explanation: Il corrige ce que le modèle actuel n'explique pas.
+        review: theorie
+      - type: single
+        prompt: Quelle est la différence principale entre bagging et boosting ?
+        choices:
+          - text: Le bagging entraîne des arbres indépendants en parallèle ; le boosting les entraîne en séquence.
+            correct: true
+          - text: Le boosting n'utilise pas d'arbres.
+          - text: Le bagging est séquentiel.
+          - text: Il n'y en a pas.
+        explanation: Le boosting réduit surtout le biais, le bagging la variance.
+        review: theorie
+      - type: single
+        prompt: Que se passe-t-il si l'on divise le taux d'apprentissage par 10 ?
+        choices:
+          - text: Il faut beaucoup plus d'arbres pour atteindre la même erreur.
+            correct: true
+          - text: Il faut moins d'arbres.
+          - text: Le modèle sur-apprend immédiatement.
+          - text: Rien.
+        explanation: Des pas plus petits demandent plus d'itérations.
+        review: explications
+      - type: single
+        prompt: À quoi sert l'arrêt anticipé ?
+        choices:
+          - text: À choisir automatiquement le nombre d'arbres avant le sur-apprentissage.
+            correct: true
+          - text: À accélérer la prédiction.
+          - text: À choisir les variables.
+          - text: À équilibrer les classes.
+        explanation: On s'arrête quand l'erreur de validation ne s'améliore plus.
+        review: theorie
+      - type: single
+        prompt: Pourquoi des arbres de profondeur 1 ne peuvent-ils pas capter une interaction entre deux variables ?
+        choices:
+          - text: "Chaque arbre n'utilise qu'une seule variable : le modèle est additif."
+            correct: true
+          - text: Parce qu'ils sont trop lents.
+          - text: Parce qu'ils sur-apprennent.
+          - text: Ils le peuvent.
+        explanation: Une interaction nécessite deux divisions successives sur des variables différentes.
+        review: demo
+      - type: single
+        prompt: Quel est l'avantage de XGBoost et des gradient boostings à histogrammes face aux valeurs manquantes ?
+        choices:
+          - text: Ils les gèrent nativement sans imputation préalable.
+            correct: true
+          - text: Ils suppriment les lignes concernées.
+          - text: Ils les remplacent par zéro.
+          - text: Ils ne les acceptent pas.
+        explanation: Chaque division apprend de quel côté envoyer les valeurs manquantes.
+        review: explications
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Pourquoi parle-t-on de « gradient » boosting ?
+        choices:
+          - text: Chaque arbre approche le gradient négatif de la perte par rapport aux prédictions.
+            correct: true
+          - text: Parce que les arbres sont dessinés en dégradé.
+          - text: Parce qu'il utilise des réseaux de neurones.
+          - text: Parce que les variables doivent être standardisées.
+        explanation: C'est une descente de gradient dans l'espace des fonctions.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          y = np.array([3.0, 5.0, 10.0])
+          F = np.full(3, y.mean())
+          print(y - F)
+        choices:
+          - text: "`[-3. -1.  4.]`"
+            correct: true
+          - text: "`[3. 5. 10.]`"
+          - text: "`[6. 6. 6.]`"
+          - text: "`[0. 0. 0.]`"
+        explanation: La moyenne vaut 6 ; les résidus sont y − 6.
+        review: code
+      - type: single
+        prompt: Quelle profondeur d'arbre utilise-t-on typiquement en boosting ?
+        choices:
+          - text: Faible, de 2 à 8 niveaux
+            correct: true
+          - text: Sans limite
+          - text: Exactement 1
+          - text: Plus de 50 niveaux
+        explanation: Des modèles faibles, corrigés progressivement.
+        review: theorie
+      - type: single
+        prompt: Une forêt de 1 000 arbres et un boosting de 1 000 arbres sans arrêt anticipé. Lequel risque le plus de sur-apprendre ?
+        choices:
+          - text: Le boosting
+            correct: true
+          - text: La forêt
+          - text: Aucun des deux
+          - text: Les deux autant
+        explanation: Ajouter des arbres à une forêt stabilise ; au boosting, cela continue d'ajuster l'entraînement.
+        review: demo
+      - type: single
+        prompt: Quel paramètre XGBoost fait voir à chaque arbre une partie seulement des colonnes ?
+        choices:
+          - text: "`colsample_bytree`"
+            correct: true
+          - text: "`subsample`"
+          - text: "`max_depth`"
+          - text: "`learning_rate`"
+        explanation: subsample échantillonne les lignes.
+        review: code
+      - type: single
+        prompt: Avec XGBoost, comment fournir le jeu de validation pour l'arrêt anticipé ?
+        choices:
+          - text: Par `eval_set=[(X_val, y_val)]` dans `fit`, avec `early_stopping_rounds`.
+            correct: true
+          - text: Avec `X_test` dans le constructeur.
+          - text: Ce n'est pas possible.
+          - text: Par `predict(X_val)`.
+        explanation: Le modèle surveille la métrique sur eval_set.
+        review: code
+      - type: single
+        prompt: Que fait `class_weight="balanced"` sur les probabilités prédites d'une classe rare ?
+        choices:
+          - text: "Il les gonfle : elles ne correspondent plus aux fréquences réelles."
+            correct: true
+          - text: Il les rend plus fiables.
+          - text: Il ne les change pas.
+          - text: Il les met toutes à 0,5.
+        explanation: Le classement change peu, mais l'échelle des probabilités est faussée.
+        review: demo
+      - type: single
+        prompt: Que vaut `scale_pos_weight` conseillé pour 990 négatifs et 10 positifs ?
+        choices:
+          - text: "99"
+            correct: true
+          - text: "0,01"
+          - text: "10"
+          - text: "1 000"
+        explanation: Le rapport négatifs / positifs.
+        review: code
+      - type: single
+        prompt: Après 200 arbres, l'erreur de validation remonte alors que celle d'entraînement continue de baisser. Que faire ?
+        choices:
+          - text: Garder le modèle à environ 200 arbres (arrêt anticipé).
+            correct: true
+          - text: Ajouter 1 000 arbres.
+          - text: Augmenter le taux d'apprentissage.
+          - text: Augmenter la profondeur.
+        explanation: C'est le signe du sur-apprentissage.
+        review: explications
+      - type: multiple
+        prompt: Quels réglages réduisent le risque de sur-apprentissage d'un boosting ?
+        choices:
+          - text: Un taux d'apprentissage plus petit avec arrêt anticipé
+            correct: true
+          - text: Des arbres moins profonds
+            correct: true
+          - text: Le sous-échantillonnage des lignes et des colonnes
+            correct: true
+          - text: Un nombre d'arbres illimité sans validation
+        explanation: La régularisation L2 et une taille minimale de feuille aident aussi.
+        review: theorie
+      - type: single
+        prompt: Quelle bibliothèque gère finement les variables catégorielles nativement ?
+        choices:
+          - text: CatBoost
+            correct: true
+          - text: NumPy
+          - text: matplotlib
+          - text: Aucune
+        explanation: XGBoost, LightGBM et HistGradientBoosting les gèrent aussi désormais.
+        review: theorie
+      - type: truefalse
+        prompt: Le gradient boosting nécessite de standardiser les variables numériques.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Comme tout modèle à base d'arbres, il ne dépend que de l'ordre des valeurs.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m05-c04-tp-fraude
+    kind: tp
+    title: La détection de fraude à la carte bancaire
+    expected: "AUC du gradient boosting sur le test :"
+    estimated_hours: 2
+    context: |
+      Une banque veut détecter en temps réel les transactions frauduleuses par carte. Vous disposez de 30 000 transactions dont environ 1 % de fraudes (données fictives générées ci-dessous). Les blocs du corrigé utilisent scikit-learn ; reproduisez-les ensuite avec XGBoost dans un notebook.
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(91)
+      n = 30000
+      tx = pd.DataFrame({
+          "montant": rng.lognormal(5, 1.1, n).round(2),
+          "heure": rng.integers(0, 24, n),
+          "pays_etranger": rng.random(n) < 0.08,
+          "type_commercant": rng.choice(["alimentation", "carburant", "en_ligne", "voyage", "luxe"], n, p=[0.4, 0.2, 0.25, 0.1, 0.05]),
+          "distance_domicile_km": rng.exponential(15, n).round(1),
+          "nb_tx_derniere_heure": rng.poisson(0.4, n),
+          "carte_presente": rng.random(n) < 0.7,
+          "ecart_montant_habituel": rng.normal(0, 1, n).round(2),
+      })
+      nuit = tx["heure"].between(1, 5)
+      score = (-6 + 2.5 * ((tx["montant"] > 500) & ~tx["carte_presente"]) + 2.5 * (nuit & tx["pays_etranger"])
+               + 3.0 * ((tx["distance_domicile_km"] > 40) & ~tx["carte_presente"]) + 1.5 * (tx["nb_tx_derniere_heure"] >= 2)
+               + 1.0 * tx["ecart_montant_habituel"].clip(0)
+               + tx["type_commercant"].map({"alimentation": -1, "carburant": 0, "en_ligne": 0.5, "voyage": 0.5, "luxe": 1.0}))
+      tx["fraude"] = (rng.random(n) < 1 / (1 + np.exp(-score))).astype(int)
+      print(tx.head())
+      print(f"Taux de fraude : {tx['fraude'].mean():.2%}")
+      ```
+    objectives:
+      - Entraîner un gradient boosting sur des données déséquilibrées
+      - Utiliser l'arrêt anticipé
+      - Comparer boosting et forêt aléatoire
+    steps:
+      - title: Préparation
+        instructions: |
+          Découpez les données (stratifié, 25 % de test). Transformez `type_commercant` en catégorie.
+      - title: Référence
+        instructions: |
+          Entraînez une régression logistique et une forêt aléatoire ; mesurez l'AUC de test.
+      - title: Boosting
+        instructions: |
+          Entraînez un `HistGradientBoostingClassifier` avec arrêt anticipé. Combien d'arbres sont retenus ? Quelle AUC ?
+      - title: Déséquilibre
+        instructions: |
+          Comparez avec `class_weight="balanced"` : effet sur l'AUC et sur les probabilités moyennes.
+      - title: Décision
+        instructions: |
+          La banque peut vérifier 1 % des transactions. Quelle part des fraudes détecte-t-on en contrôlant le 1 % de transactions au score le plus élevé ?
+    deliverables:
+      - Le notebook commenté (version scikit-learn et version XGBoost)
+      - Un tableau comparatif des modèles
+    criteria:
+      - {label: Préparation et protocole, points: 20}
+      - {label: Modèles de référence, points: 20}
+      - {label: Boosting avec arrêt anticipé, points: 30}
+      - {label: Déséquilibre et décision, points: 30}
+    solution: |
+      **Résultat attendu** : le boosting obtient la meilleure AUC (environ 0,86), devant la forêt et la régression logistique (environ 0,84) ; il capte les interactions comme « carte absente et loin du domicile » ou « nuit et pays étranger ». Contrôler le 1 % de transactions les plus suspectes permet d'attraper environ un quart des fraudes.
+
+      ```python
+      from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import roc_auc_score
+      from sklearn.model_selection import train_test_split
+      from sklearn.pipeline import make_pipeline
+      from sklearn.preprocessing import StandardScaler
+
+      tx["type_commercant"] = tx["type_commercant"].astype("category")
+      X, y = tx.drop(columns="fraude"), tx["fraude"]
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+      X_tr_num = pd.get_dummies(X_tr, dtype=int)
+      X_te_num = pd.get_dummies(X_te, dtype=int)
+
+      lr = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)).fit(X_tr_num, y_tr)
+      rf = RandomForestClassifier(n_estimators=300, min_samples_leaf=5, random_state=0, n_jobs=-1).fit(X_tr_num, y_tr)
+      print(f"AUC régression logistique : {roc_auc_score(y_te, lr.predict_proba(X_te_num)[:, 1]):.3f}")
+      print(f"AUC forêt aléatoire       : {roc_auc_score(y_te, rf.predict_proba(X_te_num)[:, 1]):.3f}")
+
+      resultats = {}
+      for poids in [None, "balanced"]:
+          gb = HistGradientBoostingClassifier(learning_rate=0.05, max_iter=2000, max_depth=4, l2_regularization=1.0,
+                                              categorical_features="from_dtype", early_stopping=True, validation_fraction=0.15,
+                                              n_iter_no_change=50, scoring="roc_auc", class_weight=poids, random_state=0).fit(X_tr, y_tr)
+          p = gb.predict_proba(X_te)[:, 1]
+          resultats[poids] = (gb, p)
+          print(f"class_weight={str(poids):<9} {gb.n_iter_} arbres | AUC {roc_auc_score(y_te, p):.3f} | probabilité moyenne {p.mean():.4f}")
+
+      gb, p = resultats[None]
+      controles = p >= np.quantile(p, 0.99)
+      print(f"En contrôlant 1 % des transactions : {y_te[controles].sum() / y_te.sum():.0%} des fraudes détectées")
+      print(f"AUC du gradient boosting sur le test : {roc_auc_score(y_te, p):.3f}")
+      ```
+
+      **Explications**
+
+      - Avec si peu de fraudes, l'AUC (ou l'AUC précision-rappel, chapitre 7) est plus parlante que l'exactitude, qui dépasserait 98 % en ne détectant rien.
+      - La pondération n'améliore pas le classement (l'AUC baisse même un peu) et gonfle les probabilités (moyenne d'environ 0,27 pour un taux réel d'environ 1 %) ; pour une décision par quota, le modèle non pondéré suffit.
+      - Version XGBoost : `XGBClassifier(n_estimators=2000, learning_rate=0.05, max_depth=4, subsample=0.8, colsample_bytree=0.8, enable_categorical=True, tree_method="hist", early_stopping_rounds=50, eval_metric="auc")` avec un `eval_set` prélevé dans l'entraînement.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m05-c04-projet-velos
+    kind: projet
+    title: La prévision de la demande de vélos en libre-service
+    expected: "Erreur absolue moyenne du boosting sur le test :"
+    estimated_hours: 3
+    context: |
+      Un service de vélos en libre-service veut prévoir le nombre de locations par heure pour redistribuer ses vélos entre les stations. Vous disposez de deux ans de données horaires (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(101)
+      heures = pd.date_range("2023-01-01", "2024-12-31 23:00", freq="h")
+      n = len(heures)
+      meteo = rng.choice(["clair", "nuageux", "pluie"], n, p=[0.6, 0.28, 0.12])
+      temperature = 18 + 9 * np.sin(2 * np.pi * (heures.day_of_year - 110) / 365) + 4 * np.sin(2 * np.pi * (heures.hour - 9) / 24) + rng.normal(0, 2, n)
+      ouvre = heures.day_of_week < 5
+      pointe = np.where(ouvre, np.exp(-((heures.hour - 8) ** 2) / 2) * 1.6 + np.exp(-((heures.hour - 18) ** 2) / 3) * 1.8,
+                        np.exp(-((heures.hour - 15) ** 2) / 12) * 1.3)
+      intensite = (20 + 140 * pointe) * np.clip(1 + 0.04 * (temperature - 15), 0.3, 1.6) * np.where(meteo == "pluie", 0.35, np.where(meteo == "nuageux", 0.9, 1.0)) * (1 + 0.15 * (heures.year == 2024))
+      velos = pd.DataFrame({"date_heure": heures, "temperature": temperature.round(1), "meteo": meteo,
+                            "humidite": rng.integers(30, 95, n), "vent_kmh": rng.gamma(2, 6, n).round(1),
+                            "locations": rng.poisson(intensite)})
+      print(velos.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Des **variables temporelles** : heure, jour de la semaine, jour ouvré, mois, et éventuellement leur encodage cyclique.
+      2. Un **découpage temporel** : entraînement jusqu'à fin juin 2024, validation de juillet à septembre 2024, test d'octobre à décembre 2024.
+      3. Une **référence** : la moyenne des locations par (jour ouvré, heure) sur l'entraînement.
+      4. Un **gradient boosting** (`HistGradientBoostingRegressor`) avec une perte adaptée aux comptages (`loss="poisson"`) et un arrêt anticipé réglé sur le jeu de validation.
+      5. La comparaison avec une **forêt aléatoire** et l'analyse des erreurs par heure de la journée.
+      6. La reproduction avec **XGBoost** (`objective="count:poisson"`) dans un notebook, et une note sur la tendance : pourquoi un modèle à base d'arbres peut-il sous-estimer une croissance de la demande ?
+
+      **Bonus** : ajoutez les locations de la même heure la semaine précédente comme variable (décalage de 168 heures) et mesurez le gain.
+    objectives:
+      - Construire des variables temporelles et un découpage temporel
+      - Régler un gradient boosting avec arrêt anticipé
+      - Analyser les erreurs et les limites d'extrapolation
+    deliverables:
+      - Le notebook complet
+      - Une note de deux pages pour l'équipe opérationnelle
+    criteria:
+      - {label: Variables et découpage temporel, points: 25}
+      - {label: Boosting réglé et comparé, points: 30}
+      - {label: Analyse des erreurs, points: 25}
+      - {label: Limites et recommandations, points: 20}
+    solution: |
+      **Résultats de référence** : le boosting divise par deux environ l'erreur de la référence par (jour ouvré, heure) grâce à la météo et à la température, et fait légèrement mieux que la forêt. Retirer la variable `mois` améliore le modèle. Les erreurs restantes se concentrent sur les heures de pointe.
+
+      ```python
+      from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
+      from sklearn.metrics import mean_absolute_error
+
+      d = velos.copy()
+      d["heure"] = d["date_heure"].dt.hour
+      d["jour_semaine"] = d["date_heure"].dt.day_of_week
+      d["ouvre"] = (d["jour_semaine"] < 5).astype(int)
+      d["mois"] = d["date_heure"].dt.month
+      d["meteo"] = d["meteo"].map({"clair": 0, "nuageux": 1, "pluie": 2})
+      avec_mois = ["heure", "jour_semaine", "ouvre", "mois", "temperature", "meteo", "humidite", "vent_kmh"]
+      variables = [v for v in avec_mois if v != "mois"]
+
+      tr = d[d["date_heure"] < "2024-07-01"]
+      va = d[(d["date_heure"] >= "2024-07-01") & (d["date_heure"] < "2024-10-01")]
+      te = d[d["date_heure"] >= "2024-10-01"]
+
+      ref = tr.groupby(["ouvre", "heure"])["locations"].mean()
+      pred_ref = te.set_index(["ouvre", "heure"]).index.map(ref)
+      print(f"Référence (jour ouvré, heure) : {mean_absolute_error(te['locations'], pred_ref):.1f} vélos")
+
+      def boosting(colonnes, n_arbres):
+          return HistGradientBoostingRegressor(loss="poisson", learning_rate=0.05, max_iter=n_arbres, max_depth=6,
+                                               categorical_features=[colonnes.index("meteo")], random_state=0)
+
+      for nom, cols in [("avec le mois", avec_mois), ("sans le mois", variables)]:
+          m = boosting(cols, 400).fit(tr[cols], tr["locations"])
+          print(f"Validation {nom} : {mean_absolute_error(va['locations'], m.predict(va[cols])):.1f} vélos")
+
+      meilleur = None
+      for n_arbres in [100, 200, 400, 800]:
+          gb = boosting(variables, n_arbres).fit(tr[variables], tr["locations"])
+          mae_val = mean_absolute_error(va["locations"], gb.predict(va[variables]))
+          if meilleur is None or mae_val < meilleur[1]:
+              meilleur = (n_arbres, mae_val)
+      print(f"Nombre d'arbres retenu sur la validation : {meilleur[0]}")
+
+      final = boosting(variables, meilleur[0]).fit(pd.concat([tr, va])[variables], pd.concat([tr, va])["locations"])
+      rf = RandomForestRegressor(n_estimators=200, min_samples_leaf=5, random_state=0, n_jobs=-1).fit(pd.concat([tr, va])[variables], pd.concat([tr, va])["locations"])
+      print(f"Forêt aléatoire : {mean_absolute_error(te['locations'], rf.predict(te[variables])):.1f} vélos")
+      erreurs = (te["locations"] - final.predict(te[variables])).abs()
+      print("Erreur moyenne par heure (les 3 plus fortes) :", erreurs.groupby(te["heure"]).mean().nlargest(3).round(1).to_dict())
+      print(f"Erreur absolue moyenne du boosting sur le test : {erreurs.mean():.1f} vélos")
+      ```
+
+      **Points d'attention**
+
+      - Le découpage est strictement temporel : aucune heure du test ne sert à l'entraînement ni au réglage.
+      - La variable `mois` nuit au modèle : pour octobre à décembre, il n'a vu que 2023, année où la demande était plus faible, et il « apprend » ce niveau. La température porte déjà l'effet de saison. Ce piège n'apparaît qu'avec un découpage temporel.
+      - La perte de Poisson est adaptée aux comptages : elle modélise le logarithme de la demande et produit des prédictions positives.
+      - La demande progresse de 2023 à 2024 : un modèle à base d'arbres ne prolonge pas une tendance. Ajouter l'année comme variable ne suffit pas pour une année future ; on peut modéliser la demande relative à une moyenne glissante, ou réentraîner fréquemment.

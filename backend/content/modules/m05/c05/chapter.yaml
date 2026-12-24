@@ -1,0 +1,873 @@
+# Module 5, chapitre 5 : Apprentissage non supervisé - K-Means
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur l'algorithme K-Means, le choix du nombre de groupes et la segmentation client.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-affecter
+    title: Affecter chaque point au centre le plus proche
+    difficulty: facile
+    objective: Coder l'étape d'affectation de K-Means.
+    statement: |
+      Écrivez la fonction `affecter(X, centres)` qui renvoie, pour chaque ligne de `X`, l'**indice** du centre le plus proche (distance euclidienne).
+    starter_code: |
+      import numpy as np
+
+
+      def affecter(X, centres):
+          return np.zeros(len(X), dtype=int)
+
+
+      X = np.array([[0, 0], [1, 0], [9, 9], [10, 8], [0, 9]])
+      centres = np.array([[0, 0], [10, 10], [0, 10]])
+      print(affecter(X, centres))
+    hints:
+      - "`X[:, None, :] - centres[None, :, :]` donne toutes les différences point-centre."
+      - "`np.linalg.norm(..., axis=2)` calcule les distances, de forme (n points, k centres)."
+      - "`argmin(axis=1)` renvoie le centre le plus proche de chaque point."
+    solution: |
+      import numpy as np
+
+
+      def affecter(X, centres):
+          distances = np.linalg.norm(X[:, None, :] - centres[None, :, :], axis=2)
+          return distances.argmin(axis=1)
+
+
+      X = np.array([[0, 0], [1, 0], [9, 9], [10, 8], [0, 9]])
+      centres = np.array([[0, 0], [10, 10], [0, 10]])
+      print(affecter(X, centres))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les points et les centres."
+      5: "La matrice des distances entre chaque point et chaque centre."
+      6: "Pour chaque point, l'indice du centre le plus proche."
+      9: "Cinq points."
+      10: "Trois centres."
+      11: "Affiche [0 0 1 1 2]."
+    check: |
+      import numpy as np
+      assert list(affecter(X, centres)) == [0, 0, 1, 1, 2], f"Obtenu {affecter(X, centres)}."
+      assert list(affecter(np.array([[5.0, 5.0]]), np.array([[0, 0], [6, 6]]))) == [1]
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-centres
+    title: Recalculer les centres
+    difficulty: facile
+    objective: Coder l'étape de mise à jour de K-Means.
+    statement: |
+      Écrivez la fonction `mettre_a_jour(X, groupes, k)` qui renvoie un tableau de forme `(k, nombre de colonnes)` dont la ligne `j` est la **moyenne** des points du groupe `j`.
+    starter_code: |
+      import numpy as np
+
+
+      def mettre_a_jour(X, groupes, k):
+          return np.zeros((k, X.shape[1]))
+
+
+      X = np.array([[0, 0], [2, 0], [9, 9], [11, 7]])
+      print(mettre_a_jour(X, np.array([0, 0, 1, 1]), 2))
+    hints:
+      - "`X[groupes == j]` sélectionne les points du groupe j."
+      - "`.mean(axis=0)` calcule la moyenne colonne par colonne."
+      - "`np.array([... for j in range(k)])` assemble les centres."
+    solution: |
+      import numpy as np
+
+
+      def mettre_a_jour(X, groupes, k):
+          return np.array([X[groupes == j].mean(axis=0) for j in range(k)])
+
+
+      X = np.array([[0, 0], [2, 0], [9, 9], [11, 7]])
+      print(mettre_a_jour(X, np.array([0, 0, 1, 1]), 2))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les points, leur groupe et le nombre de groupes."
+      5: "Chaque nouveau centre est la moyenne des points de son groupe."
+      8: "Quatre points."
+      9: "Affiche [[1. 0.] [10. 8.]]."
+    check: |
+      import numpy as np
+      c = mettre_a_jour(X, np.array([0, 0, 1, 1]), 2)
+      assert c.shape == (2, 2) and np.allclose(c, [[1, 0], [10, 8]]), f"Obtenu {c}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-inertie
+    title: L'inertie d'une partition
+    difficulty: facile
+    objective: Mesurer la compacité des groupes.
+    statement: |
+      Écrivez la fonction `inertie(X, groupes, centres)` qui renvoie la somme, sur tous les points, du **carré** de la distance entre le point et le centre de son groupe.
+    starter_code: |
+      import numpy as np
+
+
+      def inertie(X, groupes, centres):
+          return 0.0
+
+
+      X = np.array([[0, 0], [2, 0], [9, 9], [11, 7]])
+      print(inertie(X, np.array([0, 0, 1, 1]), np.array([[1, 0], [10, 8]])))
+    hints:
+      - "`centres[groupes]` associe à chaque point le centre de son groupe."
+      - "La différence `X - centres[groupes]`, puis le carré."
+      - "`((X - centres[groupes]) ** 2).sum()`."
+    solution: |
+      import numpy as np
+
+
+      def inertie(X, groupes, centres):
+          return float(((X - centres[groupes]) ** 2).sum())
+
+
+      X = np.array([[0, 0], [2, 0], [9, 9], [11, 7]])
+      print(inertie(X, np.array([0, 0, 1, 1]), np.array([[1, 0], [10, 8]])))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les points, leur groupe et les centres."
+      5: "La somme des carrés des écarts entre chaque point et son centre."
+      8: "Quatre points."
+      9: "Affiche 6.0 (1 + 1 + 2 + 2)."
+    check: |
+      import numpy as np
+      assert inertie(X, np.array([0, 0, 1, 1]), np.array([[1, 0], [10, 8]])) == 6.0
+      from sklearn.cluster import KMeans
+      rng = np.random.default_rng(0); Z = rng.normal(size=(100, 3))
+      km = KMeans(3, n_init=5, random_state=0).fit(Z)
+      assert abs(inertie(Z, km.labels_, km.cluster_centers_) - km.inertia_) < 1e-6, "Le résultat doit égaler km.inertia_."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-kmeans
+    title: K-Means fait main
+    difficulty: intermediaire
+    objective: Assembler les étapes de l'algorithme.
+    statement: |
+      Écrivez la fonction `kmeans(X, k, graine, iterations=100)` qui :
+
+      1. initialise les centres avec `X[np.random.default_rng(graine).choice(len(X), k, replace=False)]` ;
+      2. répète au plus `iterations` fois : affecter les points au centre le plus proche, puis recalculer les centres ; **s'arrête** dès que les affectations ne changent plus ;
+      3. renvoie `(groupes, centres)`.
+
+      Les fonctions `affecter` et `mettre_a_jour` sont fournies.
+    starter_code: |
+      import numpy as np
+
+
+      def affecter(X, centres):
+          return np.linalg.norm(X[:, None, :] - centres[None, :, :], axis=2).argmin(axis=1)
+
+
+      def mettre_a_jour(X, groupes, k):
+          return np.array([X[groupes == j].mean(axis=0) for j in range(k)])
+
+
+      def kmeans(X, k, graine, iterations=100):
+          centres = X[:k]
+          return affecter(X, centres), centres
+
+
+      rng = np.random.default_rng(0)
+      X = np.vstack([rng.normal(c, 0.5, (50, 2)) for c in [(0, 0), (5, 5), (0, 5)]])
+      groupes, centres = kmeans(X, 3, 5)
+      print(np.bincount(groupes), centres.round(2))
+    hints:
+      - "Initialisez `groupes = None` avant la boucle."
+      - "Dans la boucle : `nouveaux = affecter(X, centres)` ; si `groupes` n'est pas None et `np.array_equal(nouveaux, groupes)`, sortez avec `break`."
+      - "Sinon : `groupes = nouveaux` puis `centres = mettre_a_jour(X, groupes, k)`."
+    solution: |
+      import numpy as np
+
+
+      def affecter(X, centres):
+          return np.linalg.norm(X[:, None, :] - centres[None, :, :], axis=2).argmin(axis=1)
+
+
+      def mettre_a_jour(X, groupes, k):
+          return np.array([X[groupes == j].mean(axis=0) for j in range(k)])
+
+
+      def kmeans(X, k, graine, iterations=100):
+          centres = X[np.random.default_rng(graine).choice(len(X), k, replace=False)]
+          groupes = None
+          for _ in range(iterations):
+              nouveaux = affecter(X, centres)
+              if groupes is not None and np.array_equal(nouveaux, groupes):
+                  break
+              groupes = nouveaux
+              centres = mettre_a_jour(X, groupes, k)
+          return groupes, centres
+
+
+      rng = np.random.default_rng(0)
+      X = np.vstack([rng.normal(c, 0.5, (50, 2)) for c in [(0, 0), (5, 5), (0, 5)]])
+      groupes, centres = kmeans(X, 3, 5)
+      print(np.bincount(groupes), centres.round(2))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction d'affectation fournie."
+      5: "L'indice du centre le plus proche de chaque point."
+      8: "La fonction de mise à jour fournie."
+      9: "Chaque centre devient la moyenne de son groupe."
+      12: "La fonction reçoit les données, le nombre de groupes et une graine."
+      13: "Les centres de départ sont k points tirés au hasard."
+      14: "Aucune affectation pour l'instant."
+      15: "Au plus iterations répétitions."
+      16: "L'affectation au centre le plus proche."
+      17: "Si elle n'a pas changé depuis l'itération précédente."
+      18: "L'algorithme a convergé."
+      19: "On retient les nouvelles affectations."
+      20: "Et on recalcule les centres."
+      21: "Renvoie les groupes et les centres."
+      24: "Générateur reproductible."
+      25: "Trois groupes de cinquante points."
+      26: "Le partitionnement."
+      27: "Affiche trois groupes de 50 points et des centres proches de (0, 0), (5, 5) et (0, 5)."
+    check: |
+      import numpy as np
+      g, c = kmeans(X, 3, 5)
+      assert sorted(np.bincount(g)) == [50, 50, 50], f"Tailles des groupes : {np.bincount(g)}."
+      assert np.allclose(mettre_a_jour(X, g, 3), c), "Les centres renvoyés doivent être les moyennes des groupes finaux."
+      assert np.array_equal(affecter(X, c), g), "L'algorithme doit s'arrêter une fois les affectations stables."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-preparer
+    title: Préparer des données pour K-Means
+    difficulty: intermediaire
+    objective: Rendre les variables comparables avant un calcul de distances.
+    statement: |
+      Écrivez la fonction `preparer(df)` qui applique `np.log1p` à toutes les colonnes, puis standardise chaque colonne : $(x - \text{moyenne}) / \text{écart-type}$ avec l'écart-type **de population** (`ddof=0`). Elle renvoie un DataFrame avec les mêmes colonnes et le même index.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      clients = pd.DataFrame({"depense": [120, 4500, 800, 30000, 260], "visites": [2, 14, 5, 30, 3]})
+
+
+      def preparer(df):
+          return df
+
+
+      print(preparer(clients).round(3))
+    hints:
+      - "`logs = np.log1p(df)` garde la structure du DataFrame."
+      - "`(logs - logs.mean()) / logs.std(ddof=0)`."
+      - "Après préparation, chaque colonne a une moyenne nulle et un écart-type de 1."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      clients = pd.DataFrame({"depense": [120, 4500, 800, 30000, 260], "visites": [2, 14, 5, 30, 3]})
+
+
+      def preparer(df):
+          logs = np.log1p(df)
+          return (logs - logs.mean()) / logs.std(ddof=0)
+
+
+      print(preparer(clients).round(3))
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Des dépenses très asymétriques et un nombre de visites."
+      7: "La fonction reçoit un DataFrame de variables numériques positives."
+      8: "Le logarithme réduit l'écart entre les petits et les très gros clients."
+      9: "Chaque colonne est centrée et réduite."
+      12: "Affiche des valeurs comparables, entre environ -1,5 et 1,7."
+    check: |
+      import numpy as np
+      from sklearn.preprocessing import StandardScaler
+      r = preparer(clients)
+      assert list(r.columns) == ["depense", "visites"] and list(r.index) == list(clients.index)
+      assert np.allclose(r.values, StandardScaler().fit_transform(np.log1p(clients))), "Logarithme puis standardisation avec ddof=0."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-silhouette
+    title: La silhouette d'une observation
+    difficulty: intermediaire
+    objective: Calculer le coefficient de silhouette à la main.
+    statement: |
+      Écrivez la fonction `silhouette_point(X, groupes, i)` qui renvoie $s = \frac{b - a}{\max(a, b)}$ pour l'observation `i` :
+
+      - $a$ : distance moyenne entre `X[i]` et les **autres** points de son groupe ;
+      - $b$ : la plus petite, parmi les autres groupes, des distances moyennes entre `X[i]` et les points de ce groupe.
+    starter_code: |
+      import numpy as np
+
+
+      def silhouette_point(X, groupes, i):
+          return 0.0
+
+
+      X = np.array([[0.0, 0.0], [0.0, 1.0], [5.0, 0.0], [5.0, 1.0], [10.0, 0.0]])
+      groupes = np.array([0, 0, 1, 1, 2])
+      print(silhouette_point(X, groupes, 0))
+    hints:
+      - "`d = np.linalg.norm(X - X[i], axis=1)` donne les distances de i à tous les points."
+      - "`a = d[(groupes == groupes[i]) & (np.arange(len(X)) != i)].mean()`."
+      - "`b = min(d[groupes == g].mean() for g in set(groupes) if g != groupes[i])`."
+    solution: |
+      import numpy as np
+
+
+      def silhouette_point(X, groupes, i):
+          d = np.linalg.norm(X - X[i], axis=1)
+          memes = (groupes == groupes[i]) & (np.arange(len(X)) != i)
+          a = d[memes].mean()
+          b = min(d[groupes == g].mean() for g in np.unique(groupes) if g != groupes[i])
+          return float((b - a) / max(a, b))
+
+
+      X = np.array([[0.0, 0.0], [0.0, 1.0], [5.0, 0.0], [5.0, 1.0], [10.0, 0.0]])
+      groupes = np.array([0, 0, 1, 1, 2])
+      print(silhouette_point(X, groupes, 0))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les points, leurs groupes et l'indice de l'observation."
+      5: "Les distances entre l'observation et tous les points."
+      6: "Les autres membres de son groupe."
+      7: "La distance moyenne à son propre groupe."
+      8: "La distance moyenne au groupe voisin le plus proche."
+      9: "Le coefficient de silhouette."
+      12: "Cinq points en trois groupes."
+      13: "Les groupes."
+      14: "Affiche environ 0.80 - le point est bien placé."
+    check: |
+      import numpy as np
+      from sklearn.metrics import silhouette_samples
+      ref = silhouette_samples(X, groupes)
+      assert abs(silhouette_point(X, groupes, 0) - ref[0]) < 1e-9, f"Obtenu {silhouette_point(X, groupes, 0)}, attendu {ref[0]}."
+      rng = np.random.default_rng(1); Z = rng.normal(size=(40, 2)); gz = rng.integers(0, 3, 40)
+      assert all(abs(silhouette_point(Z, gz, i) - silhouette_samples(Z, gz)[i]) < 1e-9 for i in range(0, 40, 7))
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-choisir-k
+    title: Choisir le nombre de groupes
+    difficulty: avance
+    objective: Automatiser le choix de k par la silhouette.
+    statement: |
+      Écrivez la fonction `choisir_k(X, ks)` qui, pour chaque `k` de `ks`, entraîne `KMeans(k, n_init=10, random_state=0)` et calcule `silhouette_score`. Elle renvoie `(meilleur_k, scores)` où `scores` est un dictionnaire `{k: silhouette}`.
+    starter_code: |
+      from sklearn.cluster import KMeans
+      from sklearn.datasets import make_blobs
+      from sklearn.metrics import silhouette_score
+
+      X, _ = make_blobs(n_samples=600, centers=5, cluster_std=0.9, random_state=11)
+
+
+      def choisir_k(X, ks):
+          return ks[0], {}
+
+
+      k, scores = choisir_k(X, range(2, 9))
+      print(k, {kk: round(v, 3) for kk, v in scores.items()})
+    hints:
+      - "`labels = KMeans(k, n_init=10, random_state=0).fit_predict(X)`."
+      - "`scores[k] = silhouette_score(X, labels)`."
+      - "`max(scores, key=scores.get)`."
+    solution: |
+      from sklearn.cluster import KMeans
+      from sklearn.datasets import make_blobs
+      from sklearn.metrics import silhouette_score
+
+      X, _ = make_blobs(n_samples=600, centers=5, cluster_std=0.9, random_state=11)
+
+
+      def choisir_k(X, ks):
+          scores = {}
+          for k in ks:
+              labels = KMeans(k, n_init=10, random_state=0).fit_predict(X)
+              scores[k] = silhouette_score(X, labels)
+          return max(scores, key=scores.get), scores
+
+
+      k, scores = choisir_k(X, range(2, 9))
+      print(k, {kk: round(v, 3) for kk, v in scores.items()})
+    explanations:
+      1: "L'algorithme K-Means."
+      2: "Un générateur de groupes synthétiques."
+      3: "Le coefficient de silhouette moyen."
+      5: "Six cents points en cinq groupes."
+      8: "La fonction reçoit les données et les valeurs de k à essayer."
+      9: "La silhouette de chaque k."
+      10: "Pour chaque k."
+      11: "Le partitionnement."
+      12: "Sa silhouette moyenne."
+      13: "Le k de meilleure silhouette et le détail des scores."
+      16: "Le choix sur k de 2 à 8."
+      17: "Affiche 5 et les silhouettes."
+    check: |
+      k, s = choisir_k(X, range(2, 9))
+      assert k == 5, f"k choisi : {k}."
+      assert sorted(s) == list(range(2, 9)) and s[5] == max(s.values())
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-profil
+    title: Le profil des segments
+    difficulty: avance
+    objective: Décrire des segments par rapport à la moyenne générale.
+    statement: |
+      Écrivez la fonction `profil_segments(df, colonne)` qui renvoie un DataFrame indexé par segment (trié), avec :
+
+      - une première colonne `taille` : le nombre d'observations du segment ;
+      - puis, pour chaque autre colonne numérique de `df`, l'**écart en pourcentage** entre la moyenne du segment et la moyenne générale : `(moyenne_segment / moyenne_generale - 1) * 100`, arrondi à l'entier.
+    starter_code: |
+      import pandas as pd
+
+      clients = pd.DataFrame({"segment": [0, 0, 1, 1, 1, 2],
+                              "panier": [100, 140, 300, 260, 280, 60],
+                              "visites": [10, 14, 2, 3, 1, 6]})
+
+
+      def profil_segments(df, colonne):
+          return df.groupby(colonne).mean()
+
+
+      print(profil_segments(clients, "segment"))
+    hints:
+      - "`variables = df.drop(columns=colonne)` et `moyennes = variables.mean()`."
+      - "`ecarts = (variables.groupby(df[colonne]).mean() / moyennes - 1) * 100`."
+      - "`ecarts.round().insert(0, \"taille\", df[colonne].value_counts().sort_index())`."
+    solution: |
+      import pandas as pd
+
+      clients = pd.DataFrame({"segment": [0, 0, 1, 1, 1, 2],
+                              "panier": [100, 140, 300, 260, 280, 60],
+                              "visites": [10, 14, 2, 3, 1, 6]})
+
+
+      def profil_segments(df, colonne):
+          variables = df.drop(columns=colonne)
+          ecarts = ((variables.groupby(df[colonne]).mean() / variables.mean() - 1) * 100).round()
+          ecarts.insert(0, "taille", df[colonne].value_counts().sort_index())
+          return ecarts
+
+
+      print(profil_segments(clients, "segment"))
+    explanations:
+      1: "Import de pandas."
+      3: "Six clients répartis en trois segments."
+      4: "Leur panier moyen."
+      5: "Leurs visites."
+      8: "La fonction reçoit les données et le nom de la colonne des segments."
+      9: "Les variables à décrire."
+      10: "L'écart de chaque segment à la moyenne générale, en pourcentage."
+      11: "La taille de chaque segment en première colonne."
+      12: "Renvoie le profil."
+      15: "Affiche un segment au panier faible mais très fréquent (0), un segment au gros panier peu fréquent (1) et un petit segment (2)."
+    check: |
+      r = profil_segments(clients, "segment")
+      assert list(r.columns) == ["taille", "panier", "visites"], f"Colonnes : {list(r.columns)}."
+      assert r["taille"].tolist() == [2, 3, 1]
+      assert r.loc[0, "panier"] == -37 and r.loc[1, "panier"] == 47 and r.loc[0, "visites"] == 100, f"Profil : {r.to_dict()}."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Qu'est-ce qui distingue le partitionnement de la classification ?
+        choices:
+          - text: "Il n'y a pas de cible connue : on cherche des groupes de données semblables."
+            correct: true
+          - text: Le partitionnement utilise des arbres.
+          - text: La classification ne nécessite pas de données.
+          - text: Il n'y a aucune différence.
+        explanation: C'est de l'apprentissage non supervisé.
+        review: theorie
+      - type: single
+        prompt: Quelles sont les deux étapes répétées par K-Means ?
+        choices:
+          - text: Affecter chaque point au centre le plus proche, puis recalculer les centres.
+            correct: true
+          - text: Diviser les données, puis voter.
+          - text: Calculer les résidus, puis ajouter un arbre.
+          - text: Trier les points, puis les compter.
+        explanation: Jusqu'à ce que les affectations ne changent plus.
+        review: theorie
+      - type: single
+        prompt: Pourquoi standardiser les variables avant K-Means ?
+        choices:
+          - text: Parce que les distances seraient dominées par les variables de grande échelle.
+            correct: true
+          - text: Pour accélérer l'affichage.
+          - text: Parce que K-Means refuse les nombres négatifs.
+          - text: Ce n'est pas utile.
+        explanation: Une dépense en milliers écraserait un nombre de visites.
+        review: explications
+      - type: single
+        prompt: Que vaut l'inertie quand il y a autant de groupes que d'observations ?
+        choices:
+          - text: "0"
+            correct: true
+          - text: "1"
+          - text: Elle est maximale.
+          - text: Elle n'est pas définie.
+        explanation: Chaque point est son propre centre ; d'où la nécessité du coude ou de la silhouette.
+        review: theorie
+      - type: single
+        prompt: Un coefficient de silhouette proche de -1 pour une observation signifie…
+        choices:
+          - text: qu'elle est probablement dans le mauvais groupe.
+            correct: true
+          - text: qu'elle est parfaitement placée.
+          - text: qu'elle est au centre de son groupe.
+          - text: qu'elle est une valeur manquante.
+        explanation: Elle est plus proche d'un groupe voisin que du sien.
+        review: theorie
+      - type: single
+        prompt: Pour quelles formes de groupes K-Means est-il inadapté ?
+        choices:
+          - text: Des groupes imbriqués ou allongés, non sphériques.
+            correct: true
+          - text: Des groupes sphériques bien séparés.
+          - text: Des groupes de même taille.
+          - text: Il est adapté à toutes les formes.
+        explanation: DBSCAN ou les mélanges gaussiens conviennent mieux.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Que minimise K-Means ?
+        choices:
+          - text: La somme des distances au carré entre chaque point et le centre de son groupe.
+            correct: true
+          - text: Le nombre de groupes.
+          - text: La distance entre les centres.
+          - text: La log-loss.
+        explanation: C'est l'inertie intra-groupe.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          X = np.array([[0, 0], [4, 0], [10, 10]])
+          groupes = np.array([0, 0, 1])
+          print(np.array([X[groupes == j].mean(axis=0) for j in range(2)]))
+        choices:
+          - text: "`[[ 2.  0.] [10. 10.]]`"
+            correct: true
+          - text: "`[[ 0.  0.] [10. 10.]]`"
+          - text: "`[[ 4.  0.] [10. 10.]]`"
+          - text: "`[[ 2.  2.] [10. 10.]]`"
+        explanation: Le centre du groupe 0 est la moyenne de (0, 0) et (4, 0).
+        review: code
+      - type: single
+        prompt: Pourquoi lancer K-Means plusieurs fois (`n_init`) ?
+        choices:
+          - text: Parce qu'il converge vers un minimum local qui dépend de l'initialisation.
+            correct: true
+          - text: Pour obtenir plus de groupes.
+          - text: Pour calculer la silhouette.
+          - text: Ce n'est pas utile.
+        explanation: On garde la solution d'inertie la plus faible.
+        review: demo
+      - type: single
+        prompt: Pourquoi appliquer un logarithme aux montants avant K-Means ?
+        choices:
+          - text: Pour éviter que quelques très gros clients forment leurs propres groupes.
+            correct: true
+          - text: Pour rendre les montants négatifs.
+          - text: Pour supprimer les montants nuls.
+          - text: Parce que K-Means l'impose.
+        explanation: Le logarithme réduit l'asymétrie.
+        review: theorie
+      - type: single
+        prompt: L'inertie passe de 900 (k=2) à 400 (k=3), 330 (k=4), 300 (k=5). Où est le coude ?
+        choices:
+          - text: k = 3
+            correct: true
+          - text: k = 2
+          - text: k = 5
+          - text: Il n'y en a pas.
+        explanation: Au-delà de 3, la baisse devient faible.
+        review: explications
+      - type: single
+        prompt: Quelle méthode regroupe les points des zones denses et marque les points isolés comme bruit ?
+        choices:
+          - text: DBSCAN
+            correct: true
+          - text: K-Means
+          - text: L'ACP
+          - text: La régression logistique
+        explanation: DBSCAN suit la densité et détecte des formes quelconques.
+        review: theorie
+      - type: single
+        prompt: À quoi sert l'ACP dans une démarche de segmentation ?
+        choices:
+          - text: À visualiser les groupes en deux dimensions.
+            correct: true
+          - text: À calculer les centres.
+          - text: À choisir la cible.
+          - text: À remplacer K-Means.
+        explanation: Une projection peut cependant faire paraître mélangés des groupes séparés en dimension supérieure.
+        review: code
+      - type: single
+        prompt: Comment appliquer une segmentation existante à de nouveaux clients ?
+        choices:
+          - text: Appliquer la même préparation (pipeline) puis `km.predict`.
+            correct: true
+          - text: Relancer K-Means sur les nouveaux clients seuls.
+          - text: Leur attribuer un segment au hasard.
+          - text: C'est impossible.
+        explanation: La préparation apprise doit être réutilisée telle quelle.
+        review: code
+      - type: single
+        prompt: Que mesure l'indice de Rand ajusté entre deux partitions ?
+        choices:
+          - text: Leur accord, de 0 (hasard) à 1 (identiques).
+            correct: true
+          - text: L'inertie totale.
+          - text: Le nombre de groupes.
+          - text: La silhouette moyenne.
+        explanation: Il sert à mesurer la stabilité d'une segmentation.
+        review: demo
+      - type: multiple
+        prompt: Quels critères aident à choisir le nombre de segments ?
+        choices:
+          - text: La méthode du coude
+            correct: true
+          - text: Le coefficient de silhouette
+            correct: true
+          - text: L'utilité métier des segments
+            correct: true
+          - text: L'exactitude sur le jeu de test
+        explanation: Il n'y a pas d'étiquette, donc pas d'exactitude.
+        review: theorie
+      - type: single
+        prompt: Pourquoi décrire les segments avec des médianes plutôt que des moyennes pour un panier d'achat ?
+        choices:
+          - text: La médiane est moins sensible aux quelques très gros paniers.
+            correct: true
+          - text: La médiane est toujours plus grande.
+          - text: La moyenne n'existe pas pour les paniers.
+          - text: Il n'y a aucune différence.
+        explanation: Les montants sont généralement asymétriques.
+        review: code
+      - type: truefalse
+        prompt: Un partitionnement a une seule bonne réponse, que l'on peut mesurer par l'exactitude.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Sa valeur se juge à son utilité et à sa stabilité.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m05-c05-tp-hypermarche
+    kind: tp
+    title: La segmentation des clients d'un hypermarché
+    expected: "Nombre de segments retenu :"
+    estimated_hours: 1.5
+    context: |
+      Un hypermarché veut adapter ses campagnes de fidélité à différents profils de clients. Vous disposez des indicateurs annuels de 3 000 porteurs de carte (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(111)
+      profils = {
+          "familles": dict(n=900, panier=650, visites=40, frais=0.45, promo=0.25, bio=0.05, enfants=0.6),
+          "étudiants": dict(n=600, panier=120, visites=60, frais=0.2, promo=0.45, bio=0.02, enfants=0.0),
+          "seniors": dict(n=700, panier=280, visites=70, frais=0.6, promo=0.15, bio=0.15, enfants=0.0),
+          "occasionnels": dict(n=500, panier=900, visites=8, frais=0.25, promo=0.35, bio=0.03, enfants=0.3),
+          "bio": dict(n=300, panier=420, visites=30, frais=0.55, promo=0.05, bio=0.6, enfants=0.2),
+      }
+      lignes = []
+      for p in profils.values():
+          lignes.append(pd.DataFrame({
+              "panier_moyen": rng.lognormal(np.log(p["panier"]), 0.25, p["n"]).round(),
+              "visites_par_an": rng.poisson(p["visites"], p["n"]) + 1,
+              "part_frais": rng.beta(1 + 20 * p["frais"], 21 - 20 * p["frais"], p["n"]).round(3),
+              "part_promo": rng.beta(1 + 20 * p["promo"], 21 - 20 * p["promo"], p["n"]).round(3),
+              "part_bio": rng.beta(1 + 20 * p["bio"], 21 - 20 * p["bio"], p["n"]).round(3),
+              "part_rayon_enfants": rng.beta(1 + 20 * p["enfants"], 21 - 20 * p["enfants"], p["n"]).round(3),
+              "age": rng.integers(18, 85, p["n"]),
+          }))
+      clients = pd.concat(lignes, ignore_index=True).sample(frac=1, random_state=0).reset_index(drop=True)
+      print(clients.head())
+      ```
+    objectives:
+      - Préparer des données pour un partitionnement
+      - Choisir le nombre de segments
+      - Décrire et nommer des segments actionnables
+    steps:
+      - title: Choix des variables
+        instructions: |
+          Quelles variables utiliser pour une segmentation **comportementale** ? L'âge doit-il y entrer ?
+      - title: Préparation
+        instructions: |
+          Appliquez un logarithme au panier et aux visites, puis standardisez toutes les variables comportementales.
+      - title: Nombre de segments
+        instructions: |
+          Tracez l'inertie et la silhouette pour k de 2 à 9. Quel k retenir ?
+      - title: Profils
+        instructions: |
+          Calculez le profil de chaque segment (taille, médianes, écarts à la moyenne), décrivez l'âge de chaque segment, et donnez-leur un nom.
+      - title: Recommandations
+        instructions: |
+          Proposez une action de fidélité par segment.
+    deliverables:
+      - Le notebook commenté
+      - Une fiche par segment (nom, profil, action proposée)
+    criteria:
+      - {label: Choix et préparation des variables, points: 25}
+      - {label: Choix du nombre de segments, points: 25}
+      - {label: Profils et noms des segments, points: 30}
+      - {label: Recommandations, points: 20}
+    solution: |
+      **Résultat attendu** : cinq segments nets, qui correspondent à des profils actionnables : familles, étudiants, seniors, occasionnels à gros panier et amateurs de bio.
+
+      ```python
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import silhouette_score
+      from sklearn.preprocessing import StandardScaler
+
+      comportement = ["panier_moyen", "visites_par_an", "part_frais", "part_promo", "part_bio", "part_rayon_enfants"]
+      prep = clients[comportement].copy()
+      prep[["panier_moyen", "visites_par_an"]] = np.log(prep[["panier_moyen", "visites_par_an"]])
+      X = StandardScaler().fit_transform(prep)
+
+      scores = {}
+      for k in range(2, 10):
+          km = KMeans(k, n_init=10, random_state=0).fit(X)
+          scores[k] = (round(km.inertia_), round(silhouette_score(X, km.labels_, sample_size=2000, random_state=0), 3))
+      print("k : (inertie, silhouette) ->", scores)
+      k = max(scores, key=lambda kk: scores[kk][1])
+
+      clients["segment"] = KMeans(k, n_init=10, random_state=0).fit_predict(X)
+      profil = clients.groupby("segment").agg(taille=("age", "size"), panier=("panier_moyen", "median"), visites=("visites_par_an", "median"),
+                                              frais=("part_frais", "mean"), promo=("part_promo", "mean"), bio=("part_bio", "mean"),
+                                              enfants=("part_rayon_enfants", "mean"), age_median=("age", "median")).round(2)
+      print(profil)
+      print("Nombre de segments retenu :", k)
+      ```
+
+      **Explications**
+
+      - L'âge n'est pas utilisé pour le partitionnement : la segmentation est comportementale. Il sert ensuite à **décrire** les segments ; dans ces données simulées, il ne diffère pas entre segments, ce qui rappelle qu'un comportement ne se déduit pas forcément de l'âge.
+      - Exemples d'actions : bons de réduction sur les produits pour enfants pour les familles, offres de volume en promotion pour les étudiants, livraison à domicile pour les seniors, rappels personnalisés pour les occasionnels, gamme bio élargie pour le dernier segment.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m05-c05-projet-agences
+    kind: projet
+    title: La typologie des agences d'un réseau bancaire
+    expected: "Segment le plus rentable :"
+    estimated_hours: 3
+    context: |
+      Une banque de détail compte 400 agences et veut adapter ses moyens (effectifs, horaires, offres) à leur profil. Elle vous confie leurs indicateurs annuels (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(123)
+      types = {
+          "centre-ville affaires": dict(n=70, clients=4500, pro=0.45, credit=0.35, digital=0.7, flux=900, pnb=9.5),
+          "quartier résidentiel": dict(n=130, clients=3200, pro=0.1, credit=0.55, digital=0.55, flux=500, pnb=5.5),
+          "rural": dict(n=110, clients=1400, pro=0.2, credit=0.3, digital=0.25, flux=250, pnb=2.2),
+          "campus et jeunes actifs": dict(n=50, clients=2600, pro=0.03, credit=0.15, digital=0.85, flux=650, pnb=2.6),
+          "zone touristique": dict(n=40, clients=2000, pro=0.3, credit=0.2, digital=0.45, flux=700, pnb=4.0),
+      }
+      lignes = []
+      for nom, t in types.items():
+          lignes.append(pd.DataFrame({
+              "nb_clients": rng.normal(t["clients"], t["clients"] * 0.15, t["n"]).round(),
+              "part_professionnels": rng.beta(1 + 30 * t["pro"], 31 - 30 * t["pro"], t["n"]).round(3),
+              "part_encours_credit": rng.beta(1 + 30 * t["credit"], 31 - 30 * t["credit"], t["n"]).round(3),
+              "taux_usage_digital": rng.beta(1 + 30 * t["digital"], 31 - 30 * t["digital"], t["n"]).round(3),
+              "visites_guichet_semaine": rng.normal(t["flux"], t["flux"] * 0.15, t["n"]).round(),
+              "pnb_millions_mad": rng.lognormal(np.log(t["pnb"]), 0.15, t["n"]).round(2),
+              "effectif": np.maximum(2, rng.normal(t["clients"] / 450, 1, t["n"]).round()),
+          }))
+      agences = pd.concat(lignes, ignore_index=True).sample(frac=1, random_state=1).reset_index(drop=True)
+      agences.insert(0, "code_agence", [f"AG{i:03d}" for i in range(len(agences))])
+      print(agences.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Le **choix des variables** de typologie (activité, clientèle, usage) et de celles réservées à la description (PNB, effectif).
+      2. La **préparation** (transformations, standardisation) dans un pipeline réutilisable.
+      3. Le **choix de k** (coude, silhouette, stabilité par sous-échantillonnage avec l'indice de Rand ajusté).
+      4. Les **profils** des segments, leurs noms, et une **visualisation ACP**.
+      5. Des **indicateurs de performance** par segment : PNB par agence, PNB par employé, clients par employé.
+      6. Des **recommandations** par segment (horaires, effectifs, services digitaux) et une comparaison avec **DBSCAN** ou la classification hiérarchique.
+
+      **Bonus** : identifiez les agences « atypiques » (loin de leur centre) et proposez une explication.
+    objectives:
+      - Construire une typologie utile à la décision
+      - Évaluer la qualité et la stabilité d'une segmentation
+      - Relier segments et indicateurs de performance
+    deliverables:
+      - Le notebook complet
+      - Une présentation de cinq diapositives pour la direction du réseau
+    criteria:
+      - {label: Choix des variables et préparation, points: 20}
+      - {label: Choix de k et stabilité, points: 25}
+      - {label: Profils, visualisation et noms, points: 25}
+      - {label: Indicateurs et recommandations, points: 30}
+    solution: |
+      **Résultats de référence** : cinq segments stables correspondant aux profils d'agences. Les agences de centre-ville d'affaires et de zone touristique génèrent le PNB par employé le plus élevé (environ 0,96 M MAD), les agences de campus le plus faible (environ 0,44 M MAD) : beaucoup de clients jeunes, peu de crédit.
+
+      ```python
+      from sklearn.cluster import KMeans
+      from sklearn.metrics import adjusted_rand_score, silhouette_score
+      from sklearn.pipeline import make_pipeline
+      from sklearn.preprocessing import FunctionTransformer, StandardScaler
+
+      typologie = ["nb_clients", "part_professionnels", "part_encours_credit", "taux_usage_digital", "visites_guichet_semaine"]
+      prep = make_pipeline(FunctionTransformer(np.log1p), StandardScaler())
+      X = prep.fit_transform(agences[typologie])
+
+      rng = np.random.default_rng(0)
+      for k in range(3, 8):
+          ref = KMeans(k, n_init=10, random_state=0).fit(X)
+          stab = np.mean([adjusted_rand_score(ref.labels_, KMeans(k, n_init=10, random_state=0).fit(X[idx]).predict(X))
+                          for idx in [rng.choice(len(X), int(0.8 * len(X)), replace=False) for _ in range(5)]])
+          print(f"k={k} : silhouette {silhouette_score(X, ref.labels_):.3f} | stabilité {stab:.2f}")
+
+      k = 5
+      agences["segment"] = KMeans(k, n_init=10, random_state=0).fit_predict(X)
+      perf = agences.groupby("segment").agg(nb_agences=("code_agence", "size"), clients=("nb_clients", "median"),
+                                            pro=("part_professionnels", "mean"), digital=("taux_usage_digital", "mean"),
+                                            pnb_agence=("pnb_millions_mad", "median"), effectif=("effectif", "median"))
+      perf["pnb_par_employe"] = (agences.groupby("segment")["pnb_millions_mad"].sum() / agences.groupby("segment")["effectif"].sum()).round(3)
+      print(perf.round(2))
+      meilleur = perf["pnb_par_employe"].idxmax()
+      print("Segment le plus rentable :", meilleur, perf.loc[meilleur, ["pro", "digital"]].round(2).to_dict())
+      ```
+
+      **Points d'attention**
+
+      - Le PNB et l'effectif ne servent pas à construire les segments : ils servent à les **évaluer**. Sinon, la typologie reproduirait simplement la taille des agences.
+      - La stabilité confirme le choix de k : une segmentation stable d'une exécution à l'autre peut fonder une organisation.
+      - Les recommandations découlent des profils : horaires élargis en zone touristique, renforcement du conseil aux professionnels en centre-ville, services digitaux et rendez-vous à distance pour les campus.

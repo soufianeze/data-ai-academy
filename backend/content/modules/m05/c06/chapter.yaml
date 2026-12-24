@@ -1,0 +1,896 @@
+# Module 5, chapitre 6 : Sélection de variables
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les méthodes filtres, wrappers et embarquées, et sur le piège de la sélection hors validation croisée.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-variance
+    title: Retirer les variables quasi constantes
+    difficulty: facile
+    objective: Appliquer le filtre le plus simple.
+    statement: |
+      Écrivez la fonction `retirer_quasi_constantes(df, seuil)` qui renvoie la liste des colonnes dont la **part de la valeur la plus fréquente** est **strictement inférieure** à `seuil`.
+    starter_code: |
+      import pandas as pd
+
+      df = pd.DataFrame({"a": [1, 1, 1, 1, 1, 1, 1, 1, 1, 2],
+                         "b": [1, 2, 3, 1, 2, 3, 1, 2, 3, 1],
+                         "c": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "d": [5, 5, 5, 5, 5, 6, 6, 6, 7, 7]})
+
+
+      def retirer_quasi_constantes(df, seuil):
+          return list(df.columns)
+
+
+      print(retirer_quasi_constantes(df, 0.9))
+    hints:
+      - "`df[col].value_counts(normalize=True).iloc[0]` donne la part de la valeur la plus fréquente."
+      - "Gardez la colonne si cette part est strictement inférieure au seuil."
+      - "Une compréhension de liste sur `df.columns` suffit."
+    solution: |
+      import pandas as pd
+
+      df = pd.DataFrame({"a": [1, 1, 1, 1, 1, 1, 1, 1, 1, 2],
+                         "b": [1, 2, 3, 1, 2, 3, 1, 2, 3, 1],
+                         "c": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                         "d": [5, 5, 5, 5, 5, 6, 6, 6, 7, 7]})
+
+
+      def retirer_quasi_constantes(df, seuil):
+          return [col for col in df.columns if df[col].value_counts(normalize=True).iloc[0] < seuil]
+
+
+      print(retirer_quasi_constantes(df, 0.9))
+    explanations:
+      1: "Import de pandas."
+      3: "Une variable presque constante (a)."
+      4: "Une variable variée (b)."
+      5: "Une variable constante (c)."
+      6: "Une variable assez variée (d)."
+      9: "La fonction reçoit les données et le seuil."
+      10: "Garde les colonnes dont la valeur dominante n'occupe pas la quasi-totalité des lignes."
+      13: "Affiche ['b', 'd']."
+    check: |
+      assert retirer_quasi_constantes(df, 0.9) == ["b", "d"], f"Obtenu {retirer_quasi_constantes(df, 0.9)}."
+      assert retirer_quasi_constantes(df, 0.95) == ["a", "b", "d"]
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-correlation
+    title: Retirer les variables redondantes
+    difficulty: facile
+    objective: Repérer les paires de variables très corrélées.
+    statement: |
+      Écrivez la fonction `redondantes(df, seuil)` qui parcourt les colonnes **dans l'ordre** et renvoie la liste des colonnes à retirer : une colonne est retirée si sa corrélation absolue avec une colonne **précédente non retirée** dépasse strictement `seuil`.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(0)
+      x = rng.normal(size=200)
+      df = pd.DataFrame({"x": x, "x_bis": 2 * x + rng.normal(0, 0.05, 200), "z": rng.normal(size=200),
+                         "x_ter": -x + rng.normal(0, 0.05, 200), "w": rng.normal(size=200)})
+
+
+      def redondantes(df, seuil):
+          return []
+
+
+      print(redondantes(df, 0.9))
+    hints:
+      - "`corr = df.corr().abs()`."
+      - "Tenez une liste `gardees` ; pour chaque colonne, regardez sa corrélation avec les colonnes déjà gardées."
+      - "`if any(corr.loc[col, g] > seuil for g in gardees)`, retirez-la, sinon ajoutez-la à `gardees`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(0)
+      x = rng.normal(size=200)
+      df = pd.DataFrame({"x": x, "x_bis": 2 * x + rng.normal(0, 0.05, 200), "z": rng.normal(size=200),
+                         "x_ter": -x + rng.normal(0, 0.05, 200), "w": rng.normal(size=200)})
+
+
+      def redondantes(df, seuil):
+          corr = df.corr().abs()
+          gardees, retirees = [], []
+          for col in df.columns:
+              if any(corr.loc[col, g] > seuil for g in gardees):
+                  retirees.append(col)
+              else:
+                  gardees.append(col)
+          return retirees
+
+
+      print(redondantes(df, 0.9))
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Générateur reproductible."
+      5: "Une variable de base."
+      6: "Une copie bruitée de x (x_bis) et une variable indépendante (z)."
+      7: "Une autre copie de x, de signe opposé (x_ter), et une variable indépendante (w)."
+      10: "La fonction reçoit les données et le seuil de corrélation."
+      11: "Les corrélations absolues : une corrélation de -0,99 est aussi redondante que +0,99."
+      12: "Les colonnes gardées et retirées."
+      13: "Les colonnes dans l'ordre."
+      14: "Si la colonne duplique presque une colonne déjà gardée."
+      15: "Elle est retirée."
+      16: "Sinon."
+      17: "Elle est gardée."
+      18: "Renvoie les colonnes à retirer."
+      21: "Affiche ['x_bis', 'x_ter']."
+    check: |
+      assert redondantes(df, 0.9) == ["x_bis", "x_ter"], f"Obtenu {redondantes(df, 0.9)}."
+      assert redondantes(df[["z", "w"]], 0.9) == []
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-kbest
+    title: Les meilleures variables selon un test
+    difficulty: facile
+    objective: Utiliser SelectKBest.
+    statement: |
+      Écrivez la fonction `meilleures(X, y, k)` qui renvoie la liste **triée** des indices des `k` colonnes retenues par `SelectKBest(f_classif, k=k)`.
+    starter_code: |
+      from sklearn.datasets import make_classification
+      from sklearn.feature_selection import SelectKBest, f_classif
+
+      X, y = make_classification(n_samples=500, n_features=20, n_informative=3, n_redundant=0, n_clusters_per_class=1, shuffle=False, random_state=2)
+
+
+      def meilleures(X, y, k):
+          return list(range(k))
+
+
+      print(meilleures(X, y, 3))
+    hints:
+      - "`sel = SelectKBest(f_classif, k=k).fit(X, y)`."
+      - "`sel.get_support(indices=True)` renvoie les indices retenus."
+      - "Convertissez-les en entiers Python avec `int`."
+    solution: |
+      from sklearn.datasets import make_classification
+      from sklearn.feature_selection import SelectKBest, f_classif
+
+      X, y = make_classification(n_samples=500, n_features=20, n_informative=3, n_redundant=0, n_clusters_per_class=1, shuffle=False, random_state=2)
+
+
+      def meilleures(X, y, k):
+          sel = SelectKBest(f_classif, k=k).fit(X, y)
+          return sorted(int(i) for i in sel.get_support(indices=True))
+
+
+      print(meilleures(X, y, 3))
+    explanations:
+      1: "Un jeu de classification synthétique."
+      2: "Le sélecteur et le test F d'analyse de variance."
+      4: "Vingt variables dont les trois premières sont informatives."
+      7: "La fonction reçoit les données et le nombre de variables à garder."
+      8: "Le test F de chaque variable avec la cible."
+      9: "Les indices retenus, triés."
+      12: "Affiche [0, 1, 2]."
+    check: |
+      import numpy as np
+      from sklearn.feature_selection import f_classif
+      r = meilleures(X, y, 5)
+      assert r == sorted(int(i) for i in np.argsort(f_classif(X, y)[0])[-5:]), f"Obtenu {r}."
+      assert meilleures(X, y, 3) == [0, 1, 2]
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-avant
+    title: La sélection avant faite main
+    difficulty: intermediaire
+    objective: Implémenter une méthode wrapper.
+    statement: |
+      Écrivez la fonction `selection_avant(X, y, n)` qui part d'une liste vide et ajoute, à chaque étape, la colonne qui donne le **meilleur R² moyen** en validation croisée (`cross_val_score(LinearRegression(), X[:, colonnes], y, cv=5, scoring="r2").mean()`). En cas d'égalité, la colonne de plus petit indice gagne. Elle renvoie la liste des `n` colonnes dans l'ordre d'ajout.
+    starter_code: |
+      from sklearn.datasets import make_regression
+      from sklearn.linear_model import LinearRegression
+      from sklearn.model_selection import cross_val_score
+
+      X, y, coef = make_regression(n_samples=200, n_features=8, n_informative=3, noise=5, coef=True, random_state=5)
+
+
+      def selection_avant(X, y, n):
+          return list(range(n))
+
+
+      print(selection_avant(X, y, 3), coef.round(1))
+    hints:
+      - "Une boucle `while len(choisies) < n`."
+      - "Pour chaque colonne `j` non choisie, calculez le score avec `choisies + [j]`."
+      - "`max(candidates, key=...)` renvoie le premier maximum, donc le plus petit indice en cas d'égalité si vous parcourez les colonnes dans l'ordre."
+    solution: |
+      from sklearn.datasets import make_regression
+      from sklearn.linear_model import LinearRegression
+      from sklearn.model_selection import cross_val_score
+
+      X, y, coef = make_regression(n_samples=200, n_features=8, n_informative=3, noise=5, coef=True, random_state=5)
+
+
+      def selection_avant(X, y, n):
+          choisies = []
+          while len(choisies) < n:
+              candidates = [j for j in range(X.shape[1]) if j not in choisies]
+              score = lambda j: cross_val_score(LinearRegression(), X[:, choisies + [j]], y, cv=5, scoring="r2").mean()
+              choisies.append(max(candidates, key=score))
+          return choisies
+
+
+      print(selection_avant(X, y, 3), coef.round(1))
+    explanations:
+      1: "Un jeu de régression synthétique."
+      2: "Le modèle évalué à chaque étape."
+      3: "La validation croisée."
+      5: "Huit variables dont trois utiles ; coef donne les vrais coefficients."
+      8: "La fonction reçoit les données et le nombre de variables à retenir."
+      9: "Aucune variable au départ."
+      10: "Tant qu'il manque des variables."
+      11: "Les colonnes pas encore choisies."
+      12: "Le score de validation croisée si l'on ajoute la colonne j."
+      13: "On ajoute la colonne qui donne le meilleur score."
+      14: "Renvoie les colonnes dans l'ordre d'ajout."
+      17: "Affiche les trois colonnes utiles, de la plus à la moins importante, et les vrais coefficients."
+    check: |
+      import numpy as np
+      r = selection_avant(X, y, 3)
+      assert sorted(r) == sorted(int(i) for i in np.flatnonzero(coef)), f"Obtenu {r}, colonnes utiles {np.flatnonzero(coef)}."
+      assert r[0] == int(np.argmax(np.abs(coef))), "La première colonne ajoutée doit être la plus utile."
+      assert len(selection_avant(X, y, 5)) == 5
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-pipeline
+    title: Une sélection sans fuite
+    difficulty: intermediaire
+    objective: Placer la sélection dans un pipeline.
+    statement: |
+      Créez `modele`, un `Pipeline` à trois étapes nommées `"std"` (`StandardScaler`), `"sel"` (`SelectKBest(f_classif, k=10)`) et `"lr"` (`LogisticRegression(max_iter=1000)`). Calculez `score`, l'exactitude moyenne de `cross_val_score(modele, X, y, cv=5)`. La cible étant aléatoire, ce score doit rester proche de 50 %.
+    starter_code: |
+      import numpy as np
+      from sklearn.feature_selection import SelectKBest, f_classif
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.model_selection import cross_val_score
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import StandardScaler
+
+      rng = np.random.default_rng(1)
+      X = rng.normal(size=(120, 1000))
+      y = rng.integers(0, 2, 120)
+
+      X_sel = SelectKBest(f_classif, k=10).fit_transform(X, y)
+      modele = LogisticRegression(max_iter=1000)
+      score = cross_val_score(modele, X_sel, y, cv=5).mean()
+      print(f"{score:.0%}")
+    hints:
+      - "La sélection actuelle voit toute la cible avant la validation croisée : c'est une fuite."
+      - "`Pipeline([(\"std\", StandardScaler()), (\"sel\", SelectKBest(f_classif, k=10)), (\"lr\", LogisticRegression(max_iter=1000))])`."
+      - "Passez `X` complet à `cross_val_score`, pas `X_sel`."
+    solution: |
+      import numpy as np
+      from sklearn.feature_selection import SelectKBest, f_classif
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.model_selection import cross_val_score
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import StandardScaler
+
+      rng = np.random.default_rng(1)
+      X = rng.normal(size=(120, 1000))
+      y = rng.integers(0, 2, 120)
+
+      modele = Pipeline([("std", StandardScaler()), ("sel", SelectKBest(f_classif, k=10)),
+                         ("lr", LogisticRegression(max_iter=1000))])
+      score = cross_val_score(modele, X, y, cv=5).mean()
+      print(f"{score:.0%}")
+    explanations:
+      1: "Import de NumPy."
+      2: "Le sélecteur univarié."
+      3: "Le modèle."
+      4: "La validation croisée."
+      5: "Le pipeline."
+      6: "La standardisation."
+      8: "Générateur reproductible."
+      9: "Mille variables de bruit pour 120 observations."
+      10: "Une cible aléatoire."
+      12: "Les trois étapes réunies, la sélection étant refaite dans chaque pli."
+      13: "La dernière étape, le modèle."
+      14: "Le score honnête, calculé sur toutes les variables."
+      15: "Affiche une exactitude proche de 50 %."
+    check: |
+      from sklearn.pipeline import Pipeline
+      from sklearn.feature_selection import SelectKBest
+      assert isinstance(modele, Pipeline) and list(modele.named_steps) == ["std", "sel", "lr"], "Trois étapes nommées std, sel et lr."
+      assert isinstance(modele.named_steps["sel"], SelectKBest) and modele.named_steps["sel"].k == 10
+      assert 0.3 < score < 0.7, f"Score de {score:.0%} : la sélection fuit-elle encore ?"
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-lasso
+    title: Les variables gardées par le Lasso
+    difficulty: intermediaire
+    objective: Utiliser une méthode embarquée.
+    statement: |
+      Écrivez la fonction `variables_lasso(X, y, noms, alpha)` qui standardise `X`, entraîne `Lasso(alpha=alpha)` et renvoie la liste des **noms** des variables de coefficient non nul, dans l'ordre de `noms`.
+    starter_code: |
+      import numpy as np
+      from sklearn.linear_model import Lasso
+      from sklearn.preprocessing import StandardScaler
+
+      rng = np.random.default_rng(2)
+      noms = ["surface", "chambres", "etage", "age", "bruit_1", "bruit_2", "bruit_3"]
+      X = rng.normal(size=(300, 7))
+      y = 30 * X[:, 0] + 10 * X[:, 1] - 8 * X[:, 3] + rng.normal(0, 5, 300)
+
+
+      def variables_lasso(X, y, noms, alpha):
+          return noms
+
+
+      print(variables_lasso(X, y, noms, 1.0))
+    hints:
+      - "`Xs = StandardScaler().fit_transform(X)`."
+      - "`coef = Lasso(alpha=alpha).fit(Xs, y).coef_`."
+      - "`[n for n, c in zip(noms, coef) if c != 0]`."
+    solution: |
+      import numpy as np
+      from sklearn.linear_model import Lasso
+      from sklearn.preprocessing import StandardScaler
+
+      rng = np.random.default_rng(2)
+      noms = ["surface", "chambres", "etage", "age", "bruit_1", "bruit_2", "bruit_3"]
+      X = rng.normal(size=(300, 7))
+      y = 30 * X[:, 0] + 10 * X[:, 1] - 8 * X[:, 3] + rng.normal(0, 5, 300)
+
+
+      def variables_lasso(X, y, noms, alpha):
+          Xs = StandardScaler().fit_transform(X)
+          coef = Lasso(alpha=alpha).fit(Xs, y).coef_
+          return [n for n, c in zip(noms, coef) if c != 0]
+
+
+      print(variables_lasso(X, y, noms, 1.0))
+    explanations:
+      1: "Import de NumPy."
+      2: "La régression Lasso."
+      3: "La standardisation, nécessaire pour que la pénalité traite toutes les variables de la même façon."
+      5: "Générateur reproductible."
+      6: "Les noms des sept variables."
+      7: "Des variables aléatoires."
+      8: "Seules la surface, les chambres et l'âge comptent."
+      11: "La fonction reçoit les données, les noms et la force de la pénalité."
+      12: "Les variables standardisées."
+      13: "Les coefficients du Lasso."
+      14: "Les noms des variables conservées."
+      17: "Affiche ['surface', 'chambres', 'age']."
+    check: |
+      assert variables_lasso(X, y, noms, 1.0) == ["surface", "chambres", "age"], f"Obtenu {variables_lasso(X, y, noms, 1.0)}."
+      assert variables_lasso(X, y, noms, 15.0) == ["surface"], "Avec une forte pénalité, seule la surface doit rester."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-k-optimal
+    title: Choisir le nombre de variables
+    difficulty: avance
+    objective: Régler le nombre de variables comme un hyperparamètre.
+    statement: |
+      Écrivez la fonction `regler_k(X, y, ks)` qui crée le pipeline `make_pipeline(SelectKBest(f_regression), LinearRegression())`, le règle avec `GridSearchCV` sur le paramètre `selectkbest__k` (valeurs `ks`, `cv=5`, `scoring="r2"`) et renvoie `(meilleur_k, meilleur_score)`.
+    starter_code: |
+      from sklearn.datasets import make_regression
+      from sklearn.feature_selection import SelectKBest, f_regression
+      from sklearn.linear_model import LinearRegression
+      from sklearn.model_selection import GridSearchCV
+      from sklearn.pipeline import make_pipeline
+
+      X, y = make_regression(n_samples=150, n_features=80, n_informative=6, noise=20, random_state=3)
+
+
+      def regler_k(X, y, ks):
+          return max(ks), 0.0
+
+
+      print(regler_k(X, y, [2, 4, 6, 10, 20, 40, 80]))
+    hints:
+      - "`make_pipeline` nomme les étapes d'après leur classe, en minuscules : `selectkbest` et `linearregression`."
+      - "`GridSearchCV(pipe, {\"selectkbest__k\": ks}, cv=5, scoring=\"r2\").fit(X, y)`."
+      - "`grille.best_params_[\"selectkbest__k\"]` et `grille.best_score_`."
+    solution: |
+      from sklearn.datasets import make_regression
+      from sklearn.feature_selection import SelectKBest, f_regression
+      from sklearn.linear_model import LinearRegression
+      from sklearn.model_selection import GridSearchCV
+      from sklearn.pipeline import make_pipeline
+
+      X, y = make_regression(n_samples=150, n_features=80, n_informative=6, noise=20, random_state=3)
+
+
+      def regler_k(X, y, ks):
+          pipe = make_pipeline(SelectKBest(f_regression), LinearRegression())
+          grille = GridSearchCV(pipe, {"selectkbest__k": ks}, cv=5, scoring="r2").fit(X, y)
+          return grille.best_params_["selectkbest__k"], grille.best_score_
+
+
+      print(regler_k(X, y, [2, 4, 6, 10, 20, 40, 80]))
+    explanations:
+      1: "Un jeu de régression synthétique."
+      2: "Le sélecteur et le test F de régression."
+      3: "Le modèle."
+      4: "La recherche sur grille avec validation croisée."
+      5: "La construction rapide de pipeline."
+      7: "Quatre-vingts variables dont six utiles, pour seulement 150 observations."
+      10: "La fonction reçoit les données et les valeurs de k à essayer."
+      11: "La sélection suivie du modèle."
+      12: "La validation croisée de chaque valeur de k, la sélection étant refaite dans chaque pli."
+      13: "Le meilleur k et son score."
+      16: "Affiche un k proche de 6 et un R² élevé."
+    check: |
+      k, s = regler_k(X, y, [2, 4, 6, 10, 20, 40, 80])
+      assert k in (6, 10), f"k choisi : {k}."
+      assert s > 0.8, f"Score : {s}."
+      k80, s80 = regler_k(X, y, [80])
+      assert k80 == 80 and s80 < s, "Toutes les variables doivent faire moins bien."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-stabilite
+    title: La stabilité des variables retenues
+    difficulty: avance
+    objective: Mesurer la fréquence de sélection de chaque variable.
+    statement: |
+      Écrivez la fonction `frequence_selection(X, y, k, n_plis)` qui, pour chaque pli d'entraînement de `KFold(n_plis, shuffle=True, random_state=0)`, applique `SelectKBest(f_regression, k=k)` et compte combien de fois chaque variable est retenue. Elle renvoie un tableau NumPy de longueur `X.shape[1]` contenant la **fréquence** (entre 0 et 1) de sélection de chaque variable.
+    starter_code: |
+      import numpy as np
+      from sklearn.datasets import make_regression
+      from sklearn.feature_selection import SelectKBest, f_regression
+      from sklearn.model_selection import KFold
+
+      X, y = make_regression(n_samples=80, n_features=30, n_informative=3, noise=30, shuffle=False, random_state=5)
+
+
+      def frequence_selection(X, y, k, n_plis):
+          return np.zeros(X.shape[1])
+
+
+      print(frequence_selection(X, y, 3, 10).round(1))
+    hints:
+      - "`compte = np.zeros(X.shape[1])`."
+      - "Pour chaque `tr, _` de `KFold(...).split(X)` : `compte[SelectKBest(f_regression, k=k).fit(X[tr], y[tr]).get_support()] += 1`."
+      - "Divisez par `n_plis`."
+    solution: |
+      import numpy as np
+      from sklearn.datasets import make_regression
+      from sklearn.feature_selection import SelectKBest, f_regression
+      from sklearn.model_selection import KFold
+
+      X, y = make_regression(n_samples=80, n_features=30, n_informative=3, noise=30, shuffle=False, random_state=5)
+
+
+      def frequence_selection(X, y, k, n_plis):
+          compte = np.zeros(X.shape[1])
+          for tr, _ in KFold(n_plis, shuffle=True, random_state=0).split(X):
+              compte[SelectKBest(f_regression, k=k).fit(X[tr], y[tr]).get_support()] += 1
+          return compte / n_plis
+
+
+      print(frequence_selection(X, y, 3, 10).round(1))
+    explanations:
+      1: "Import de NumPy."
+      2: "Un jeu de régression synthétique."
+      3: "Le sélecteur et le test F de régression."
+      4: "Le découpage en plis."
+      6: "Peu d'observations, trente variables dont les trois premières sont utiles."
+      9: "La fonction reçoit les données, le nombre de variables et le nombre de plis."
+      10: "Un compteur par variable."
+      11: "Pour chaque pli d'entraînement."
+      12: "Les variables retenues dans ce pli gagnent un point."
+      13: "La fréquence de sélection."
+      16: "Affiche des fréquences élevées pour les premières variables et quelques sélections occasionnelles de variables de bruit."
+    check: |
+      import numpy as np
+      f = frequence_selection(X, y, 3, 10)
+      assert f.shape == (30,) and abs(f.sum() - 3) < 1e-9, "Chaque pli retient exactement 3 variables : la somme des fréquences vaut 3."
+      assert f[0] == 1.0, f"La variable 0, très utile, doit être retenue à chaque fois : {f[:3]}."
+      assert f.max() <= 1 and f.min() >= 0
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: multiple
+        prompt: Quelles sont de bonnes raisons de sélectionner des variables ?
+        choices:
+          - text: Réduire le sur-apprentissage
+            correct: true
+          - text: Réduire le coût de collecte des données
+            correct: true
+          - text: Rendre le modèle plus facile à expliquer
+            correct: true
+          - text: Garantir un score de test parfait
+        explanation: La sélection aide, mais ne garantit rien.
+        review: theorie
+      - type: single
+        prompt: Quelle famille de méthodes évalue chaque variable indépendamment du modèle final ?
+        choices:
+          - text: Les méthodes filtres
+            correct: true
+          - text: Les méthodes wrappers
+          - text: Les méthodes embarquées
+          - text: Aucune
+        explanation: Variance, corrélation, tests statistiques, information mutuelle.
+        review: theorie
+      - type: single
+        prompt: Quelle est la principale limite d'un filtre univarié ?
+        choices:
+          - text: Il ignore les interactions entre variables.
+            correct: true
+          - text: Il est trop lent.
+          - text: Il nécessite un réseau de neurones.
+          - text: Il ne fonctionne qu'en régression.
+        explanation: Deux variables inutiles seules peuvent être décisives ensemble.
+        review: explications
+      - type: single
+        prompt: Que fait la RFE ?
+        choices:
+          - text: Elle retire itérativement la variable de plus faible importance et réentraîne le modèle.
+            correct: true
+          - text: Elle ajoute des variables au hasard.
+          - text: Elle calcule une corrélation.
+          - text: Elle standardise les données.
+        explanation: Recursive Feature Elimination.
+        review: theorie
+      - type: single
+        prompt: Sélectionner les variables sur tout le jeu, puis évaluer par validation croisée, donne un score…
+        choices:
+          - text: trop optimiste.
+            correct: true
+          - text: trop pessimiste.
+          - text: exact.
+          - text: aléatoire.
+        explanation: Les données de validation ont servi à la sélection.
+        review: demo
+      - type: single
+        prompt: Quelle méthode embarquée annule les coefficients des variables inutiles ?
+        choices:
+          - text: Le Lasso
+            correct: true
+          - text: La régression Ridge
+          - text: K-Means
+          - text: La standardisation
+        explanation: La pénalité L1 produit des coefficients exactement nuls.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Comment garantir que la sélection de variables ne fuit pas dans la validation croisée ?
+        choices:
+          - text: La placer dans un Pipeline avec le modèle.
+            correct: true
+          - text: La faire avant de découper les données.
+          - text: Utiliser plus de plis.
+          - text: Ne jamais standardiser.
+        explanation: Elle est alors refaite dans chaque pli.
+        review: code
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          s = pd.Series([1, 1, 1, 1, 2])
+          print(s.value_counts(normalize=True).iloc[0])
+        choices:
+          - text: "`0.8`"
+            correct: true
+          - text: "`4`"
+          - text: "`0.2`"
+          - text: "`1`"
+        explanation: La valeur 1 occupe 4 lignes sur 5.
+        review: code
+      - type: single
+        prompt: Pourquoi retirer l'une de deux variables corrélées à 0,99 ?
+        choices:
+          - text: Elles portent presque la même information ; garder les deux complique le modèle sans gain.
+            correct: true
+          - text: Parce que les deux sont inutiles.
+          - text: Parce qu'une corrélation élevée est une erreur de saisie.
+          - text: Il ne faut jamais le faire.
+        explanation: La redondance gêne aussi l'interprétation des coefficients.
+        review: theorie
+      - type: single
+        prompt: Quel est l'inconvénient principal des méthodes wrappers ?
+        choices:
+          - text: Elles nécessitent de nombreux entraînements du modèle.
+            correct: true
+          - text: Elles ignorent le modèle.
+          - text: Elles ne fonctionnent pas avec scikit-learn.
+          - text: Elles suppriment les observations.
+        explanation: La sélection avant sur 100 variables demande des milliers d'entraînements.
+        review: theorie
+      - type: single
+        prompt: Dans un pipeline `make_pipeline(SelectKBest(f_classif), LogisticRegression())`, quel nom de paramètre règle k ?
+        choices:
+          - text: "`selectkbest__k`"
+            correct: true
+          - text: "`k`"
+          - text: "`SelectKBest.k`"
+          - text: "`sel_k`"
+        explanation: Le nom de l'étape en minuscules, deux tirets bas, puis le paramètre.
+        review: code
+      - type: single
+        prompt: Sur une cible aléatoire avec 2 000 variables, une validation croisée annonce 90 % d'exactitude. Quelle est l'explication la plus probable ?
+        choices:
+          - text: Une fuite, par exemple une sélection faite avant la validation croisée.
+            correct: true
+          - text: Un excellent modèle.
+          - text: Un nombre de plis trop faible.
+          - text: Une standardisation manquante.
+        explanation: Sur une cible aléatoire, le score honnête est proche de 50 %.
+        review: demo
+      - type: single
+        prompt: Que signifie une variable retenue dans seulement 2 plis sur 10 ?
+        choices:
+          - text: Sa sélection est instable ; il ne faut pas la sur-interpréter.
+            correct: true
+          - text: C'est la variable la plus importante.
+          - text: Elle doit être retirée des données.
+          - text: Le modèle est biaisé.
+        explanation: Elle est peut-être sélectionnée par hasard.
+        review: demo
+      - type: single
+        prompt: Quelle mesure filtre détecte aussi les dépendances non linéaires ?
+        choices:
+          - text: L'information mutuelle
+            correct: true
+          - text: La corrélation de Pearson
+          - text: Le test F
+          - text: La variance
+        explanation: Elle ne suppose aucune forme de relation.
+        review: theorie
+      - type: single
+        prompt: Comment choisir le nombre de variables à retenir ?
+        choices:
+          - text: Comme un hyperparamètre, par validation croisée.
+            correct: true
+          - text: Toujours 10.
+          - text: En regardant le score sur le test.
+          - text: Au hasard.
+        explanation: Le test ne sert qu'à l'évaluation finale.
+        review: code
+      - type: single
+        prompt: Que fait `SelectFromModel(RandomForestClassifier(), threshold="mean")` ?
+        choices:
+          - text: Il garde les variables d'importance supérieure à l'importance moyenne.
+            correct: true
+          - text: Il garde la moitié des observations.
+          - text: Il calcule la moyenne de chaque variable.
+          - text: Il entraîne une forêt sur la moyenne.
+        explanation: C'est une méthode embarquée.
+        review: explications
+      - type: multiple
+        prompt: Quels sont des effets possibles d'un trop grand nombre de variables inutiles ?
+        choices:
+          - text: Sur-apprentissage
+            correct: true
+          - text: Entraînement plus lent
+            correct: true
+          - text: Interprétation plus difficile
+            correct: true
+          - text: Garantie d'une meilleure performance
+        explanation: Le score peut baisser quand on ajoute du bruit.
+        review: theorie
+      - type: truefalse
+        prompt: Une variable inutile seule peut devenir très utile en combinaison avec une autre.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: C'est le cas du « ou exclusif » montré dans les explications.
+        review: explications
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m05-c06-tp-biomarqueurs
+    kind: tp
+    title: Un diagnostic à partir de 200 biomarqueurs
+    expected: "Nombre de biomarqueurs retenus :"
+    estimated_hours: 1.5
+    context: |
+      Un laboratoire veut un test sanguin de dépistage d'une maladie. Il a mesuré 200 biomarqueurs chez 300 patients ; un test commercial ne pourra en doser qu'une dizaine (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(131)
+      n, p = 300, 200
+      latents = rng.normal(size=(n, 20))
+      bio = latents[:, rng.integers(0, 20, p)] * rng.uniform(0.5, 1.5, p) + rng.normal(0, 1, (n, p))
+      biomarqueurs = pd.DataFrame(bio.round(3), columns=[f"B{i:03d}" for i in range(p)])
+      score = 1.4 * biomarqueurs["B007"] - 1.1 * biomarqueurs["B042"] + 0.9 * biomarqueurs["B118"] + 0.8 * biomarqueurs["B151"] - 0.7 * biomarqueurs["B063"]
+      malade = (rng.random(n) < 1 / (1 + np.exp(-(score - 0.3)))).astype(int)
+      print(biomarqueurs.shape, f"taux de malades : {malade.mean():.0%}")
+      ```
+    objectives:
+      - Comparer des méthodes de sélection sans fuite
+      - Choisir un nombre de variables compatible avec la contrainte
+      - Vérifier la stabilité des biomarqueurs retenus
+    steps:
+      - title: Protocole
+        instructions: |
+          Gardez 25 % des patients pour le test final. Toutes les sélections se feront dans des pipelines.
+      - title: Référence
+        instructions: |
+          Mesurez l'AUC en validation croisée d'une régression logistique sur les 200 biomarqueurs.
+      - title: Filtre
+        instructions: |
+          Réglez k (5, 10, 15, 20, 50) pour `SelectKBest` suivi d'une régression logistique.
+      - title: Méthode embarquée
+        instructions: |
+          Comparez avec un SVM linéaire pénalisé L1 (`LinearSVC(penalty="l1", dual=False)`) dans un `SelectFromModel` limité à 10 variables (`max_features=10`, `threshold=-np.inf`).
+      - title: Stabilité et choix
+        instructions: |
+          Quels biomarqueurs sont retenus de façon stable ? Proposez la composition du test et son AUC sur le test.
+    deliverables:
+      - Le notebook commenté
+      - La liste des biomarqueurs proposés avec leur fréquence de sélection
+    criteria:
+      - {label: Protocole sans fuite, points: 25}
+      - {label: Comparaison des méthodes, points: 30}
+      - {label: Stabilité, points: 25}
+      - {label: Proposition finale, points: 20}
+    solution: |
+      **Résultat attendu** : une dizaine de biomarqueurs suffisent et font mieux que les 200 ; la sélection embarquée retrouve de façon stable les biomarqueurs réellement liés à la maladie.
+
+      ```python
+      from collections import Counter
+      from sklearn.feature_selection import SelectFromModel, SelectKBest, f_classif
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_score, train_test_split
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.svm import LinearSVC
+
+      X_tr, X_te, y_tr, y_te = train_test_split(biomarqueurs, malade, test_size=0.25, random_state=0, stratify=malade)
+      cv = StratifiedKFold(5, shuffle=True, random_state=0)
+
+      tout = Pipeline([("std", StandardScaler()), ("lr", LogisticRegression(max_iter=3000))])
+      print(f"200 biomarqueurs : AUC CV {cross_val_score(tout, X_tr, y_tr, cv=cv, scoring='roc_auc').mean():.3f}")
+
+      filtre = Pipeline([("std", StandardScaler()), ("sel", SelectKBest(f_classif)), ("lr", LogisticRegression(max_iter=3000))])
+      g = GridSearchCV(filtre, {"sel__k": [5, 10, 15, 20, 50]}, cv=cv, scoring="roc_auc").fit(X_tr, y_tr)
+      print(f"Filtre, k = {g.best_params_['sel__k']} : AUC CV {g.best_score_:.3f}")
+
+      embarque = Pipeline([("std", StandardScaler()),
+                           ("sel", SelectFromModel(LinearSVC(penalty="l1", dual=False, C=0.05), max_features=10, threshold=-np.inf)),
+                           ("lr", LogisticRegression(max_iter=3000))])
+      print(f"L1, 10 biomarqueurs : AUC CV {cross_val_score(embarque, X_tr, y_tr, cv=cv, scoring='roc_auc').mean():.3f}")
+
+      compte = Counter()
+      for tr, _ in cv.split(X_tr, y_tr):
+          embarque.fit(X_tr.iloc[tr], y_tr.iloc[tr])
+          compte.update(X_tr.columns[embarque.named_steps["sel"].get_support()])
+      stables = sorted(b for b, c in compte.items() if c >= 4)
+      print("Biomarqueurs retenus dans au moins 4 plis sur 5 :", stables)
+
+      final = Pipeline([("std", StandardScaler()), ("lr", LogisticRegression(max_iter=3000))]).fit(X_tr[stables], y_tr)
+      from sklearn.metrics import roc_auc_score
+      print(f"AUC du test réduit sur le jeu de test : {roc_auc_score(y_te, final.predict_proba(X_te[stables])[:, 1]):.3f}")
+      print("Nombre de biomarqueurs retenus :", len(stables))
+      ```
+
+      **Explications**
+
+      - Avec 200 variables pour 225 patients, la régression logistique complète sur-apprend : sa validation croisée est nettement inférieure à celle des modèles réduits.
+      - Les biomarqueurs stables incluent ceux qui déterminent réellement la maladie (B007, B042, B118…). Les biomarqueurs corrélés à eux par une cause commune peuvent parfois les remplacer : la sélection ne prouve pas un lien causal.
+      - Le choix final s'appuie sur la **stabilité** et sur la contrainte de dix dosages, puis il est évalué une seule fois sur le test.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m05-c06-projet-questionnaire
+    kind: projet
+    title: Réduire un questionnaire d'évaluation de risque
+    expected: "Nombre de questions conservées :"
+    estimated_hours: 3
+    context: |
+      Une mutuelle santé fait remplir un questionnaire de 60 questions à chaque nouvel adhérent pour estimer son risque de forte consommation de soins. Le taux d'abandon est élevé : elle veut un questionnaire **court**, sans perdre trop de précision (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(141)
+      n = 4000
+      reponses = pd.DataFrame(rng.integers(0, 5, (n, 60)), columns=[f"Q{i:02d}" for i in range(1, 61)])
+      for q, source in [("Q12", "Q03"), ("Q27", "Q03"), ("Q45", "Q18"), ("Q50", "Q31")]:
+          reponses[q] = np.clip(reponses[source] + rng.integers(-1, 2, n), 0, 4)    # questions redondantes
+      reponses["Q60"] = np.where(rng.random(n) < 0.97, 0, rng.integers(1, 5, n))     # presque toujours la même réponse
+      score = (-2.2 + 0.45 * reponses["Q03"] + 0.35 * reponses["Q18"] + 0.3 * reponses["Q31"] + 0.25 * reponses["Q07"]
+               + 0.2 * reponses["Q22"] + 0.4 * (reponses["Q09"] >= 3) * (reponses["Q40"] >= 3) - 0.15 * reponses["Q55"])
+      forte_conso = (rng.random(n) < 1 / (1 + np.exp(-score))).astype(int)
+      print(reponses.iloc[:3, :12], f"\nTaux de forte consommation : {forte_conso.mean():.0%}")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un **nettoyage filtre** : questions quasi constantes et questions redondantes.
+      2. Une **courbe** AUC (validation croisée) en fonction du nombre de questions, avec une méthode embarquée ou une RFE, toutes les sélections étant faites dans des pipelines.
+      3. Le **choix** du nombre de questions : le plus petit questionnaire dont l'AUC reste à moins de 0,01 de la meilleure AUC.
+      4. La vérification de la **stabilité** des questions retenues.
+      5. La recherche d'**interactions** (par exemple avec un gradient boosting) : une question inutile seule mais utile avec une autre doit-elle être gardée ?
+      6. L'**évaluation finale** sur un jeu de test et une note à la direction : questions conservées, perte de précision, gain attendu sur le taux d'abandon.
+
+      **Bonus** : chaque question a un « coût » (temps de réponse estimé) ; proposez une sélection qui maximise l'AUC sous un budget de deux minutes.
+    objectives:
+      - Combiner filtres, méthodes embarquées et wrappers
+      - Arbitrer entre précision et simplicité
+      - Justifier une sélection par sa stabilité
+    deliverables:
+      - Le notebook complet
+      - Le questionnaire court proposé et une note d'une page
+    criteria:
+      - {label: Nettoyage filtre, points: 15}
+      - {label: Courbe et choix du nombre de questions, points: 30}
+      - {label: Stabilité et interactions, points: 30}
+      - {label: Évaluation finale et note, points: 25}
+    solution: |
+      **Résultats de référence** : quelques questions suffisent pour atteindre presque l'AUC du questionnaire complet ; les questions redondantes et la question quasi constante disparaissent dès le filtrage.
+
+      ```python
+      from sklearn.feature_selection import RFE
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import roc_auc_score
+      from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import StandardScaler
+
+      X_tr, X_te, y_tr, y_te = train_test_split(reponses, forte_conso, test_size=0.25, random_state=0, stratify=forte_conso)
+      quasi_constantes = [c for c in X_tr if X_tr[c].value_counts(normalize=True).iloc[0] >= 0.95]
+      corr = X_tr.corr().abs()
+      gardees, redondantes = [], []
+      for c in X_tr.columns:
+          if c in quasi_constantes:
+              continue
+          (redondantes if any(corr.loc[c, g] > 0.7 for g in gardees) else gardees).append(c)
+      print("Quasi constantes :", quasi_constantes, "| redondantes :", redondantes)
+
+      cv = StratifiedKFold(5, shuffle=True, random_state=0)
+      courbe = {}
+      for k in [2, 3, 4, 5, 6, 8, 10, 15, 25, len(gardees)]:
+          pipe = Pipeline([("std", StandardScaler()), ("rfe", RFE(LogisticRegression(max_iter=2000), n_features_to_select=k)),
+                           ("lr", LogisticRegression(max_iter=2000))])
+          courbe[k] = cross_val_score(pipe, X_tr[gardees], y_tr, cv=cv, scoring="roc_auc").mean()
+      print({k: round(v, 3) for k, v in courbe.items()})
+      k = min(kk for kk, v in courbe.items() if v >= max(courbe.values()) - 0.01)
+
+      rfe = RFE(LogisticRegression(max_iter=2000), n_features_to_select=k).fit(StandardScaler().fit_transform(X_tr[gardees]), y_tr)
+      questions = [q for q, garde in zip(gardees, rfe.support_) if garde]
+      final = Pipeline([("std", StandardScaler()), ("lr", LogisticRegression(max_iter=2000))]).fit(X_tr[questions], y_tr)
+      complet = Pipeline([("std", StandardScaler()), ("lr", LogisticRegression(max_iter=2000))]).fit(X_tr, y_tr)
+      print("Questions conservées :", questions)
+      print(f"AUC test : questionnaire court {roc_auc_score(y_te, final.predict_proba(X_te[questions])[:, 1]):.3f} "
+            f"| questionnaire complet {roc_auc_score(y_te, complet.predict_proba(X_te)[:, 1]):.3f}")
+      print("Nombre de questions conservées :", k)
+      ```
+
+      **Points d'attention**
+
+      - Les questions Q12 et Q27 recopient presque Q03 : le filtrage n'en garde qu'une. Si Q03 était difficile à poser, on pourrait garder l'une de ses copies.
+      - L'interaction Q09 × Q40 échappe à un modèle linéaire : un gradient boosting l'exploite. On peut ajouter la variable construite « Q09 ≥ 3 et Q40 ≥ 3 » ou garder ces deux questions.
+      - Ici, le nombre de questions est choisi sur la courbe de validation croisée, puis la sélection finale est refaite sur tout l'entraînement ; le test n'est utilisé qu'à la fin.

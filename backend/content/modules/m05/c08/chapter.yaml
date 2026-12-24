@@ -1,0 +1,864 @@
+# Module 5, chapitre 8 : Optimisation des hyperparamètres
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# Optuna n'étant pas disponible dans le navigateur, les blocs exécutables utilisent les recherches de scikit-learn.
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la recherche par grille, la recherche aléatoire, l'optimisation bayésienne avec Optuna et la validation imbriquée.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-combinaisons
+    title: Le coût d'une grille
+    difficulty: facile
+    objective: Estimer le nombre d'entraînements d'une recherche par grille.
+    statement: |
+      Écrivez la fonction `nombre_entrainements(grille, plis)` qui renvoie le nombre d'entraînements d'un `GridSearchCV` avec `refit=True` : (nombre de combinaisons × plis) + 1 pour le réentraînement final. `grille` est un dictionnaire `{nom: liste de valeurs}`.
+    starter_code: |
+      def nombre_entrainements(grille, plis):
+          return plis
+
+
+      grille = {"max_depth": [3, 5, 8, None], "min_samples_leaf": [1, 5, 20], "max_features": [0.3, 0.6, 1.0]}
+      print(nombre_entrainements(grille, 5))
+    hints:
+      - "Le nombre de combinaisons est le produit des longueurs des listes."
+      - "`math.prod(len(v) for v in grille.values())`."
+      - "N'oubliez pas le réentraînement final."
+    solution: |
+      import math
+
+
+      def nombre_entrainements(grille, plis):
+          combinaisons = math.prod(len(valeurs) for valeurs in grille.values())
+          return combinaisons * plis + 1
+
+
+      grille = {"max_depth": [3, 5, 8, None], "min_samples_leaf": [1, 5, 20], "max_features": [0.3, 0.6, 1.0]}
+      print(nombre_entrainements(grille, 5))
+    explanations:
+      1: "Le module math fournit le produit d'une suite de nombres."
+      4: "La fonction reçoit la grille et le nombre de plis."
+      5: "Le produit des nombres de valeurs de chaque hyperparamètre."
+      6: "Chaque combinaison est évaluée sur chaque pli, puis la meilleure est réentraînée."
+      9: "Trois hyperparamètres avec 4, 3 et 3 valeurs."
+      10: "Affiche 181 (36 combinaisons × 5 plis + 1)."
+    check: |
+      assert nombre_entrainements(grille, 5) == 181, f"Obtenu {nombre_entrainements(grille, 5)}."
+      assert nombre_entrainements({"a": [1, 2]}, 3) == 7
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-log
+    title: Une grille logarithmique
+    difficulty: facile
+    objective: Construire des valeurs régulièrement espacées en ordres de grandeur.
+    statement: |
+      Écrivez la fonction `grille_log(minimum, maximum, n)` qui renvoie `n` valeurs régulièrement espacées sur une échelle logarithmique entre `minimum` et `maximum` inclus.
+    starter_code: |
+      import numpy as np
+
+
+      def grille_log(minimum, maximum, n):
+          return np.linspace(minimum, maximum, n)
+
+
+      print(grille_log(0.001, 1000, 7))
+    hints:
+      - "`np.logspace(a, b, n)` renvoie des puissances de 10 entre 10**a et 10**b."
+      - "`np.log10(minimum)` donne l'exposant de départ."
+      - "`np.logspace(np.log10(minimum), np.log10(maximum), n)`."
+    solution: |
+      import numpy as np
+
+
+      def grille_log(minimum, maximum, n):
+          return np.logspace(np.log10(minimum), np.log10(maximum), n)
+
+
+      print(grille_log(0.001, 1000, 7))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les bornes et le nombre de valeurs."
+      5: "Des valeurs régulièrement espacées en exposant."
+      8: "Affiche 0.001, 0.01, 0.1, 1, 10, 100 et 1000."
+    check: |
+      import numpy as np
+      assert np.allclose(grille_log(0.001, 1000, 7), [0.001, 0.01, 0.1, 1, 10, 100, 1000]), f"Obtenu {grille_log(0.001, 1000, 7)}."
+      g = grille_log(0.5, 8, 5)
+      assert np.allclose(g, [0.5, 1, 2, 4, 8]), "Chaque valeur doit être un multiple constant de la précédente."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-noms
+    title: Les noms des paramètres d'un pipeline
+    difficulty: facile
+    objective: Nommer correctement les hyperparamètres d'un pipeline.
+    statement: |
+      Complétez `grille`, un dictionnaire pour `GridSearchCV(pipe, grille)` qui essaie `C` dans `[0.1, 1, 10]` pour l'étape `"svm"` et `with_mean` dans `[True, False]` pour l'étape `"std"`.
+    starter_code: |
+      from sklearn.model_selection import GridSearchCV
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.svm import SVC
+
+      pipe = Pipeline([("std", StandardScaler()), ("svm", SVC())])
+      grille = {"C": [0.1, 1, 10], "with_mean": [True, False]}
+      print(sorted(grille))
+    hints:
+      - "Le nom d'un hyperparamètre d'étape s'écrit `etape__parametre`."
+      - "Deux tirets bas séparent l'étape du paramètre."
+      - "`{\"svm__C\": [...], \"std__with_mean\": [...]}`."
+    solution: |
+      from sklearn.model_selection import GridSearchCV
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import StandardScaler
+      from sklearn.svm import SVC
+
+      pipe = Pipeline([("std", StandardScaler()), ("svm", SVC())])
+      grille = {"svm__C": [0.1, 1, 10], "std__with_mean": [True, False]}
+      print(sorted(grille))
+    explanations:
+      1: "La recherche par grille."
+      2: "Le pipeline."
+      3: "La standardisation."
+      4: "Le SVM."
+      6: "Un pipeline à deux étapes nommées."
+      7: "Le préfixe indique à quelle étape appartient chaque hyperparamètre."
+      8: "Affiche les deux noms."
+    check: |
+      import numpy as np
+      from sklearn.datasets import make_classification
+      assert grille == {"svm__C": [0.1, 1, 10], "std__with_mean": [True, False]}, f"Obtenu {grille}."
+      X, y = make_classification(n_samples=60, random_state=0)
+      GridSearchCV(pipe, grille, cv=2).fit(X, y)
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-grille
+    title: Une recherche par grille
+    difficulty: intermediaire
+    objective: Régler un modèle et lire les résultats.
+    statement: |
+      Réglez un `DecisionTreeClassifier(random_state=0)` avec `GridSearchCV` sur `max_depth` dans `[2, 3, 4, 6, 8, 12]` et `min_samples_leaf` dans `[1, 5, 20]`, avec `cv=5` et `scoring="accuracy"`, sur `X_tr`, `y_tr`. Renseignez `meilleurs` (le dictionnaire des meilleurs hyperparamètres), `score_cv` (le meilleur score moyen) et `score_test` (l'exactitude sur le test).
+    starter_code: |
+      from sklearn.datasets import make_classification
+      from sklearn.model_selection import GridSearchCV, train_test_split
+      from sklearn.tree import DecisionTreeClassifier
+
+      X, y = make_classification(n_samples=1500, n_features=12, n_informative=5, flip_y=0.1, random_state=0)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0)
+
+      meilleurs = score_cv = score_test = None
+      print(meilleurs, score_cv, score_test)
+    hints:
+      - "`recherche = GridSearchCV(DecisionTreeClassifier(random_state=0), {...}, cv=5, scoring=\"accuracy\").fit(X_tr, y_tr)`."
+      - "`recherche.best_params_` et `recherche.best_score_`."
+      - "`recherche.score(X_te, y_te)` utilise le meilleur modèle réentraîné."
+    solution: |
+      from sklearn.datasets import make_classification
+      from sklearn.model_selection import GridSearchCV, train_test_split
+      from sklearn.tree import DecisionTreeClassifier
+
+      X, y = make_classification(n_samples=1500, n_features=12, n_informative=5, flip_y=0.1, random_state=0)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0)
+
+      grille = {"max_depth": [2, 3, 4, 6, 8, 12], "min_samples_leaf": [1, 5, 20]}
+      recherche = GridSearchCV(DecisionTreeClassifier(random_state=0), grille, cv=5, scoring="accuracy").fit(X_tr, y_tr)
+      meilleurs, score_cv, score_test = recherche.best_params_, recherche.best_score_, recherche.score(X_te, y_te)
+      print(meilleurs, score_cv, score_test)
+    explanations:
+      1: "Un jeu de classification synthétique."
+      2: "La recherche par grille et le découpage."
+      3: "L'arbre de décision."
+      5: "Mille cinq cents observations, dont 10 % d'étiquettes bruitées."
+      6: "Un jeu de test mis de côté."
+      8: "Dix-huit combinaisons d'hyperparamètres."
+      9: "Chaque combinaison est évaluée sur cinq plis, puis la meilleure est réentraînée sur tout l'entraînement."
+      10: "Les meilleurs hyperparamètres, leur score de validation croisée et l'exactitude sur le test."
+      11: "Affiche une profondeur intermédiaire et des scores proches de 0,85."
+    check: |
+      from sklearn.model_selection import GridSearchCV
+      from sklearn.tree import DecisionTreeClassifier
+      ref = GridSearchCV(DecisionTreeClassifier(random_state=0), {"max_depth": [2, 3, 4, 6, 8, 12], "min_samples_leaf": [1, 5, 20]}, cv=5, scoring="accuracy").fit(X_tr, y_tr)
+      assert meilleurs == ref.best_params_, f"meilleurs vaut {meilleurs}."
+      assert abs(score_cv - ref.best_score_) < 1e-12 and abs(score_test - ref.score(X_te, y_te)) < 1e-12
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-aleatoire
+    title: Une recherche aléatoire faite main
+    difficulty: intermediaire
+    objective: Comprendre le principe de la recherche aléatoire.
+    statement: |
+      Écrivez la fonction `recherche_aleatoire(X, y, n_essais, graine)` qui, avec `rng = np.random.default_rng(graine)`, répète `n_essais` fois :
+
+      1. tirer `alpha = 10 ** rng.uniform(-3, 3)` ;
+      2. calculer le R² moyen de `Ridge(alpha=alpha)` avec `cross_val_score(..., cv=5)`.
+
+      Elle renvoie `(meilleur_alpha, meilleur_score)`.
+    starter_code: |
+      import numpy as np
+      from sklearn.datasets import make_regression
+      from sklearn.linear_model import Ridge
+      from sklearn.model_selection import cross_val_score
+
+      X, y = make_regression(n_samples=100, n_features=60, n_informative=8, noise=25, random_state=1)
+
+
+      def recherche_aleatoire(X, y, n_essais, graine):
+          return 1.0, cross_val_score(Ridge(), X, y, cv=5).mean()
+
+
+      print(recherche_aleatoire(X, y, 30, 0))
+    hints:
+      - "`rng = np.random.default_rng(graine)` avant la boucle."
+      - "Tirer l'exposant uniformément donne une distribution log-uniforme de alpha."
+      - "Gardez le couple dont le score est le plus élevé."
+    solution: |
+      import numpy as np
+      from sklearn.datasets import make_regression
+      from sklearn.linear_model import Ridge
+      from sklearn.model_selection import cross_val_score
+
+      X, y = make_regression(n_samples=100, n_features=60, n_informative=8, noise=25, random_state=1)
+
+
+      def recherche_aleatoire(X, y, n_essais, graine):
+          rng = np.random.default_rng(graine)
+          meilleur = (None, -np.inf)
+          for _ in range(n_essais):
+              alpha = 10 ** rng.uniform(-3, 3)
+              score = cross_val_score(Ridge(alpha=alpha), X, y, cv=5).mean()
+              if score > meilleur[1]:
+                  meilleur = (alpha, score)
+          return meilleur
+
+
+      print(recherche_aleatoire(X, y, 30, 0))
+    explanations:
+      1: "Import de NumPy."
+      2: "Un jeu de régression synthétique."
+      3: "La régression Ridge."
+      4: "La validation croisée."
+      6: "Soixante variables pour cent observations : la régularisation compte."
+      9: "La fonction reçoit les données, le nombre d'essais et une graine."
+      10: "Le générateur de tirages."
+      11: "Aucun essai pour l'instant."
+      12: "Pour chaque essai."
+      13: "Un alpha tiré sur une échelle logarithmique entre 0,001 et 1 000."
+      14: "Son score de validation croisée."
+      15: "S'il bat le meilleur."
+      16: "On le retient."
+      17: "Renvoie le meilleur alpha et son score."
+      20: "Affiche le meilleur alpha trouvé et un R² nettement supérieur à celui d'alpha = 1."
+    check: |
+      import numpy as np
+      from sklearn.linear_model import Ridge
+      from sklearn.model_selection import cross_val_score
+      a, s = recherche_aleatoire(X, y, 30, 0)
+      rng = np.random.default_rng(0); alphas = [10 ** rng.uniform(-3, 3) for _ in range(30)]
+      sc = [cross_val_score(Ridge(alpha=x), X, y, cv=5).mean() for x in alphas]
+      assert abs(a - alphas[int(np.argmax(sc))]) < 1e-12 and abs(s - max(sc)) < 1e-12, f"Obtenu {(a, s)}."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-randomized
+    title: RandomizedSearchCV et ses distributions
+    difficulty: intermediaire
+    objective: Décrire un espace de recherche avec scipy.stats.
+    statement: |
+      Créez `recherche`, un `RandomizedSearchCV` sur `HistGradientBoostingClassifier(max_iter=100, random_state=0)` avec :
+
+      - `learning_rate` tiré dans `loguniform(0.01, 1)` ;
+      - `max_leaf_nodes` tiré dans `randint(4, 64)` ;
+      - `n_iter=15`, `cv=3`, `scoring="roc_auc"`, `random_state=0`.
+
+      Entraînez-la sur `X`, `y`.
+    starter_code: |
+      from scipy.stats import loguniform, randint
+      from sklearn.datasets import make_classification
+      from sklearn.ensemble import HistGradientBoostingClassifier
+      from sklearn.model_selection import RandomizedSearchCV
+
+      X, y = make_classification(n_samples=1500, n_features=15, n_informative=6, random_state=2)
+
+      recherche = None
+      print(recherche)
+    hints:
+      - "L'espace : `{\"learning_rate\": loguniform(0.01, 1), \"max_leaf_nodes\": randint(4, 64)}`."
+      - "`RandomizedSearchCV(modele, espace, n_iter=15, cv=3, scoring=\"roc_auc\", random_state=0)`."
+      - "N'oubliez pas `.fit(X, y)`."
+    solution: |
+      from scipy.stats import loguniform, randint
+      from sklearn.datasets import make_classification
+      from sklearn.ensemble import HistGradientBoostingClassifier
+      from sklearn.model_selection import RandomizedSearchCV
+
+      X, y = make_classification(n_samples=1500, n_features=15, n_informative=6, random_state=2)
+
+      espace = {"learning_rate": loguniform(0.01, 1), "max_leaf_nodes": randint(4, 64)}
+      recherche = RandomizedSearchCV(HistGradientBoostingClassifier(max_iter=100, random_state=0), espace,
+                                     n_iter=15, cv=3, scoring="roc_auc", random_state=0).fit(X, y)
+      print(recherche.best_params_, round(recherche.best_score_, 4))
+    explanations:
+      1: "Les distributions log-uniforme et entière uniforme."
+      2: "Un jeu de classification synthétique."
+      3: "Le gradient boosting à histogrammes."
+      4: "La recherche aléatoire."
+      6: "Mille cinq cents observations."
+      8: "L'espace de recherche décrit par des distributions."
+      9: "Quinze tirages, chacun évalué sur trois plis…"
+      10: "… selon l'AUC, de façon reproductible."
+      11: "Affiche les meilleurs hyperparamètres et leur AUC."
+    check: |
+      from sklearn.model_selection import RandomizedSearchCV
+      assert isinstance(recherche, RandomizedSearchCV) and hasattr(recherche, "best_params_"), "Créez et entraînez la recherche."
+      assert recherche.n_iter == 15 and recherche.cv == 3 and recherche.scoring == "roc_auc"
+      lr = recherche.cv_results_["param_learning_rate"].astype(float)
+      assert lr.min() >= 0.01 and lr.max() <= 1 and len(lr) == 15
+      assert recherche.best_score_ > 0.9
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-imbriquee
+    title: La validation croisée imbriquée
+    difficulty: avance
+    objective: Estimer honnêtement un modèle réglé.
+    statement: |
+      Créez `interne`, un `GridSearchCV(SVC(), {"C": [0.1, 1, 10, 100], "gamma": [0.001, 0.01, 0.1]}, cv=3)`. Calculez :
+
+      - `score_recherche` : le `best_score_` de `interne` entraîné sur `X`, `y` ;
+      - `score_imbrique` : la moyenne de `cross_val_score(interne, X, y, cv=5)`.
+    starter_code: |
+      from sklearn.datasets import make_classification
+      from sklearn.model_selection import GridSearchCV, cross_val_score
+      from sklearn.svm import SVC
+
+      X, y = make_classification(n_samples=250, n_features=20, n_informative=4, flip_y=0.1, random_state=6)
+
+      interne = None
+      score_recherche = score_imbrique = None
+      print(score_recherche, score_imbrique)
+    hints:
+      - "`interne = GridSearchCV(SVC(), grille, cv=3)`."
+      - "`score_recherche = interne.fit(X, y).best_score_`."
+      - "`cross_val_score(interne, X, y, cv=5)` relance la recherche dans chaque pli externe."
+    solution: |
+      from sklearn.datasets import make_classification
+      from sklearn.model_selection import GridSearchCV, cross_val_score
+      from sklearn.svm import SVC
+
+      X, y = make_classification(n_samples=250, n_features=20, n_informative=4, flip_y=0.1, random_state=6)
+
+      interne = GridSearchCV(SVC(), {"C": [0.1, 1, 10, 100], "gamma": [0.001, 0.01, 0.1]}, cv=3)
+      score_recherche = interne.fit(X, y).best_score_
+      score_imbrique = cross_val_score(interne, X, y, cv=5).mean()
+      print(score_recherche, score_imbrique)
+    explanations:
+      1: "Un jeu de classification synthétique."
+      2: "La recherche par grille et la validation croisée."
+      3: "Le SVM."
+      5: "Peu d'observations et des étiquettes bruitées."
+      7: "La recherche interne : douze combinaisons, trois plis."
+      8: "Le meilleur score de la recherche, choisi parmi douze essais."
+      9: "La validation imbriquée : la recherche est refaite sur chaque pli d'entraînement externe et évaluée sur un pli jamais vu."
+      10: "Affiche les deux estimations."
+    check: |
+      from sklearn.model_selection import GridSearchCV, cross_val_score
+      from sklearn.svm import SVC
+      ref = GridSearchCV(SVC(), {"C": [0.1, 1, 10, 100], "gamma": [0.001, 0.01, 0.1]}, cv=3)
+      assert isinstance(interne, GridSearchCV), "interne doit être un GridSearchCV."
+      assert abs(score_recherche - ref.fit(X, y).best_score_) < 1e-12, f"score_recherche vaut {score_recherche}."
+      assert abs(score_imbrique - cross_val_score(ref, X, y, cv=5).mean()) < 1e-12, f"score_imbrique vaut {score_imbrique}."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-indiscernables
+    title: Des réglages indiscernables
+    difficulty: avance
+    objective: Ne pas sur-interpréter de petits écarts de score.
+    statement: |
+      Écrivez la fonction `indiscernables(resultats)` qui reçoit le `cv_results_` d'une recherche et renvoie la liste des **indices** des combinaisons dont le score moyen est **supérieur ou égal** au meilleur score moyen **moins** l'écart-type de la meilleure combinaison (règle « à un écart-type »), triée par score décroissant.
+    starter_code: |
+      import numpy as np
+      from sklearn.datasets import make_classification
+      from sklearn.model_selection import GridSearchCV
+      from sklearn.neighbors import KNeighborsClassifier
+
+      X, y = make_classification(n_samples=600, n_features=10, n_informative=5, flip_y=0.1, random_state=7)
+      recherche = GridSearchCV(KNeighborsClassifier(), {"n_neighbors": [1, 3, 5, 9, 15, 25, 41, 61]}, cv=5).fit(X, y)
+
+
+      def indiscernables(resultats):
+          return [int(np.argmax(resultats["mean_test_score"]))]
+
+
+      idx = indiscernables(recherche.cv_results_)
+      print([recherche.cv_results_["params"][i] for i in idx])
+    hints:
+      - "`moy = resultats[\"mean_test_score\"]` et `ec = resultats[\"std_test_score\"]`."
+      - "`seuil = moy.max() - ec[moy.argmax()]`."
+      - "`sorted(np.flatnonzero(moy >= seuil), key=lambda i: -moy[i])`."
+    solution: |
+      import numpy as np
+      from sklearn.datasets import make_classification
+      from sklearn.model_selection import GridSearchCV
+      from sklearn.neighbors import KNeighborsClassifier
+
+      X, y = make_classification(n_samples=600, n_features=10, n_informative=5, flip_y=0.1, random_state=7)
+      recherche = GridSearchCV(KNeighborsClassifier(), {"n_neighbors": [1, 3, 5, 9, 15, 25, 41, 61]}, cv=5).fit(X, y)
+
+
+      def indiscernables(resultats):
+          moy, ec = resultats["mean_test_score"], resultats["std_test_score"]
+          seuil = moy.max() - ec[moy.argmax()]
+          return [int(i) for i in sorted(np.flatnonzero(moy >= seuil), key=lambda i: -moy[i])]
+
+
+      idx = indiscernables(recherche.cv_results_)
+      print([recherche.cv_results_["params"][i] for i in idx])
+    explanations:
+      1: "Import de NumPy."
+      2: "Un jeu de classification synthétique."
+      3: "La recherche par grille."
+      4: "Les k plus proches voisins."
+      6: "Six cents observations bruitées."
+      7: "Huit valeurs du nombre de voisins."
+      10: "La fonction reçoit les résultats de la recherche."
+      11: "Les scores moyens et leurs écarts-types."
+      12: "Le meilleur score moins son écart-type."
+      13: "Les combinaisons au-dessus de ce seuil, de la meilleure à la moins bonne."
+      16: "Les combinaisons indiscernables de la meilleure."
+      17: "Affiche plusieurs nombres de voisins - on peut choisir le plus simple d'entre eux."
+    check: |
+      import numpy as np
+      idx = indiscernables(recherche.cv_results_)
+      moy, ec = recherche.cv_results_["mean_test_score"], recherche.cv_results_["std_test_score"]
+      attendu = [i for i in np.argsort(-moy, kind="stable") if moy[i] >= moy.max() - ec[moy.argmax()]]
+      assert sorted(idx) == sorted(int(i) for i in attendu), f"Obtenu {idx}."
+      assert idx[0] == int(moy.argmax()) and len(idx) > 1, "La meilleure combinaison vient en premier, et d'autres lui sont indiscernables."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Lequel de ces éléments est un hyperparamètre ?
+        choices:
+          - text: La profondeur maximale d'un arbre
+            correct: true
+          - text: Les coefficients d'une régression
+          - text: Les seuils de division d'un arbre
+          - text: Les centres de K-Means
+        explanation: Il est fixé avant l'entraînement ; les autres sont appris.
+        review: theorie
+      - type: single
+        prompt: Combien d'entraînements fait `GridSearchCV` avec 3 × 4 combinaisons, 5 plis et `refit=True` ?
+        choices:
+          - text: "61"
+            correct: true
+          - text: "12"
+          - text: "60"
+          - text: "17"
+        explanation: 12 × 5 + 1.
+        review: theorie
+      - type: single
+        prompt: Pourquoi la recherche aléatoire est-elle souvent meilleure qu'une grille à budget égal ?
+        choices:
+          - text: Elle essaie plus de valeurs différentes de chaque hyperparamètre, dont les plus influents.
+            correct: true
+          - text: Elle évalue toutes les combinaisons.
+          - text: Elle n'utilise pas de validation croisée.
+          - text: Elle est déterministe.
+        explanation: Une grille 3 × 3 n'essaie que 3 valeurs de chaque hyperparamètre.
+        review: theorie
+      - type: single
+        prompt: Sur quelle échelle explorer un taux d'apprentissage entre 0,001 et 1 ?
+        choices:
+          - text: Logarithmique
+            correct: true
+          - text: Linéaire
+          - text: Entière
+          - text: Peu importe
+        explanation: Chaque ordre de grandeur est alors exploré autant.
+        review: demo
+      - type: single
+        prompt: Qu'apporte l'optimisation bayésienne par rapport à la recherche aléatoire ?
+        choices:
+          - text: Elle utilise les essais précédents pour choisir les suivants.
+            correct: true
+          - text: Elle évalue toutes les combinaisons.
+          - text: Elle supprime la validation croisée.
+          - text: Elle garantit l'optimum global.
+        explanation: Elle arbitre entre exploitation et exploration.
+        review: theorie
+      - type: single
+        prompt: Pourquoi le `best_score_` d'une recherche est-il optimiste ?
+        choices:
+          - text: On a retenu, parmi de nombreux essais, celui qui a eu le plus de chance sur ces plis.
+            correct: true
+          - text: Parce qu'il est calculé sur le test.
+          - text: Parce que la validation croisée est biaisée.
+          - text: Il ne l'est pas.
+        explanation: La validation imbriquée ou un test intact corrigent ce biais.
+        review: explications
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le module suivant.
+    questions:
+      - type: single
+        prompt: Dans un pipeline `Pipeline([("std", StandardScaler()), ("lr", LogisticRegression())])`, comment nommer le paramètre `C` dans une grille ?
+        choices:
+          - text: "`lr__C`"
+            correct: true
+          - text: "`C`"
+          - text: "`lr.C`"
+          - text: "`LogisticRegression__C`"
+        explanation: Le nom de l'étape, deux tirets bas, le paramètre.
+        review: code
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          print(np.logspace(-2, 1, 4))
+        choices:
+          - text: "`[ 0.01  0.1   1.   10.  ]`"
+            correct: true
+          - text: "`[-2. -1.  0.  1.]`"
+          - text: "`[0.01 3.34 6.67 10.]`"
+          - text: "`[ 2.  1.  0. -1.]`"
+        explanation: Les puissances de 10 de -2 à 1.
+        review: code
+      - type: single
+        prompt: Que fait `refit=True` dans une recherche ?
+        choices:
+          - text: Il réentraîne la meilleure combinaison sur tout le jeu d'entraînement.
+            correct: true
+          - text: Il relance la recherche.
+          - text: Il évalue sur le test.
+          - text: Il supprime les mauvaises combinaisons.
+        explanation: Le modèle est alors disponible dans `best_estimator_`.
+        review: code
+      - type: single
+        prompt: Que contient `cv_results_` ?
+        choices:
+          - text: Le score moyen, l'écart-type et le rang de chaque combinaison essayée.
+            correct: true
+          - text: Les prédictions sur le test.
+          - text: Les données d'entraînement.
+          - text: Le seul meilleur score.
+        explanation: Il permet de juger si les meilleures combinaisons sont vraiment différentes.
+        review: explications
+      - type: single
+        prompt: Comment fonctionne la recherche par halving ?
+        choices:
+          - text: Elle évalue beaucoup de candidats avec peu de données, garde les meilleurs et augmente les ressources.
+            correct: true
+          - text: Elle divise la grille en deux.
+          - text: Elle réduit le nombre de plis de moitié.
+          - text: Elle évalue la moitié des combinaisons au hasard.
+        explanation: Elle économise beaucoup de calcul.
+        review: demo
+      - type: single
+        prompt: Dans Optuna, à quoi sert `essai.suggest_float("lr", 0.01, 0.3, log=True)` ?
+        choices:
+          - text: À proposer une valeur de taux d'apprentissage sur une échelle logarithmique.
+            correct: true
+          - text: À entraîner le modèle.
+          - text: À calculer le score.
+          - text: À fixer le taux à 0,01.
+        explanation: L'échantillonneur choisit la valeur selon les essais précédents.
+        review: code
+      - type: single
+        prompt: Que fait la validation croisée imbriquée ?
+        choices:
+          - text: Elle relance la recherche d'hyperparamètres dans chaque pli externe et évalue sur un pli jamais vu.
+            correct: true
+          - text: Elle double le nombre de plis.
+          - text: Elle utilise le test pour régler.
+          - text: Elle supprime la recherche.
+        explanation: Elle estime la performance de toute la procédure de réglage.
+        review: theorie
+      - type: single
+        prompt: Le 1er et le 5e essai d'une recherche ont un score de 0,912 et 0,909, avec un écart-type de 0,012. Que faire ?
+        choices:
+          - text: Les considérer comme équivalents et choisir le plus simple.
+            correct: true
+          - text: Choisir impérativement le 1er.
+          - text: Lancer 1 000 essais de plus.
+          - text: Évaluer les cinq sur le test et garder le meilleur.
+        explanation: L'écart est inférieur à la dispersion ; choisir sur le test serait une fuite.
+        review: demo
+      - type: single
+        prompt: Pour un gradient boosting, comment régler le nombre d'arbres efficacement ?
+        choices:
+          - text: Par l'arrêt anticipé.
+            correct: true
+          - text: Par une grille de 1 à 10 000.
+          - text: En le fixant à 10.
+          - text: Sur le test.
+        explanation: L'arrêt anticipé évite de l'inclure dans la recherche.
+        review: theorie
+      - type: single
+        prompt: Quels hyperparamètres régler en priorité pour une forêt aléatoire ?
+        choices:
+          - text: "`max_features` et `min_samples_leaf`"
+            correct: true
+          - text: "`random_state`"
+          - text: "`n_jobs`"
+          - text: "`verbose`"
+        explanation: "`n_estimators` : plus est mieux, jusqu'au coût de calcul."
+        review: theorie
+      - type: multiple
+        prompt: Quelles pratiques sont recommandées ?
+        choices:
+          - text: Régler un pipeline complet, préparation comprise
+            correct: true
+          - text: Commencer par une recherche large puis affiner
+            correct: true
+          - text: Garder un test intact pour l'évaluation finale
+            correct: true
+          - text: Choisir les hyperparamètres sur le jeu de test
+        explanation: Le test ne sert qu'une fois, à la fin.
+        review: theorie
+      - type: truefalse
+        prompt: Plus on fait d'essais dans une recherche, plus le score sur de nouvelles données augmente.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Au-delà d'un certain point, le gain plafonne, et la recherche peut même sur-apprendre les plis de validation.
+        review: demo
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m05-c08-tp-attrition
+    kind: tp
+    title: Le réglage d'un modèle d'attrition
+    expected: "AUC du modèle réglé sur le test :"
+    estimated_hours: 1.5
+    context: |
+      Un opérateur de télécommunications veut prévoir les clients qui vont résilier leur abonnement dans les trois mois. Un premier modèle a été entraîné avec les réglages par défaut ; vous devez le régler proprement et mesurer le gain réel (données fictives générées ci-dessous). Reproduisez ensuite le réglage avec Optuna dans un notebook.
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(171)
+      n = 6000
+      clients = pd.DataFrame({
+          "anciennete_mois": rng.integers(1, 96, n),
+          "forfait": rng.choice(["essentiel", "confort", "premium"], n, p=[0.5, 0.35, 0.15]),
+          "facture_mensuelle": rng.normal(180, 60, n).clip(50).round(),
+          "data_go": rng.gamma(3, 6, n).round(1),
+          "appels_service_client": rng.poisson(1.2, n),
+          "incidents_reseau": rng.poisson(0.8, n),
+          "engagement": rng.choice(["sans", "12 mois", "24 mois"], n, p=[0.45, 0.35, 0.2]),
+          "paiement_auto": rng.random(n) < 0.6,
+          "region": rng.choice(["Casablanca", "Rabat", "Marrakech", "Fès", "Tanger", "Agadir"], n),
+      })
+      score = (-1.2 - 0.025 * clients["anciennete_mois"] + 0.45 * clients["appels_service_client"] + 0.35 * clients["incidents_reseau"]
+               + 0.004 * (clients["facture_mensuelle"] - 180) + clients["engagement"].map({"sans": 0.9, "12 mois": 0, "24 mois": -0.8})
+               - 0.5 * clients["paiement_auto"] + 0.6 * (clients["appels_service_client"] >= 3) * (clients["engagement"] == "sans"))
+      clients["resiliation"] = (rng.random(n) < 1 / (1 + np.exp(-score))).astype(int)
+      print(clients.head())
+      print(f"Taux de résiliation : {clients['resiliation'].mean():.1%}")
+      ```
+    objectives:
+      - Régler un pipeline complet par recherche aléatoire
+      - Juger si les écarts entre réglages sont significatifs
+      - Mesurer le gain réel du réglage sur un test intact
+    steps:
+      - title: Préparation
+        instructions: |
+          Mettez 25 % des clients de côté pour le test. Construisez un pipeline qui encode les variables catégorielles et contient un `HistGradientBoostingClassifier`.
+      - title: Référence
+        instructions: |
+          Mesurez l'AUC en validation croisée du pipeline avec les réglages par défaut, et celle d'une régression logistique réglée sur `C`.
+      - title: Recherche aléatoire
+        instructions: |
+          Réglez le boosting sur 15 tirages (40 si votre machine le permet) : taux d'apprentissage, nombre de feuilles, taille minimale des feuilles, régularisation L2.
+      - title: Analyse
+        instructions: |
+          Les meilleurs essais sont-ils significativement différents ? Quels hyperparamètres semblent compter ?
+      - title: Test
+        instructions: |
+          Comparez sur le test les réglages par défaut, le modèle réglé et la régression logistique.
+    deliverables:
+      - Le notebook commenté (version scikit-learn et version Optuna)
+      - Un tableau comparatif des modèles
+    criteria:
+      - {label: Pipeline et protocole, points: 20}
+      - {label: Références, points: 20}
+      - {label: Recherche et analyse, points: 35}
+      - {label: Évaluation finale honnête, points: 25}
+    solution: |
+      **Résultat attendu** : le réglage améliore nettement le boosting (environ +0,03 d'AUC en validation croisée, +0,01 sur le test). Mais la régression logistique réglée fait au moins aussi bien : à performance égale, on garde le modèle le plus simple et le plus facile à expliquer.
+
+      ```python
+      from scipy.stats import loguniform, randint
+      from sklearn.compose import ColumnTransformer
+      from sklearn.ensemble import HistGradientBoostingClassifier
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import roc_auc_score
+      from sklearn.model_selection import GridSearchCV, RandomizedSearchCV, StratifiedKFold, cross_val_score, train_test_split
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+      X, y = clients.drop(columns="resiliation"), clients["resiliation"]
+      X["paiement_auto"] = X["paiement_auto"].astype(int)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+      categorielles = ["forfait", "engagement", "region"]
+      numeriques = [c for c in X if c not in categorielles]
+      prep = ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore"), categorielles), ("num", StandardScaler(), numeriques)])
+      cv = StratifiedKFold(5, shuffle=True, random_state=0)
+
+      boosting = Pipeline([("prep", prep), ("gb", HistGradientBoostingClassifier(random_state=0))])
+      defaut = cross_val_score(boosting, X_tr, y_tr, cv=cv, scoring="roc_auc")
+      print(f"Boosting par défaut : AUC CV {defaut.mean():.4f} ± {defaut.std():.4f}")
+      logistique = GridSearchCV(Pipeline([("prep", prep), ("lr", LogisticRegression(max_iter=2000))]),
+                                {"lr__C": np.logspace(-3, 2, 6)}, cv=cv, scoring="roc_auc").fit(X_tr, y_tr)
+      print(f"Logistique réglée   : AUC CV {logistique.best_score_:.4f}")
+
+      espace = {"gb__learning_rate": loguniform(0.01, 0.3), "gb__max_leaf_nodes": randint(4, 48),
+                "gb__min_samples_leaf": randint(10, 200), "gb__l2_regularization": loguniform(1e-3, 10)}
+      recherche = RandomizedSearchCV(boosting, espace, n_iter=15, cv=3, scoring="roc_auc", random_state=0).fit(X_tr, y_tr)
+      res = pd.DataFrame(recherche.cv_results_).sort_values("rank_test_score")
+      print(res[["param_gb__learning_rate", "param_gb__max_leaf_nodes", "param_gb__min_samples_leaf", "mean_test_score", "std_test_score"]].head(5).astype(float).round(4).to_string(index=False))
+
+      for nom, m in [("Boosting par défaut", boosting.fit(X_tr, y_tr)), ("Logistique réglée", logistique)]:
+          print(f"{nom:<20} AUC test {roc_auc_score(y_te, m.predict_proba(X_te)[:, 1]):.4f}")
+      print(f"AUC du modèle réglé sur le test : {roc_auc_score(y_te, recherche.predict_proba(X_te)[:, 1]):.4f}")
+      ```
+
+      **Explications**
+
+      - Les meilleurs essais privilégient des arbres très simples (4 feuilles) et de grosses feuilles : un modèle bien plus régularisé que le défaut, adapté à un signal bruité et presque linéaire, ce qui explique aussi la bonne tenue de la régression logistique.
+      - L'écart entre le meilleur essai et le défaut doit être comparé à l'écart-type entre plis : s'il est du même ordre, le gain n'est pas garanti.
+      - Version Optuna : la fonction objectif renvoie `cross_val_score(...).mean()` du pipeline paramétré par `essai.suggest_*`, avec `TPESampler(seed=0)` et 40 essais ; `plot_param_importances` confirme l'importance du taux d'apprentissage et de la taille des feuilles.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m05-c08-projet-livraison
+    kind: projet
+    title: Le réglage d'un modèle d'estimation des délais de livraison
+    expected: "Erreur absolue moyenne du modèle final sur le test :"
+    estimated_hours: 3
+    context: |
+      Une plateforme de livraison de repas affiche à ses clients un délai estimé. Un délai trop optimiste génère des réclamations, un délai trop pessimiste fait renoncer à la commande. Vous devez construire, régler et évaluer le modèle d'estimation (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(181)
+      n = 12000
+      commandes = pd.DataFrame({
+          "distance_km": rng.gamma(2.2, 1.6, n).round(2),
+          "heure": rng.choice(np.arange(10, 24), n, p=np.array([2, 5, 9, 9, 5, 3, 3, 4, 6, 10, 12, 10, 7, 5]) / 90),
+          "jour_semaine": rng.integers(0, 7, n),
+          "nb_articles": rng.integers(1, 9, n),
+          "type_restaurant": rng.choice(["fast-food", "pizzeria", "traditionnel", "sushi", "boulangerie"], n),
+          "pluie": rng.random(n) < 0.12,
+          "livreurs_disponibles": rng.integers(2, 40, n),
+          "commandes_en_cours": rng.integers(0, 60, n),
+      })
+      preparation = commandes["type_restaurant"].map({"fast-food": 8, "pizzeria": 15, "traditionnel": 20, "sushi": 18, "boulangerie": 5})
+      tension = commandes["commandes_en_cours"] / commandes["livreurs_disponibles"]
+      pointe = commandes["heure"].isin([12, 13, 20, 21])
+      commandes["delai_min"] = (preparation + 1.2 * commandes["nb_articles"] + 3.5 * commandes["distance_km"] * (1 + 0.4 * commandes["pluie"])
+                                + 6 * np.log1p(tension) * (1 + 0.5 * pointe) + 4 * (commandes["jour_semaine"] >= 5)
+                                + rng.gamma(2, 2.5, n)).round(1)
+      print(commandes.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un **protocole** : 20 % de test mis de côté, tout le réglage en validation croisée sur le reste.
+      2. Des **références** : la moyenne par type de restaurant, puis une régression linéaire.
+      3. Au moins **deux familles de modèles** réglées (par exemple forêt aléatoire et gradient boosting) par recherche aléatoire, avec des espaces de recherche justifiés.
+      4. Une **variable construite** (le ratio commandes en cours / livreurs disponibles) et la mesure de son apport.
+      5. L'analyse des résultats de la recherche : essais indiscernables, hyperparamètres influents, temps de calcul.
+      6. Une **estimation honnête** de l'erreur du modèle final (test intact ou validation imbriquée) et une note sur l'asymétrie des coûts : faut-il afficher la médiane prévue, ou un quantile plus élevé (`loss="quantile"`) ?
+
+      **Bonus** : reproduisez le réglage avec Optuna et comparez le nombre d'essais nécessaire pour atteindre la même erreur.
+    objectives:
+      - Régler et comparer plusieurs familles de modèles
+      - Juger le gain réel d'un réglage
+      - Relier la fonction de perte au besoin métier
+    deliverables:
+      - Le notebook complet
+      - Une note d'une page pour l'équipe produit
+    criteria:
+      - {label: Protocole et références, points: 20}
+      - {label: Recherches et analyse, points: 30}
+      - {label: Variable construite et choix du modèle, points: 25}
+      - {label: Estimation honnête et asymétrie des coûts, points: 25}
+    solution: |
+      **Résultats de référence** : la variable de tension (commandes par livreur) apporte un gain net ; le gradient boosting réglé obtient la plus faible erreur, devant la forêt et la régression linéaire.
+
+      ```python
+      import time
+      from scipy.stats import loguniform, randint, uniform
+      from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
+      from sklearn.linear_model import LinearRegression
+      from sklearn.metrics import mean_absolute_error
+      from sklearn.model_selection import KFold, RandomizedSearchCV, cross_val_score, train_test_split
+
+      d = commandes.copy()
+      d["pluie"] = d["pluie"].astype(int)
+      d = pd.get_dummies(d, columns=["type_restaurant"], dtype=int)
+      d["tension"] = d["commandes_en_cours"] / d["livreurs_disponibles"]
+      tr, te = train_test_split(d, test_size=0.2, random_state=0)
+      cible = "delai_min"
+      sans_tension = [c for c in d if c not in (cible, "tension")]
+      avec_tension = sans_tension + ["tension"]
+      cv = KFold(5, shuffle=True, random_state=0)
+
+      types = commandes.loc[tr.index, "type_restaurant"]
+      moyenne_type = tr[cible].groupby(types).mean()
+      print(f"Référence (moyenne par type) : MAE test {mean_absolute_error(te[cible], commandes.loc[te.index, 'type_restaurant'].map(moyenne_type)):.2f} min")
+      for nom, cols in [("sans tension", sans_tension), ("avec tension", avec_tension)]:
+          mae = -cross_val_score(LinearRegression(), tr[cols], tr[cible], cv=cv, scoring="neg_mean_absolute_error").mean()
+          print(f"Régression linéaire {nom} : MAE CV {mae:.2f} min")
+
+      recherches = {
+          "Forêt": (RandomForestRegressor(n_estimators=60, random_state=0),
+                    {"max_features": uniform(0.3, 0.7), "min_samples_leaf": randint(1, 30)}),
+          "Boosting": (HistGradientBoostingRegressor(loss="absolute_error", max_iter=400, random_state=0),
+                       {"learning_rate": loguniform(0.02, 0.3), "max_leaf_nodes": randint(8, 64), "min_samples_leaf": randint(10, 150),
+                        "l2_regularization": loguniform(1e-3, 10)}),
+      }
+      meilleurs = {}
+      for nom, (modele, espace) in recherches.items():
+          debut = time.perf_counter()
+          r = RandomizedSearchCV(modele, espace, n_iter=8, cv=3, scoring="neg_mean_absolute_error", random_state=0).fit(tr[avec_tension], tr[cible])
+          meilleurs[nom] = r
+          print(f"{nom:<9} MAE CV {-r.best_score_:.2f} ± {r.cv_results_['std_test_score'][r.best_index_]:.2f} min | {time.perf_counter() - debut:.0f} s | { {k: round(float(v), 3) for k, v in r.best_params_.items()} }")
+
+      choix = min(meilleurs, key=lambda k: -meilleurs[k].best_score_)
+      final = meilleurs[choix].best_estimator_
+      erreurs = te[cible] - final.predict(te[avec_tension])
+      print(f"Modèle retenu : {choix} | part des livraisons plus lentes que prévu : {(erreurs > 0).mean():.0%}")
+      print(f"Erreur absolue moyenne du modèle final sur le test : {erreurs.abs().mean():.2f} min")
+      ```
+
+      **Points d'attention**
+
+      - La perte `absolute_error` prévoit la **médiane** du délai : environ la moitié des livraisons arrivent après l'heure annoncée. Pour limiter les réclamations, on peut afficher un quantile plus élevé (`loss="quantile", quantile=0.8`) : l'erreur moyenne augmente, mais les retards ressentis diminuent.
+      - La variable `tension` résume l'état du réseau en une seule valeur : les modèles linéaires en profitent nettement, les arbres la reconstruisent en partie seuls.
+      - Le choix entre forêt et boosting se fait en validation croisée ; le test ne sert qu'à estimer l'erreur du modèle retenu.
