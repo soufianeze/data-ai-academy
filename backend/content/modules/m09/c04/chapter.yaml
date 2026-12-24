@@ -1,0 +1,1218 @@
+# Module 9, chapitre 4 : Structured Outputs
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les sorties structurées : schémas Pydantic, appel d'outil forcé, validation et boucle de réparation.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-extraire
+    title: Extraire le JSON d'une réponse
+    difficulty: facile
+    objective: Retrouver un objet JSON entouré de texte.
+    statement: |
+      Écrivez `extraire(texte)` qui renvoie le dictionnaire contenu entre la première accolade ouvrante et la dernière fermante, ou `None` s'il n'y en a pas ou si le JSON est invalide.
+    starter_code: |
+      import json
+
+
+      def extraire(texte):
+          return None
+
+
+      print(extraire('Voici : {"urgence": 2} Bonne journée'), extraire("Pas de JSON"))
+    hints:
+      - "`texte.find(\"{\")` et `texte.rfind(\"}\")` donnent les bornes."
+      - "`json.loads` lève `json.JSONDecodeError` si le texte est invalide."
+      - "Vérifiez que les deux bornes existent et sont dans le bon ordre."
+    solution: |
+      import json
+
+
+      def extraire(texte):
+          debut, fin = texte.find("{"), texte.rfind("}")
+          if debut == -1 or fin < debut:
+              return None
+          try:
+              return json.loads(texte[debut:fin + 1])
+          except json.JSONDecodeError:
+              return None
+
+
+      print(extraire('Voici : {"urgence": 2} Bonne journée'), extraire("Pas de JSON"))
+    explanations:
+      1: "Le module JSON."
+      4: "La fonction reçoit la réponse du modèle."
+      5: "La première accolade ouvrante et la dernière fermante."
+      6: "Pas d'objet."
+      7: "Rien à extraire."
+      8: "On tente le chargement."
+      9: "Le texte entre les accolades."
+      10: "S'il est invalide."
+      11: "Rien non plus."
+      14: "Affiche {'urgence': 2} None."
+    check: |
+      assert extraire('Voici : {"urgence": 2} Bonne journée') == {"urgence": 2}
+      assert extraire("Pas de JSON") is None and extraire('{"a": 1,}') is None and extraire("} {") is None
+      assert extraire('{"a": {"b": [1, 2]}}') == {"a": {"b": [1, 2]}}
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-types
+    title: Vérifier les types
+    difficulty: facile
+    objective: Contrôler la présence et le type des champs.
+    statement: |
+      Écrivez `verifier(schema, donnees)` : `schema` associe chaque champ obligatoire à son type Python (`str`, `int`, `float`, `bool`). Renvoyez la liste des erreurs `(champ, message)` dans l'ordre du schéma : `"champ obligatoire"` si le champ manque, `"<type> attendu"` (par exemple `"int attendu"`) si le type est faux. Un booléen n'est pas un entier, et un entier est accepté pour un `float`.
+    starter_code: |
+      def verifier(schema, donnees):
+          return []
+
+
+      print(verifier({"categorie": str, "urgence": int, "score": float}, {"categorie": "acces", "urgence": True, "score": 1}))
+    hints:
+      - "`isinstance(True, int)` vaut `True` en Python : traitez le booléen à part."
+      - "Pour `float`, acceptez `int` et `float` (mais pas `bool`)."
+      - "`type_.__name__` donne le nom du type."
+    solution: |
+      def verifier(schema, donnees):
+          erreurs = []
+          for champ, type_ in schema.items():
+              if champ not in donnees:
+                  erreurs.append((champ, "champ obligatoire"))
+                  continue
+              v = donnees[champ]
+              acceptes = (int, float) if type_ is float else (type_,)
+              if not isinstance(v, acceptes) or (isinstance(v, bool) and type_ is not bool):
+                  erreurs.append((champ, f"{type_.__name__} attendu"))
+          return erreurs
+
+
+      print(verifier({"categorie": str, "urgence": int, "score": float}, {"categorie": "acces", "urgence": True, "score": 1}))
+    explanations:
+      1: "La fonction reçoit le schéma et les données."
+      2: "Les erreurs trouvées."
+      3: "Pour chaque champ du schéma."
+      4: "Absent."
+      5: "Une erreur."
+      6: "On passe au suivant."
+      7: "La valeur reçue."
+      8: "Les types acceptés - un entier convient pour un réel."
+      9: "Mauvais type, ou booléen là où il n'est pas attendu."
+      10: "Une erreur de type."
+      11: "La liste des erreurs."
+      14: "Affiche [('urgence', 'int attendu')]."
+    check: |
+      s = {"categorie": str, "urgence": int, "score": float}
+      assert verifier(s, {"categorie": "acces", "urgence": True, "score": 1}) == [("urgence", "int attendu")]
+      assert verifier(s, {"urgence": "2", "score": True}) == [("categorie", "champ obligatoire"), ("urgence", "int attendu"), ("score", "float attendu")]
+      assert verifier({"vip": bool}, {"vip": False}) == []
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-enum
+    title: Une valeur d'énumération
+    difficulty: facile
+    objective: Refuser les valeurs hors liste sans les deviner.
+    statement: |
+      Écrivez `verifier_enum(valeur, autorisees)` qui renvoie `None` si la valeur fait partie des valeurs autorisées, et sinon le message `"valeur '<valeur>' hors de [a, b, c]"` (valeurs autorisées dans leur ordre, séparées par une virgule et une espace). Ne corrigez pas la valeur, même si elle ne diffère que par un accent ou une majuscule.
+    starter_code: |
+      def verifier_enum(valeur, autorisees):
+          return None
+
+
+      print(verifier_enum("accès", ["materiel", "acces", "reseau"]))
+    hints:
+      - "`valeur in autorisees` suffit pour le test."
+      - "`\", \".join(autorisees)` construit la liste du message."
+      - "Le message sera renvoyé au modèle pour qu'il corrige."
+    solution: |
+      def verifier_enum(valeur, autorisees):
+          if valeur in autorisees:
+              return None
+          return f"valeur '{valeur}' hors de [{', '.join(autorisees)}]"
+
+
+      print(verifier_enum("accès", ["materiel", "acces", "reseau"]))
+    explanations:
+      1: "La fonction reçoit la valeur et les valeurs autorisées."
+      2: "Une valeur autorisée."
+      3: "Pas d'erreur."
+      4: "Sinon, un message qui rappelle les valeurs possibles."
+      7: "Affiche valeur 'accès' hors de [materiel, acces, reseau]."
+    check: |
+      assert verifier_enum("acces", ["materiel", "acces"]) is None
+      assert verifier_enum("accès", ["materiel", "acces", "reseau"]) == "valeur 'accès' hors de [materiel, acces, reseau]"
+      assert verifier_enum("Acces", ["acces"]) == "valeur 'Acces' hors de [acces]"
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-schema-json
+    title: Produire un schéma JSON
+    difficulty: intermediaire
+    objective: Décrire le format attendu pour le modèle.
+    statement: |
+      Une spécification associe chaque champ à un dictionnaire `{"type": ..., "obligatoire": bool}` et éventuellement `"valeurs"` (liste d'énumération), `"min"`, `"max"`. Les types sont `"texte"`, `"entier"`, `"reel"`, `"booleen"`. Écrivez `vers_schema(spec)` qui renvoie le schéma JSON : `{"type": "object", "properties": {...}, "required": [...], "additionalProperties": False}`. Une propriété contient `"type"` (`string`, `integer`, `number`, `boolean`), plus `"enum"`, `"minimum"`, `"maximum"` quand ils sont fournis. `required` suit l'ordre de la spécification.
+    starter_code: |
+      def vers_schema(spec):
+          return {"type": "object", "properties": {}, "required": []}
+
+
+      spec = {"categorie": {"type": "texte", "obligatoire": True, "valeurs": ["acces", "reseau"]},
+              "urgence": {"type": "entier", "obligatoire": True, "min": 1, "max": 4},
+              "vip": {"type": "booleen", "obligatoire": False}}
+      print(vers_schema(spec))
+    hints:
+      - "Une table de correspondance traduit les types."
+      - "Une autre traduit les clés optionnelles : valeurs → enum, min → minimum, max → maximum."
+      - "N'ajoutez une clé que si elle est présente dans la spécification."
+    solution: |
+      TYPES = {"texte": "string", "entier": "integer", "reel": "number", "booleen": "boolean"}
+      OPTIONS = {"valeurs": "enum", "min": "minimum", "max": "maximum"}
+
+
+      def vers_schema(spec):
+          proprietes = {}
+          for champ, d in spec.items():
+              proprietes[champ] = {"type": TYPES[d["type"]], **{OPTIONS[k]: v for k, v in d.items() if k in OPTIONS}}
+          requis = [c for c, d in spec.items() if d["obligatoire"]]
+          return {"type": "object", "properties": proprietes, "required": requis, "additionalProperties": False}
+
+
+      spec = {"categorie": {"type": "texte", "obligatoire": True, "valeurs": ["acces", "reseau"]},
+              "urgence": {"type": "entier", "obligatoire": True, "min": 1, "max": 4},
+              "vip": {"type": "booleen", "obligatoire": False}}
+      print(vers_schema(spec))
+    explanations:
+      1: "La traduction des types."
+      2: "La traduction des contraintes."
+      5: "La fonction reçoit la spécification."
+      6: "Les propriétés du schéma."
+      7: "Pour chaque champ."
+      8: "Son type JSON et ses contraintes éventuelles."
+      9: "Les champs obligatoires, dans l'ordre."
+      10: "Le schéma complet, qui refuse les champs inconnus."
+      13: "Une spécification de trois champs."
+      14: "La suite de la spécification."
+      15: "La fin de la spécification."
+      16: "Affiche le schéma JSON."
+    check: |
+      sp = {"categorie": {"type": "texte", "obligatoire": True, "valeurs": ["acces", "reseau"]},
+            "urgence": {"type": "entier", "obligatoire": True, "min": 1, "max": 4}, "vip": {"type": "booleen", "obligatoire": False}}
+      assert vers_schema(sp) == {"type": "object", "properties": {"categorie": {"type": "string", "enum": ["acces", "reseau"]},
+          "urgence": {"type": "integer", "minimum": 1, "maximum": 4}, "vip": {"type": "boolean"}},
+          "required": ["categorie", "urgence"], "additionalProperties": False}
+      assert vers_schema({"s": {"type": "reel", "obligatoire": False}})["required"] == []
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-imbrique
+    title: Valider une liste d'objets
+    difficulty: intermediaire
+    objective: Localiser précisément les erreurs dans une structure imbriquée.
+    statement: |
+      Une facture extraite contient `"lignes"`, une liste d'objets `{"libelle": str, "quantite": int, "prix": float}`. Écrivez `valider_lignes(facture)` qui renvoie la liste des erreurs `(emplacement, message)` : `("lignes", "liste attendue")` si le champ manque ou n'est pas une liste ; sinon, pour chaque ligne `i` et chaque champ, dans cet ordre, `("lignes.<i>.<champ>", "champ obligatoire")` ou `("lignes.<i>.<champ>", "<type> attendu")`. Un entier est accepté pour le prix, un booléen jamais.
+    starter_code: |
+      def valider_lignes(facture):
+          return []
+
+
+      print(valider_lignes({"lignes": [{"libelle": "Papier", "quantite": 2, "prix": 4.5}, {"libelle": "Encre", "quantite": "deux"}]}))
+    hints:
+      - "Parcourez les lignes avec `enumerate`."
+      - "Une table `champ → types acceptés` simplifie la boucle."
+      - "Construisez l'emplacement avec une f-string."
+    solution: |
+      CHAMPS = {"libelle": (str,), "quantite": (int,), "prix": (int, float)}
+
+
+      def valider_lignes(facture):
+          lignes = facture.get("lignes")
+          if not isinstance(lignes, list):
+              return [("lignes", "liste attendue")]
+          erreurs = []
+          for i, ligne in enumerate(lignes):
+              for champ, acceptes in CHAMPS.items():
+                  if champ not in ligne:
+                      erreurs.append((f"lignes.{i}.{champ}", "champ obligatoire"))
+                  elif not isinstance(ligne[champ], acceptes) or isinstance(ligne[champ], bool):
+                      erreurs.append((f"lignes.{i}.{champ}", f"{acceptes[-1].__name__} attendu"))
+          return erreurs
+
+
+      print(valider_lignes({"lignes": [{"libelle": "Papier", "quantite": 2, "prix": 4.5}, {"libelle": "Encre", "quantite": "deux"}]}))
+    explanations:
+      1: "Les types acceptés pour chaque champ d'une ligne."
+      4: "La fonction reçoit la facture extraite."
+      5: "Ses lignes."
+      6: "Absentes ou mal typées."
+      7: "Une seule erreur, au niveau de la liste."
+      8: "Les erreurs des lignes."
+      9: "Pour chaque ligne et son rang."
+      10: "Pour chaque champ attendu."
+      11: "Absent."
+      12: "Une erreur localisée."
+      13: "Mal typé, ou booléen."
+      14: "Une erreur qui nomme le type attendu."
+      15: "Toutes les erreurs."
+      18: "Affiche [('lignes.1.quantite', 'int attendu'), ('lignes.1.prix', 'champ obligatoire')]."
+    check: |
+      f = {"lignes": [{"libelle": "Papier", "quantite": 2, "prix": 4.5}, {"libelle": "Encre", "quantite": "deux"}]}
+      assert valider_lignes(f) == [("lignes.1.quantite", "int attendu"), ("lignes.1.prix", "champ obligatoire")]
+      assert valider_lignes({}) == [("lignes", "liste attendue")] and valider_lignes({"lignes": "x"}) == [("lignes", "liste attendue")]
+      assert valider_lignes({"lignes": [{"libelle": "A", "quantite": True, "prix": 3}]}) == [("lignes.0.quantite", "int attendu")]
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-coercition
+    title: Une coercition prudente
+    difficulty: intermediaire
+    objective: Convertir les valeurs sans ambiguïté, refuser les autres.
+    statement: |
+      Écrivez `convertir(valeur, type_)` pour `type_` parmi `int`, `float`, `bool`. Renvoyez `(valeur_convertie, None)` ou `(None, message)`. Règles : une valeur déjà du bon type est gardée (sauf un booléen pour `int` ou `float`) ; un entier est accepté pour `float` ; pour `int`, une chaîne d'entier (`"3"`, `" -2 "`) est convertie ; pour `float`, une chaîne de nombre avec un point **ou une virgule** décimale (`"12,50"`) est convertie ; pour `bool`, seules `"true"`, `"vrai"`, `"oui"` et `"false"`, `"faux"`, `"non"` (sans tenir compte de la casse) sont converties. Tout le reste donne `"<type> attendu"`.
+    starter_code: |
+      def convertir(valeur, type_):
+          return valeur, None
+
+
+      print(convertir("3", int), convertir("12,50", float), convertir("Oui", bool), convertir("trois", int))
+    hints:
+      - "Traitez d'abord le cas où la valeur a déjà le bon type."
+      - "`str.strip()` puis une conversion dans un `try` pour les nombres."
+      - "Un dictionnaire des mots acceptés pour les booléens."
+    solution: |
+      BOOLEENS = {"true": True, "vrai": True, "oui": True, "false": False, "faux": False, "non": False}
+
+
+      def convertir(valeur, type_):
+          erreur = (None, f"{type_.__name__} attendu")
+          if isinstance(valeur, bool):
+              return (valeur, None) if type_ is bool else erreur
+          if isinstance(valeur, type_) or (type_ is float and isinstance(valeur, int)):
+              return type_(valeur), None
+          if not isinstance(valeur, str):
+              return erreur
+          texte = valeur.strip()
+          if type_ is bool:
+              return (BOOLEENS[texte.lower()], None) if texte.lower() in BOOLEENS else erreur
+          try:
+              return (int(texte) if type_ is int else float(texte.replace(",", "."))), None
+          except ValueError:
+              return erreur
+
+
+      print(convertir("3", int), convertir("12,50", float), convertir("Oui", bool), convertir("trois", int))
+    explanations:
+      1: "Les mots acceptés comme booléens."
+      4: "La fonction reçoit la valeur et le type attendu."
+      5: "L'erreur commune."
+      6: "Un booléen."
+      7: "Accepté seulement si l'on attend un booléen."
+      8: "Le bon type, ou un entier pour un réel."
+      9: "Gardé, converti en réel au besoin."
+      10: "Ni le bon type ni une chaîne."
+      11: "Refusé."
+      12: "La chaîne sans espaces autour."
+      13: "Un booléen attendu."
+      14: "Seulement les mots connus."
+      15: "Un nombre attendu."
+      16: "Entier, ou réel avec un point ou une virgule."
+      17: "Une chaîne qui n'est pas un nombre."
+      18: "Refusée."
+      21: "Affiche (3, None) (12.5, None) (True, None) (None, 'int attendu')."
+    check: |
+      assert convertir("3", int) == (3, None) and convertir(" -2 ", int) == (-2, None)
+      assert convertir("12,50", float) == (12.5, None) and convertir(4, float) == (4.0, None)
+      assert convertir("Oui", bool) == (True, None) and convertir("NON", bool) == (False, None)
+      assert convertir("trois", int) == (None, "int attendu") and convertir(True, int) == (None, "int attendu")
+      assert convertir("peut-être", bool) == (None, "bool attendu") and convertir(3.5, int) == (None, "int attendu")
+      assert convertir("3.5", int) == (None, "int attendu") and convertir(None, float) == (None, "float attendu")
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-reparation
+    title: La boucle de réparation
+    difficulty: avance
+    objective: Corriger une sortie invalide en renvoyant les erreurs au modèle.
+    statement: |
+      Écrivez `obtenir(llm, consigne, valider, essais_max=3)` : `llm(messages)` renvoie un texte à partir de la liste des messages ; `valider(texte)` renvoie `(objet, erreurs)`, avec `objet` à `None` en cas d'erreur. Au premier essai, `messages` vaut `[consigne]`. Après un échec, ajoutez la réponse du modèle puis le message `"Erreurs : "` suivi des erreurs séparées par `"; "`. Renvoyez `(objet, essais)` dès qu'une sortie est valide, ou `(None, essais_max)` après le dernier essai.
+    starter_code: |
+      def obtenir(llm, consigne, valider, essais_max=3):
+          return valider(llm([consigne]))[0], 1
+
+
+      def valider(texte):
+          return (int(texte), []) if texte.isdigit() else (None, [f"{texte!r} n'est pas un entier"])
+
+
+      reponses = iter(["deux", "2"])
+      print(obtenir(lambda m: next(reponses), "Donne l'urgence.", valider))
+    hints:
+      - "Une boucle `for essai in range(1, essais_max + 1)`."
+      - "Ajoutez deux messages à la liste après chaque échec."
+      - "`\"; \".join(erreurs)` construit le message d'erreurs."
+    solution: |
+      def obtenir(llm, consigne, valider, essais_max=3):
+          messages = [consigne]
+          for essai in range(1, essais_max + 1):
+              texte = llm(messages)
+              objet, erreurs = valider(texte)
+              if objet is not None:
+                  return objet, essai
+              messages += [texte, "Erreurs : " + "; ".join(erreurs)]
+          return None, essais_max
+
+
+      def valider(texte):
+          return (int(texte), []) if texte.isdigit() else (None, [f"{texte!r} n'est pas un entier"])
+
+
+      reponses = iter(["deux", "2"])
+      print(obtenir(lambda m: next(reponses), "Donne l'urgence.", valider))
+    explanations:
+      1: "La fonction reçoit le modèle, la consigne, le validateur et le nombre d'essais."
+      2: "La conversation commence par la consigne."
+      3: "Pour chaque essai."
+      4: "Le modèle répond à partir de toute la conversation."
+      5: "On valide sa réponse."
+      6: "Si elle est valide."
+      7: "On la renvoie avec le nombre d'essais."
+      8: "Sinon, on lui renvoie sa réponse et ses erreurs."
+      9: "Repli explicite après le dernier essai."
+      12: "Un validateur d'entier."
+      13: "L'entier, ou une erreur expliquée."
+      16: "Un modèle qui se trompe puis corrige."
+      17: "Affiche (2, 2)."
+    check: |
+      vus = []
+      def llm(m):
+          vus.append(list(m))
+          return ["deux", "2"][len(m) // 2]
+      assert obtenir(llm, "Donne l'urgence.", valider) == (2, 2)
+      assert vus[1] == ["Donne l'urgence.", "deux", "Erreurs : 'deux' n'est pas un entier"]
+      assert obtenir(lambda m: "jamais", "x", valider, essais_max=2) == (None, 2)
+      assert obtenir(lambda m: "7", "x", valider) == (7, 1)
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-regles-metier
+    title: Des règles métier sur une facture
+    difficulty: avance
+    objective: Vérifier la cohérence d'une sortie structurée.
+    statement: |
+      Une facture extraite (déjà conforme au schéma) contient `date_emission` et `date_echeance` (chaînes `AAAA-MM-JJ`), `lignes` (avec `quantite` et `prix`), `total_ht`, `tva` (taux, par exemple 0.2) et `total_ttc`. Écrivez `regles(facture)` qui renvoie la liste des erreurs, dans cet ordre : `"date_echeance avant date_emission"` ; `"total_ht différent de la somme des lignes"` (tolérance de 0,01) ; `"total_ttc incohérent"` si `total_ttc` diffère de `total_ht × (1 + tva)` de plus de 0,01 ; `"taux de tva inconnu"` si le taux n'est pas 0, 0.055, 0.1 ou 0.2.
+    starter_code: |
+      def regles(facture):
+          return []
+
+
+      f = {"date_emission": "2026-11-30", "date_echeance": "2026-11-15", "lignes": [{"quantite": 2, "prix": 4.5}, {"quantite": 1, "prix": 21}],
+           "total_ht": 30.0, "tva": 0.2, "total_ttc": 36.0}
+      print(regles(f))
+    hints:
+      - "Les dates au format ISO se comparent directement comme des chaînes, ou avec `date.fromisoformat`."
+      - "La somme des lignes : `sum(l[\"quantite\"] * l[\"prix\"] for l in ...)`."
+      - "Comparez avec `abs(a - b) > 0.01`."
+    solution: |
+      from datetime import date
+
+
+      def regles(facture):
+          erreurs = []
+          if date.fromisoformat(facture["date_echeance"]) < date.fromisoformat(facture["date_emission"]):
+              erreurs.append("date_echeance avant date_emission")
+          somme = sum(l["quantite"] * l["prix"] for l in facture["lignes"])
+          if abs(somme - facture["total_ht"]) > 0.01:
+              erreurs.append("total_ht différent de la somme des lignes")
+          if abs(facture["total_ht"] * (1 + facture["tva"]) - facture["total_ttc"]) > 0.01:
+              erreurs.append("total_ttc incohérent")
+          if facture["tva"] not in (0, 0.055, 0.1, 0.2):
+              erreurs.append("taux de tva inconnu")
+          return erreurs
+
+
+      f = {"date_emission": "2026-11-30", "date_echeance": "2026-11-15", "lignes": [{"quantite": 2, "prix": 4.5}, {"quantite": 1, "prix": 21}],
+           "total_ht": 30.0, "tva": 0.2, "total_ttc": 36.0}
+      print(regles(f))
+    explanations:
+      1: "Les dates."
+      4: "La fonction reçoit une facture conforme au schéma."
+      5: "Les incohérences trouvées."
+      6: "L'échéance précède l'émission."
+      7: "Une erreur."
+      8: "La somme des lignes."
+      9: "Elle ne correspond pas au total hors taxes."
+      10: "Une erreur."
+      11: "Le total TTC ne correspond pas au HT et au taux."
+      12: "Une erreur."
+      13: "Un taux qui n'existe pas."
+      14: "Une erreur."
+      15: "La liste des incohérences."
+      18: "Une facture dont l'échéance précède l'émission."
+      19: "La suite de la facture."
+      20: "Affiche ['date_echeance avant date_emission']."
+    check: |
+      f = {"date_emission": "2026-11-30", "date_echeance": "2026-11-15", "lignes": [{"quantite": 2, "prix": 4.5}, {"quantite": 1, "prix": 21}],
+           "total_ht": 30.0, "tva": 0.2, "total_ttc": 36.0}
+      assert regles(f) == ["date_echeance avant date_emission"]
+      g = {**f, "date_echeance": "2026-12-30", "total_ht": 31.0, "tva": 0.18, "total_ttc": 36.0}
+      assert regles(g) == ["total_ht différent de la somme des lignes", "total_ttc incohérent", "taux de tva inconnu"]
+      assert regles({**f, "date_echeance": "2026-12-30"}) == []
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Pourquoi une application a-t-elle besoin de sorties structurées ?
+        choices:
+          - text: Parce que la sortie alimente du code, une base ou une autre API, qui attendent des champs précis.
+            correct: true
+          - text: Pour que le modèle soit plus rapide.
+          - text: Pour réduire le nombre de jetons à zéro.
+          - text: Ce n'est jamais nécessaire.
+        explanation: La sortie doit respecter un contrat.
+        review: theorie
+      - type: single
+        prompt: Quelle technique donne en général le format le plus fiable avec un LLM accessible par API ?
+        choices:
+          - text: L'appel d'outil forcé dont l'input_schema est le schéma attendu.
+            correct: true
+          - text: Demander poliment du JSON.
+          - text: Augmenter la température.
+          - text: Supprimer le prompt système.
+        explanation: Les arguments de l'outil sont produits en JSON.
+        review: theorie
+      - type: single
+        prompt: Que faire d'une réponse dont la catégorie vaut « accès » alors que la valeur attendue est « acces » ?
+        choices:
+          - text: La signaler comme erreur et demander au modèle de corriger.
+            correct: true
+          - text: La corriger silencieusement en devinant.
+          - text: L'accepter telle quelle.
+          - text: Supprimer le champ.
+        explanation: Deviner une valeur d'énumération revient à inventer une donnée.
+        review: code
+      - type: single
+        prompt: Dans la boucle de réparation, que renvoie-t-on au modèle après un échec ?
+        choices:
+          - text: Sa réponse et la liste localisée des erreurs.
+            correct: true
+          - text: Uniquement la consigne initiale.
+          - text: Un message vide.
+          - text: La bonne réponse.
+        explanation: Il peut alors tout corriger en un essai.
+        review: code
+      - type: single
+        prompt: Dans la démonstration, combien d'essais de réparation suffisent presque toujours ?
+        choices:
+          - text: Un seul.
+            correct: true
+          - text: Dix.
+          - text: Aucun, le premier essai est toujours valide.
+          - text: Autant que nécessaire, sans limite.
+        explanation: Le deuxième n'ajoute qu'environ un point et demi.
+        review: demo
+      - type: single
+        prompt: Des sorties toutes conformes au schéma garantissent-elles des réponses justes ?
+        choices:
+          - text: Non, seule une évaluation sur un jeu annoté mesure l'exactitude.
+            correct: true
+          - text: Oui, toujours.
+          - text: Oui, si la température est nulle.
+          - text: Oui, avec Pydantic.
+        explanation: Dans la démonstration, l'urgence est fausse dans 20 % des cas.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle méthode Pydantic produit le schéma JSON d'un modèle ?
+        choices:
+          - text: model_json_schema()
+            correct: true
+          - text: model_dump()
+          - text: json.dumps()
+          - text: schema_validate()
+        explanation: Il sert à décrire le format au modèle.
+        review: theorie
+      - type: single
+        prompt: Quelle méthode Pydantic valide une chaîne JSON ?
+        choices:
+          - text: model_validate_json()
+            correct: true
+          - text: model_json_schema()
+          - text: model_copy()
+          - text: json.loads()
+        explanation: Elle lève ValidationError en cas d'écart.
+        review: theorie
+      - type: single
+        prompt: Comment déclarer avec Pydantic un champ entier compris entre 1 et 4 ?
+        choices:
+          - text: "urgence: int = Field(ge=1, le=4)"
+            correct: true
+          - text: "urgence: int(1, 4)"
+          - text: "urgence: range(1, 5)"
+          - text: "urgence: str = '1-4'"
+        explanation: Field porte les contraintes.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import json
+          t = 'Résultat : {"urgence": 2} merci'
+          print(json.loads(t[t.find("{"):t.rfind("}") + 1])["urgence"] + 1)
+        choices:
+          - text: "3"
+            correct: true
+          - text: "2"
+          - text: "21"
+          - text: Une erreur.
+        explanation: L'objet est extrait puis chargé.
+        review: explications
+      - type: single
+        prompt: Quels sont les trois niveaux de validation d'une sortie structurée ?
+        choices:
+          - text: Syntaxe, schéma, règles métier.
+            correct: true
+          - text: Rapidité, coût, style.
+          - text: Majuscules, accents, ponctuation.
+          - text: Prompt, modèle, température.
+        explanation: Les règles métier vérifient la cohérence entre champs.
+        review: theorie
+      - type: single
+        prompt: Pourquoi localiser chaque erreur (par exemple entites.0.type) ?
+        choices:
+          - text: Pour que le modèle, ou un humain, sache exactement quoi corriger.
+            correct: true
+          - text: Pour réduire le coût.
+          - text: Pour compresser le JSON.
+          - text: C'est inutile.
+        explanation: Les messages sont renvoyés au modèle.
+        review: explications
+      - type: single
+        prompt: Quelle coercition est acceptable ?
+        choices:
+          - text: Convertir la chaîne "3" en entier 3.
+            correct: true
+          - text: Transformer une catégorie inventée en la catégorie la plus proche.
+          - text: Remplacer un champ manquant par une valeur au hasard.
+          - text: Convertir "beaucoup" en 4.
+        explanation: Seules les conversions sans ambiguïté sont sûres.
+        review: code
+      - type: single
+        prompt: Que fait-on après le dernier essai de réparation infructueux ?
+        choices:
+          - text: Un repli explicite - erreur claire ou statut « à vérifier ».
+            correct: true
+          - text: On invente les valeurs manquantes.
+          - text: On réessaie indéfiniment.
+          - text: On renvoie la sortie invalide comme si elle était valide.
+        explanation: Aucune valeur n'est inventée.
+        review: theorie
+      - type: single
+        prompt: Dans le validateur commenté, quand les règles métier sont-elles appliquées ?
+        choices:
+          - text: Une fois le schéma respecté.
+            correct: true
+          - text: Avant l'extraction du JSON.
+          - text: Jamais.
+          - text: Avant l'appel au modèle.
+        explanation: On ne vérifie pas la cohérence de champs mal typés.
+        review: code
+      - type: single
+        prompt: Que révèle une forte hausse du taux de sorties « à vérifier » ?
+        choices:
+          - text: Un changement de prompt, de modèle ou des données d'entrée.
+            correct: true
+          - text: Une baisse du trafic.
+          - text: Rien de particulier.
+          - text: Une amélioration du modèle.
+        explanation: C'est un bon signal de supervision.
+        review: demo
+      - type: single
+        prompt: Que doit-on toujours faire avec les arguments renvoyés par un appel d'outil forcé ?
+        choices:
+          - text: Les valider avec le schéma.
+            correct: true
+          - text: Les exécuter sans contrôle.
+          - text: Les ignorer.
+          - text: Les renvoyer au modèle.
+        explanation: Le format est très fiable, pas garanti, et le contenu reste à vérifier.
+        review: theorie
+      - type: truefalse
+        prompt: Le même modèle Pydantic peut décrire le format pour le LLM, valider sa réponse et documenter l'API.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Une seule définition pour trois usages.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m09-c04-tp-extraction-factures
+    kind: tp
+    title: L'extraction structurée de factures
+    expected: "Factures traitées : 60, dont 60 valides"
+    estimated_hours: 0.85
+    context: |
+      Le service comptable reçoit des factures dont le texte a été extrait des PDF. Un LLM doit en tirer les données structurées : numéro, fournisseur, date, devise, lignes, totaux. Le bloc ci-dessous charge le mini-validateur du code commenté (`valider`, `schema_json`, `obtenir_structure`) et un modèle simulé qui lit bien les factures mais commet des erreurs de format (devise en symbole, prix en texte avec virgule, champ oublié, JSON mal formé) et parfois de calcul.
+
+      ```python-run
+      import json
+      import types
+      from dataclasses import MISSING, dataclass, field, fields, is_dataclass
+      from typing import Literal, Union, get_args, get_origin
+
+
+      def extraire_json(texte):                                                   # 1. syntaxe : retrouver l'objet JSON
+          debut, fin = texte.find("{"), texte.rfind("}")
+          if debut == -1 or fin < debut:
+              return None, [("", "aucun objet JSON dans la réponse")]
+          try:
+              return json.loads(texte[debut:fin + 1]), []
+          except json.JSONDecodeError as e:
+              return None, [("", f"JSON invalide : {e.msg}")]
+
+
+      def _valeur(type_, v, loc, meta, erreurs):                                  # 2. schéma : une valeur selon son type
+          origine, args = get_origin(type_), get_args(type_)
+          if origine in (Union, types.UnionType):                                 # X | None
+              if v is None and type(None) in args:
+                  return None
+              type_ = next(a for a in args if a is not type(None))
+              origine, args = get_origin(type_), get_args(type_)
+          if origine is Literal:
+              if v not in args:
+                  erreurs.append((loc, f"valeur {v!r} hors de {list(args)}"))
+              return v
+          if origine is list:
+              if not isinstance(v, list):
+                  erreurs.append((loc, "liste attendue"))
+                  return v
+              return [_valeur(args[0], x, f"{loc}.{i}", {}, erreurs) for i, x in enumerate(v)]
+          if is_dataclass(type_):
+              objet, sous = valider(type_, v, loc + ".")
+              erreurs += sous
+              return objet
+          if type_ is int and isinstance(v, str) and v.strip().lstrip("-").isdigit():
+              v = int(v)                                                          # coercition prudente : "3" → 3
+          if type_ is float and isinstance(v, int) and not isinstance(v, bool):
+              v = float(v)
+          if not isinstance(v, type_) or (isinstance(v, bool) and type_ is not bool):
+              erreurs.append((loc, f"{type_.__name__} attendu, reçu {type(v).__name__}"))
+              return v
+          if "ge" in meta and v < meta["ge"] or "le" in meta and v > meta["le"]:
+              erreurs.append((loc, f"valeur entre {meta.get('ge')} et {meta.get('le')} attendue"))
+          if "max_length" in meta and len(v) > meta["max_length"]:
+              erreurs.append((loc, f"au plus {meta['max_length']} caractères"))
+          if "min_length" in meta and len(v) < meta["min_length"]:
+              erreurs.append((loc, f"au moins {meta['min_length']} caractères"))
+          return v
+
+
+      def valider(classe, donnees, prefixe=""):                                   # 3. un objet complet
+          if not isinstance(donnees, dict):
+              return None, [(prefixe.rstrip("."), "objet attendu")]
+          erreurs, valeurs = [], {}
+          for f in fields(classe):
+              loc = prefixe + f.name
+              if f.name not in donnees:
+                  if f.default is MISSING and f.default_factory is MISSING:
+                      erreurs.append((loc, "champ obligatoire"))
+                  continue
+              valeurs[f.name] = _valeur(f.type, donnees[f.name], loc, dict(f.metadata), erreurs)
+          erreurs += [(prefixe + k, "champ inconnu") for k in donnees if k not in {f.name for f in fields(classe)}]
+          if erreurs:
+              return None, erreurs
+          objet = classe(**valeurs)
+          regles = objet.regles() if hasattr(objet, "regles") else []             # 4. règles métier
+          return (None, [(prefixe + l, m) for l, m in regles]) if regles else (objet, [])
+
+
+      def schema_json(classe):
+          def de_type(t):
+              o, a = get_origin(t), get_args(t)
+              if o in (Union, types.UnionType):
+                  return {"anyOf": [de_type(x) for x in a]}
+              if o is Literal:
+                  return {"enum": list(a)}
+              if o is list:
+                  return {"type": "array", "items": de_type(a[0])}
+              if is_dataclass(t):
+                  return schema_json(t)
+              return {"type": {str: "string", int: "integer", float: "number", bool: "boolean", type(None): "null"}[t]}
+          props = {f.name: {**de_type(f.type), **{ {"ge": "minimum", "le": "maximum", "max_length": "maxLength",
+                   "min_length": "minLength"}[k]: v for k, v in f.metadata.items()}} for f in fields(classe)}
+          requis = [f.name for f in fields(classe) if f.default is MISSING and f.default_factory is MISSING]
+          return {"type": "object", "properties": props, "required": requis, "additionalProperties": False}
+
+
+      def obtenir_structure(llm, consigne, classe, essais_max=3):                 # 5. la boucle de réparation
+          messages = [consigne + "\nRéponds uniquement avec un objet JSON conforme à ce schéma : "
+                      + json.dumps(schema_json(classe), ensure_ascii=False)]
+          historique = []
+          for essai in range(1, essais_max + 1):
+              texte = llm(messages)
+              donnees, erreurs = extraire_json(texte)
+              if donnees is not None:
+                  objet, erreurs = valider(classe, donnees)
+                  if objet is not None:
+                      return objet, {"statut": "valide", "essais": essai, "erreurs": historique}
+              historique.append(erreurs)
+              messages += [texte, "Ta réponse contient des erreurs :\n" + "\n".join(f"- {l or 'réponse'} : {m}" for l, m in erreurs)
+                           + "\nRenvoie l'objet JSON corrigé, sans autre texte."]
+          return None, {"statut": "a_verifier", "essais": essais_max, "erreurs": historique}   # repli explicite
+
+
+      import re
+      from collections import Counter
+      from dataclasses import asdict
+      import numpy as np
+
+      rng = np.random.default_rng(21)
+      FOURNISSEURS = ["Papeterie Moreau", "InfoServices SARL", "Nettoyage Pro", "Café Express", "Atelier Garnier"]
+      ARTICLES = [("Ramette papier A4", 4.5), ("Cartouche d'encre", 21.0), ("Maintenance serveur", 180.0), ("Nettoyage bureaux", 95.0),
+                  ("Capsules café", 0.35), ("Câble HDMI", 12.9), ("Licence logiciel", 49.0)]
+      FACTURES = []
+      for i in range(60):
+          lignes = [{"libelle": a, "quantite": int(rng.integers(1, 20)), "prix": p}
+                    for a, p in (ARTICLES[j] for j in rng.choice(len(ARTICLES), int(rng.integers(1, 4)), replace=False))]
+          ht = round(sum(l["quantite"] * l["prix"] for l in lignes), 2)
+          tva = float(rng.choice([0.2, 0.1, 0.055]))
+          verite = {"numero": f"F-2026-{i + 1:03d}", "fournisseur": str(rng.choice(FOURNISSEURS)),
+                    "date_emission": f"2026-{int(rng.integers(1, 12)):02d}-{int(rng.integers(1, 28)):02d}", "devise": "EUR",
+                    "lignes": lignes, "total_ht": ht, "tva": tva, "total_ttc": round(ht * (1 + tva), 2)}
+          texte = (f"FACTURE {verite['numero']} — {verite['fournisseur']} — émise le {verite['date_emission']}\n"
+                   + "\n".join(f"{l['libelle']} x{l['quantite']} à {l['prix']:.2f} €" for l in lignes)
+                   + f"\nTotal HT {ht:.2f} € — TVA {tva:.1%} — Total TTC {verite['total_ttc']:.2f} €")
+          FACTURES.append((texte, verite))
+
+
+      def llm_extracteur(messages):
+          """Modèle simulé : il lit correctement la facture, mais commet des erreurs de format et de calcul."""
+          numero = re.search(r"FACTURE (F-\d{4}-\d{3})", messages[0]).group(1)
+          texte, verite = next(f for f in FACTURES if f[1]["numero"] == numero)
+          essai = len(messages) // 2
+          alea = np.random.default_rng(int(numero[-3:]) * 10 + essai)
+          sortie = json.loads(json.dumps(verite))
+          if alea.random() < 0.06:
+              sortie["fournisseur"] = sortie["fournisseur"].split()[0]            # erreur de contenu, indétectable par le schéma
+          a_corriger = messages[-1] if essai else ""
+          def erreur(champ, p):                                                   # au 1er essai : probabilité p ; ensuite, 10 % si signalé
+              return alea.random() < (p if essai == 0 else (0.1 if champ in a_corriger else 0))
+          if erreur("devise", 0.1):
+              sortie["devise"] = "€"
+          if erreur("prix", 0.12):
+              sortie["lignes"][0]["prix"] = f"{sortie['lignes'][0]['prix']:.2f}".replace(".", ",")
+          if erreur("numero", 0.06):
+              del sortie["numero"]
+          if erreur("total_ht", 0.08):
+              sortie["total_ht"] = round(sortie["total_ht"] * 1.1, 2)
+          brut = json.dumps(sortie, ensure_ascii=False)
+          if erreur("JSON", 0.05):
+              brut = brut[:-1] + ",}"
+          return ("Voici les données extraites : " if alea.random() < 0.3 else "") + brut
+
+
+      print(f"{len(FACTURES)} factures. Exemple :\n{FACTURES[0][0]}")
+      print(llm_extracteur([f"Extrais la facture :\n{FACTURES[0][0]}"])[:160], "…")
+      ```
+    objectives:
+      - Définir un schéma imbriqué et ses règles métier
+      - Mettre en œuvre la boucle de réparation
+      - Mesurer la validité et l'exactitude des extractions
+    steps:
+      - title: Le schéma
+        instructions: |
+          Définissez `Ligne` (libellé non vide, quantité entière au moins égale à 1, prix positif) et `Facture` (devise parmi EUR, USD, GBP). Ajoutez les règles métier : date au format ISO, total HT égal à la somme des lignes, total TTC cohérent, taux de TVA connu.
+      - title: L'extraction
+        instructions: |
+          Passez chaque facture dans `obtenir_structure` avec trois essais au plus.
+      - title: Les mesures
+        instructions: |
+          Comptez les sorties valides au premier essai et après réparation, les factures à vérifier, les appels au modèle, les types d'erreurs rencontrées, puis l'exactitude de quelques champs par rapport à la vérité.
+    deliverables:
+      - Le schéma et ses règles
+      - Le tableau des mesures et son analyse
+    criteria:
+      - {label: Schéma et règles métier, points: 35}
+      - {label: Boucle de réparation, points: 25}
+      - {label: Mesures, points: 25}
+      - {label: Analyse, points: 15}
+    solution: |
+      **Résultat attendu** : 37 factures sur 60 sont valides au premier essai, et toutes le sont après réparation, pour 87 appels au modèle (1,45 par facture). L'erreur la plus fréquente est la devise écrite en symbole. Mais l'exactitude du fournisseur n'est que de 93 % : une erreur de contenu que ni le schéma ni les règles ne peuvent voir.
+
+      ```python
+      from datetime import date
+
+
+      @dataclass
+      class Ligne:
+          libelle: str = field(metadata={"min_length": 1})
+          quantite: int = field(metadata={"ge": 1})
+          prix: float = field(metadata={"ge": 0})
+
+
+      @dataclass
+      class Facture:
+          numero: str
+          fournisseur: str
+          date_emission: str
+          devise: Literal["EUR", "USD", "GBP"]
+          lignes: list[Ligne]
+          total_ht: float
+          tva: float
+          total_ttc: float
+
+          def regles(self):
+              erreurs = []
+              try:
+                  date.fromisoformat(self.date_emission)
+              except ValueError:
+                  erreurs.append(("date_emission", "date AAAA-MM-JJ attendue"))
+              if abs(sum(l.quantite * l.prix for l in self.lignes) - self.total_ht) > 0.01:
+                  erreurs.append(("total_ht", "différent de la somme des lignes"))
+              if abs(self.total_ht * (1 + self.tva) - self.total_ttc) > 0.01:
+                  erreurs.append(("total_ttc", "incohérent avec total_ht et tva"))
+              if self.tva not in (0, 0.055, 0.1, 0.2):
+                  erreurs.append(("tva", "taux inconnu"))
+              return erreurs
+
+
+      rapports, objets = [], []
+      for texte, verite in FACTURES:
+          objet, rapport = obtenir_structure(llm_extracteur, f"Extrais la facture :\n{texte}", Facture, essais_max=3)
+          rapports.append(rapport)
+          objets.append((objet, verite))
+
+      n = len(FACTURES)
+      premier = sum(r["statut"] == "valide" and r["essais"] == 1 for r in rapports)
+      apres = sum(r["statut"] == "valide" for r in rapports)
+      appels = sum(r["essais"] for r in rapports)
+      print(f"Valides au premier essai : {premier}/{n} ; après réparation : {apres}/{n} ; à vérifier : {n - apres} ; "
+            f"appels : {appels} ({appels / n:.2f} par facture)")
+      types_erreurs = Counter(l.split(".")[0] or "JSON" for r in rapports for erreurs in r["erreurs"] for l, _ in erreurs)
+      print("Erreurs rencontrées :", dict(types_erreurs.most_common()))
+      valides = [(asdict(o), v) for o, v in objets if o is not None]
+      for champ in ["numero", "fournisseur", "date_emission", "total_ttc"]:
+          print(f"  exactitude {champ:<14} {np.mean([o[champ] == v[champ] for o, v in valides]):.0%}")
+      print(f"Factures traitées : {n}, dont {apres} valides et {n - apres} à vérifier")
+      ```
+
+      **Explications**
+
+      - Les **règles métier** attrapent les erreurs de calcul (un total HT faux rend aussi le TTC incohérent) : le modèle les corrige dès qu'on les lui signale.
+      - Le prix `"12,50"` est refusé par le validateur, qui ne convertit pas les virgules : c'est un choix prudent ; l'exercice 6 montre une coercition plus permissive mais encore sûre.
+      - Le fournisseur abrégé (« Papeterie » au lieu de « Papeterie Moreau ») passe toutes les validations : seul un contrôle par rapport à une **référence** (la liste des fournisseurs connus) ou une évaluation sur un échantillon annoté le révèle. C'est une règle métier à ajouter.
+      - 1,45 appel par facture : réduire les erreurs à la source (un exemple de sortie dans le prompt, l'appel d'outil forcé) baisserait ce coût.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m09-c04-projet-analyse-tickets
+    kind: projet
+    title: L'analyse structurée des tickets de support
+    expected: "Projet validé : 8 tests réussis sur 8"
+    estimated_hours: 3
+    context: |
+      Le support veut que chaque ticket entrant soit analysé automatiquement : catégorie, urgence de 1 (bloquant) à 4, résumé, entités citées. Ces champs alimentent le routage des tickets et le tableau de bord. Le bloc ci-dessous charge le mini-validateur, 120 tickets annotés et un modèle simulé qui se trompe parfois de format (catégorie accentuée, urgence en texte, résumé oublié), parfois d'urgence, et qui refuse certains tickets.
+
+      ```python-run
+      import json
+      import types
+      from dataclasses import MISSING, dataclass, field, fields, is_dataclass
+      from typing import Literal, Union, get_args, get_origin
+
+
+      def extraire_json(texte):                                                   # 1. syntaxe : retrouver l'objet JSON
+          debut, fin = texte.find("{"), texte.rfind("}")
+          if debut == -1 or fin < debut:
+              return None, [("", "aucun objet JSON dans la réponse")]
+          try:
+              return json.loads(texte[debut:fin + 1]), []
+          except json.JSONDecodeError as e:
+              return None, [("", f"JSON invalide : {e.msg}")]
+
+
+      def _valeur(type_, v, loc, meta, erreurs):                                  # 2. schéma : une valeur selon son type
+          origine, args = get_origin(type_), get_args(type_)
+          if origine in (Union, types.UnionType):                                 # X | None
+              if v is None and type(None) in args:
+                  return None
+              type_ = next(a for a in args if a is not type(None))
+              origine, args = get_origin(type_), get_args(type_)
+          if origine is Literal:
+              if v not in args:
+                  erreurs.append((loc, f"valeur {v!r} hors de {list(args)}"))
+              return v
+          if origine is list:
+              if not isinstance(v, list):
+                  erreurs.append((loc, "liste attendue"))
+                  return v
+              return [_valeur(args[0], x, f"{loc}.{i}", {}, erreurs) for i, x in enumerate(v)]
+          if is_dataclass(type_):
+              objet, sous = valider(type_, v, loc + ".")
+              erreurs += sous
+              return objet
+          if type_ is int and isinstance(v, str) and v.strip().lstrip("-").isdigit():
+              v = int(v)                                                          # coercition prudente : "3" → 3
+          if type_ is float and isinstance(v, int) and not isinstance(v, bool):
+              v = float(v)
+          if not isinstance(v, type_) or (isinstance(v, bool) and type_ is not bool):
+              erreurs.append((loc, f"{type_.__name__} attendu, reçu {type(v).__name__}"))
+              return v
+          if "ge" in meta and v < meta["ge"] or "le" in meta and v > meta["le"]:
+              erreurs.append((loc, f"valeur entre {meta.get('ge')} et {meta.get('le')} attendue"))
+          if "max_length" in meta and len(v) > meta["max_length"]:
+              erreurs.append((loc, f"au plus {meta['max_length']} caractères"))
+          if "min_length" in meta and len(v) < meta["min_length"]:
+              erreurs.append((loc, f"au moins {meta['min_length']} caractères"))
+          return v
+
+
+      def valider(classe, donnees, prefixe=""):                                   # 3. un objet complet
+          if not isinstance(donnees, dict):
+              return None, [(prefixe.rstrip("."), "objet attendu")]
+          erreurs, valeurs = [], {}
+          for f in fields(classe):
+              loc = prefixe + f.name
+              if f.name not in donnees:
+                  if f.default is MISSING and f.default_factory is MISSING:
+                      erreurs.append((loc, "champ obligatoire"))
+                  continue
+              valeurs[f.name] = _valeur(f.type, donnees[f.name], loc, dict(f.metadata), erreurs)
+          erreurs += [(prefixe + k, "champ inconnu") for k in donnees if k not in {f.name for f in fields(classe)}]
+          if erreurs:
+              return None, erreurs
+          objet = classe(**valeurs)
+          regles = objet.regles() if hasattr(objet, "regles") else []             # 4. règles métier
+          return (None, [(prefixe + l, m) for l, m in regles]) if regles else (objet, [])
+
+
+      def schema_json(classe):
+          def de_type(t):
+              o, a = get_origin(t), get_args(t)
+              if o in (Union, types.UnionType):
+                  return {"anyOf": [de_type(x) for x in a]}
+              if o is Literal:
+                  return {"enum": list(a)}
+              if o is list:
+                  return {"type": "array", "items": de_type(a[0])}
+              if is_dataclass(t):
+                  return schema_json(t)
+              return {"type": {str: "string", int: "integer", float: "number", bool: "boolean", type(None): "null"}[t]}
+          props = {f.name: {**de_type(f.type), **{ {"ge": "minimum", "le": "maximum", "max_length": "maxLength",
+                   "min_length": "minLength"}[k]: v for k, v in f.metadata.items()}} for f in fields(classe)}
+          requis = [f.name for f in fields(classe) if f.default is MISSING and f.default_factory is MISSING]
+          return {"type": "object", "properties": props, "required": requis, "additionalProperties": False}
+
+
+      def obtenir_structure(llm, consigne, classe, essais_max=3):                 # 5. la boucle de réparation
+          messages = [consigne + "\nRéponds uniquement avec un objet JSON conforme à ce schéma : "
+                      + json.dumps(schema_json(classe), ensure_ascii=False)]
+          historique = []
+          for essai in range(1, essais_max + 1):
+              texte = llm(messages)
+              donnees, erreurs = extraire_json(texte)
+              if donnees is not None:
+                  objet, erreurs = valider(classe, donnees)
+                  if objet is not None:
+                      return objet, {"statut": "valide", "essais": essai, "erreurs": historique}
+              historique.append(erreurs)
+              messages += [texte, "Ta réponse contient des erreurs :\n" + "\n".join(f"- {l or 'réponse'} : {m}" for l, m in erreurs)
+                           + "\nRenvoie l'objet JSON corrigé, sans autre texte."]
+          return None, {"statut": "a_verifier", "essais": essais_max, "erreurs": historique}   # repli explicite
+
+
+      import re
+      from collections import Counter
+      from dataclasses import asdict
+      import numpy as np
+
+      rng = np.random.default_rng(31)
+      MOTS = {"materiel": ["écran", "clavier", "imprimante", "batterie"], "logiciel": ["Excel", "Outlook", "Teams", "SAP"],
+              "acces": ["mot de passe", "compte", "badge", "droits"], "reseau": ["VPN", "wifi", "internet", "proxy"]}
+      BLOQUANT = ["production arrêtée", "plus personne ne peut travailler", "bloqué depuis ce matin"]
+      TICKETS = []
+      for i in range(120):
+          categorie = str(rng.choice(list(MOTS)))
+          objet = str(rng.choice(MOTS[categorie]))
+          bloquant = rng.random() < 0.2
+          texte = f"Ticket {i + 1} : problème de {objet}" + (f", {rng.choice(BLOQUANT)}" if bloquant else ", gênant mais contournable")
+          TICKETS.append({"id": i + 1, "texte": texte, "categorie": categorie, "urgence": 1 if bloquant else int(rng.choice([2, 3, 4]))})
+
+
+      def llm_analyse(messages):
+          """Modèle simulé : il comprend le ticket mais se trompe parfois sur l'urgence et sur le format."""
+          i = int(re.search(r"Ticket (\d+)", messages[0]).group(1))
+          t = TICKETS[i - 1]
+          essai = len(messages) // 2
+          alea = np.random.default_rng(i * 7 + essai)
+          signale = messages[-1] if essai else ""
+          objet = next(o for mots in MOTS.values() for o in mots if o in t["texte"])
+          sortie = {"categorie": t["categorie"], "urgence": t["urgence"] if alea.random() > 0.15 else int(alea.integers(2, 5)),
+                    "resume": t["texte"].split(" : ")[1][:60], "entites": [{"type": "logiciel" if t["categorie"] == "logiciel" else "materiel", "valeur": objet}]}
+          if (essai == 0 and alea.random() < 0.1) or ("categorie" in signale and alea.random() < 0.1):
+              sortie["categorie"] = {"acces": "accès", "reseau": "réseau"}.get(t["categorie"], t["categorie"].upper())
+          if (essai == 0 and alea.random() < 0.08) or ("urgence" in signale and alea.random() < 0.1):
+              sortie["urgence"] = "élevée"
+          if (essai == 0 and alea.random() < 0.05) or ("resume" in signale and alea.random() < 0.1):
+              del sortie["resume"]
+          if i % 40 == 0:                                                        # quelques tickets que le modèle n'arrive jamais à formater
+              return "Désolé, je ne peux pas analyser ce ticket."
+          return json.dumps(sortie, ensure_ascii=False)
+
+
+      print(len(TICKETS), "tickets annotés ; exemple :", TICKETS[0])
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Le **schéma** de l'analyse, avec ses contraintes.
+      2. Un **service** qui analyse chaque ticket avec la boucle de réparation (deux essais au plus).
+      3. Un **repli explicite** : les tickets impossibles à analyser vont dans une file « à vérifier » avec leurs dernières erreurs.
+      4. Une **règle de sécurité** : un ticket qui contient des mots bloquants reçoit l'urgence 1, quoi qu'en dise le modèle.
+      5. Des **mesures** : appels, valides au premier essai et après réparation, replis, urgences relevées par la règle.
+      6. L'**évaluation** sur les tickets annotés : exactitude de la catégorie et de l'urgence, tickets bloquants manqués.
+      7. Des **tests** ; en local, la même chose avec Pydantic et l'appel d'outil forcé du vrai fournisseur.
+    objectives:
+      - Concevoir un schéma de sortie et un service robuste
+      - Gérer les réponses invalides sans inventer de données
+      - Mesurer la fiabilité du format et du contenu
+    deliverables:
+      - Le code du service et ses tests
+      - Le rapport de mesures et d'évaluation
+    criteria:
+      - {label: Schéma, points: 15}
+      - {label: Réparation et repli, points: 25}
+      - {label: Règle de sécurité, points: 15}
+      - {label: Mesures et évaluation, points: 25}
+      - {label: Tests, points: 20}
+    solution: |
+      **Résultats de référence** : 94 tickets sont valides au premier essai, 22 après réparation, et 4 partent en vérification humaine (dont les trois que le modèle refuse toujours). La catégorie est exacte à 100 %, l'urgence à 91 %, et aucun ticket bloquant n'est manqué grâce à la règle de sécurité, qui a relevé 2 urgences.
+
+      ```python
+      MOTS_BLOQUANTS = ("production arrêtée", "plus personne", "bloqué")
+
+
+      @dataclass
+      class Entite:
+          type: Literal["logiciel", "materiel", "personne", "lieu"]
+          valeur: str = field(metadata={"min_length": 1, "max_length": 80})
+
+
+      @dataclass
+      class AnalyseTicket:
+          categorie: Literal["materiel", "logiciel", "acces", "reseau", "autre"]
+          urgence: int = field(metadata={"ge": 1, "le": 4})
+          resume: str = field(metadata={"min_length": 5, "max_length": 120})
+          entites: list[Entite] = field(default_factory=list)
+
+
+      class ServiceAnalyse:
+          def __init__(self, llm, essais_max=2):
+              self.llm, self.essais_max = llm, essais_max
+              self.a_verifier, self.mesures = [], Counter()
+
+          def analyser(self, ticket):
+              consigne = f"Analyse ce ticket de support.\n{ticket['texte']}"
+              objet, rapport = obtenir_structure(self.llm, consigne, AnalyseTicket, self.essais_max)
+              self.mesures["appels"] += rapport["essais"]
+              if objet is None:
+                  self.mesures["a_verifier"] += 1
+                  self.a_verifier.append({"id": ticket["id"], "erreurs": rapport["erreurs"][-1]})
+                  return {"id": ticket["id"], "statut": "a_verifier"}
+              self.mesures["valides_essai_1" if rapport["essais"] == 1 else "valides_apres_reparation"] += 1
+              if any(m in ticket["texte"] for m in MOTS_BLOQUANTS) and objet.urgence != 1:   # règle métier de sécurité
+                  objet.urgence = 1
+                  self.mesures["urgences_relevees"] += 1
+              return {"id": ticket["id"], "statut": "valide", **asdict(objet)}
+
+          def traiter(self, tickets):
+              return [self.analyser(t) for t in tickets]
+
+
+      service = ServiceAnalyse(llm_analyse)
+      resultats = service.traiter(TICKETS)
+      valides = [r for r in resultats if r["statut"] == "valide"]
+      verite = {t["id"]: t for t in TICKETS}
+      exact_cat = np.mean([r["categorie"] == verite[r["id"]]["categorie"] for r in valides])
+      exact_urg = np.mean([r["urgence"] == verite[r["id"]]["urgence"] for r in valides])
+      bloquants_manques = sum(r["urgence"] != 1 for r in valides if verite[r["id"]]["urgence"] == 1)
+      print(dict(service.mesures))
+      print(f"Exactitude catégorie {exact_cat:.0%}, urgence {exact_urg:.0%}, tickets bloquants manqués : {bloquants_manques}")
+      print("File à vérifier :", [a["id"] for a in service.a_verifier])
+
+
+      def test_toutes_les_sorties_conformes():
+          for r in valides:
+              assert valider(AnalyseTicket, {k: v for k, v in r.items() if k not in ("id", "statut")})[1] == []
+
+
+      def test_comptes():
+          m = service.mesures
+          assert m["valides_essai_1"] + m["valides_apres_reparation"] + m["a_verifier"] == len(TICKETS)
+
+
+      def test_repli_explicite():
+          ids = [a["id"] for a in service.a_verifier]
+          assert {40, 80, 120} <= set(ids) and all(a["erreurs"] for a in service.a_verifier), ids
+
+
+      def test_aucun_bloquant_manque():
+          assert bloquants_manques == 0
+
+
+      def test_reparation_utile():
+          assert service.mesures["valides_apres_reparation"] > 0
+
+
+      def test_essais_bornes():
+          s = ServiceAnalyse(lambda m: "rien", essais_max=2)
+          assert s.analyser(TICKETS[0])["statut"] == "a_verifier" and s.mesures["appels"] == 2
+
+
+      def test_categorie_exacte():
+          assert exact_cat == 1.0
+
+
+      def test_regle_bloquante_sur_ticket_ciblé():
+          s = ServiceAnalyse(lambda m: json.dumps({"categorie": "reseau", "urgence": 3, "resume": "VPN coupé"}))
+          r = s.analyser({"id": 999, "texte": "Ticket 999 : VPN, production arrêtée"})
+          assert r["urgence"] == 1 and s.mesures["urgences_relevees"] == 1
+
+
+      TESTS = [test_toutes_les_sorties_conformes, test_comptes, test_repli_explicite, test_aucun_bloquant_manque,
+               test_reparation_utile, test_essais_bornes, test_categorie_exacte, test_regle_bloquante_sur_ticket_ciblé]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - La règle de sécurité ne corrige l'urgence que dans **un sens** (vers le plus urgent) : une erreur de ce côté coûte peu, l'inverse peut coûter cher.
+      - L'urgence reste exacte à 91 % seulement : les erreurs qui ne touchent pas les tickets bloquants passent toutes les validations. Il faut suivre cette exactitude sur un échantillon annoté chaque mois.
+      - La file « à vérifier » garde les **dernières erreurs** : la personne qui traite le ticket sait pourquoi l'automate a échoué.
+      - Les mesures (`appels`, replis, urgences relevées) sont celles que l'on enverra au monitoring (chapitre 6).

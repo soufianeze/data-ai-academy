@@ -1,0 +1,1465 @@
+# Module 9, chapitre 2 : APIs REST et FastAPI
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la conception d'une API REST, le développement avec FastAPI et Pydantic, et les tests automatisés.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-codes-statut
+    title: Le bon code de statut
+    difficulty: facile
+    objective: Associer une situation au code HTTP adapté.
+    statement: |
+      Écrivez `code_statut(situation)` qui renvoie le code HTTP pour chacune de ces situations : `"lecture"` → 200, `"creation"` → 201, `"tache_asynchrone"` → 202, `"suppression"` → 204, `"non_authentifie"` → 401, `"interdit"` → 403, `"introuvable"` → 404, `"doublon"` → 409, `"donnees_invalides"` → 422, `"quota_depasse"` → 429. Toute autre situation donne 500.
+    starter_code: |
+      def code_statut(situation):
+          return 200
+
+
+      print(code_statut("creation"), code_statut("quota_depasse"), code_statut("panne"))
+    hints:
+      - "Un dictionnaire associe chaque situation à son code."
+      - "`dico.get(cle, 500)` gère les situations inconnues."
+      - "Attention à la différence entre 401 et 403."
+    solution: |
+      CODES = {"lecture": 200, "creation": 201, "tache_asynchrone": 202, "suppression": 204, "non_authentifie": 401,
+               "interdit": 403, "introuvable": 404, "doublon": 409, "donnees_invalides": 422, "quota_depasse": 429}
+
+
+      def code_statut(situation):
+          return CODES.get(situation, 500)
+
+
+      print(code_statut("creation"), code_statut("quota_depasse"), code_statut("panne"))
+    explanations:
+      1: "La table des situations et de leurs codes."
+      2: "La suite de la table."
+      5: "La fonction reçoit une situation."
+      6: "Son code, ou 500 si elle est inconnue."
+      9: "Affiche 201 429 500."
+    check: |
+      attendu = {"lecture": 200, "creation": 201, "tache_asynchrone": 202, "suppression": 204, "non_authentifie": 401,
+                 "interdit": 403, "introuvable": 404, "doublon": 409, "donnees_invalides": 422, "quota_depasse": 429, "autre": 500}
+      assert all(code_statut(s) == c for s, c in attendu.items())
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-route
+    title: Faire correspondre une route
+    difficulty: facile
+    objective: Extraire les paramètres de chemin d'une URL.
+    statement: |
+      Écrivez `correspondre(gabarit, chemin)` : le gabarit est du type `"/v1/documents/{doc_id}/chunks/{numero}"`. Renvoyez le dictionnaire des paramètres (valeurs en chaînes) si le chemin correspond, segment par segment, et `None` sinon. N'utilisez pas d'expression régulière : découpez sur `/`.
+    starter_code: |
+      def correspondre(gabarit, chemin):
+          return {}
+
+
+      print(correspondre("/v1/documents/{doc_id}", "/v1/documents/42"), correspondre("/v1/documents/{doc_id}", "/v1/taches/42"))
+    hints:
+      - "Les deux chemins doivent avoir le même nombre de segments."
+      - "Un segment entre accolades capture la valeur ; un autre doit être identique."
+      - "`zip(g.split(\"/\"), c.split(\"/\"))` parcourt les segments en parallèle."
+    solution: |
+      def correspondre(gabarit, chemin):
+          segments_g, segments_c = gabarit.split("/"), chemin.split("/")
+          if len(segments_g) != len(segments_c):
+              return None
+          params = {}
+          for g, c in zip(segments_g, segments_c):
+              if g.startswith("{") and g.endswith("}"):
+                  params[g[1:-1]] = c
+              elif g != c:
+                  return None
+          return params
+
+
+      print(correspondre("/v1/documents/{doc_id}", "/v1/documents/42"), correspondre("/v1/documents/{doc_id}", "/v1/taches/42"))
+    explanations:
+      1: "La fonction reçoit le gabarit et le chemin demandé."
+      2: "Les segments de chacun."
+      3: "Pas le même nombre de segments."
+      4: "Pas de correspondance."
+      5: "Les paramètres extraits."
+      6: "Segment par segment."
+      7: "Un paramètre."
+      8: "Capture la valeur."
+      9: "Un segment fixe différent."
+      10: "Pas de correspondance."
+      11: "Les paramètres."
+      14: "Affiche {'doc_id': '42'} None."
+    check: |
+      assert correspondre("/v1/documents/{doc_id}", "/v1/documents/42") == {"doc_id": "42"}
+      assert correspondre("/v1/documents/{doc_id}", "/v1/taches/42") is None
+      assert correspondre("/v1/documents/{d}/chunks/{n}", "/v1/documents/7/chunks/3") == {"d": "7", "n": "3"}
+      assert correspondre("/v1/documents", "/v1/documents") == {} and correspondre("/v1/documents/{d}", "/v1/documents") is None
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-pagination
+    title: Une page de résultats
+    difficulty: facile
+    objective: Paginer une liste et décrire la page.
+    statement: |
+      Écrivez `paginer(elements, limit=20, offset=0)` qui renvoie un dictionnaire `{"items": ..., "total": ..., "limit": ..., "offset": ..., "suivant": ...}` où `suivant` est l'offset de la page suivante, ou `None` s'il n'y en a plus. `limit` doit être entre 1 et 100 et `offset` positif ou nul ; sinon, levez une `ValueError`.
+    starter_code: |
+      def paginer(elements, limit=20, offset=0):
+          return {"items": elements, "total": len(elements), "limit": limit, "offset": offset, "suivant": None}
+
+
+      print(paginer(list(range(45)), limit=20, offset=20))
+    hints:
+      - "Les éléments de la page : `elements[offset:offset + limit]`."
+      - "Il y a une page suivante si `offset + limit < len(elements)`."
+      - "Validez les paramètres avant tout calcul."
+    solution: |
+      def paginer(elements, limit=20, offset=0):
+          if not 1 <= limit <= 100 or offset < 0:
+              raise ValueError("limit entre 1 et 100, offset positif")
+          suivant = offset + limit if offset + limit < len(elements) else None
+          return {"items": elements[offset:offset + limit], "total": len(elements), "limit": limit, "offset": offset,
+                  "suivant": suivant}
+
+
+      print(paginer(list(range(45)), limit=20, offset=20))
+    explanations:
+      1: "La fonction reçoit la liste et les paramètres de pagination."
+      2: "Des paramètres hors bornes."
+      3: "Sont refusés."
+      4: "L'offset de la page suivante, s'il y en a une."
+      5: "La page et sa description."
+      6: "La fin du dictionnaire."
+      9: "Affiche les éléments 20 à 39 et suivant 40."
+    check: |
+      r = paginer(list(range(45)), limit=20, offset=20)
+      assert r["items"] == list(range(20, 40)) and r["suivant"] == 40 and r["total"] == 45
+      assert paginer(list(range(45)), 20, 40)["suivant"] is None and paginer([], 5)["items"] == []
+      for l, o in [(0, 0), (101, 0), (10, -1)]:
+          try:
+              paginer([1], l, o)
+              assert False
+          except ValueError:
+              pass
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-validation
+    title: Valider un corps de requête
+    difficulty: intermediaire
+    objective: Produire des erreurs de validation au format de FastAPI.
+    statement: |
+      Un schéma est un dictionnaire `champ → (type, obligatoire, contrainte)` où la contrainte est `None` ou une fonction qui renvoie `True` si la valeur est acceptable. Écrivez `valider(schema, donnees)` qui renvoie `(valeurs, erreurs)` : les valeurs valides et la liste des erreurs `{"loc": ["body", champ], "msg": ...}`, dans l'ordre du schéma, avec les messages `"champ obligatoire"`, `"type invalide"` ou `"contrainte non respectée"`. Un booléen n'est pas un entier valide. Les champs inconnus sont signalés à la fin avec `"champ inconnu"`, dans l'ordre des données.
+    starter_code: |
+      def valider(schema, donnees):
+          return donnees, []
+
+
+      schema = {"titre": (str, True, lambda t: len(t) >= 3), "priorite": (int, False, lambda p: 1 <= p <= 5)}
+      print(valider(schema, {"titre": "Accord", "priorite": 9, "auteur": "x"}))
+    hints:
+      - "Parcourez le schéma ; un champ absent est une erreur seulement s'il est obligatoire."
+      - "Testez le type avec `isinstance`, en excluant `bool` pour `int`."
+      - "Les champs inconnus sont ceux des données absents du schéma."
+    solution: |
+      def valider(schema, donnees):
+          valeurs, erreurs = {}, []
+          for champ, (type_, obligatoire, contrainte) in schema.items():
+              if champ not in donnees:
+                  if obligatoire:
+                      erreurs.append({"loc": ["body", champ], "msg": "champ obligatoire"})
+                  continue
+              valeur = donnees[champ]
+              if not isinstance(valeur, type_) or (isinstance(valeur, bool) and type_ is not bool):
+                  erreurs.append({"loc": ["body", champ], "msg": "type invalide"})
+              elif contrainte and not contrainte(valeur):
+                  erreurs.append({"loc": ["body", champ], "msg": "contrainte non respectée"})
+              else:
+                  valeurs[champ] = valeur
+          erreurs += [{"loc": ["body", c], "msg": "champ inconnu"} for c in donnees if c not in schema]
+          return valeurs, erreurs
+
+
+      schema = {"titre": (str, True, lambda t: len(t) >= 3), "priorite": (int, False, lambda p: 1 <= p <= 5)}
+      print(valider(schema, {"titre": "Accord", "priorite": 9, "auteur": "x"}))
+    explanations:
+      1: "La fonction reçoit le schéma et les données."
+      2: "Les valeurs acceptées et les erreurs."
+      3: "Pour chaque champ du schéma."
+      4: "Absent."
+      5: "Et obligatoire."
+      6: "Une erreur."
+      7: "On passe au champ suivant."
+      8: "La valeur reçue."
+      9: "Un mauvais type, ou un booléen là où il n'est pas attendu."
+      10: "Une erreur de type."
+      11: "Une contrainte non respectée."
+      12: "Une erreur de contrainte."
+      13: "Sinon."
+      14: "La valeur est acceptée."
+      15: "Les champs que le schéma ne connaît pas."
+      16: "Les valeurs et les erreurs."
+      19: "Un titre d'au moins 3 caractères, une priorité de 1 à 5."
+      20: "Affiche le titre accepté et deux erreurs."
+    check: |
+      s = {"titre": (str, True, lambda t: len(t) >= 3), "priorite": (int, False, lambda p: 1 <= p <= 5)}
+      v, e = valider(s, {"titre": "Accord", "priorite": 9, "auteur": "x"})
+      assert v == {"titre": "Accord"} and e == [{"loc": ["body", "priorite"], "msg": "contrainte non respectée"}, {"loc": ["body", "auteur"], "msg": "champ inconnu"}]
+      v, e = valider(s, {"priorite": True})
+      assert v == {} and [x["msg"] for x in e] == ["champ obligatoire", "type invalide"]
+      assert valider(s, {"titre": "Note", "priorite": 2}) == ({"titre": "Note", "priorite": 2}, [])
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-dependance-auth
+    title: Une dépendance d'authentification
+    difficulty: intermediaire
+    objective: Distinguer non authentifié et non autorisé.
+    statement: |
+      Les clés d'API sont décrites par un dictionnaire `cle → {"client": ..., "droits": {...}, "active": bool}`. Écrivez `authentifier(entetes, cles, droit_requis)` qui renvoie le nom du client, ou lève `ErreurHTTP` : 401 `"clé absente"` si l'en-tête `X-API-Key` manque, 401 `"clé invalide"` si la clé est inconnue ou inactive, 403 `"droit manquant : <droit>"` si le droit requis n'est pas dans ses droits. La recherche de l'en-tête ignore la casse.
+    starter_code: |
+      class ErreurHTTP(Exception):
+          def __init__(self, statut, detail):
+              super().__init__(statut, detail)
+              self.statut, self.detail = statut, detail
+
+
+      def authentifier(entetes, cles, droit_requis):
+          return entetes.get("X-API-Key")
+
+
+      CLES = {"k1": {"client": "portail", "droits": {"lire"}, "active": True}}
+      print(authentifier({"x-api-key": "k1"}, CLES, "lire"))
+    hints:
+      - "Normalisez les en-têtes : `{k.lower(): v for k, v in entetes.items()}`."
+      - "Une clé inactive se traite comme une clé inconnue (401) : ne révélez pas qu'elle existe."
+      - "Le 403 vient seulement après une authentification réussie."
+    solution: |
+      class ErreurHTTP(Exception):
+          def __init__(self, statut, detail):
+              super().__init__(statut, detail)
+              self.statut, self.detail = statut, detail
+
+
+      def authentifier(entetes, cles, droit_requis):
+          cle = {k.lower(): v for k, v in entetes.items()}.get("x-api-key")
+          if cle is None:
+              raise ErreurHTTP(401, "clé absente")
+          info = cles.get(cle)
+          if info is None or not info["active"]:
+              raise ErreurHTTP(401, "clé invalide")
+          if droit_requis not in info["droits"]:
+              raise ErreurHTTP(403, f"droit manquant : {droit_requis}")
+          return info["client"]
+
+
+      CLES = {"k1": {"client": "portail", "droits": {"lire"}, "active": True}}
+      print(authentifier({"x-api-key": "k1"}, CLES, "lire"))
+    explanations:
+      1: "Une erreur qui porte un code HTTP."
+      2: "Elle reçoit le code et le détail."
+      3: "Le constructeur de la classe parente."
+      4: "Les deux informations sont conservées."
+      7: "La fonction reçoit les en-têtes, les clés et le droit requis."
+      8: "L'en-tête, quelle que soit sa casse."
+      9: "Pas de clé."
+      10: "Non authentifié."
+      11: "Les informations de la clé."
+      12: "Inconnue ou désactivée."
+      13: "Non authentifié, sans dire laquelle des deux."
+      14: "Authentifié mais sans le droit requis."
+      15: "Non autorisé."
+      16: "Le client authentifié."
+      19: "Une clé avec le droit de lecture."
+      20: "Affiche portail."
+    check: |
+      C = {"k1": {"client": "portail", "droits": {"lire"}, "active": True}, "k2": {"client": "ancien", "droits": {"lire"}, "active": False}}
+      assert authentifier({"X-API-KEY": "k1"}, C, "lire") == "portail"
+      for e, droit, attendu in [({}, "lire", (401, "clé absente")), ({"X-API-Key": "zz"}, "lire", (401, "clé invalide")),
+                                ({"X-API-Key": "k2"}, "lire", (401, "clé invalide")), ({"X-API-Key": "k1"}, "ecrire", (403, "droit manquant : ecrire"))]:
+          try:
+              authentifier(e, C, droit)
+              assert False
+          except ErreurHTTP as err:
+              assert (err.statut, err.detail) == attendu
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-idempotence
+    title: Des créations idempotentes
+    difficulty: intermediaire
+    objective: Rendre un POST réessayable sans doublon.
+    statement: |
+      Complétez la classe `Service` : `creer(corps, cle=None)` crée une ressource `{"id": n, **corps}` (n à partir de 1) et renvoie `(201, ressource)`. Avec une clé d'idempotence déjà utilisée et le **même** corps, renvoyez la réponse d'origine sans rien créer ; avec la même clé et un corps **différent**, renvoyez `(409, {"detail": "clé déjà utilisée"})`.
+    starter_code: |
+      class Service:
+          def __init__(self):
+              self.ressources, self.cles = [], {}
+
+          def creer(self, corps, cle=None):
+              ressource = {"id": len(self.ressources) + 1, **corps}
+              self.ressources.append(ressource)
+              return 201, ressource
+
+
+      s = Service()
+      print(s.creer({"doc": 42}, "a"), s.creer({"doc": 42}, "a"), s.creer({"doc": 7}, "a"), len(s.ressources))
+    hints:
+      - "Mémorisez pour chaque clé le couple (corps, réponse)."
+      - "Comparez le corps reçu au corps mémorisé."
+      - "Sans clé, chaque appel crée une ressource."
+    solution: |
+      class Service:
+          def __init__(self):
+              self.ressources, self.cles = [], {}
+
+          def creer(self, corps, cle=None):
+              if cle in self.cles:
+                  corps_initial, reponse = self.cles[cle]
+                  return reponse if corps == corps_initial else (409, {"detail": "clé déjà utilisée"})
+              ressource = {"id": len(self.ressources) + 1, **corps}
+              self.ressources.append(ressource)
+              if cle is not None:
+                  self.cles[cle] = (corps, (201, ressource))
+              return 201, ressource
+
+
+      s = Service()
+      print(s.creer({"doc": 42}, "a"), s.creer({"doc": 42}, "a"), s.creer({"doc": 7}, "a"), len(s.ressources))
+    explanations:
+      1: "Un service qui crée des ressources."
+      2: "À la construction."
+      3: "Les ressources et les clés déjà vues."
+      5: "Créer une ressource."
+      6: "Une clé déjà utilisée."
+      7: "Le corps et la réponse d'origine."
+      8: "Même corps - même réponse ; corps différent - conflit."
+      9: "Une nouvelle ressource."
+      10: "Est enregistrée."
+      11: "Si le client a fourni une clé."
+      12: "On mémorise le corps et la réponse."
+      13: "La réponse de création."
+      16: "Un service vide."
+      17: "Affiche la création, la même réponse, un conflit, et 1 ressource."
+    check: |
+      s = Service()
+      r1 = s.creer({"doc": 42}, "a")
+      assert r1 == (201, {"id": 1, "doc": 42}) and s.creer({"doc": 42}, "a") == r1
+      assert s.creer({"doc": 7}, "a") == (409, {"detail": "clé déjà utilisée"}) and len(s.ressources) == 1
+      s.creer({"doc": 1}); s.creer({"doc": 1})
+      assert len(s.ressources) == 3 and s.creer({"doc": 9}, "b")[1]["id"] == 4
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-seau-jetons
+    title: Un quota par client
+    difficulty: avance
+    objective: Limiter le débit de chaque client avec un seau à jetons.
+    statement: |
+      Écrivez la classe `Quotas(capacite, recharge_par_s)` avec `verifier(client, instant)` qui renvoie `(200, None)` si la requête est autorisée, ou `(429, retry_after)` sinon, avec `retry_after` arrondi à l'entier **supérieur** (en secondes, comme l'en-tête HTTP). Chaque client a son propre seau, plein à sa première requête.
+    starter_code: |
+      class Quotas:
+          def __init__(self, capacite, recharge_par_s):
+              self.capacite, self.recharge = capacite, recharge_par_s
+
+          def verifier(self, client, instant):
+              return 200, None
+
+
+      q = Quotas(2, 0.5)
+      print([q.verifier("a", t) for t in [0, 0.1, 0.2]], q.verifier("b", 0.2))
+    hints:
+      - "Un dictionnaire `client → (jetons, dernier_instant)`."
+      - "Rechargez `(instant - dernier) × recharge` jetons, sans dépasser la capacité."
+      - "Le temps d'attente vaut `(1 - jetons) / recharge`, arrondi avec `math.ceil`."
+    solution: |
+      import math
+
+
+      class Quotas:
+          def __init__(self, capacite, recharge_par_s):
+              self.capacite, self.recharge, self.seaux = capacite, recharge_par_s, {}
+
+          def verifier(self, client, instant):
+              jetons, dernier = self.seaux.get(client, (self.capacite, instant))
+              jetons = min(self.capacite, jetons + (instant - dernier) * self.recharge)
+              if jetons >= 1:
+                  self.seaux[client] = (jetons - 1, instant)
+                  return 200, None
+              self.seaux[client] = (jetons, instant)
+              return 429, math.ceil(round((1 - jetons) / self.recharge, 9))
+
+
+      q = Quotas(2, 0.5)
+      print([q.verifier("a", t) for t in [0, 0.1, 0.2]], q.verifier("b", 0.2))
+    explanations:
+      1: "Le module mathématique, pour l'arrondi supérieur."
+      4: "Les quotas de tous les clients."
+      5: "À la construction."
+      6: "La capacité, la recharge et un seau par client."
+      8: "Vérifier une requête."
+      9: "Le seau du client, plein s'il est nouveau."
+      10: "La recharge depuis la dernière requête."
+      11: "Au moins un jeton."
+      12: "On le consomme."
+      13: "Requête autorisée."
+      14: "Sinon, on mémorise l'état."
+      15: "Et on indique dans combien de secondes réessayer."
+      18: "Deux jetons, un jeton toutes les deux secondes."
+      19: "Affiche deux 200, un 429 avec Retry-After 2, puis un 200 pour un autre client."
+    check: |
+      q = Quotas(2, 0.5)
+      assert [q.verifier("a", t) for t in [0, 0.1, 0.2]] == [(200, None), (200, None), (429, 2)]
+      assert q.verifier("b", 0.2) == (200, None)
+      assert q.verifier("a", 2.2) == (200, None) and q.verifier("a", 2.3) == (429, 2)
+      assert q.verifier("a", 100) == (200, None) and q.verifier("a", 100) == (200, None) and q.verifier("a", 100)[0] == 429
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-curseur
+    title: La pagination par curseur
+    difficulty: avance
+    objective: Paginer de façon stable avec un curseur opaque.
+    statement: |
+      Les éléments sont des dictionnaires triés par `id` **décroissant**. Écrivez `encoder(id_)` et `decoder(curseur)` (JSON `{"avant": id_}` encodé en base64 URL-safe), puis `page(elements, curseur=None, limit=2)` qui renvoie `(items, curseur_suivant)` : les éléments d'`id` strictement inférieur à celui du curseur (tous si le curseur est `None`), et le curseur du dernier élément de la page, ou `None` si la page n'est pas pleine. Un curseur illisible lève une `ValueError` avec le message `"curseur invalide"`.
+    starter_code: |
+      import base64
+      import json
+
+
+      def encoder(id_):
+          return str(id_)
+
+
+      def decoder(curseur):
+          return int(curseur)
+
+
+      def page(elements, curseur=None, limit=2):
+          return elements[:limit], None
+
+
+      elements = [{"id": i} for i in (9, 7, 4, 3, 1)]
+      items, suivant = page(elements)
+      print(items, page(elements, suivant))
+    hints:
+      - "`base64.urlsafe_b64encode(json.dumps({...}).encode()).decode()` pour encoder."
+      - "Interceptez toutes les exceptions du décodage (`except Exception`) pour lever la `ValueError`."
+      - "Le curseur suivant n'existe que si la page contient `limit` éléments."
+    solution: |
+      import base64
+      import json
+
+
+      def encoder(id_):
+          return base64.urlsafe_b64encode(json.dumps({"avant": id_}).encode()).decode()
+
+
+      def decoder(curseur):
+          try:
+              return int(json.loads(base64.urlsafe_b64decode(curseur.encode()))["avant"])
+          except Exception:
+              raise ValueError("curseur invalide") from None
+
+
+      def page(elements, curseur=None, limit=2):
+          limite = decoder(curseur) if curseur else float("inf")
+          items = [e for e in elements if e["id"] < limite][:limit]
+          return items, encoder(items[-1]["id"]) if len(items) == limit else None
+
+
+      elements = [{"id": i} for i in (9, 7, 4, 3, 1)]
+      items, suivant = page(elements)
+      print(items, page(elements, suivant))
+    explanations:
+      1: "Le module d'encodage base64."
+      2: "Et le module JSON."
+      5: "Encoder une position."
+      6: "Un JSON encodé en base64, utilisable dans une URL."
+      9: "Décoder un curseur."
+      10: "On tente le décodage."
+      11: "Base64, puis JSON, puis l'identifiant."
+      12: "Quelle que soit l'erreur."
+      13: "Une erreur claire, sans la trace d'origine."
+      16: "La fonction de pagination."
+      17: "La position de départ, ou le début de la liste."
+      18: "Les éléments après cette position, limités."
+      19: "La page et le curseur suivant, s'il peut y avoir une suite."
+      22: "Cinq éléments triés par identifiant décroissant."
+      23: "La première page."
+      24: "Affiche la première page puis la deuxième, avec son curseur."
+    check: |
+      el = [{"id": i} for i in (9, 7, 4, 3, 1)]
+      assert decoder(encoder(7)) == 7
+      i1, c1 = page(el); i2, c2 = page(el, c1); i3, c3 = page(el, c2)
+      assert [e["id"] for e in i1 + i2 + i3] == [9, 7, 4, 3, 1] and c3 is None
+      el.insert(0, {"id": 12})
+      assert [e["id"] for e in page(el, c1)[0]] == [4, 3]
+      try:
+          page(el, "pas un curseur !")
+          assert False
+      except ValueError as e:
+          assert str(e) == "curseur invalide"
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quel verbe HTTP n'est pas idempotent ?
+        choices:
+          - text: POST.
+            correct: true
+          - text: GET.
+          - text: PUT.
+          - text: DELETE.
+        explanation: D'où les clés d'idempotence pour rendre un POST réessayable.
+        review: theorie
+      - type: single
+        prompt: Quel code renvoie FastAPI quand le corps ne respecte pas le modèle Pydantic ?
+        choices:
+          - text: "422"
+            correct: true
+          - text: "400"
+          - text: "404"
+          - text: "500"
+        explanation: Avec la liste des erreurs et leur localisation.
+        review: theorie
+      - type: single
+        prompt: Comment un framework transforme-t-il un chemin comme /v1/documents/{doc_id} ?
+        choices:
+          - text: En une expression régulière dont {doc_id} devient un groupe nommé.
+            correct: true
+          - text: En une requête SQL.
+          - text: En un fichier.
+          - text: Il ne le transforme pas.
+        explanation: La valeur extraite est ensuite convertie selon l'annotation.
+        review: explications
+      - type: single
+        prompt: Dans le mini-framework, pourquoi une requête sans clé reçoit-elle 401 avant que la route ne s'exécute ?
+        choices:
+          - text: La dépendance d'authentification est résolue avant l'appel de la route et lève une exception.
+            correct: true
+          - text: La route vérifie la clé à la fin.
+          - text: Le client de test refuse la requête.
+          - text: Le chemin est inconnu.
+        explanation: Une dépendance court-circuite la route.
+        review: code
+      - type: single
+        prompt: Pourquoi préférer la pagination par curseur quand les données changent ?
+        choices:
+          - text: Le curseur désigne une position dans les données, pas un rang, donc il n'y a ni doublon ni oubli.
+            correct: true
+          - text: Elle est plus rapide à écrire.
+          - text: Elle renvoie plus d'éléments.
+          - text: Elle ne nécessite pas de tri.
+        explanation: Dans la démonstration, le décalage produit 8 doublons et 8 oublis.
+        review: demo
+      - type: single
+        prompt: Que doit contenir une réponse 429 ?
+        choices:
+          - text: L'en-tête Retry-After qui dit quand réessayer.
+            correct: true
+          - text: Un nouveau jeton.
+          - text: La liste des utilisateurs.
+          - text: Rien de particulier.
+        explanation: Le client sait ainsi quand reprendre.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle URL respecte les conventions REST pour lister les documents ?
+        choices:
+          - text: GET /v1/documents
+            correct: true
+          - text: GET /v1/getDocuments
+          - text: POST /v1/listerDocuments
+          - text: GET /v1/document/liste
+        explanation: Un nom au pluriel, le verbe HTTP porte l'action.
+        review: theorie
+      - type: single
+        prompt: Quel code renvoyer quand un utilisateur authentifié n'a pas le droit d'accéder à une ressource ?
+        choices:
+          - text: "403"
+            correct: true
+          - text: "401"
+          - text: "404"
+          - text: "422"
+        explanation: 401 signifie non authentifié.
+        review: theorie
+      - type: single
+        prompt: Quel code pour une création réussie ?
+        choices:
+          - text: 201, avec l'en-tête Location.
+            correct: true
+          - text: "200"
+          - text: "204"
+          - text: "202"
+        explanation: 202 est réservé aux tâches acceptées mais traitées plus tard.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import re
+          motif = re.compile("^" + re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", "/v1/docs/{id}") + "$")
+          print(motif.match("/v1/docs/42").groupdict())
+        choices:
+          - text: "{'id': '42'}"
+            correct: true
+          - text: "{'id': 42}"
+          - text: "None"
+          - text: "{}"
+        explanation: La valeur extraite est une chaîne ; la conversion vient de l'annotation.
+        review: explications
+      - type: single
+        prompt: À quoi servent les dépendances (Depends) de FastAPI ?
+        choices:
+          - text: À fournir aux routes des éléments communs - authentification, session de base, quotas.
+            correct: true
+          - text: À installer des paquets.
+          - text: À définir les modèles de données.
+          - text: À lancer le serveur.
+        explanation: Elles se remplacent dans les tests avec dependency_overrides.
+        review: theorie
+      - type: single
+        prompt: Que garantit le paramètre response_model d'une route ?
+        choices:
+          - text: Que la réponse est filtrée et conforme au modèle, sans champ interne.
+            correct: true
+          - text: Que la requête est authentifiée.
+          - text: Que la route est rapide.
+          - text: Que la réponse est mise en cache.
+        explanation: Il évite de renvoyer par erreur un champ interne.
+        review: theorie
+      - type: single
+        prompt: Où FastAPI sert-il la documentation interactive par défaut ?
+        choices:
+          - text: Sur /docs et /redoc.
+            correct: true
+          - text: Sur /api.
+          - text: Dans un fichier PDF.
+          - text: Nulle part.
+        explanation: Générée à partir des annotations et des modèles.
+        review: theorie
+      - type: single
+        prompt: Dans le mini-framework, quand obtient-on 405 plutôt que 404 ?
+        choices:
+          - text: Quand le chemin existe mais pas pour cette méthode.
+            correct: true
+          - text: Quand le chemin n'existe pas.
+          - text: Quand la clé manque.
+          - text: Quand le corps est invalide.
+        explanation: Le DELETE de l'exemple renvoie 405.
+        review: code
+      - type: single
+        prompt: Qu'est-ce qu'une clé d'idempotence ?
+        choices:
+          - text: Un identifiant généré par le client une fois par demande, renvoyé à chaque essai.
+            correct: true
+          - text: La clé d'API.
+          - text: Un mot de passe.
+          - text: Un identifiant de ressource généré par le serveur.
+        explanation: Le serveur reconnaît la répétition et renvoie la réponse d'origine.
+        review: demo
+      - type: single
+        prompt: Dans un seau à jetons de capacité 5 rechargé d'un jeton par seconde, combien de requêtes passent dans une rafale instantanée ?
+        choices:
+          - text: "5"
+            correct: true
+          - text: "1"
+          - text: "10"
+          - text: Aucune.
+        explanation: Puis une par seconde en régime établi.
+        review: demo
+      - type: single
+        prompt: Avec quel outil teste-t-on une application FastAPI sans serveur réseau ?
+        choices:
+          - text: TestClient.
+            correct: true
+          - text: uvicorn.
+          - text: Swagger UI.
+          - text: curl.
+        explanation: Il appelle l'application directement.
+        review: theorie
+      - type: truefalse
+        prompt: Une modification incompatible de l'API se publie sous un nouveau préfixe de version, comme /v2/.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: /v1/ reste disponible le temps de la migration.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m09-c02-tp-api-tickets
+    kind: tp
+    title: Une API de tickets et sa suite de tests
+    expected: "12 tests réussis sur 12"
+    estimated_hours: 1.25
+    context: |
+      Le support informatique veut une API pour ses tickets. Le bloc ci-dessous charge un mini-framework semblable à FastAPI (le même que dans le code commenté, avec `patch`, des contraintes de modèle via une méthode `verifier`, et une fonction `lancer_tests`), et deux clés d'API de test : un agent (lire, écrire) et un administrateur (lire, écrire, supprimer). Vous écrivez les routes, puis les tests qui vérifient le contrat de l'API.
+
+      ```python-run
+      import inspect
+      import json
+      import re
+      from dataclasses import MISSING, asdict, dataclass, fields, is_dataclass
+
+
+      class HTTPException(Exception):
+          def __init__(self, statut, detail):
+              super().__init__(statut, detail)
+              self.statut, self.detail = statut, detail
+
+
+      class Depends:
+          def __init__(self, fonction):
+              self.fonction = fonction
+
+
+      def _convertir(valeur, type_, lieu, nom):
+          try:
+              return type_(valeur) if type_ in (int, float) else valeur
+          except ValueError:
+              raise HTTPException(422, [{"loc": [lieu, nom], "msg": f"{type_.__name__} attendu"}])
+
+
+      def _corps(classe, donnees):
+          if not isinstance(donnees, dict):
+              raise HTTPException(422, [{"loc": ["body"], "msg": "objet JSON attendu"}])
+          noms = {f.name for f in fields(classe)}
+          erreurs = [{"loc": ["body", f.name], "msg": "champ obligatoire"} for f in fields(classe)
+                     if f.name not in donnees and f.default is MISSING]
+          erreurs += [{"loc": ["body", f.name], "msg": f"{f.type.__name__} attendu"} for f in fields(classe)
+                      if f.name in donnees and (not isinstance(donnees[f.name], f.type) or isinstance(donnees[f.name], bool))]
+          if erreurs:
+              raise HTTPException(422, erreurs)
+          objet = classe(**{k: v for k, v in donnees.items() if k in noms})
+          if hasattr(objet, "verifier"):                                        # contraintes supplémentaires du modèle
+              erreurs = objet.verifier()
+              if erreurs:
+                  raise HTTPException(422, [{"loc": ["body", c], "msg": m} for c, m in erreurs])
+          return objet
+
+
+      class MiniAPI:
+          def __init__(self, titre):
+              self.titre, self.routes = titre, []
+
+          def route(self, methode, chemin, statut=200):
+              motif = re.compile("^" + re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", chemin) + "$")
+
+              def enregistrer(fonction):
+                  self.routes.append((methode, chemin, motif, fonction, statut))
+                  return fonction
+              return enregistrer
+
+          def get(self, chemin, **k):
+              return self.route("GET", chemin, **k)
+
+          def post(self, chemin, **k):
+              return self.route("POST", chemin, **k)
+
+          def patch(self, chemin, **k):
+              return self.route("PATCH", chemin, **k)
+
+          def delete(self, chemin, **k):
+              return self.route("DELETE", chemin, **k)
+
+          def _arguments(self, fonction, requete, params):
+              arguments = {}
+              for nom, p in inspect.signature(fonction).parameters.items():
+                  if isinstance(p.default, Depends):
+                      arguments[nom] = p.default.fonction(**self._arguments(p.default.fonction, requete, params))
+                  elif nom in params:
+                      arguments[nom] = _convertir(params[nom], p.annotation, "path", nom)
+                  elif is_dataclass(p.annotation):
+                      arguments[nom] = _corps(p.annotation, requete["corps"])
+                  elif nom.startswith("x_"):                                      # x_api_key ← en-tête X-Api-Key
+                      entete = nom.replace("_", "-")
+                      arguments[nom] = requete["entetes"].get(entete, requete["entetes"].get(entete[2:]))
+                  elif nom == "corps":
+                      arguments[nom] = requete["corps"]
+                  elif nom in requete["query"]:
+                      arguments[nom] = _convertir(requete["query"][nom], p.annotation, "query", nom)
+                  elif p.default is not inspect.Parameter.empty:
+                      arguments[nom] = p.default
+                  else:
+                      raise HTTPException(422, [{"loc": ["query", nom], "msg": "champ obligatoire"}])
+              return arguments
+
+          def traiter(self, methode, url, corps=None, entetes=None):
+              chemin, _, qs = url.partition("?")
+              requete = {"query": dict(p.split("=", 1) for p in qs.split("&") if p), "corps": corps,
+                         "entetes": {k.lower(): v for k, v in (entetes or {}).items()}}
+              chemin_connu = False
+              for m, _, motif, fonction, statut in self.routes:
+                  trouve = motif.match(chemin)
+                  if not trouve:
+                      continue
+                  chemin_connu = True
+                  if m != methode:
+                      continue
+                  try:
+                      resultat = fonction(**self._arguments(fonction, requete, trouve.groupdict()))
+                  except HTTPException as e:
+                      return e.statut, {"detail": e.detail}
+                  if isinstance(resultat, tuple):                                  # (statut, corps) pour choisir le code
+                      statut, resultat = resultat
+                  if is_dataclass(resultat):
+                      resultat = asdict(resultat)
+                  return statut, json.loads(json.dumps(resultat, default=lambda o: asdict(o)))
+              return (405, {"detail": "Méthode non autorisée"}) if chemin_connu else (404, {"detail": "Not Found"})
+
+          def openapi(self):
+              return {f"{m} {c}": {"fonction": f.__name__, "succes": s, "doc": (f.__doc__ or "").strip()}
+                      for m, c, _, f, s in self.routes}
+
+
+      class ClientDeTest:
+          def __init__(self, app, entetes=None):
+              self.app, self.entetes = app, entetes or {}
+
+          def __getattr__(self, methode):
+              return lambda url, json=None, headers=None: self.app.traiter(methode.upper(), url, json, {**self.entetes, **(headers or {})})
+
+
+      def lancer_tests(tests):
+          reussis = 0
+          for test in tests:
+              try:
+                  test()
+                  reussis += 1
+              except Exception as e:
+                  print(f"ÉCHEC {test.__name__} : {e}")
+          return reussis
+
+
+      CLES = {"cle-agent": {"nom": "agent", "droits": {"lire", "ecrire"}}, "cle-admin": {"nom": "admin", "droits": {"lire", "ecrire", "supprimer"}}}
+      print(f"Mini-framework prêt : MiniAPI, HTTPException, Depends, ClientDeTest ; {len(CLES)} clés d'API de test")
+      ```
+    objectives:
+      - Concevoir les routes d'une ressource et leurs codes de statut
+      - Valider les données et contrôler les droits avec des dépendances
+      - Écrire une suite de tests du contrat de l'API
+    steps:
+      - title: Le modèle et les dépendances
+        instructions: |
+          Définissez `TicketCree` (titre d'au moins 5 caractères, description, priorité de 1 à 4, 3 par défaut) et une fabrique de dépendances `exiger(droit)` qui renvoie 401 sans clé valide et 403 sans le droit demandé.
+      - title: Les routes
+        instructions: |
+          Créer (201), lister avec filtre par statut et pagination, triés par priorité (200), lire (200 ou 404), fermer un ticket par `POST /v1/tickets/{id}/fermeture` (409 s'il est déjà fermé), supprimer (204, réservé aux administrateurs). Donnez une docstring à chaque route.
+      - title: Les tests
+        instructions: |
+          Écrivez au moins douze tests : cas nominaux, 401, 403, 404, 409, 422 (validation, identifiant non entier, pagination invalide), tri et filtre.
+    deliverables:
+      - Le code des routes
+      - La suite de tests et son résultat
+    criteria:
+      - {label: Routes et codes de statut, points: 30}
+      - {label: Validation et droits, points: 25}
+      - {label: Tests, points: 35}
+      - {label: Documentation des routes, points: 10}
+    solution: |
+      **Résultat attendu** : cinq routes documentées et douze tests qui passent, couvrant les cas nominaux et chaque code d'erreur.
+
+      ```python
+      app = MiniAPI("API tickets")
+      TICKETS = {}
+
+
+      @dataclass
+      class TicketCree:
+          titre: str
+          description: str
+          priorite: int = 3
+
+          def verifier(self):
+              erreurs = []
+              if len(self.titre.strip()) < 5:
+                  erreurs.append(("titre", "au moins 5 caractères"))
+              if not 1 <= self.priorite <= 4:
+                  erreurs.append(("priorite", "entre 1 et 4"))
+              return erreurs
+
+
+      def exiger(droit):
+          def dependance(x_api_key=None):
+              if x_api_key not in CLES:
+                  raise HTTPException(401, "Clé d'API absente ou invalide")
+              if droit not in CLES[x_api_key]["droits"]:
+                  raise HTTPException(403, f"Droit « {droit} » requis")
+              return CLES[x_api_key]["nom"]
+          return dependance
+
+
+      def trouver(ticket_id):
+          if ticket_id not in TICKETS:
+              raise HTTPException(404, "Ticket introuvable")
+          return TICKETS[ticket_id]
+
+
+      @app.post("/v1/tickets", statut=201)
+      def creer(ticket: TicketCree, auteur: str = Depends(exiger("ecrire"))):
+          """Créer un ticket."""
+          nouveau = {"id": max(TICKETS, default=0) + 1, **asdict(ticket), "statut": "ouvert", "auteur": auteur}
+          TICKETS[nouveau["id"]] = nouveau
+          return nouveau
+
+
+      @app.get("/v1/tickets")
+      def lister(statut: str = None, limit: int = 20, offset: int = 0, _: str = Depends(exiger("lire"))):
+          """Lister les tickets, filtrés par statut, du plus prioritaire au moins prioritaire."""
+          if not 1 <= limit <= 100 or offset < 0:
+              raise HTTPException(422, [{"loc": ["query", "limit"], "msg": "limit entre 1 et 100, offset positif"}])
+          choisis = sorted((t for t in TICKETS.values() if statut is None or t["statut"] == statut), key=lambda t: (t["priorite"], t["id"]))
+          return {"items": choisis[offset:offset + limit], "total": len(choisis)}
+
+
+      @app.get("/v1/tickets/{ticket_id}")
+      def lire(ticket_id: int, _: str = Depends(exiger("lire"))):
+          """Lire un ticket."""
+          return trouver(ticket_id)
+
+
+      @app.post("/v1/tickets/{ticket_id}/fermeture")
+      def fermer(ticket_id: int, _: str = Depends(exiger("ecrire"))):
+          """Fermer un ticket ouvert."""
+          ticket = trouver(ticket_id)
+          if ticket["statut"] == "ferme":
+              raise HTTPException(409, "Ticket déjà fermé")
+          ticket["statut"] = "ferme"
+          return ticket
+
+
+      @app.delete("/v1/tickets/{ticket_id}", statut=204)
+      def supprimer(ticket_id: int, _: str = Depends(exiger("supprimer"))):
+          """Supprimer un ticket (administrateurs)."""
+          trouver(ticket_id)
+          del TICKETS[ticket_id]
+          return None
+
+
+      agent, admin, anonyme = ClientDeTest(app, {"X-API-Key": "cle-agent"}), ClientDeTest(app, {"X-API-Key": "cle-admin"}), ClientDeTest(app)
+
+
+      def test_creation():
+          statut, t = agent.post("/v1/tickets", json={"titre": "Imprimante en panne", "description": "3e étage", "priorite": 2})
+          assert statut == 201 and t["statut"] == "ouvert" and t["auteur"] == "agent", (statut, t)
+
+
+      def test_priorite_par_defaut():
+          assert agent.post("/v1/tickets", json={"titre": "Accès VPN", "description": "..."})[1]["priorite"] == 3
+
+
+      def test_lecture():
+          assert agent.get("/v1/tickets/1") == (200, TICKETS[1])
+
+
+      def test_introuvable():
+          assert agent.get("/v1/tickets/99")[0] == 404
+
+
+      def test_identifiant_invalide():
+          assert agent.get("/v1/tickets/abc")[0] == 422
+
+
+      def test_sans_cle():
+          assert anonyme.get("/v1/tickets")[0] == 401
+
+
+      def test_validation():
+          statut, corps = agent.post("/v1/tickets", json={"titre": "Bug", "description": "x", "priorite": 9})
+          assert statut == 422 and [e["loc"][1] for e in corps["detail"]] == ["titre", "priorite"], corps
+
+
+      def test_champ_manquant():
+          assert agent.post("/v1/tickets", json={"titre": "Sans description"})[1]["detail"][0]["msg"] == "champ obligatoire"
+
+
+      def test_liste_triee_et_filtree():
+          agent.post("/v1/tickets", json={"titre": "Urgence serveur", "description": "...", "priorite": 1})
+          agent.post("/v1/tickets/2/fermeture")
+          statut, page = agent.get("/v1/tickets?statut=ouvert")
+          assert statut == 200 and [t["id"] for t in page["items"]] == [3, 1] and page["total"] == 2, page
+
+
+      def test_fermeture_deux_fois():
+          assert agent.post("/v1/tickets/2/fermeture")[0] == 409
+
+
+      def test_suppression_reservee():
+          assert agent.delete("/v1/tickets/1")[0] == 403
+          assert admin.delete("/v1/tickets/1") == (204, None) and admin.get("/v1/tickets/1")[0] == 404
+
+
+      def test_pagination_invalide():
+          assert agent.get("/v1/tickets?limit=0")[0] == 422
+
+
+      TESTS = [test_creation, test_priorite_par_defaut, test_lecture, test_introuvable, test_identifiant_invalide, test_sans_cle,
+               test_validation, test_champ_manquant, test_liste_triee_et_filtree, test_fermeture_deux_fois,
+               test_suppression_reservee, test_pagination_invalide]
+      for route, description in app.openapi().items():
+          print(f"{route:<38} {description['succes']}  {description['doc']}")
+      print(f"{lancer_tests(TESTS)} tests réussis sur {len(TESTS)}")
+      ```
+
+      **Explications**
+
+      - `exiger(droit)` est une **fabrique de dépendances** : elle renvoie une fonction différente par droit, comme on écrirait `Depends(exiger("supprimer"))` avec FastAPI. L'authentification n'est écrite qu'une fois.
+      - Fermer un ticket est une **action** : `POST /v1/tickets/{id}/fermeture` plutôt qu'un verbe dans l'URL. Un ticket déjà fermé renvoie 409, un conflit d'état.
+      - Les tests vérifient le **contrat** (codes, formats, effets) et pas l'implémentation : on pourrait remplacer le dictionnaire par une base sans changer un test.
+      - Les tests de ce TP dépendent de leur ordre (ils partagent l'état). Avec pytest, on préfère des **fixtures** qui créent un état propre pour chaque test.
+      - Avec FastAPI, le même code s'écrit avec `BaseModel` et `Field(min_length=5)`, `Depends`, `HTTPException`, et les tests avec `TestClient` : la structure est identique.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m09-c02-projet-api-documents
+    kind: projet
+    title: Une API de gestion de documents avec résumés asynchrones
+    expected: "Projet validé : 14 tests réussis sur 14"
+    estimated_hours: 5
+    context: |
+      Vous construisez l'API d'un service documentaire : les applications clientes déposent des documents, les consultent, et demandent des résumés (une opération longue, traitée en arrière-plan). Le bloc ci-dessous charge le mini-framework, deux clés d'API (un portail qui lit et écrit, un traitement par lots qui ne fait que lire, avec des quotas différents), une horloge simulée et une fonction de résumé qui joue le rôle du LLM.
+
+      ```python-run
+      import inspect
+      import json
+      import re
+      from dataclasses import MISSING, asdict, dataclass, fields, is_dataclass
+
+
+      class HTTPException(Exception):
+          def __init__(self, statut, detail):
+              super().__init__(statut, detail)
+              self.statut, self.detail = statut, detail
+
+
+      class Depends:
+          def __init__(self, fonction):
+              self.fonction = fonction
+
+
+      def _convertir(valeur, type_, lieu, nom):
+          try:
+              return type_(valeur) if type_ in (int, float) else valeur
+          except ValueError:
+              raise HTTPException(422, [{"loc": [lieu, nom], "msg": f"{type_.__name__} attendu"}])
+
+
+      def _corps(classe, donnees):
+          if not isinstance(donnees, dict):
+              raise HTTPException(422, [{"loc": ["body"], "msg": "objet JSON attendu"}])
+          noms = {f.name for f in fields(classe)}
+          erreurs = [{"loc": ["body", f.name], "msg": "champ obligatoire"} for f in fields(classe)
+                     if f.name not in donnees and f.default is MISSING]
+          erreurs += [{"loc": ["body", f.name], "msg": f"{f.type.__name__} attendu"} for f in fields(classe)
+                      if f.name in donnees and (not isinstance(donnees[f.name], f.type) or isinstance(donnees[f.name], bool))]
+          if erreurs:
+              raise HTTPException(422, erreurs)
+          objet = classe(**{k: v for k, v in donnees.items() if k in noms})
+          if hasattr(objet, "verifier"):                                        # contraintes supplémentaires du modèle
+              erreurs = objet.verifier()
+              if erreurs:
+                  raise HTTPException(422, [{"loc": ["body", c], "msg": m} for c, m in erreurs])
+          return objet
+
+
+      class MiniAPI:
+          def __init__(self, titre):
+              self.titre, self.routes = titre, []
+
+          def route(self, methode, chemin, statut=200):
+              motif = re.compile("^" + re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", chemin) + "$")
+
+              def enregistrer(fonction):
+                  self.routes.append((methode, chemin, motif, fonction, statut))
+                  return fonction
+              return enregistrer
+
+          def get(self, chemin, **k):
+              return self.route("GET", chemin, **k)
+
+          def post(self, chemin, **k):
+              return self.route("POST", chemin, **k)
+
+          def patch(self, chemin, **k):
+              return self.route("PATCH", chemin, **k)
+
+          def delete(self, chemin, **k):
+              return self.route("DELETE", chemin, **k)
+
+          def _arguments(self, fonction, requete, params):
+              arguments = {}
+              for nom, p in inspect.signature(fonction).parameters.items():
+                  if isinstance(p.default, Depends):
+                      arguments[nom] = p.default.fonction(**self._arguments(p.default.fonction, requete, params))
+                  elif nom in params:
+                      arguments[nom] = _convertir(params[nom], p.annotation, "path", nom)
+                  elif is_dataclass(p.annotation):
+                      arguments[nom] = _corps(p.annotation, requete["corps"])
+                  elif nom.startswith("x_"):                                      # x_api_key ← en-tête X-Api-Key
+                      entete = nom.replace("_", "-")
+                      arguments[nom] = requete["entetes"].get(entete, requete["entetes"].get(entete[2:]))
+                  elif nom == "corps":
+                      arguments[nom] = requete["corps"]
+                  elif nom in requete["query"]:
+                      arguments[nom] = _convertir(requete["query"][nom], p.annotation, "query", nom)
+                  elif p.default is not inspect.Parameter.empty:
+                      arguments[nom] = p.default
+                  else:
+                      raise HTTPException(422, [{"loc": ["query", nom], "msg": "champ obligatoire"}])
+              return arguments
+
+          def traiter(self, methode, url, corps=None, entetes=None):
+              chemin, _, qs = url.partition("?")
+              requete = {"query": dict(p.split("=", 1) for p in qs.split("&") if p), "corps": corps,
+                         "entetes": {k.lower(): v for k, v in (entetes or {}).items()}}
+              chemin_connu = False
+              for m, _, motif, fonction, statut in self.routes:
+                  trouve = motif.match(chemin)
+                  if not trouve:
+                      continue
+                  chemin_connu = True
+                  if m != methode:
+                      continue
+                  try:
+                      resultat = fonction(**self._arguments(fonction, requete, trouve.groupdict()))
+                  except HTTPException as e:
+                      return e.statut, {"detail": e.detail}
+                  if isinstance(resultat, tuple):                                  # (statut, corps) pour choisir le code
+                      statut, resultat = resultat
+                  if is_dataclass(resultat):
+                      resultat = asdict(resultat)
+                  return statut, json.loads(json.dumps(resultat, default=lambda o: asdict(o)))
+              return (405, {"detail": "Méthode non autorisée"}) if chemin_connu else (404, {"detail": "Not Found"})
+
+          def openapi(self):
+              return {f"{m} {c}": {"fonction": f.__name__, "succes": s, "doc": (f.__doc__ or "").strip()}
+                      for m, c, _, f, s in self.routes}
+
+
+      class ClientDeTest:
+          def __init__(self, app, entetes=None):
+              self.app, self.entetes = app, entetes or {}
+
+          def __getattr__(self, methode):
+              return lambda url, json=None, headers=None: self.app.traiter(methode.upper(), url, json, {**self.entetes, **(headers or {})})
+
+
+      def lancer_tests(tests):
+          reussis = 0
+          for test in tests:
+              try:
+                  test()
+                  reussis += 1
+              except Exception as e:
+                  print(f"ÉCHEC {test.__name__} : {e}")
+          return reussis
+
+
+      CLES = {"cle-portail": {"client": "portail", "droits": {"lire", "ecrire"}, "quota": (5, 1.0)},
+              "cle-batch": {"client": "batch", "droits": {"lire"}, "quota": (2, 0.1)}}
+      CATEGORIES = {"rh", "frais", "juridique", "it"}
+      HORLOGE = {"t": 0.0}                                    # une horloge simulée, avancée par les tests
+
+
+      def resumer(texte):                                     # le « LLM » de résumé : la première phrase
+          return texte.split(". ")[0].rstrip(".") + "."
+
+
+      print(f"{len(CLES)} clés, catégories : {sorted(CATEGORIES)}")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Les routes : créer, lister, lire, modifier (titre et catégorie uniquement), supprimer, demander un résumé, suivre une tâche. Une docstring par route.
+      2. La **validation** : titre de 3 à 200 caractères, catégorie parmi la liste autorisée.
+      3. L'**authentification** par clé et les **droits** par route.
+      4. Les **quotas** par clé avec un seau à jetons, 429 et le délai avant de réessayer.
+      5. L'**idempotence** de la création avec l'en-tête `Idempotency-Key` (409 si la clé est réutilisée avec un autre corps).
+      6. La **pagination par curseur**, stable quand des documents arrivent pendant le parcours, et le filtre par catégorie.
+      7. Les **résumés asynchrones** : 202 et l'adresse de suivi, un travailleur qui traite les tâches, l'état `echec` si le document a disparu.
+      8. Une suite de **tests** qui couvre tout le contrat.
+      9. En local, la même API avec **FastAPI**, Pydantic, une base SQLite, `TestClient` et pytest, et la documentation sur `/docs`.
+    objectives:
+      - Concevoir et implémenter une API REST complète
+      - Gérer droits, quotas, idempotence et tâches asynchrones
+      - Garantir le contrat par des tests automatisés
+    deliverables:
+      - Le code de l'API (version exécutable et version FastAPI)
+      - La suite de tests
+      - La documentation des routes
+    criteria:
+      - {label: Conception des routes et codes de statut, points: 20}
+      - {label: Validation, droits et quotas, points: 20}
+      - {label: Idempotence et pagination, points: 20}
+      - {label: Tâches asynchrones, points: 15}
+      - {label: Tests et documentation, points: 25}
+    solution: |
+      **Résultats de référence** : sept routes documentées et quatorze tests qui passent. La pagination par curseur relit les cinq documents sans doublon malgré un document arrivé pendant le parcours, et le traitement par lots est limité à deux requêtes en rafale avec un délai de 10 s avant de réessayer.
+
+      ```python
+      import base64
+      import math
+
+      app = MiniAPI("API documents")
+      DOCUMENTS, TACHES, IDEMPOTENCE, SEAUX = {}, {}, {}, {}
+
+
+      @dataclass
+      class DocumentCree:
+          titre: str
+          contenu: str
+          categorie: str = "rh"
+
+          def verifier(self):
+              erreurs = []
+              if not 3 <= len(self.titre) <= 200:
+                  erreurs.append(("titre", "entre 3 et 200 caractères"))
+              if self.categorie not in CATEGORIES:
+                  erreurs.append(("categorie", f"valeurs possibles : {', '.join(sorted(CATEGORIES))}"))
+              return erreurs
+
+
+      def exiger(droit):
+          def dependance(x_api_key=None):
+              info = CLES.get(x_api_key)
+              if info is None:
+                  raise HTTPException(401, "Clé d'API absente ou invalide")
+              capacite, recharge = info["quota"]                                    # seau à jetons par client
+              jetons, dernier = SEAUX.get(x_api_key, (capacite, HORLOGE["t"]))
+              jetons = min(capacite, jetons + (HORLOGE["t"] - dernier) * recharge)
+              if jetons < 1:
+                  SEAUX[x_api_key] = (jetons, HORLOGE["t"])
+                  raise HTTPException(429, {"message": "Quota dépassé", "retry_after": math.ceil(round((1 - jetons) / recharge, 9))})
+              SEAUX[x_api_key] = (jetons - 1, HORLOGE["t"])
+              if droit not in info["droits"]:
+                  raise HTTPException(403, f"Droit « {droit} » requis")
+              return info["client"]
+          return dependance
+
+
+      def trouver(doc_id):
+          if doc_id not in DOCUMENTS:
+              raise HTTPException(404, "Document introuvable")
+          return DOCUMENTS[doc_id]
+
+
+      def curseur_vers_id(curseur):
+          try:
+              return int(json.loads(base64.urlsafe_b64decode(curseur.encode()))["avant"])
+          except Exception:
+              raise HTTPException(422, [{"loc": ["query", "curseur"], "msg": "curseur invalide"}]) from None
+
+
+      @app.post("/v1/documents", statut=201)
+      def creer(doc: DocumentCree, client: str = Depends(exiger("ecrire")), x_idempotency_key=None):
+          """Créer un document ; l'en-tête Idempotency-Key rend la création réessayable."""
+          if x_idempotency_key in IDEMPOTENCE:
+              corps_initial, reponse = IDEMPOTENCE[x_idempotency_key]
+              if corps_initial != asdict(doc):
+                  raise HTTPException(409, "Clé d'idempotence déjà utilisée avec un autre corps")
+              return 201, reponse
+          nouveau = {"id": max(DOCUMENTS, default=0) + 1, **asdict(doc), "proprietaire": client}
+          DOCUMENTS[nouveau["id"]] = nouveau
+          if x_idempotency_key:
+              IDEMPOTENCE[x_idempotency_key] = (asdict(doc), nouveau)
+          return nouveau
+
+
+      @app.get("/v1/documents")
+      def lister(categorie: str = None, limit: int = 2, curseur: str = None, _: str = Depends(exiger("lire"))):
+          """Lister les documents du plus récent au plus ancien, par curseur, filtrés par catégorie."""
+          if not 1 <= limit <= 100:
+              raise HTTPException(422, [{"loc": ["query", "limit"], "msg": "entre 1 et 100"}])
+          avant = curseur_vers_id(curseur) if curseur else math.inf
+          items = [d for i, d in sorted(DOCUMENTS.items(), reverse=True) if i < avant and categorie in (None, d["categorie"])][:limit]
+          suivant = base64.urlsafe_b64encode(json.dumps({"avant": items[-1]["id"]}).encode()).decode() if len(items) == limit else None
+          return {"items": items, "curseur_suivant": suivant}
+
+
+      @app.get("/v1/documents/{doc_id}")
+      def lire(doc_id: int, _: str = Depends(exiger("lire"))):
+          """Lire un document."""
+          return trouver(doc_id)
+
+
+      @app.patch("/v1/documents/{doc_id}")
+      def modifier(doc_id: int, corps=None, _: str = Depends(exiger("ecrire"))):
+          """Modifier le titre ou la catégorie."""
+          doc = trouver(doc_id)
+          inconnus = set(corps or {}) - {"titre", "categorie"}
+          if not corps or inconnus:
+              raise HTTPException(422, [{"loc": ["body"], "msg": f"champs modifiables : titre, categorie ; reçus : {sorted(corps or {})}"}])
+          candidat = DocumentCree(**{**{k: doc[k] for k in ("titre", "contenu", "categorie")}, **corps})
+          erreurs = candidat.verifier()
+          if erreurs:
+              raise HTTPException(422, [{"loc": ["body", c], "msg": m} for c, m in erreurs])
+          doc.update(corps)
+          return doc
+
+
+      @app.delete("/v1/documents/{doc_id}", statut=204)
+      def supprimer(doc_id: int, _: str = Depends(exiger("ecrire"))):
+          """Supprimer un document."""
+          trouver(doc_id)
+          del DOCUMENTS[doc_id]
+
+
+      @app.post("/v1/documents/{doc_id}/resumes", statut=202)
+      def demander_resume(doc_id: int, _: str = Depends(exiger("ecrire"))):
+          """Demander un résumé : crée une tâche traitée en arrière-plan."""
+          trouver(doc_id)
+          tache = {"id": f"t{len(TACHES) + 1}", "document": doc_id, "etat": "en_attente", "resultat": None}
+          TACHES[tache["id"]] = tache
+          return {"tache": tache["id"], "suivi": f"/v1/taches/{tache['id']}"}
+
+
+      @app.get("/v1/taches/{tache_id}")
+      def suivre(tache_id: str, _: str = Depends(exiger("lire"))):
+          """Suivre l'état d'une tâche."""
+          if tache_id not in TACHES:
+              raise HTTPException(404, "Tâche introuvable")
+          return TACHES[tache_id]
+
+
+      def travailleur():                                     # traite les tâches en attente, comme un worker de file
+          for tache in TACHES.values():
+              if tache["etat"] == "en_attente":
+                  doc = DOCUMENTS.get(tache["document"])
+                  tache["etat"], tache["resultat"] = ("terminee", resumer(doc["contenu"])) if doc else ("echec", "document supprimé")
+
+
+      portail, batch, anonyme = (ClientDeTest(app, {"X-API-Key": "cle-portail"}), ClientDeTest(app, {"X-API-Key": "cle-batch"}),
+                                 ClientDeTest(app))
+
+
+      def avancer(secondes):
+          HORLOGE["t"] += secondes
+
+
+      def test_creation():
+          avancer(10)
+          s, d = portail.post("/v1/documents", json={"titre": "Accord télétravail", "contenu": "Deux jours par semaine. Après l'essai."})
+          assert s == 201 and d["id"] == 1 and d["proprietaire"] == "portail", d
+
+
+      def test_validation():
+          avancer(10)
+          s, d = portail.post("/v1/documents", json={"titre": "A", "contenu": "x", "categorie": "marketing"})
+          assert s == 422 and [e["loc"][1] for e in d["detail"]] == ["titre", "categorie"], d
+
+
+      def test_idempotence():
+          avancer(10)
+          corps, cle = {"titre": "Note de frais", "contenu": "Hôtel 130 euros. Repas 30 euros.", "categorie": "frais"}, {"Idempotency-Key": "k-1"}
+          r1, r2 = portail.post("/v1/documents", json=corps, headers=cle), portail.post("/v1/documents", json=corps, headers=cle)
+          assert r1 == r2 and len(DOCUMENTS) == 2, (r1, r2)
+
+
+      def test_idempotence_conflit():
+          avancer(10)
+          assert portail.post("/v1/documents", json={"titre": "Autre", "contenu": "y"}, headers={"Idempotency-Key": "k-1"})[0] == 409
+
+
+      def test_droits():
+          avancer(10)
+          assert batch.post("/v1/documents", json={"titre": "Essai", "contenu": "z"})[0] == 403 and anonyme.get("/v1/documents")[0] == 401
+
+
+      def test_pagination_curseur():
+          avancer(10)
+          for i in range(3):
+              portail.post("/v1/documents", json={"titre": f"Procédure {i}", "contenu": "Étape une. Étape deux.", "categorie": "it"})
+          avancer(10)
+          s, p1 = portail.get("/v1/documents?limit=2")
+          portail.post("/v1/documents", json={"titre": "Arrivé pendant le parcours", "contenu": "..."})
+          s, p2 = portail.get(f"/v1/documents?limit=2&curseur={p1['curseur_suivant']}")
+          s, p3 = portail.get(f"/v1/documents?limit=2&curseur={p2['curseur_suivant']}")
+          assert [d["id"] for d in p1["items"] + p2["items"] + p3["items"]] == [5, 4, 3, 2, 1] and p3["curseur_suivant"] is None
+
+
+      def test_filtre():
+          avancer(10)
+          assert [d["id"] for d in portail.get("/v1/documents?categorie=it&limit=10")[1]["items"]] == [5, 4, 3]
+
+
+      def test_curseur_invalide():
+          avancer(10)
+          assert portail.get("/v1/documents?curseur=xyz")[0] == 422
+
+
+      def test_modification():
+          avancer(10)
+          s, d = portail.patch("/v1/documents/1", json={"categorie": "juridique"})
+          assert s == 200 and d["categorie"] == "juridique" and portail.patch("/v1/documents/1", json={"contenu": "x"})[0] == 422
+
+
+      def test_resume_asynchrone():
+          avancer(10)
+          s, r = portail.post("/v1/documents/1/resumes")
+          assert s == 202 and portail.get(r["suivi"])[1]["etat"] == "en_attente"
+          travailleur()
+          assert portail.get(r["suivi"])[1] == {"id": r["tache"], "document": 1, "etat": "terminee", "resultat": "Deux jours par semaine."}
+
+
+      def test_resume_document_supprime():
+          avancer(10)
+          s, r = portail.post("/v1/documents/2/resumes")
+          assert portail.delete("/v1/documents/2") == (204, None)
+          travailleur()
+          assert portail.get(r["suivi"])[1]["etat"] == "echec" and portail.get("/v1/documents/2")[0] == 404
+
+
+      def test_quota():
+          avancer(100)
+          reponses = [batch.get("/v1/documents/1") for _ in range(3)]
+          assert [r[0] for r in reponses] == [200, 200, 429] and reponses[2][1]["detail"]["retry_after"] == 10, reponses
+          avancer(10)
+          assert batch.get("/v1/documents/1")[0] == 200
+
+
+      def test_methode_non_autorisee():
+          assert portail.put("/v1/documents/1", json={})[0] == 405 and portail.get("/v1/inconnu")[0] == 404
+
+
+      def test_documentation():
+          routes = app.openapi()
+          assert len(routes) == 7 and all(r["doc"] for r in routes.values())
+
+
+      TESTS = [test_creation, test_validation, test_idempotence, test_idempotence_conflit, test_droits, test_pagination_curseur,
+               test_filtre, test_curseur_invalide, test_modification, test_resume_asynchrone, test_resume_document_supprime,
+               test_quota, test_methode_non_autorisee, test_documentation]
+      for route, description in app.openapi().items():
+          print(f"{route:<36} {description['succes']}  {description['doc']}")
+      reussis = lancer_tests(TESTS)
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - Le quota est vérifié **avant** les droits : une clé valide mais sans le droit consomme quand même son quota, ce qui empêche de sonder l'API en boucle.
+      - La clé d'idempotence est associée au **corps** de la requête : la réutiliser pour une autre création est une erreur du client (409), pas une répétition.
+      - Le travailleur relit le document au moment du traitement : un document supprimé entre-temps donne une tâche en **échec** explicite plutôt qu'une erreur silencieuse.
+      - Le `PATCH` liste explicitement les champs modifiables : le contenu ne change pas après création (il faudrait recalculer ses chunks et ses résumés).
+      - En production, les tâches vivent dans une file (Celery, RQ, files du cloud) et les clés d'idempotence dans une base avec une durée de vie.

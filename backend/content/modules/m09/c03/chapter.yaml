@@ -1,0 +1,1093 @@
+# Module 9, chapitre 3 : Intégration des LLM et gestion des prompts
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur l'intégration d'un LLM dans une API, la gestion des prompts versionnés, le streaming et la maîtrise des coûts.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-rendre
+    title: Rendre un gabarit de prompt
+    difficulty: facile
+    objective: Remplir un gabarit en refusant les variables manquantes ou superflues.
+    statement: |
+      Écrivez `rendre(gabarit, variables)` qui remplit le gabarit avec `str.format`. Levez une `ValueError` si des variables du gabarit manquent (`"manquantes : a, b"`, triées) ou si des variables fournies ne sont pas utilisées (`"inutilisées : c"`, triées). Le contrôle des manquantes passe en premier.
+    starter_code: |
+      class Defaut(dict):
+          def __missing__(self, cle):
+              return "{" + cle + "}"
+
+
+      def rendre(gabarit, variables):
+          return gabarit.format_map(Defaut(variables))
+
+
+      print(rendre("Ticket : {ticket} (client {client})", {"ticket": "écran noir", "client": "ACME"}))
+    hints:
+      - "`string.Formatter().parse(gabarit)` donne les noms de variables."
+      - "Comparez cet ensemble aux clés reçues dans les deux sens."
+      - "Une variable inutilisée trahit souvent une faute de frappe dans le gabarit."
+    solution: |
+      import string
+
+
+      def rendre(gabarit, variables):
+          attendues = {nom for _, nom, _, _ in string.Formatter().parse(gabarit) if nom}
+          if attendues - set(variables):
+              raise ValueError("manquantes : " + ", ".join(sorted(attendues - set(variables))))
+          if set(variables) - attendues:
+              raise ValueError("inutilisées : " + ", ".join(sorted(set(variables) - attendues)))
+          return gabarit.format(**variables)
+
+
+      print(rendre("Ticket : {ticket} (client {client})", {"ticket": "écran noir", "client": "ACME"}))
+    explanations:
+      1: "Le module qui analyse les gabarits."
+      4: "La fonction reçoit le gabarit et les variables."
+      5: "Les variables présentes dans le gabarit."
+      6: "S'il en manque."
+      7: "Une erreur qui les nomme."
+      8: "Si certaines sont superflues."
+      9: "Une erreur aussi."
+      10: "Le prompt rempli."
+      13: "Affiche Ticket - écran noir (client ACME)."
+    check: |
+      assert rendre("Ticket : {ticket} (client {client})", {"ticket": "écran noir", "client": "ACME"}) == "Ticket : écran noir (client ACME)"
+      for v, m in [({"ticket": "x"}, "manquantes : client"), ({"ticket": "x", "client": "y", "date": "z"}, "inutilisées : date"), ({"date": 1}, "manquantes : client, ticket")]:
+          try:
+              rendre("Ticket : {ticket} (client {client})", v)
+              assert False
+          except ValueError as e:
+              assert str(e) == m, str(e)
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-cout-appel
+    title: Le coût d'un appel
+    difficulty: facile
+    objective: Calculer le coût d'un appel à partir de l'usage renvoyé par l'API.
+    statement: |
+      Écrivez `cout_appel(usage, modele, prix)` : `usage` est un dictionnaire `{"input_tokens": ..., "output_tokens": ...}` et `prix` associe à chaque modèle un couple (prix d'entrée, prix de sortie) en euros par million de jetons. Renvoyez le coût en euros arrondi à 6 décimales. Un modèle absent de la table lève une `KeyError`.
+    starter_code: |
+      def cout_appel(usage, modele, prix):
+          return 0.0
+
+
+      PRIX = {"petit": (0.8, 4.0), "grand": (3.0, 15.0)}
+      print(cout_appel({"input_tokens": 1200, "output_tokens": 300}, "grand", PRIX))
+    hints:
+      - "`pe, ps = prix[modele]` lève déjà une KeyError si le modèle est inconnu."
+      - "Multipliez chaque nombre de jetons par son prix."
+      - "Divisez par un million, puis arrondissez."
+    solution: |
+      def cout_appel(usage, modele, prix):
+          pe, ps = prix[modele]
+          return round((usage["input_tokens"] * pe + usage["output_tokens"] * ps) / 1_000_000, 6)
+
+
+      PRIX = {"petit": (0.8, 4.0), "grand": (3.0, 15.0)}
+      print(cout_appel({"input_tokens": 1200, "output_tokens": 300}, "grand", PRIX))
+    explanations:
+      1: "La fonction reçoit l'usage, le modèle et la table des prix."
+      2: "Les deux prix du modèle."
+      3: "Le coût de l'entrée et de la sortie, ramené au jeton."
+      6: "La table des prix."
+      7: "Affiche 0.0081."
+    check: |
+      P = {"petit": (0.8, 4.0), "grand": (3.0, 15.0)}
+      assert cout_appel({"input_tokens": 1200, "output_tokens": 300}, "grand", P) == 0.0081
+      assert cout_appel({"input_tokens": 1_000_000, "output_tokens": 0}, "petit", P) == 0.8
+      try:
+          cout_appel({"input_tokens": 1, "output_tokens": 1}, "moyen", P)
+          assert False
+      except KeyError:
+          pass
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-sse
+    title: Produire un flux SSE
+    difficulty: facile
+    objective: Encoder des morceaux de texte au format Server-Sent Events.
+    statement: |
+      Écrivez le générateur `vers_sse(morceaux)` qui produit, pour chaque morceau, l'événement `data: {"texte": "<morceau>"}` suivi d'une ligne vide (JSON avec `ensure_ascii=False`), puis l'événement `data: [FIN]`. Les morceaux vides sont ignorés.
+    starter_code: |
+      import json
+
+
+      def vers_sse(morceaux):
+          for m in morceaux:
+              yield m
+
+
+      print(list(vers_sse(["Bonjour", "", " à tous"])))
+    hints:
+      - "Chaque événement se termine par deux retours à la ligne."
+      - "`json.dumps({\"texte\": m}, ensure_ascii=False)` encode le morceau."
+      - "N'oubliez pas l'événement de fin, après la boucle."
+    solution: |
+      import json
+
+
+      def vers_sse(morceaux):
+          for m in morceaux:
+              if m:
+                  yield f"data: {json.dumps({'texte': m}, ensure_ascii=False)}\n\n"
+          yield "data: [FIN]\n\n"
+
+
+      print(list(vers_sse(["Bonjour", "", " à tous"])))
+    explanations:
+      1: "Le module JSON."
+      4: "Le générateur reçoit les morceaux de texte."
+      5: "Pour chaque morceau."
+      6: "S'il n'est pas vide."
+      7: "Un événement SSE contenant le morceau encodé en JSON."
+      8: "L'événement de fin."
+      11: "Affiche trois événements."
+    check: |
+      ev = list(vers_sse(["Bonjour", "", " à tous"]))
+      assert ev == ['data: {"texte": "Bonjour"}\n\n', 'data: {"texte": " à tous"}\n\n', "data: [FIN]\n\n"]
+      assert list(vers_sse([])) == ["data: [FIN]\n\n"]
+      assert json.loads(list(vers_sse(["a\nb"]))[0][6:])["texte"] == "a\nb"
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-registre
+    title: Un registre de prompts versionnés
+    difficulty: intermediaire
+    objective: Retrouver la bonne version d'un prompt.
+    statement: |
+      Complétez la classe `Registre` : `ajouter(identifiant, version, prompt)` enregistre un prompt (une `ValueError` si cette version existe déjà : on ne réécrit pas une version publiée) ; `obtenir(identifiant, version=None)` renvoie le prompt de la version demandée, ou de la **dernière** version si `version` vaut `None` ; un identifiant ou une version inconnus lèvent une `KeyError`. `versions(identifiant)` renvoie la liste triée des versions.
+    starter_code: |
+      class Registre:
+          def __init__(self):
+              self.prompts = {}
+
+          def ajouter(self, identifiant, version, prompt):
+              self.prompts[identifiant] = prompt
+
+          def obtenir(self, identifiant, version=None):
+              return self.prompts[identifiant]
+
+          def versions(self, identifiant):
+              return [1]
+
+
+      r = Registre()
+      r.ajouter("classer", 1, "v1"); r.ajouter("classer", 3, "v3"); r.ajouter("classer", 2, "v2")
+      print(r.obtenir("classer"), r.obtenir("classer", 2), r.versions("classer"))
+    hints:
+      - "Stockez un dictionnaire `identifiant → {version: prompt}`."
+      - "`max(...)` donne la dernière version, pas l'ordre d'ajout."
+      - "`dict.setdefault` crée le sous-dictionnaire au premier ajout."
+    solution: |
+      class Registre:
+          def __init__(self):
+              self.prompts = {}
+
+          def ajouter(self, identifiant, version, prompt):
+              versions = self.prompts.setdefault(identifiant, {})
+              if version in versions:
+                  raise ValueError(f"{identifiant} v{version} existe déjà")
+              versions[version] = prompt
+
+          def obtenir(self, identifiant, version=None):
+              versions = self.prompts[identifiant]
+              return versions[max(versions) if version is None else version]
+
+          def versions(self, identifiant):
+              return sorted(self.prompts.get(identifiant, {}))
+
+
+      r = Registre()
+      r.ajouter("classer", 1, "v1"); r.ajouter("classer", 3, "v3"); r.ajouter("classer", 2, "v2")
+      print(r.obtenir("classer"), r.obtenir("classer", 2), r.versions("classer"))
+    explanations:
+      1: "Le registre des prompts."
+      2: "À la construction."
+      3: "Un dictionnaire par identifiant."
+      5: "Ajouter une version."
+      6: "Les versions de cet identifiant, créées au besoin."
+      7: "Une version déjà publiée."
+      8: "Ne se réécrit pas."
+      9: "La nouvelle version est enregistrée."
+      11: "Obtenir un prompt."
+      12: "Les versions de l'identifiant - KeyError s'il est inconnu."
+      13: "La dernière ou celle demandée - KeyError si elle n'existe pas."
+      15: "La liste des versions."
+      16: "Triée."
+      19: "Un registre."
+      20: "Trois versions ajoutées dans le désordre."
+      21: "Affiche v3 v2 [1, 2, 3]."
+    check: |
+      r = Registre()
+      r.ajouter("classer", 1, "v1"); r.ajouter("classer", 3, "v3"); r.ajouter("classer", 2, "v2")
+      assert (r.obtenir("classer"), r.obtenir("classer", 2), r.versions("classer")) == ("v3", "v2", [1, 2, 3])
+      try:
+          r.ajouter("classer", 2, "autre"); assert False
+      except ValueError:
+          pass
+      for args in [("resumer",), ("classer", 9)]:
+          try:
+              r.obtenir(*args); assert False
+          except KeyError:
+              pass
+      assert r.versions("inconnu") == []
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-empreinte
+    title: Détecter un prompt modifié sans nouvelle version
+    difficulty: intermediaire
+    objective: Protéger les versions publiées par une empreinte.
+    statement: |
+      Écrivez `empreinte(prompt)` : le SHA-256 (12 premiers caractères hexadécimaux) du JSON du dictionnaire `prompt` avec les clés triées (`json.dumps(prompt, sort_keys=True, ensure_ascii=False)`). Puis `verifier(prompts, verrou)` : `prompts` associe `"id@version"` à un prompt, `verrou` associe `"id@version"` à l'empreinte publiée. Renvoyez la liste triée des clés dont l'empreinte a changé ; les prompts absents du verrou sont nouveaux et ignorés.
+    starter_code: |
+      import hashlib
+      import json
+
+
+      def empreinte(prompt):
+          return ""
+
+
+      def verifier(prompts, verrou):
+          return []
+
+
+      p = {"systeme": "Classe ce ticket.", "max_tokens": 5}
+      verrou = {"classer@1": empreinte(p)}
+      print(verifier({"classer@1": {**p, "max_tokens": 50}, "classer@2": p}, verrou))
+    hints:
+      - "`hashlib.sha256(texte.encode()).hexdigest()[:12]`."
+      - "Trier les clés rend l'empreinte indépendante de l'ordre du dictionnaire."
+      - "Comparez seulement les clés présentes dans le verrou."
+    solution: |
+      import hashlib
+      import json
+
+
+      def empreinte(prompt):
+          return hashlib.sha256(json.dumps(prompt, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+
+
+      def verifier(prompts, verrou):
+          return sorted(cle for cle, prompt in prompts.items() if cle in verrou and empreinte(prompt) != verrou[cle])
+
+
+      p = {"systeme": "Classe ce ticket.", "max_tokens": 5}
+      verrou = {"classer@1": empreinte(p)}
+      print(verifier({"classer@1": {**p, "max_tokens": 50}, "classer@2": p}, verrou))
+    explanations:
+      1: "Le module de hachage."
+      2: "Et le module JSON."
+      5: "L'empreinte d'un prompt."
+      6: "Le hachage du JSON aux clés triées."
+      9: "La vérification des versions publiées."
+      10: "Les versions verrouillées dont le contenu a changé."
+      13: "Un prompt."
+      14: "Son empreinte publiée."
+      15: "Affiche ['classer@1'] - le plafond a changé sans nouvelle version."
+    check: |
+      p = {"systeme": "Classe ce ticket.", "max_tokens": 5}
+      assert len(empreinte(p)) == 12 and empreinte(p) == empreinte({"max_tokens": 5, "systeme": "Classe ce ticket."})
+      v = {"a@1": empreinte(p), "b@1": empreinte({"x": 1})}
+      assert verifier({"a@1": {**p, "max_tokens": 50}, "b@1": {"x": 2}, "c@1": p}, v) == ["a@1", "b@1"]
+      assert verifier({"a@1": p}, v) == []
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-budget
+    title: Un budget de jetons par utilisateur
+    difficulty: intermediaire
+    objective: Refuser un appel qui dépasserait le budget, avant de payer.
+    statement: |
+      Complétez `Budget(limite)` : `reserver(utilisateur, estimation)` lève `PermissionError` si la consommation de l'utilisateur plus l'estimation dépasse la limite, sinon réserve l'estimation et renvoie un identifiant de réservation (entier croissant à partir de 1). `confirmer(reservation, reel)` remplace l'estimation réservée par la consommation réelle. `consommation(utilisateur)` renvoie le total (réservations en cours comprises).
+    starter_code: |
+      class Budget:
+          def __init__(self, limite):
+              self.limite = limite
+
+          def reserver(self, utilisateur, estimation):
+              return 1
+
+          def confirmer(self, reservation, reel):
+              pass
+
+          def consommation(self, utilisateur):
+              return 0
+
+
+      b = Budget(1000)
+      r = b.reserver("alice", 600)
+      b.confirmer(r, 250)
+      print(b.consommation("alice"), b.reserver("alice", 700))
+    hints:
+      - "Mémorisez les réservations : `id → (utilisateur, montant)`."
+      - "La consommation est la somme des montants de l'utilisateur."
+      - "Confirmer remplace le montant de la réservation par le réel."
+    solution: |
+      class Budget:
+          def __init__(self, limite):
+              self.limite, self.reservations = limite, {}
+
+          def reserver(self, utilisateur, estimation):
+              if self.consommation(utilisateur) + estimation > self.limite:
+                  raise PermissionError(f"budget dépassé pour {utilisateur}")
+              identifiant = len(self.reservations) + 1
+              self.reservations[identifiant] = (utilisateur, estimation)
+              return identifiant
+
+          def confirmer(self, reservation, reel):
+              utilisateur, _ = self.reservations[reservation]
+              self.reservations[reservation] = (utilisateur, reel)
+
+          def consommation(self, utilisateur):
+              return sum(m for u, m in self.reservations.values() if u == utilisateur)
+
+
+      b = Budget(1000)
+      r = b.reserver("alice", 600)
+      b.confirmer(r, 250)
+      print(b.consommation("alice"), b.reserver("alice", 700))
+    explanations:
+      1: "Le budget quotidien."
+      2: "À la construction."
+      3: "La limite et les réservations."
+      5: "Réserver avant un appel."
+      6: "Si l'appel risque de dépasser la limite."
+      7: "Il est refusé avant d'être payé."
+      8: "Un nouvel identifiant."
+      9: "La réservation est enregistrée."
+      10: "Son identifiant."
+      12: "Après l'appel."
+      13: "L'utilisateur de la réservation."
+      14: "Le montant réel remplace l'estimation."
+      16: "La consommation d'un utilisateur."
+      17: "La somme de ses réservations."
+      20: "Un budget de 1 000 jetons."
+      21: "Une réservation de 600."
+      22: "L'appel n'en a consommé que 250."
+      23: "Affiche 250 2 - la deuxième réservation passe grâce à la confirmation."
+    check: |
+      b = Budget(1000)
+      r = b.reserver("alice", 600)
+      try:
+          b.reserver("alice", 500); assert False
+      except PermissionError:
+          pass
+      b.confirmer(r, 250)
+      assert b.consommation("alice") == 250 and b.reserver("alice", 700) == 2 and b.consommation("alice") == 950
+      assert b.reserver("bob", 1000) == 3 and b.consommation("bob") == 1000
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-historique
+    title: Tenir l'historique dans le contexte
+    difficulty: avance
+    objective: Garder les échanges les plus récents dans un budget de jetons.
+    statement: |
+      Écrivez `tronquer(messages, budget, compter)` : `messages` est la liste des messages `{"role": ..., "content": ...}` d'une conversation (du plus ancien au plus récent) et `compter(texte)` renvoie le nombre de jetons d'un texte. Gardez les messages **les plus récents** dont le total tient dans le budget, sans jamais couper un message, puis retirez en tête les messages de rôle `assistant` pour que l'historique commence par un message `user`. Le dernier message est toujours gardé ; s'il dépasse seul le budget, levez une `ValueError`.
+    starter_code: |
+      def tronquer(messages, budget, compter):
+          return messages
+
+
+      compter = lambda t: len(t.split())
+      conv = [{"role": "user", "content": "un deux trois"}, {"role": "assistant", "content": "quatre cinq"},
+              {"role": "user", "content": "six sept"}, {"role": "assistant", "content": "huit"}, {"role": "user", "content": "neuf dix"}]
+      print([m["content"] for m in tronquer(conv, 6, compter)])
+    hints:
+      - "Parcourez les messages en partant de la fin et accumulez les jetons."
+      - "Arrêtez-vous au premier message qui ferait dépasser le budget."
+      - "Ensuite, retirez les messages `assistant` en tête de la liste conservée."
+    solution: |
+      def tronquer(messages, budget, compter):
+          if compter(messages[-1]["content"]) > budget:
+              raise ValueError("le dernier message dépasse le budget")
+          gardes, total = [], 0
+          for message in reversed(messages):
+              cout = compter(message["content"])
+              if total + cout > budget:
+                  break
+              gardes.insert(0, message)
+              total += cout
+          while gardes[0]["role"] == "assistant":
+              gardes.pop(0)
+          return gardes
+
+
+      compter = lambda t: len(t.split())
+      conv = [{"role": "user", "content": "un deux trois"}, {"role": "assistant", "content": "quatre cinq"},
+              {"role": "user", "content": "six sept"}, {"role": "assistant", "content": "huit"}, {"role": "user", "content": "neuf dix"}]
+      print([m["content"] for m in tronquer(conv, 6, compter)])
+    explanations:
+      1: "La fonction reçoit les messages, le budget et la fonction de comptage."
+      2: "Le dernier message seul dépasse le budget."
+      3: "Impossible de répondre sans lui."
+      4: "Les messages gardés et leur total."
+      5: "Du plus récent au plus ancien."
+      6: "Le coût de ce message."
+      7: "S'il ne tient plus."
+      8: "On s'arrête - les plus anciens sont abandonnés."
+      9: "Le message est gardé, dans l'ordre chronologique."
+      10: "Le total augmente."
+      11: "Tant que l'historique commence par une réponse."
+      12: "Elle est retirée."
+      13: "L'historique tronqué."
+      16: "Un compteur de jetons simplifié - un mot, un jeton."
+      17: "Une conversation de cinq messages."
+      18: "La suite de la conversation."
+      19: "Affiche ['six sept', 'huit', 'neuf dix']."
+    check: |
+      c = lambda t: len(t.split())
+      conv = [{"role": "user", "content": "un deux trois"}, {"role": "assistant", "content": "quatre cinq"},
+              {"role": "user", "content": "six sept"}, {"role": "assistant", "content": "huit"}, {"role": "user", "content": "neuf dix"}]
+      assert [m["content"] for m in tronquer(conv, 6, c)] == ["six sept", "huit", "neuf dix"]
+      assert [m["content"] for m in tronquer(conv, 7, c)] == ["six sept", "huit", "neuf dix"]
+      assert len(tronquer(conv, 100, c)) == 5 and [m["content"] for m in tronquer(conv, 2, c)] == ["neuf dix"]
+      try:
+          tronquer(conv, 1, c); assert False
+      except ValueError:
+          pass
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-non-regression
+    title: Un test de non-régression de prompt
+    difficulty: avance
+    objective: Décider si une nouvelle version de prompt peut être déployée.
+    statement: |
+      Écrivez `decider(resultats_actuel, resultats_nouveau, categories, marge=0.0)` : les deux premiers arguments sont des listes de booléens (succès par question, dans le même ordre), `categories` la catégorie de chaque question. Renvoyez un dictionnaire avec `"gain"` (exactitude du nouveau moins celle de l'actuel, arrondie à 3 décimales), `"regressions"` (nombre de questions réussies par l'actuel et ratées par le nouveau), `"categories_en_baisse"` (liste triée des catégories dont l'exactitude baisse de plus de `marge`) et `"deployable"` (vrai si le gain est positif ou nul **et** qu'aucune catégorie n'est en baisse).
+    starter_code: |
+      import numpy as np
+
+
+      def decider(resultats_actuel, resultats_nouveau, categories, marge=0.0):
+          return {"gain": 0, "regressions": 0, "categories_en_baisse": [], "deployable": True}
+
+
+      actuel = [1, 1, 0, 1, 0, 1, 1, 0]
+      nouveau = [1, 1, 1, 1, 1, 0, 1, 1]
+      cats = ["rh", "rh", "rh", "rh", "frais", "frais", "frais", "frais"]
+      print(decider(actuel, nouveau, cats))
+    hints:
+      - "Convertissez en tableaux NumPy de booléens pour calculer les moyennes et les régressions."
+      - "Pour chaque catégorie, comparez les moyennes sur le masque `categories == c`."
+      - "Arrondissez les écarts par catégorie avant de les comparer à la marge, pour éviter les erreurs de flottants."
+    solution: |
+      import numpy as np
+
+
+      def decider(resultats_actuel, resultats_nouveau, categories, marge=0.0):
+          a, n, c = np.array(resultats_actuel, bool), np.array(resultats_nouveau, bool), np.array(categories)
+          gain = round(float(n.mean() - a.mean()), 3)
+          baisses = sorted(str(cat) for cat in set(categories)
+                           if round(float(n[c == cat].mean() - a[c == cat].mean()), 9) < -marge)
+          return {"gain": gain, "regressions": int((a & ~n).sum()), "categories_en_baisse": baisses,
+                  "deployable": gain >= 0 and not baisses}
+
+
+      actuel = [1, 1, 0, 1, 0, 1, 1, 0]
+      nouveau = [1, 1, 1, 1, 1, 0, 1, 1]
+      cats = ["rh", "rh", "rh", "rh", "frais", "frais", "frais", "frais"]
+      print(decider(actuel, nouveau, cats))
+    explanations:
+      1: "NumPy pour les calculs vectorisés."
+      4: "La fonction reçoit les résultats des deux versions et les catégories."
+      5: "Des tableaux de booléens et de catégories."
+      6: "Le gain d'exactitude globale."
+      7: "Les catégories dont l'exactitude baisse."
+      8: "Au-delà de la marge tolérée."
+      9: "La décision et ses éléments."
+      10: "Déployable seulement sans baisse globale ni par catégorie."
+      13: "Les résultats de la version actuelle."
+      14: "Ceux de la nouvelle."
+      15: "La catégorie de chaque question."
+      16: "Affiche un gain de 0.25, 1 régression, aucune catégorie en baisse - déployable."
+    check: |
+      a = [1, 1, 0, 1, 0, 1, 1, 0]; n = [1, 1, 1, 1, 1, 0, 1, 1]; c = ["rh"] * 4 + ["frais"] * 4
+      assert decider(a, n, c) == {"gain": 0.25, "regressions": 1, "categories_en_baisse": [], "deployable": True}
+      n2 = [1, 1, 1, 1, 0, 0, 1, 0]
+      r = decider(a, n2, c)
+      assert r["gain"] == 0.0 and r["categories_en_baisse"] == ["frais"] and r["deployable"] is False
+      assert decider(a, n2, c, marge=0.25)["deployable"] is True
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Où doit se trouver la clé d'API du fournisseur de LLM ?
+        choices:
+          - text: Côté serveur, dans une variable d'environnement ou un coffre.
+            correct: true
+          - text: Dans le code de l'interface web.
+          - text: Dans le prompt.
+          - text: Dans le dépôt Git.
+        explanation: L'interface passe toujours par l'API.
+        review: theorie
+      - type: single
+        prompt: Pourquoi cacher le client du fournisseur derrière une interface ?
+        choices:
+          - text: Pour changer de fournisseur et tester avec un client factice sans toucher au reste.
+            correct: true
+          - text: Pour accélérer le modèle.
+          - text: Pour réduire la taille du prompt.
+          - text: C'est obligatoire avec FastAPI.
+        explanation: Le service ne connaît que deux méthodes.
+        review: theorie
+      - type: single
+        prompt: Dans l'exemple des trois versions, qu'apporte la v3 par rapport à la v2 ?
+        choices:
+          - text: Des exemples qui permettent de classer les tickets dont les mots ne correspondent à aucun nom d'étiquette.
+            correct: true
+          - text: Une consigne de format.
+          - text: La liste des étiquettes.
+          - text: Rien.
+        explanation: La v2 classait tout en matériel.
+        review: explications
+      - type: single
+        prompt: Dans le service commenté, quand le budget est-il vérifié ?
+        choices:
+          - text: Avant l'appel, à partir d'une estimation.
+            correct: true
+          - text: Après l'appel.
+          - text: Une fois par mois.
+          - text: Jamais.
+        explanation: On refuse plutôt que de dépasser.
+        review: code
+      - type: single
+        prompt: Que révèle un test de non-régression entre deux versions de prompt ?
+        choices:
+          - text: Les questions que l'ancienne version réussissait et que la nouvelle manque.
+            correct: true
+          - text: Le coût du modèle.
+          - text: La vitesse du réseau.
+          - text: Les fautes d'orthographe.
+        explanation: Dans la démonstration, un exemple ajouté fait perdre un ticket d'accès.
+        review: demo
+      - type: single
+        prompt: Comment évolue le coût d'entrée d'une conversation qui renvoie tout son historique à chaque tour ?
+        choices:
+          - text: Comme le carré du nombre de tours.
+            correct: true
+          - text: Il reste constant.
+          - text: Il diminue.
+          - text: Linéairement.
+        explanation: Une fenêtre glissante le rend linéaire.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quel paramètre faut-il toujours fixer lors d'un appel à un LLM ?
+        choices:
+          - text: max_tokens, le plafond de sortie.
+            correct: true
+          - text: La couleur de la réponse.
+          - text: Le nombre de passages.
+          - text: Le nom de l'utilisateur.
+        explanation: Il borne la latence et le coût.
+        review: theorie
+      - type: single
+        prompt: Quelle information de la réponse sert au suivi des coûts ?
+        choices:
+          - text: L'usage - jetons d'entrée et de sortie.
+            correct: true
+          - text: Le texte.
+          - text: Le code HTTP.
+          - text: L'heure.
+        explanation: C'est le nombre réel de jetons facturés.
+        review: theorie
+      - type: multiple
+        prompt: Que faut-il versionner avec le texte d'un prompt ?
+        choices:
+          - text: Le modèle.
+            correct: true
+          - text: La température.
+            correct: true
+          - text: Le plafond de jetons.
+            correct: true
+          - text: La clé d'API.
+        explanation: Les paramètres font partie du comportement ; la clé est un secret.
+        review: theorie
+      - type: single
+        prompt: À quoi sert l'empreinte d'un prompt ?
+        choices:
+          - text: À détecter une modification sans changement de version.
+            correct: true
+          - text: À chiffrer le prompt.
+          - text: À réduire son coût.
+          - text: À l'envoyer plus vite.
+        explanation: Elle change dès qu'un caractère change.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import json
+          print(f"data: {json.dumps({'texte': 'ok'})}\n")
+        choices:
+          - text: 'data: {"texte": "ok"} suivi de deux retours à la ligne'
+            correct: true
+          - text: "ok"
+          - text: "data: ok"
+          - text: "{texte: ok}"
+        explanation: print ajoute un retour à la ligne au \n du texte.
+        review: explications
+      - type: single
+        prompt: Pourquoi encoder chaque morceau d'un flux SSE en JSON ?
+        choices:
+          - text: Pour qu'un retour à la ligne dans le texte ne casse pas le découpage des événements.
+            correct: true
+          - text: Pour le compresser.
+          - text: Pour le chiffrer.
+          - text: C'est inutile.
+        explanation: Les événements sont séparés par une ligne vide.
+        review: explications
+      - type: single
+        prompt: En streaming, quand connaît-on l'usage réel en jetons ?
+        choices:
+          - text: À la fin du flux.
+            correct: true
+          - text: Avant l'appel.
+          - text: Au premier jeton.
+          - text: Jamais.
+        explanation: Le service l'enregistre sur le dernier élément.
+        review: code
+      - type: single
+        prompt: Quand une nouvelle version de prompt est-elle déployable ?
+        choices:
+          - text: Si elle fait au moins aussi bien que l'actuelle, globalement et par catégorie.
+            correct: true
+          - text: Dès qu'elle est écrite.
+          - text: Si elle est plus longue.
+          - text: Si elle coûte plus cher.
+        explanation: Le test de non-régression le vérifie.
+        review: theorie
+      - type: single
+        prompt: Qu'améliore le streaming ?
+        choices:
+          - text: Le temps perçu, grâce à un premier jeton rapide.
+            correct: true
+          - text: Le coût.
+          - text: L'exactitude.
+          - text: La durée totale de génération.
+        explanation: 0,5 s pour le premier jeton contre 6,1 s pour la réponse complète en médiane.
+        review: demo
+      - type: single
+        prompt: Comment rendre linéaire le coût d'une longue conversation ?
+        choices:
+          - text: Garder une fenêtre des derniers échanges, avec éventuellement un résumé des précédents.
+            correct: true
+          - text: Augmenter max_tokens.
+          - text: Supprimer le prompt système.
+          - text: Changer de navigateur.
+        explanation: L'historique complet fait croître le coût comme le carré des tours.
+        review: demo
+      - type: single
+        prompt: Que doit contenir chaque ligne de journal d'un appel au LLM ?
+        choices:
+          - text: La version du prompt, le modèle, l'utilisateur, les jetons et le coût.
+            correct: true
+          - text: La clé d'API.
+          - text: Uniquement l'heure.
+          - text: Le mot de passe de l'utilisateur.
+        explanation: Sans jamais de secret.
+        review: code
+      - type: truefalse
+        prompt: Un client factice déterministe permet de tester l'application sans appeler le fournisseur.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Aucun coût, aucun réseau, des résultats reproductibles.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m09-c03-tp-versions-prompt
+    kind: tp
+    title: Mettre au point un prompt par versions
+    expected: "Version déployée : v4"
+    estimated_hours: 1
+    context: |
+      Le support informatique classe ses tickets avec un LLM. La version 2 du prompt est en production ; trois autres versions ont été proposées. Vous disposez d'un jeu de 150 tickets étiquetés et d'un modèle simulé qui suit son prompt (étiquettes, exemples, consignes de format). Vous devez décider quelle version déployer, en appliquant la règle de l'équipe : **une nouvelle version n'est déployée que si son format est toujours valide, si son exactitude globale est au moins celle de la production et si aucune catégorie ne baisse.**
+
+      ```python-run
+      import re
+      import numpy as np
+
+      rng = np.random.default_rng(12)
+
+
+      def modele_simule(systeme, message):
+          """Un modèle factice qui suit (en partie) son prompt : étiquettes, exemples, consignes de format."""
+          trouve = re.search(r"parmi : ([\w, ]+)", systeme)
+          if not trouve:
+              return "Je ne sais pas quelles catégories utiliser."
+          etiquettes = [e.strip() for e in trouve.group(1).split(",")]
+          racines = lambda t: {m[:5] for m in re.findall(r"\w{4,}", t.lower())}
+          mots = racines(message)
+          exemples = re.findall(r"« (.+?) » → (\w+)", systeme)
+          scores = {e: len(mots & racines(e)) + sum(len(mots & racines(x)) for x, et in exemples if et == e) for e in etiquettes}
+          choix = max(etiquettes, key=lambda e: scores[e])
+          if scores[choix] == 0 and "sinon, réponds autre" in systeme and "autre" in etiquettes:
+              choix = "autre"
+          return choix if "uniquement par l'étiquette" in systeme else f"Catégorie : {choix}."
+
+
+      VOCABULAIRE = {"materiel": ["écran", "clavier", "souris", "imprimante", "batterie", "chargeur"],
+                     "logiciel": ["excel", "outlook", "teams", "installation", "plantage", "licence"],
+                     "acces": ["mot de passe", "compte", "droits", "badge", "habilitation", "verrouillé"],
+                     "reseau": ["wifi", "connexion", "internet", "partage réseau", "débit", "câble"],
+                     "autre": ["cantine", "parking", "congés", "planning", "réunion", "anniversaire"]}
+      GABARITS = ["Problème avec {a} et {b}", "Depuis ce matin : {a}, puis {b}", "Bonjour, souci de {a} (et {b} aussi)"]
+      JEU = []
+      for etiquette, mots in VOCABULAIRE.items():
+          for _ in range(30):
+              a, b = rng.choice(mots, 2, replace=False)
+              JEU.append((str(rng.choice(GABARITS)).format(a=a, b=b), etiquette))
+
+      ETIQUETTES = "materiel, logiciel, acces, reseau, autre"
+      BASE = f"Tu classes des tickets de support informatique parmi : {ETIQUETTES}.\n"
+      EX2 = ("Exemples :\n- « écran cassé » → materiel\n- « Excel ne s'ouvre pas » → logiciel\n"
+             "- « mot de passe expiré » → acces\n- « pas de connexion wifi » → reseau\n")
+      EX3 = EX2 + ("- « clavier et souris HS » → materiel\n- « plantage de Teams à l'installation » → logiciel\n"
+                   "- « droits insuffisants sur le compte » → acces\n- « débit internet très faible » → reseau\n"
+                   "- « badge et habilitation verrouillés » → materiel\n- « chargeur de batterie perdu » → materiel\n")
+      PROMPTS = {
+          1: BASE + "Réponds uniquement par l'étiquette.",
+          2: BASE + "Réponds uniquement par l'étiquette.\n" + EX2,
+          3: BASE + "Réponds uniquement par l'étiquette.\n" + EX3,
+          4: BASE + "Réponds uniquement par l'étiquette ; si aucun exemple ne s'applique, sinon, réponds autre.\n"
+             + EX3.replace("« badge et habilitation verrouillés » → materiel", "« badge et habilitation verrouillés » → acces")
+             + "- « planning de la cantine » → autre\n",
+      }
+      PRODUCTION = 2
+      PRIX_ENTREE, PRIX_SORTIE, REQUETES_MOIS = 0.8, 4.0, 60_000
+      print(f"{len(JEU)} tickets étiquetés, {len(PROMPTS)} versions de prompt, version en production : v{PRODUCTION}")
+      print("Exemple :", JEU[0], "→", modele_simule(PROMPTS[PRODUCTION], f"Ticket : {JEU[0][0]}"))
+      ```
+    objectives:
+      - Évaluer plusieurs versions d'un prompt sur un jeu étiqueté
+      - Appliquer une règle de non-régression par catégorie
+      - Arbitrer entre exactitude et coût
+    steps:
+      - title: L'évaluation
+        instructions: |
+          Pour chaque version, calculez le taux de sorties au bon format (une étiquette autorisée), l'exactitude globale et par catégorie, et le coût mensuel (60 000 requêtes, jetons d'entrée estimés à 1,3 par mot, 2 jetons de sortie).
+      - title: La non-régression
+        instructions: |
+          Comparez chaque version à la production, catégorie par catégorie, et comptez les tickets que la production réussissait et que la v3 manque.
+      - title: La décision
+        instructions: |
+          Appliquez la règle de l'équipe et choisissez, parmi les versions déployables, la plus exacte (à exactitude égale, la moins chère). Expliquez pourquoi la v3 n'est pas déployable.
+    deliverables:
+      - Le tableau d'évaluation des quatre versions
+      - La version retenue et l'analyse de la v3
+    criteria:
+      - {label: Évaluation, points: 30}
+      - {label: Non-régression par catégorie, points: 30}
+      - {label: Décision, points: 20}
+      - {label: Analyse des versions, points: 20}
+    solution: |
+      **Résultat attendu** : la v1 (sans exemples) n'atteint que 20 % d'exactitude ; la v2 en production 46 %. La v3 monte à 66 % mais fait baisser la catégorie accès (de 43 % à 40 %, 5 tickets perdus) : elle n'est pas déployable. La v4 atteint 98 % sans aucune baisse, pour 9,01 € par mois contre 4,38 € : c'est elle qui est déployée.
+
+      ```python
+      def jetons(texte):
+          return max(1, round(len(texte.split()) * 1.3))
+
+
+      def evaluer(version):
+          systeme = PROMPTS[version]
+          sorties = [modele_simule(systeme, f"Ticket : {texte}") for texte, _ in JEU]
+          valides = np.array([s in ETIQUETTES.split(", ") for s in sorties])
+          succes = np.array([s == attendu for s, (_, attendu) in zip(sorties, JEU)])
+          entree = np.mean([jetons(systeme + " Ticket : " + t) for t, _ in JEU])
+          cout = REQUETES_MOIS * (entree * PRIX_ENTREE + 2 * PRIX_SORTIE) / 1e6
+          return succes, valides.mean(), cout
+
+
+      categories = np.array([e for _, e in JEU])
+      resultats = {v: evaluer(v) for v in PROMPTS}
+      reference = resultats[PRODUCTION][0]
+      print(f"{'version':<8} {'format':>7} {'exactitude':>10} {'coût/mois':>10}  par catégorie")
+      decisions = {}
+      for v, (succes, format_ok, cout) in resultats.items():
+          par_cat = {c: succes[categories == c].mean() - reference[categories == c].mean() for c in VOCABULAIRE}
+          en_baisse = sorted(c for c, d in par_cat.items() if round(d, 9) < 0)
+          deployable = v != PRODUCTION and succes.mean() >= reference.mean() and not en_baisse and format_ok == 1.0
+          decisions[v] = (deployable, succes.mean(), cout)
+          print(f"v{v:<7} {format_ok:>7.0%} {succes.mean():>10.1%} {cout:>9.2f} €  "
+                + " ".join(f"{c[:4]} {succes[categories == c].mean():.0%}" for c in VOCABULAIRE)
+                + (f"  baisse : {', '.join(en_baisse)}" if en_baisse else "")
+                + ("  → déployable" if deployable else ""))
+      regressions = int((reference & ~resultats[3][0]).sum())
+      print(f"v3 contre v{PRODUCTION} : {regressions} tickets perdus, dont "
+            f"{int((reference & ~resultats[3][0] & (categories == 'acces')).sum())} en accès")
+      candidats = [(e, -c, v) for v, (d, e, c) in decisions.items() if d]
+      e, c, v = max(candidats)
+      print(f"Version déployée : v{v} (exactitude {e:.1%}, {-c:.2f} € par mois)")
+      ```
+
+      **Explications**
+
+      - La v3 ajoute de bons exemples, mais l'un d'eux est **mal étiqueté** (« badge et habilitation verrouillés » → materiel) : il attire vers le matériel des tickets d'accès. La moyenne globale progresse fortement et masque cette régression : seule l'analyse par catégorie la révèle.
+      - La v4 corrige l'étiquette de cet exemple et ajoute une consigne et un exemple pour la catégorie « autre », que les versions précédentes ignoraient complètement (0 %).
+      - Le coût double entre la v2 et la v4, parce que le prompt système s'allonge : 9 € par mois reste négligeable ici, mais sur des millions de requêtes, la mise en cache du préfixe du prompt deviendrait intéressante.
+      - Avec un vrai modèle, l'évaluation se fait sur un jeu plus grand, et l'on vérifie aussi la stabilité (plusieurs exécutions si la température n'est pas nulle).
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m09-c03-projet-point-entree-assistant
+    kind: projet
+    title: Le point d'entrée d'un assistant RH
+    expected: "Projet validé : 12 tests réussis sur 12"
+    estimated_hours: 4
+    context: |
+      Vous intégrez un assistant RH dans une API. Il enchaîne deux appels au modèle : un **routeur** (petit modèle) qui classe la question, puis une **réponse** (grand modèle) à partir de l'extrait de la FAQ correspondant. Le bloc ci-dessous fournit la FAQ, les deux prompts versionnés avec leurs paramètres, les prix et un modèle simulé qui renvoie le texte et l'usage en jetons.
+
+      ```python-run
+      import hashlib
+      import json
+      import re
+
+      FAQ = {
+          "conges": "Les congés se posent dans l'outil RH trois semaines à l'avance. Cinq jours peuvent être reportés jusqu'au 31 mai.",
+          "teletravail": "Le télétravail est possible deux jours par semaine après la période d'essai. Une indemnité de 2,50 euros est versée par jour.",
+          "frais": "Les notes de frais sont remboursées sous trente jours. La nuit d'hôtel est plafonnée à 130 euros à Paris.",
+      }
+      PROMPTS = {
+          ("router", 1): {"modele": "petit", "max_tokens": 5,
+                          "systeme": "Classe la question parmi : conges, teletravail, frais, hors_sujet. Réponds uniquement par l'étiquette.\n"
+                                     "Exemples : « poser des vacances » → conges ; « reporter des congés » → conges ; "
+                                     "« travailler de chez moi » → teletravail ; « jours de télétravail » → teletravail ; "
+                                     "« rembourser un hôtel » → frais",
+                          "utilisateur": "Question : {question}"},
+          ("repondre", 2): {"modele": "grand", "max_tokens": 80,
+                            "systeme": "Réponds en une phrase à partir de l'extrait, sinon réponds « Je ne sais pas ».",
+                            "utilisateur": "Extrait : {extrait}\nQuestion : {question}"},
+      }
+      PRIX = {"petit": (0.8, 4.0), "grand": (3.0, 15.0)}
+
+
+      def modele_simule(systeme, message, max_tokens):
+          racines = lambda t: {m[:5] for m in re.findall(r"\w{4,}", t.lower())}
+          if "Classe" in systeme:
+              etiquettes = [e.strip() for e in re.search(r"parmi : ([\w, ]+)", systeme).group(1).split(",")]
+              exemples = re.findall(r"« (.+?) » → (\w+)", systeme)
+              mots = racines(message)
+              scores = {e: len(mots & racines(e)) + sum(len(mots & racines(x)) for x, et in exemples if et == e) for e in etiquettes}
+              texte = max(etiquettes, key=lambda e: scores[e]) if max(scores.values()) else "hors_sujet"
+          else:
+              extrait, question = message.split("\nQuestion : ")
+              phrases = re.split(r"(?<=\.)\s+", extrait.removeprefix("Extrait : "))
+              meilleure = max(phrases, key=lambda p: len(racines(p) & racines(question)))
+              texte = meilleure if racines(meilleure) & racines(question) else "Je ne sais pas."
+          texte = " ".join(texte.split()[:max_tokens])
+          return texte, max(1, round(len((systeme + " " + message).split()) * 1.3)), max(1, round(len(texte.split()) * 1.3))
+
+
+      print({k: v[:40] + "…" for k, v in FAQ.items()})
+      print(modele_simule(PROMPTS[("router", 1)]["systeme"], "Question : je veux travailler de chez moi", 5))
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Les **empreintes** des prompts figées à la publication, et un démarrage refusé si un prompt a été modifié sans nouvelle version.
+      2. Le **routage** puis la réponse, avec un refus poli hors périmètre, sans appeler le grand modèle.
+      3. Les routes `POST /v1/assistant` (réponse JSON avec la catégorie, les versions de prompts utilisées, les jetons et le coût) et `POST /v1/assistant/flux` (événements SSE, puis un événement `fin` qui porte l'usage).
+      4. L'identification de l'utilisateur par en-tête (401), la **validation** de la question (422).
+      5. Un **budget quotidien** de jetons par utilisateur, vérifié avant chaque appel (429).
+      6. La **journalisation** de chaque appel et les routes `GET /v1/metriques` (par prompt et par utilisateur) et `GET /v1/prompts`.
+      7. Une suite de tests ; en local, la même chose avec FastAPI, `StreamingResponse` et le SDK du fournisseur derrière une interface.
+    objectives:
+      - Intégrer un enchaînement d'appels LLM dans une API
+      - Versionner, verrouiller et tracer les prompts
+      - Maîtriser le streaming et les coûts
+    deliverables:
+      - Le code du service et des routes
+      - La suite de tests
+      - Un exemple de métriques après une série d'appels
+    criteria:
+      - {label: Enchaînement et refus hors périmètre, points: 20}
+      - {label: Prompts versionnés et verrouillés, points: 20}
+      - {label: Streaming, points: 15}
+      - {label: Budget et métriques, points: 25}
+      - {label: Tests, points: 20}
+    solution: |
+      **Résultats de référence** : les douze tests passent. Après la série de tests, le routeur a été appelé 7 fois pour 588 jetons, et le grand modèle 5 fois pour 363 jetons, mais c'est lui qui coûte le plus (0,0018 € contre 0,0005 €) : le routage évite de l'appeler pour les questions hors périmètre.
+
+      ```python
+      def empreinte(prompt):
+          return hashlib.sha256(json.dumps(prompt, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+
+
+      VERROU = {f"{i}@{v}": empreinte(p) for (i, v), p in PROMPTS.items()}        # publication : on fige les empreintes
+
+
+      class Assistant:
+          def __init__(self, budget_jour=400):
+              modifies = [f"{i}@{v}" for (i, v), p in PROMPTS.items() if VERROU.get(f"{i}@{v}") != empreinte(p)]
+              if modifies:
+                  raise RuntimeError(f"prompts modifiés sans nouvelle version : {modifies}")
+              self.budget_jour, self.consommation, self.journal = budget_jour, {}, []
+
+          def _appeler(self, identifiant, utilisateur, **variables):
+              version = max(v for i, v in PROMPTS if i == identifiant)
+              p = PROMPTS[(identifiant, version)]
+              message = p["utilisateur"].format(**variables)
+              estimation = round(len((p["systeme"] + " " + message).split()) * 1.3) + p["max_tokens"]
+              if self.consommation.get(utilisateur, 0) + estimation > self.budget_jour:
+                  raise PermissionError("budget quotidien atteint")
+              texte, entree, sortie = modele_simule(p["systeme"], message, p["max_tokens"])
+              pe, ps = PRIX[p["modele"]]
+              cout = (entree * pe + sortie * ps) / 1e6
+              self.consommation[utilisateur] = self.consommation.get(utilisateur, 0) + entree + sortie
+              self.journal.append({"prompt": f"{identifiant}@{version}", "utilisateur": utilisateur, "jetons": entree + sortie, "cout": cout})
+              return texte, f"{identifiant}@{version}", entree + sortie, cout
+
+          def repondre(self, question, utilisateur):
+              categorie, v1, j1, c1 = self._appeler("router", utilisateur, question=question)
+              if categorie not in FAQ:
+                  return {"reponse": "Cette question sort du périmètre de l'assistant.", "categorie": categorie,
+                          "prompts": [v1], "jetons": j1, "cout": round(c1, 6)}
+              reponse, v2, j2, c2 = self._appeler("repondre", utilisateur, extrait=FAQ[categorie], question=question)
+              return {"reponse": reponse, "categorie": categorie, "prompts": [v1, v2], "jetons": j1 + j2, "cout": round(c1 + c2, 6)}
+
+          def api(self, methode, chemin, corps=None, entetes=None):
+              entetes = {k.lower(): v for k, v in (entetes or {}).items()}
+              if (methode, chemin) == ("GET", "/v1/prompts"):
+                  return 200, [{"prompt": f"{i}@{v}", "modele": p["modele"], "empreinte": empreinte(p)} for (i, v), p in PROMPTS.items()]
+              if (methode, chemin) == ("GET", "/v1/metriques"):
+                  par_prompt = {}
+                  for j in self.journal:
+                      m = par_prompt.setdefault(j["prompt"], {"appels": 0, "jetons": 0, "cout": 0.0})
+                      m["appels"] += 1; m["jetons"] += j["jetons"]; m["cout"] = round(m["cout"] + j["cout"], 6)
+                  return 200, {"par_prompt": par_prompt, "par_utilisateur": dict(self.consommation)}
+              if methode == "POST" and chemin in ("/v1/assistant", "/v1/assistant/flux"):
+                  utilisateur = entetes.get("x-utilisateur")
+                  if not utilisateur:
+                      return 401, {"detail": "En-tête X-Utilisateur requis"}
+                  question = (corps or {}).get("question")
+                  if not isinstance(question, str) or not 3 <= len(question.strip()) <= 500:
+                      return 422, {"detail": [{"loc": ["body", "question"], "msg": "texte de 3 à 500 caractères"}]}
+                  try:
+                      resultat = self.repondre(question.strip(), utilisateur)
+                  except PermissionError as e:
+                      return 429, {"detail": str(e), "retry_after": "demain"}
+                  if chemin.endswith("/flux"):
+                      evenements = [f"data: {json.dumps({'texte': m + ' '}, ensure_ascii=False)}\n\n" for m in resultat["reponse"].split()]
+                      fin = {k: v for k, v in resultat.items() if k != "reponse"}
+                      return 200, evenements + [f"event: fin\ndata: {json.dumps(fin, ensure_ascii=False)}\n\n"]
+                  return 200, resultat
+              return 404, {"detail": "Not Found"}
+
+
+      assistant = Assistant(budget_jour=600)
+      alice, bob = {"X-Utilisateur": "alice"}, {"X-Utilisateur": "bob"}
+
+
+      def test_reponse():
+          s, r = assistant.api("POST", "/v1/assistant", {"question": "Combien de jours de télétravail par semaine ?"}, alice)
+          assert s == 200 and r["categorie"] == "teletravail" and "deux jours" in r["reponse"], r
+
+
+      def test_versions_tracees():
+          s, r = assistant.api("POST", "/v1/assistant", {"question": "Quel plafond pour une nuit d'hôtel à Paris ?"}, alice)
+          assert r["prompts"] == ["router@1", "repondre@2"] and "130 euros" in r["reponse"], r
+
+
+      def test_hors_perimetre():
+          s, r = assistant.api("POST", "/v1/assistant", {"question": "Quel temps fera-t-il demain ?"}, bob)
+          assert r["categorie"] == "hors_sujet" and r["prompts"] == ["router@1"], r
+
+
+      def test_je_ne_sais_pas():
+          s, r = assistant.api("POST", "/v1/assistant", {"question": "Puis-je poser des vacances en avion ?"}, bob)
+          assert r["categorie"] == "conges" and r["reponse"] == "Je ne sais pas.", r
+
+
+      def test_validation():
+          assert assistant.api("POST", "/v1/assistant", {"question": "?"}, alice)[0] == 422
+          assert assistant.api("POST", "/v1/assistant", {}, alice)[0] == 422
+
+
+      def test_sans_utilisateur():
+          assert assistant.api("POST", "/v1/assistant", {"question": "Télétravail ?"})[0] == 401
+
+
+      def test_flux():
+          s, ev = assistant.api("POST", "/v1/assistant/flux", {"question": "Combien de jours de congés reporter ?"}, bob)
+          texte = "".join(json.loads(e[6:])["texte"] for e in ev[:-1])
+          fin = json.loads(ev[-1].split("data: ")[1])
+          assert s == 200 and "Cinq jours" in texte and ev[-1].startswith("event: fin") and fin["jetons"] > 0, ev
+
+
+      def test_budget():
+          reponses = [assistant.api("POST", "/v1/assistant", {"question": "Indemnité de télétravail par jour ?"}, alice)[0] for _ in range(5)]
+          assert reponses[-1] == 429 and assistant.consommation["alice"] <= 600, (reponses, assistant.consommation)
+
+
+      def test_metriques():
+          s, m = assistant.api("GET", "/v1/metriques")
+          total = sum(v["jetons"] for v in m["par_prompt"].values())
+          assert s == 200 and total == sum(m["par_utilisateur"].values()) and m["par_prompt"]["router@1"]["appels"] >= 5, m
+
+
+      def test_prompts_listes():
+          s, p = assistant.api("GET", "/v1/prompts")
+          assert [x["prompt"] for x in p] == ["router@1", "repondre@2"] and all(len(x["empreinte"]) == 12 for x in p)
+
+
+      def test_prompt_modifie_detecte():
+          PROMPTS[("repondre", 2)]["max_tokens"] = 500
+          try:
+              Assistant()
+              assert False, "La modification aurait dû être détectée"
+          except RuntimeError as e:
+              assert "repondre@2" in str(e)
+          finally:
+              PROMPTS[("repondre", 2)]["max_tokens"] = 80
+
+
+      def test_route_inconnue():
+          assert assistant.api("GET", "/v1/inconnu")[0] == 404
+
+
+      TESTS = [test_reponse, test_versions_tracees, test_hors_perimetre, test_je_ne_sais_pas, test_validation, test_sans_utilisateur,
+               test_flux, test_budget, test_metriques, test_prompts_listes, test_prompt_modifie_detecte, test_route_inconnue]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      print(json.dumps(assistant.api("GET", "/v1/metriques")[1], ensure_ascii=False))
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - Le **verrou** des empreintes est calculé à la publication ; dans un vrai dépôt, il est enregistré dans un fichier, et un test échoue si un prompt publié change sans nouvelle version.
+      - Le budget est vérifié **avant chaque appel**, y compris le second : une question peut être routée puis refusée faute de budget. On pourrait aussi réserver le budget des deux appels dès le départ.
+      - En flux, l'usage arrive dans un événement nommé `fin` : le client distingue la fin normale d'une coupure, et l'interface peut afficher le coût.
+      - Le test qui modifie un prompt **restaure** l'état dans un bloc `finally` : un test ne doit jamais laisser de trace pour les suivants.
