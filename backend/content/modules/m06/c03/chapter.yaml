@@ -1,0 +1,1086 @@
+# Module 6, chapitre 3 : TensorFlow et PyTorch
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# PyTorch et TensorFlow n'étant pas disponibles dans le navigateur, les exercices reproduisent leurs mécanismes en NumPy.
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les tenseurs, la différentiation automatique et les boucles d'entraînement PyTorch et Keras.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-formes
+    title: Des images au format PyTorch
+    difficulty: facile
+    objective: Manipuler les axes d'un tenseur.
+    statement: |
+      Keras range un lot d'images au format `(lot, hauteur, largeur, canaux)`, PyTorch au format `(lot, canaux, hauteur, largeur)`. Écrivez la fonction `vers_pytorch(images)` qui convertit le premier format en second.
+    starter_code: |
+      import numpy as np
+
+
+      def vers_pytorch(images):
+          return images.reshape(images.shape[0], images.shape[3], images.shape[1], images.shape[2])
+
+
+      lot = np.random.default_rng(0).random((8, 32, 32, 3))
+      print(vers_pytorch(lot).shape)
+    hints:
+      - "`reshape` réorganise les valeurs sans respecter les axes : le résultat est faux, même avec la bonne forme."
+      - "`np.transpose(images, (0, 3, 1, 2))` permute les axes."
+      - "Le pixel (i, j) du canal c doit se retrouver en `[n, c, i, j]`."
+    solution: |
+      import numpy as np
+
+
+      def vers_pytorch(images):
+          return np.transpose(images, (0, 3, 1, 2))
+
+
+      lot = np.random.default_rng(0).random((8, 32, 32, 3))
+      print(vers_pytorch(lot).shape)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit un lot au format Keras."
+      5: "Les axes sont permutés - lot, canaux, hauteur, largeur."
+      8: "Huit images de 32 × 32 pixels en couleur."
+      9: "Affiche (8, 3, 32, 32)."
+    check: |
+      import numpy as np
+      r = vers_pytorch(lot)
+      assert r.shape == (8, 3, 32, 32), f"Forme : {r.shape}."
+      assert r[2, 1, 5, 7] == lot[2, 5, 7, 1] and r[7, 2, 31, 0] == lot[7, 31, 0, 2], "Les valeurs doivent rester attachées à leur pixel et à leur canal."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-lots
+    title: Le nombre de lots par époque
+    difficulty: facile
+    objective: Comprendre le découpage d'un DataLoader.
+    statement: |
+      Écrivez la fonction `nombre_lots(n, taille_lot, ignorer_dernier)` qui renvoie le nombre de lots d'une époque pour `n` exemples. Avec `ignorer_dernier=True` (équivalent de `drop_last=True`), le dernier lot incomplet est ignoré.
+    starter_code: |
+      def nombre_lots(n, taille_lot, ignorer_dernier):
+          return n // taille_lot
+
+
+      print(nombre_lots(1000, 64, False), nombre_lots(1000, 64, True))
+    hints:
+      - "Avec `ignorer_dernier=True` : la division entière `n // taille_lot`."
+      - "Sinon, un lot de plus s'il reste des exemples : `-(-n // taille_lot)` ou `math.ceil`."
+      - "1 000 exemples par lots de 64 donnent 15 lots complets et un lot de 40."
+    solution: |
+      import math
+
+
+      def nombre_lots(n, taille_lot, ignorer_dernier):
+          return n // taille_lot if ignorer_dernier else math.ceil(n / taille_lot)
+
+
+      print(nombre_lots(1000, 64, False), nombre_lots(1000, 64, True))
+    explanations:
+      1: "Le module math fournit l'arrondi supérieur."
+      4: "La fonction reçoit le nombre d'exemples, la taille des lots et le choix pour le dernier lot."
+      5: "Lots complets seulement, ou tous les lots y compris le dernier incomplet."
+      8: "Affiche 16 et 15."
+    check: |
+      assert nombre_lots(1000, 64, False) == 16 and nombre_lots(1000, 64, True) == 15
+      assert nombre_lots(128, 64, False) == 2 and nombre_lots(128, 64, True) == 2
+      assert nombre_lots(10, 64, True) == 0
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-chargeur
+    title: Un chargeur de mini-lots
+    difficulty: facile
+    objective: Reproduire le comportement d'un DataLoader.
+    statement: |
+      Écrivez la fonction génératrice `chargeur(X, y, taille_lot, rng)` qui mélange les indices avec `rng.permutation(len(X))` puis produit (`yield`) les couples `(X_lot, y_lot)` successifs, le dernier lot pouvant être incomplet.
+    starter_code: |
+      import numpy as np
+
+
+      def chargeur(X, y, taille_lot, rng):
+          yield X, y
+
+
+      X, y = np.arange(20).reshape(10, 2), np.arange(10)
+      for X_lot, y_lot in chargeur(X, y, 4, np.random.default_rng(0)):
+          print(y_lot)
+    hints:
+      - "`indices = rng.permutation(len(X))`."
+      - "`for debut in range(0, len(X), taille_lot)`."
+      - "`idx = indices[debut:debut + taille_lot]` puis `yield X[idx], y[idx]`."
+    solution: |
+      import numpy as np
+
+
+      def chargeur(X, y, taille_lot, rng):
+          indices = rng.permutation(len(X))
+          for debut in range(0, len(X), taille_lot):
+              idx = indices[debut:debut + taille_lot]
+              yield X[idx], y[idx]
+
+
+      X, y = np.arange(20).reshape(10, 2), np.arange(10)
+      for X_lot, y_lot in chargeur(X, y, 4, np.random.default_rng(0)):
+          print(y_lot)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les données, la taille des lots et un générateur aléatoire."
+      5: "Un nouvel ordre à chaque appel, donc à chaque époque."
+      6: "Le début de chaque lot."
+      7: "Les indices du lot."
+      8: "Produit le lot sans construire toute la liste en mémoire."
+      11: "Dix exemples."
+      12: "Une époque en lots de 4."
+      13: "Affiche trois lots - 4, 4 et 2 cibles."
+    check: |
+      import numpy as np
+      lots = list(chargeur(X, y, 4, np.random.default_rng(0)))
+      assert [len(b[1]) for b in lots] == [4, 4, 2], f"Tailles des lots : {[len(b[1]) for b in lots]}."
+      assert sorted(np.concatenate([b[1] for b in lots])) == list(range(10)), "Chaque exemple doit apparaître exactement une fois."
+      assert all((b[0][:, 0] == 2 * b[1]).all() for b in lots), "X et y doivent rester alignés."
+      assert list(np.concatenate([b[1] for b in lots])) == list(np.random.default_rng(0).permutation(10)), "Utilisez rng.permutation."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-autograd
+    title: Étendre la différentiation automatique
+    difficulty: intermediaire
+    objective: Ajouter une opération à un moteur de gradients.
+    statement: |
+      La classe `Valeur` ci-dessous gère l'addition et la multiplication. Ajoutez la méthode `tanh()` qui renvoie une nouvelle `Valeur` de donnée $t = \tanh(x)$, de parent `self` et de dérivée locale $1 - t^2$.
+    starter_code: |
+      import math
+
+
+      class Valeur:
+          def __init__(self, donnee, parents=(), locales=()):
+              self.donnee, self.grad, self.parents, self.locales = donnee, 0.0, parents, locales
+
+          def __add__(self, autre):
+              return Valeur(self.donnee + autre.donnee, (self, autre), (1.0, 1.0))
+
+          def __mul__(self, autre):
+              return Valeur(self.donnee * autre.donnee, (self, autre), (autre.donnee, self.donnee))
+
+          def tanh(self):
+              return Valeur(math.tanh(self.donnee))
+
+          def retropropager(self):
+              ordre, vus = [], set()
+
+              def visiter(v):
+                  if id(v) not in vus:
+                      vus.add(id(v))
+                      for p in v.parents:
+                          visiter(p)
+                      ordre.append(v)
+
+              visiter(self)
+              self.grad = 1.0
+              for v in reversed(ordre):
+                  for p, loc in zip(v.parents, v.locales):
+                      p.grad += loc * v.grad
+
+
+      w, x = Valeur(0.5), Valeur(2.0)
+      y = (w * x).tanh()
+      y.retropropager()
+      print(y.donnee, w.grad)
+    hints:
+      - "Calculez `t = math.tanh(self.donnee)`."
+      - "`return Valeur(t, (self,), (1 - t ** 2,))`."
+      - "dy/dw = x × (1 − tanh²(wx))."
+    solution: |
+      import math
+
+
+      class Valeur:
+          def __init__(self, donnee, parents=(), locales=()):
+              self.donnee, self.grad, self.parents, self.locales = donnee, 0.0, parents, locales
+
+          def __add__(self, autre):
+              return Valeur(self.donnee + autre.donnee, (self, autre), (1.0, 1.0))
+
+          def __mul__(self, autre):
+              return Valeur(self.donnee * autre.donnee, (self, autre), (autre.donnee, self.donnee))
+
+          def tanh(self):
+              t = math.tanh(self.donnee)
+              return Valeur(t, (self,), (1 - t ** 2,))
+
+          def retropropager(self):
+              ordre, vus = [], set()
+
+              def visiter(v):
+                  if id(v) not in vus:
+                      vus.add(id(v))
+                      for p in v.parents:
+                          visiter(p)
+                      ordre.append(v)
+
+              visiter(self)
+              self.grad = 1.0
+              for v in reversed(ordre):
+                  for p, loc in zip(v.parents, v.locales):
+                      p.grad += loc * v.grad
+
+
+      w, x = Valeur(0.5), Valeur(2.0)
+      y = (w * x).tanh()
+      y.retropropager()
+      print(y.donnee, w.grad)
+    explanations:
+      1: "Le module math fournit tanh."
+      4: "Une valeur qui mémorise son graphe de calcul."
+      5: "Le constructeur."
+      6: "Sa donnée, son gradient, ses parents et les dérivées locales par rapport à chacun."
+      8: "L'addition."
+      9: "Les deux dérivées locales valent 1."
+      11: "La multiplication."
+      12: "La dérivée par rapport à chaque facteur est l'autre facteur."
+      14: "La nouvelle opération."
+      15: "La valeur de la tangente hyperbolique."
+      16: "Un seul parent, de dérivée locale 1 − t²."
+      18: "La rétropropagation."
+      19: "L'ordre de parcours et les nœuds déjà vus."
+      21: "Le parcours en profondeur du graphe."
+      22: "Si le nœud n'a pas encore été vu."
+      23: "On le marque."
+      24: "Pour chaque parent."
+      25: "On visite d'abord ses parents."
+      26: "Puis on l'ajoute - les parents précèdent leurs enfants."
+      28: "Le parcours depuis la sortie."
+      29: "La dérivée de la sortie par rapport à elle-même."
+      30: "De la sortie vers les entrées."
+      31: "Pour chaque parent du nœud."
+      32: "La dérivation en chaîne, accumulée."
+      35: "Deux valeurs."
+      36: "y = tanh(w x)."
+      37: "Le calcul des gradients."
+      38: "Affiche tanh(1) ≈ 0.762 et dy/dw ≈ 0.840."
+    check: |
+      import math
+      w, x = Valeur(0.5), Valeur(2.0)
+      y = (w * x).tanh(); y.retropropager()
+      assert abs(y.donnee - math.tanh(1.0)) < 1e-12
+      assert abs(w.grad - 2.0 * (1 - math.tanh(1.0) ** 2)) < 1e-12, f"w.grad vaut {w.grad}."
+      a = Valeur(0.3); z = a.tanh() * a.tanh(); z.retropropager()
+      assert abs(a.grad - 2 * math.tanh(0.3) * (1 - math.tanh(0.3) ** 2)) < 1e-12, "Les gradients doivent s'accumuler quand une valeur est utilisée deux fois."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-pas
+    title: Un pas d'entraînement
+    difficulty: intermediaire
+    objective: Reproduire les cinq étapes d'un pas PyTorch.
+    statement: |
+      Pour un modèle linéaire $\hat{y} = Xw + b$ et l'erreur quadratique moyenne, écrivez la fonction `pas_entrainement(w, b, X, y, eta)` qui fait la propagation avant, calcule la perte et les gradients ($\frac{2}{m}X^\top(\hat{y} - y)$ et $\frac{2}{m}\sum(\hat{y} - y)$), met à jour `w` et `b`, et renvoie `(w, b, perte)` où `perte` est calculée **avant** la mise à jour.
+    starter_code: |
+      import numpy as np
+
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(100, 3))
+      y = X @ np.array([1.0, -2.0, 0.5]) + 4 + rng.normal(0, 0.1, 100)
+
+
+      def pas_entrainement(w, b, X, y, eta):
+          return w, b, 0.0
+
+
+      w, b = np.zeros(3), 0.0
+      for epoque in range(200):
+          w, b, perte = pas_entrainement(w, b, X, y, 0.05)
+      print(w.round(2), round(b, 2), round(perte, 4))
+    hints:
+      - "`pred = X @ w + b` et `erreur = pred - y`."
+      - "`perte = np.mean(erreur ** 2)`."
+      - "`w = w - eta * 2 / len(X) * X.T @ erreur` et `b = b - eta * 2 * erreur.mean()`."
+    solution: |
+      import numpy as np
+
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(100, 3))
+      y = X @ np.array([1.0, -2.0, 0.5]) + 4 + rng.normal(0, 0.1, 100)
+
+
+      def pas_entrainement(w, b, X, y, eta):
+          erreur = X @ w + b - y
+          perte = float(np.mean(erreur ** 2))
+          grad_w, grad_b = 2 / len(X) * X.T @ erreur, 2 * erreur.mean()
+          return w - eta * grad_w, b - eta * grad_b, perte
+
+
+      w, b = np.zeros(3), 0.0
+      for epoque in range(200):
+          w, b, perte = pas_entrainement(w, b, X, y, 0.05)
+      print(w.round(2), round(b, 2), round(perte, 4))
+    explanations:
+      1: "Import de NumPy."
+      3: "Générateur reproductible."
+      4: "Trois variables."
+      5: "La vraie relation, avec un biais de 4."
+      8: "La fonction reçoit les paramètres, les données et le taux."
+      9: "La propagation avant et l'erreur de chaque exemple."
+      10: "La perte, avant la mise à jour."
+      11: "Les gradients (ce que fait perte.backward())."
+      12: "La mise à jour (ce que fait optimiseur.step())."
+      15: "Des paramètres nuls au départ."
+      16: "Deux cents pas."
+      17: "Un pas d'entraînement."
+      18: "Affiche des poids proches de [1, -2, 0.5], un biais proche de 4 et une perte proche de 0,01."
+    check: |
+      import numpy as np
+      w1, b1, p1 = pas_entrainement(np.zeros(3), 0.0, X, y, 0.05)
+      assert abs(p1 - np.mean(y ** 2)) < 1e-9, "La perte doit être calculée avant la mise à jour."
+      assert np.allclose(w1, 0.05 * 2 / len(X) * X.T @ y) and abs(b1 - 0.05 * 2 * y.mean()) < 1e-12
+      w, b = np.zeros(3), 0.0
+      for _ in range(200):
+          w, b, p = pas_entrainement(w, b, X, y, 0.05)
+      assert np.allclose(w, [1, -2, 0.5], atol=0.05) and abs(b - 4) < 0.05 and p < 0.02
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-arret
+    title: Un rappel d'arrêt anticipé
+    difficulty: intermediaire
+    objective: Coder l'équivalent de EarlyStopping(restore_best_weights=True).
+    statement: |
+      Complétez la classe `ArretAnticipe(patience)`. Sa méthode `fin_epoque(perte_val, poids)` est appelée à chaque époque : si la perte bat **strictement** la meilleure, elle mémorise une **copie** des poids et remet le compteur à zéro ; sinon elle augmente le compteur. Elle renvoie `True` quand le compteur atteint `patience` (il faut alors arrêter). L'attribut `meilleurs_poids` contient les poids de la meilleure époque.
+    starter_code: |
+      import numpy as np
+
+
+      class ArretAnticipe:
+          def __init__(self, patience):
+              self.patience = patience
+              self.meilleurs_poids = None
+
+          def fin_epoque(self, perte_val, poids):
+              self.meilleurs_poids = poids
+              return False
+
+
+      rappel = ArretAnticipe(2)
+      poids = np.zeros(2)
+      for epoque, perte in enumerate([1.0, 0.8, 0.85, 0.7, 0.75, 0.72, 0.9]):
+          poids += 1
+          if rappel.fin_epoque(perte, poids):
+              print("arrêt après l'époque", epoque)
+              break
+      print(rappel.meilleurs_poids)
+    hints:
+      - "Initialisez `self.meilleure = float(\"inf\")` et `self.compteur = 0`."
+      - "Mémorisez `poids.copy()` : sinon, les modifications suivantes du tableau changeraient aussi la sauvegarde."
+      - "Renvoyez `self.compteur >= self.patience`."
+    solution: |
+      import numpy as np
+
+
+      class ArretAnticipe:
+          def __init__(self, patience):
+              self.patience = patience
+              self.meilleurs_poids = None
+              self.meilleure, self.compteur = float("inf"), 0
+
+          def fin_epoque(self, perte_val, poids):
+              if perte_val < self.meilleure:
+                  self.meilleure, self.compteur = perte_val, 0
+                  self.meilleurs_poids = poids.copy()
+              else:
+                  self.compteur += 1
+              return self.compteur >= self.patience
+
+
+      rappel = ArretAnticipe(2)
+      poids = np.zeros(2)
+      for epoque, perte in enumerate([1.0, 0.8, 0.85, 0.7, 0.75, 0.72, 0.9]):
+          poids += 1
+          if rappel.fin_epoque(perte, poids):
+              print("arrêt après l'époque", epoque)
+              break
+      print(rappel.meilleurs_poids)
+    explanations:
+      1: "Import de NumPy."
+      4: "Le rappel d'arrêt anticipé."
+      5: "Le constructeur reçoit la patience."
+      6: "Le nombre d'époques sans amélioration toléré."
+      7: "Aucun poids mémorisé au départ."
+      8: "Aucune perte vue et aucune époque sans progrès."
+      10: "Appelée à la fin de chaque époque."
+      11: "Si la perte de validation s'améliore."
+      12: "On la retient et on remet le compteur à zéro."
+      13: "On mémorise une copie des poids."
+      14: "Sinon."
+      15: "Une époque de plus sans progrès."
+      16: "Faut-il arrêter ?"
+      19: "Une patience de deux époques."
+      20: "Des poids fictifs."
+      21: "Des pertes de validation successives."
+      22: "L'entraînement modifie les poids sur place."
+      23: "Si le rappel demande l'arrêt."
+      24: "On l'indique."
+      25: "Et on sort de la boucle."
+      26: "Affiche un arrêt après l'époque 5 et les poids de l'époque 3, [4. 4.]."
+    check: |
+      import numpy as np
+      r = ArretAnticipe(2); p = np.zeros(2); arret = None
+      for i, perte in enumerate([1.0, 0.8, 0.85, 0.7, 0.75, 0.72, 0.9]):
+          p += 1
+          if r.fin_epoque(perte, p):
+              arret = i
+              break
+      assert arret == 5, f"Arrêt à l'époque {arret}."
+      assert list(r.meilleurs_poids) == [4.0, 4.0], f"Meilleurs poids : {r.meilleurs_poids} - mémorisez une copie."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-etat
+    title: Un dictionnaire d'état
+    difficulty: avance
+    objective: Sauvegarder et recharger les paramètres d'un modèle.
+    statement: |
+      Un modèle est une liste de couches ; chaque couche est un dictionnaire de tableaux (par exemple `{"W": ..., "b": ...}`). Écrivez :
+
+      - `dictionnaire_etat(couches)` : renvoie un dictionnaire de **copies** dont les clés sont `"<numéro de couche>.<nom>"` (`"0.W"`, `"0.b"`, `"1.W"`…) ;
+      - `charger_etat(couches, etat)` : copie chaque tableau de `etat` **dans** le tableau existant de la couche (`couche[nom][...] = valeur`). Lève une `ValueError` si une forme ne correspond pas.
+    starter_code: |
+      import numpy as np
+
+
+      def dictionnaire_etat(couches):
+          return {}
+
+
+      def charger_etat(couches, etat):
+          pass
+
+
+      rng = np.random.default_rng(0)
+      modele = [{"W": rng.normal(size=(4, 3)), "b": np.zeros(3)}, {"W": rng.normal(size=(3, 2)), "b": np.zeros(2)}]
+      etat = dictionnaire_etat(modele)
+      autre = [{"W": np.zeros((4, 3)), "b": np.zeros(3)}, {"W": np.zeros((3, 2)), "b": np.zeros(2)}]
+      charger_etat(autre, etat)
+      print(sorted(etat), np.array_equal(autre[1]["W"], modele[1]["W"]))
+    hints:
+      - "`for i, couche in enumerate(couches): for nom, tableau in couche.items(): etat[f\"{i}.{nom}\"] = tableau.copy()`."
+      - "Pour recharger : `i, nom = cle.split(\".\")` puis `couches[int(i)][nom]`."
+      - "Comparez `cible.shape` et `valeur.shape` avant de copier avec `cible[...] = valeur`."
+    solution: |
+      import numpy as np
+
+
+      def dictionnaire_etat(couches):
+          return {f"{i}.{nom}": tableau.copy() for i, couche in enumerate(couches) for nom, tableau in couche.items()}
+
+
+      def charger_etat(couches, etat):
+          for cle, valeur in etat.items():
+              i, nom = cle.split(".")
+              cible = couches[int(i)][nom]
+              if cible.shape != valeur.shape:
+                  raise ValueError(f"Forme incompatible pour {cle} : {cible.shape} au lieu de {valeur.shape}")
+              cible[...] = valeur
+
+
+      rng = np.random.default_rng(0)
+      modele = [{"W": rng.normal(size=(4, 3)), "b": np.zeros(3)}, {"W": rng.normal(size=(3, 2)), "b": np.zeros(2)}]
+      etat = dictionnaire_etat(modele)
+      autre = [{"W": np.zeros((4, 3)), "b": np.zeros(3)}, {"W": np.zeros((3, 2)), "b": np.zeros(2)}]
+      charger_etat(autre, etat)
+      print(sorted(etat), np.array_equal(autre[1]["W"], modele[1]["W"]))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit la liste des couches."
+      5: "Une copie de chaque tableau, nommée par le numéro de couche et le nom du paramètre."
+      8: "La fonction reçoit un modèle à remplir et un état sauvegardé."
+      9: "Pour chaque tableau sauvegardé."
+      10: "Le numéro de couche et le nom du paramètre."
+      11: "Le tableau existant du modèle."
+      12: "Si les formes diffèrent."
+      13: "L'architecture ne correspond pas : on le signale."
+      14: "Copie des valeurs dans le tableau existant."
+      17: "Générateur reproductible."
+      18: "Un modèle à deux couches."
+      19: "Sa sauvegarde."
+      20: "Une architecture identique, aux poids nuls."
+      21: "Le rechargement."
+      22: "Affiche les quatre clés et True."
+    check: |
+      import numpy as np
+      e = dictionnaire_etat(modele)
+      assert sorted(e) == ["0.W", "0.b", "1.W", "1.b"], f"Clés : {sorted(e)}."
+      e["0.W"][0, 0] = 99.0
+      assert modele[0]["W"][0, 0] != 99.0, "dictionnaire_etat doit renvoyer des copies."
+      cible = [{"W": np.zeros((4, 3)), "b": np.zeros(3)}, {"W": np.zeros((3, 2)), "b": np.zeros(2)}]
+      ref = cible[0]["W"]
+      charger_etat(cible, dictionnaire_etat(modele))
+      assert cible[0]["W"] is ref and np.array_equal(ref, modele[0]["W"]), "Copiez dans le tableau existant."
+      try:
+          charger_etat([{"W": np.zeros((5, 3)), "b": np.zeros(3)}, {"W": np.zeros((3, 2)), "b": np.zeros(2)}], dictionnaire_etat(modele))
+          assert False, "Une forme incompatible doit lever une ValueError."
+      except ValueError:
+          pass
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-plateau
+    title: Réduire le taux d'apprentissage sur un plateau
+    difficulty: avance
+    objective: Coder l'équivalent de ReduceLROnPlateau.
+    statement: |
+      Écrivez la fonction `planning_taux(pertes_val, taux_initial, facteur, patience, taux_min)` qui renvoie la liste des taux d'apprentissage **utilisés à chaque époque** (même longueur que `pertes_val`). Le taux de l'époque 0 est `taux_initial`. Après chaque époque, si la perte n'a pas battu **strictement** la meilleure perte depuis `patience` époques, le taux est multiplié par `facteur` (sans descendre sous `taux_min`) et le compteur est remis à zéro.
+    starter_code: |
+      def planning_taux(pertes_val, taux_initial, facteur, patience, taux_min):
+          return [taux_initial] * len(pertes_val)
+
+
+      pertes = [1.0, 0.8, 0.79, 0.81, 0.80, 0.82, 0.6, 0.61, 0.62, 0.63]
+      print(planning_taux(pertes, 0.01, 0.5, 2, 0.001))
+    hints:
+      - "Suivez `meilleure`, `compteur` et `taux` ; ajoutez `taux` à la liste **avant** de traiter la perte de l'époque."
+      - "Si `perte < meilleure` : nouvelle meilleure et compteur à 0 ; sinon compteur + 1."
+      - "Quand `compteur >= patience` : `taux = max(taux * facteur, taux_min)` et compteur à 0."
+    solution: |
+      def planning_taux(pertes_val, taux_initial, facteur, patience, taux_min):
+          taux, meilleure, compteur, planning = taux_initial, float("inf"), 0, []
+          for perte in pertes_val:
+              planning.append(taux)
+              if perte < meilleure:
+                  meilleure, compteur = perte, 0
+              else:
+                  compteur += 1
+                  if compteur >= patience:
+                      taux, compteur = max(taux * facteur, taux_min), 0
+          return planning
+
+
+      pertes = [1.0, 0.8, 0.79, 0.81, 0.80, 0.82, 0.6, 0.61, 0.62, 0.63]
+      print(planning_taux(pertes, 0.01, 0.5, 2, 0.001))
+    explanations:
+      1: "La fonction reçoit les pertes de validation et les réglages du planning."
+      2: "Le taux courant, la meilleure perte, le compteur et la liste des taux utilisés."
+      3: "Pour chaque époque."
+      4: "Le taux utilisé pendant cette époque."
+      5: "Si la perte de validation s'améliore."
+      6: "Nouvelle meilleure perte, compteur remis à zéro."
+      7: "Sinon."
+      8: "Une époque de plus sur le plateau."
+      9: "Si la patience est épuisée."
+      10: "Le taux est réduit, sans descendre sous le minimum."
+      11: "Renvoie les taux de chaque époque."
+      14: "Des pertes qui stagnent deux fois."
+      15: "Affiche des taux de 0,01, puis 0,005 à partir de l'époque 5, puis 0,0025 à partir de l'époque 9."
+    check: |
+      p = planning_taux([1.0, 0.8, 0.79, 0.81, 0.80, 0.82, 0.6, 0.61, 0.62, 0.63], 0.01, 0.5, 2, 0.001)
+      attendu = [0.01, 0.01, 0.01, 0.01, 0.01, 0.005, 0.005, 0.005, 0.005, 0.0025]
+      assert len(p) == 10 and all(abs(a - b) < 1e-12 for a, b in zip(p, attendu)), f"Obtenu {p}."
+      assert min(planning_taux([1.0] * 30, 0.01, 0.5, 1, 0.001)) == 0.001, "Le taux ne doit pas descendre sous taux_min."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Qu'apporte un tenseur PyTorch par rapport à un tableau NumPy ?
+        choices:
+          - text: Le calcul sur GPU et le suivi des opérations pour les gradients.
+            correct: true
+          - text: Des opérations mathématiques différentes.
+          - text: Il ne peut contenir que des entiers.
+          - text: Rien.
+        explanation: Les opérations et la diffusion sont les mêmes.
+        review: theorie
+      - type: single
+        prompt: Pourquoi appeler `optimiseur.zero_grad()` avant chaque pas ?
+        choices:
+          - text: Parce que les gradients s'accumulent d'un appel de backward() à l'autre.
+            correct: true
+          - text: Pour réinitialiser les poids.
+          - text: Pour vider la mémoire GPU.
+          - text: Pour changer le taux d'apprentissage.
+        explanation: Sans remise à zéro, les pas grossissent et l'entraînement diverge.
+        review: demo
+      - type: single
+        prompt: Quel est l'ordre correct d'un pas d'entraînement PyTorch ?
+        choices:
+          - text: zero_grad, avant, perte, backward, step
+            correct: true
+          - text: step, backward, perte, avant, zero_grad
+          - text: avant, step, perte, backward, zero_grad
+          - text: backward, avant, perte, step, zero_grad
+        explanation: On calcule la perte avant de rétropropager, puis on met à jour.
+        review: theorie
+      - type: single
+        prompt: Que fait `modele.eval()` ?
+        choices:
+          - text: Il met les couches comme le dropout en mode évaluation.
+            correct: true
+          - text: Il calcule la perte sur le test.
+          - text: Il désactive le calcul des gradients.
+          - text: Il sauvegarde le modèle.
+        explanation: Pour désactiver le graphe, on utilise en plus torch.no_grad().
+        review: code
+      - type: single
+        prompt: En Keras, quelle méthode lance l'entraînement ?
+        choices:
+          - text: "`fit`"
+            correct: true
+          - text: "`train`"
+          - text: "`backward`"
+          - text: "`step`"
+        explanation: Après compile, qui fixe l'optimiseur, la perte et les métriques.
+        review: theorie
+      - type: single
+        prompt: Que sauvegarde-t-on habituellement en PyTorch ?
+        choices:
+          - text: Le dictionnaire d'état (state_dict) du modèle
+            correct: true
+          - text: Le code source du modèle
+          - text: Le jeu de données
+          - text: Les gradients
+        explanation: On recrée l'architecture puis on charge l'état.
+        review: explications
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Que calcule `perte.backward()` ?
+        choices:
+          - text: Les gradients de la perte par rapport à tous les paramètres qui en dépendent.
+            correct: true
+          - text: La mise à jour des poids.
+          - text: La propagation avant.
+          - text: La perte de validation.
+        explanation: La mise à jour est faite par optimiseur.step().
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          lot = np.zeros((16, 28, 28, 1))
+          print(np.transpose(lot, (0, 3, 1, 2)).shape)
+        choices:
+          - text: "`(16, 1, 28, 28)`"
+            correct: true
+          - text: "`(16, 28, 28, 1)`"
+          - text: "`(1, 16, 28, 28)`"
+          - text: "`(28, 28, 16, 1)`"
+        explanation: Le format PyTorch place les canaux en deuxième position.
+        review: code
+      - type: single
+        prompt: Que fait `DataLoader(jeu, batch_size=32, shuffle=True)` ?
+        choices:
+          - text: Il produit des lots de 32 exemples dans un ordre mélangé à chaque époque.
+            correct: true
+          - text: Il entraîne le modèle.
+          - text: Il normalise les données.
+          - text: Il divise les données en entraînement et test.
+        explanation: Le dernier lot peut être incomplet, sauf avec drop_last=True.
+        review: explications
+      - type: single
+        prompt: Avec `nn.CrossEntropyLoss`, que doit produire la dernière couche ?
+        choices:
+          - text: Des scores bruts (logits), sans softmax.
+            correct: true
+          - text: Des probabilités après softmax.
+          - text: Des classes entières.
+          - text: Des valeurs entre 0 et 1 après sigmoïde.
+        explanation: La perte applique elle-même le softmax, de façon numériquement stable.
+        review: explications
+      - type: single
+        prompt: À quoi sert `torch.no_grad()` pendant l'évaluation ?
+        choices:
+          - text: À ne pas enregistrer le graphe de calcul, ce qui économise mémoire et temps.
+            correct: true
+          - text: À mettre le dropout en mode évaluation.
+          - text: À remettre les gradients à zéro.
+          - text: À geler l'optimiseur.
+        explanation: C'est complémentaire de modele.eval().
+        review: code
+      - type: single
+        prompt: Que contient un point de contrôle complet ?
+        choices:
+          - text: L'état du modèle, l'état de l'optimiseur et l'époque atteinte.
+            correct: true
+          - text: Seulement les prédictions.
+          - text: Le jeu de données.
+          - text: Le code de la boucle.
+        explanation: Il permet de reprendre exactement un entraînement interrompu.
+        review: code
+      - type: single
+        prompt: Quel rappel Keras garde les poids de la meilleure époque de validation ?
+        choices:
+          - text: "`EarlyStopping(restore_best_weights=True)`"
+            correct: true
+          - text: "`TensorBoard`"
+          - text: "`CSVLogger`"
+          - text: "`TerminateOnNaN`"
+        explanation: ModelCheckpoint(save_best_only=True) les écrit aussi sur disque.
+        review: code
+      - type: single
+        prompt: L'exactitude d'entraînement atteint 100 % mais celle de validation baisse depuis 20 époques. Que se passe-t-il ?
+        choices:
+          - text: Le modèle sur-apprend.
+            correct: true
+          - text: Le modèle sous-apprend.
+          - text: Le taux d'apprentissage est trop faible.
+          - text: Les données sont mal chargées.
+        explanation: L'arrêt anticipé et la régularisation répondent à ce problème.
+        review: demo
+      - type: single
+        prompt: Comment rendre un entraînement PyTorch reproductible ?
+        choices:
+          - text: Fixer les graines (torch.manual_seed) et consigner versions et hyperparamètres.
+            correct: true
+          - text: Utiliser un GPU.
+          - text: Augmenter la taille des lots.
+          - text: Supprimer le mélange des données.
+        explanation: Certaines opérations GPU restent non déterministes sans réglages supplémentaires.
+        review: theorie
+      - type: single
+        prompt: Quel framework est le plus utilisé dans l'écosystème Hugging Face et la recherche en IA générative ?
+        choices:
+          - text: PyTorch
+            correct: true
+          - text: scikit-learn
+          - text: pandas
+          - text: matplotlib
+        explanation: TensorFlow reste très présent dans l'industrie et sur mobile.
+        review: theorie
+      - type: multiple
+        prompt: Quelles couches se comportent différemment en mode entraînement et en mode évaluation ?
+        choices:
+          - text: Dropout
+            correct: true
+          - text: BatchNorm
+            correct: true
+          - text: Linear
+          - text: ReLU
+        explanation: Linear et ReLU font toujours le même calcul.
+        review: demo
+      - type: truefalse
+        prompt: Keras 3 peut s'exécuter au-dessus de PyTorch, TensorFlow ou JAX.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Le même code Keras peut utiliser plusieurs moteurs de calcul.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m06-c03-tp-demandes
+    kind: tp
+    title: Le routage automatique des demandes clients
+    expected: "Exactitude sur le test :"
+    estimated_hours: 2
+    context: |
+      Un opérateur de services en ligne veut orienter automatiquement chaque demande client vers le bon service (facturation, technique, résiliation, commercial) à partir d'indicateurs déjà extraits de la demande. Vous construisez le pipeline d'entraînement complet. Le corrigé exécutable reproduit la boucle PyTorch en NumPy ; réalisez aussi la version PyTorch et la version Keras dans un notebook (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(221)
+      n = 6000
+      service = rng.choice(4, n, p=[0.35, 0.3, 0.15, 0.2])
+      services = np.array(["facturation", "technique", "résiliation", "commercial"])
+      profils = np.array([[3, 0, 1, 0, 2, 0.2], [0, 4, 0, 1, 1, 0.5], [1, 0, 4, 0, 3, 0.8], [0, 1, 0, 4, 1, 0.1]])
+      bruit = rng.normal(0, 1.1, (n, 6))
+      demandes = pd.DataFrame(np.clip(profils[service] + bruit, 0, None).round(2),
+                              columns=["mots_facture", "mots_panne", "mots_resilier", "mots_offre", "longueur_100_mots", "sentiment_negatif"])
+      demandes["anciennete_mois"] = rng.integers(1, 120, n)
+      demandes["nb_contacts_30j"] = rng.poisson(np.where(service == 2, 2.5, 1.0))
+      demandes["service"] = services[service]
+      print(demandes.head())
+      print(demandes["service"].value_counts(normalize=True).round(2))
+      ```
+    objectives:
+      - Organiser données, modèle, boucle d'entraînement et évaluation
+      - Utiliser l'arrêt anticipé et un point de contrôle
+      - Comparer l'écriture PyTorch et l'écriture Keras
+    steps:
+      - title: Données
+        instructions: |
+          Encodez la cible en entiers, découpez en entraînement, validation et test (70/15/15, stratifié), normalisez avec les statistiques d'entraînement.
+      - title: Modèle
+        instructions: |
+          Construisez un réseau `8 → 64 → 32 → 4` avec ReLU et dropout de 0,2.
+      - title: Boucle d'entraînement
+        instructions: |
+          Écrivez la boucle (mini-lots de 64, Adam, entropie croisée) avec évaluation de validation à chaque époque, arrêt anticipé (patience 5) et sauvegarde du meilleur état.
+      - title: Évaluation
+        instructions: |
+          Rechargez le meilleur état et donnez l'exactitude et la matrice de confusion sur le test.
+      - title: Keras
+        instructions: |
+          Refaites le tout avec Keras (`compile`, `fit`, rappels) et comparez le nombre de lignes de code et les résultats.
+    deliverables:
+      - Le notebook PyTorch et le notebook Keras
+      - Les courbes d'entraînement et la matrice de confusion
+    criteria:
+      - {label: Préparation des données, points: 20}
+      - {label: Boucle d'entraînement complète, points: 35}
+      - {label: Arrêt anticipé et point de contrôle, points: 20}
+      - {label: Évaluation et comparaison Keras, points: 25}
+    solution: |
+      **Résultat attendu** : l'arrêt anticipé stoppe l'entraînement après quelques dizaines d'époques ; le meilleur état rechargé obtient une exactitude élevée sur le test. Les confusions restantes opposent surtout facturation et résiliation, dont les vocabulaires se recouvrent.
+
+      ```python
+      from sklearn.metrics import confusion_matrix
+      from sklearn.model_selection import train_test_split
+
+      classes = sorted(demandes["service"].unique())
+      X = demandes.drop(columns="service").to_numpy(dtype=float)
+      y = demandes["service"].map({c: i for i, c in enumerate(classes)}).to_numpy()
+      X_tr, X_tmp, y_tr, y_tmp = train_test_split(X, y, test_size=0.3, random_state=0, stratify=y)
+      X_val, X_te, y_val, y_te = train_test_split(X_tmp, y_tmp, test_size=0.5, random_state=0, stratify=y_tmp)
+      moy, ec = X_tr.mean(axis=0), X_tr.std(axis=0)
+      X_tr, X_val, X_te = [(A - moy) / ec for A in (X_tr, X_val, X_te)]
+
+      rng = np.random.default_rng(0)
+      tailles = [8, 64, 32, 4]
+      etat = {}
+      for i, (a, b) in enumerate(zip(tailles[:-1], tailles[1:])):
+          etat[f"{i}.W"] = rng.normal(0, np.sqrt(2 / a), (a, b)); etat[f"{i}.b"] = np.zeros(b)
+      adam = {k: [np.zeros_like(v), np.zeros_like(v)] for k, v in etat.items()}
+
+
+      def avant(X, etat, entrainement):
+          caches, A = [], X
+          for i in range(3):
+              Z = A @ etat[f"{i}.W"] + etat[f"{i}.b"]
+              masque = None
+              if i < 2:
+                  A = np.maximum(0, Z)
+                  if entrainement:
+                      masque = (rng.random(A.shape) >= 0.2) / 0.8
+                      A = A * masque
+              caches.append((Z, masque))
+              if i == 2:
+                  A = Z
+          return A, caches
+
+
+      def perte_et_gradients(X, y, etat):
+          logits, caches = avant(X, etat, True)
+          E = np.exp(logits - logits.max(axis=1, keepdims=True)); P = E / E.sum(axis=1, keepdims=True)
+          perte = -np.log(P[np.arange(len(y)), y]).mean()
+          d = P.copy(); d[np.arange(len(y)), y] -= 1; d /= len(y)
+          entrees = [X]
+          A = X
+          for i in range(2):
+              Z, masque = caches[i]
+              A = np.maximum(0, Z) * masque
+              entrees.append(A)
+          grads = {}
+          for i in reversed(range(3)):
+              grads[f"{i}.W"], grads[f"{i}.b"] = entrees[i].T @ d, d.sum(axis=0)
+              if i > 0:
+                  Z, masque = caches[i - 1]
+                  d = (d @ etat[f"{i}.W"].T) * masque * (Z > 0)
+          return perte, grads
+
+
+      def perte_validation(etat):
+          logits = avant(X_val, etat, False)[0]
+          E = np.exp(logits - logits.max(axis=1, keepdims=True)); P = E / E.sum(axis=1, keepdims=True)
+          return -np.log(P[np.arange(len(y_val)), y_val]).mean()
+
+
+      meilleure, compteur, meilleur_etat, t = np.inf, 0, None, 0
+      for epoque in range(200):
+          for idx in np.array_split(rng.permutation(len(X_tr)), len(X_tr) // 64):
+              _, g = perte_et_gradients(X_tr[idx], y_tr[idx], etat); t += 1
+              for k in etat:
+                  m, v = adam[k]
+                  m[...] = 0.9 * m + 0.1 * g[k]; v[...] = 0.999 * v + 0.001 * g[k] ** 2
+                  etat[k] -= 0.001 * (m / (1 - 0.9 ** t)) / (np.sqrt(v / (1 - 0.999 ** t)) + 1e-8)
+          pv = perte_validation(etat)
+          if pv < meilleure:
+              meilleure, compteur, meilleur_etat = pv, 0, {k: v.copy() for k, v in etat.items()}
+          else:
+              compteur += 1
+              if compteur >= 5:
+                  break
+      print(f"Arrêt anticipé après {epoque + 1} époques, meilleure perte de validation {meilleure:.3f}")
+
+      pred = avant(X_te, meilleur_etat, False)[0].argmax(axis=1)
+      cm = confusion_matrix(y_te, pred)
+      print(pd.DataFrame(cm, index=classes, columns=classes))
+      print(f"Exactitude sur le test : {(pred == y_te).mean():.3f}")
+      ```
+
+      **Explications**
+
+      - Le dropout n'est appliqué qu'avec `entrainement=True` : c'est la différence entre `modele.train()` et `modele.eval()`.
+      - Le meilleur état est **copié** à chaque amélioration, comme `torch.save(modele.state_dict(), ...)` ou `restore_best_weights=True` en Keras.
+      - En PyTorch, tout le calcul des gradients se résume à `perte.backward()` ; en Keras, la boucle entière tient dans `modele.fit(..., callbacks=[EarlyStopping(patience=5, restore_best_weights=True)])`.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m06-c03-projet-pipeline
+    kind: projet
+    title: Un pipeline d'entraînement reproductible
+    expected: "Erreur absolue moyenne après reprise :"
+    estimated_hours: 3
+    context: |
+      Une équipe data d'un gestionnaire de bâtiments entraîne régulièrement des réseaux pour prévoir la consommation électrique horaire. Les entraînements sont longs, parfois interrompus, et les résultats difficiles à reproduire. On vous demande un **pipeline d'entraînement propre** (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(231)
+      n = 8000
+      batiments = pd.DataFrame({
+          "temperature_ext": rng.normal(18, 8, n).round(1),
+          "heure": rng.integers(0, 24, n),
+          "jour_ouvre": rng.random(n) < 0.71,
+          "surface_m2": rng.choice([800, 1500, 3000, 6000], n),
+          "occupation": rng.uniform(0, 1, n).round(2),
+          "ensoleillement": rng.uniform(0, 1, n).round(2),
+      })
+      chauffage = np.maximum(0, 16 - batiments["temperature_ext"]) * 1.8
+      clim = np.maximum(0, batiments["temperature_ext"] - 24) * 2.4 * (1 + batiments["ensoleillement"])
+      bureaux = np.where(batiments["jour_ouvre"] & batiments["heure"].between(8, 18), 1.0, 0.25)
+      batiments["kwh"] = (batiments["surface_m2"] / 1000 * (8 + chauffage + clim) * bureaux * (0.6 + 0.8 * batiments["occupation"])
+                          + rng.normal(0, 1.5, n)).round(2)
+      print(batiments.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Une **configuration** unique (dictionnaire ou fichier YAML) : architecture, taux d'apprentissage, taille des lots, nombre d'époques, graine.
+      2. Une fonction qui **fixe toutes les graines** et un entraînement **déterministe** : deux exécutions donnent les mêmes poids.
+      3. Un **journal** par époque (perte d'entraînement, perte et MAE de validation, durée) enregistré dans un fichier CSV, et une courbe.
+      4. Des **points de contrôle** complets (modèle, état de l'optimiseur, époque, graine) et la **reprise** d'un entraînement interrompu : un entraînement de 20 époques interrompu à 10 puis repris doit donner exactement le même résultat qu'un entraînement continu.
+      5. La **sauvegarde finale** du modèle et de sa normalisation, et une fonction `predire(fichier, donnees)` qui recharge tout.
+      6. La version **PyTorch** (`state_dict`, `torch.manual_seed`, `torch.save`) et une note sur le suivi avec TensorBoard ou MLflow.
+
+      **Bonus** : ajoutez un planificateur de taux d'apprentissage (réduction sur plateau) et sauvegardez son état dans le point de contrôle.
+    objectives:
+      - Rendre un entraînement reproductible
+      - Sauvegarder et reprendre un entraînement
+      - Journaliser et suivre les expériences
+    deliverables:
+      - Le code du pipeline (module Python) et sa configuration
+      - Un journal d'entraînement et une note d'une page
+    criteria:
+      - {label: Configuration et reproductibilité, points: 25}
+      - {label: Journal et courbes, points: 20}
+      - {label: Points de contrôle et reprise exacte, points: 35}
+      - {label: Sauvegarde finale et prédiction, points: 20}
+    solution: |
+      **Résultats de référence** : deux exécutions avec la même graine donnent des poids identiques ; l'entraînement interrompu puis repris retrouve exactement l'erreur de l'entraînement continu.
+
+      ```python
+      import io
+
+      config = {"couches": [64, 32], "taux": 0.002, "lot": 128, "epoques": 20, "graine": 7}
+      X = pd.get_dummies(batiments.drop(columns="kwh").astype({"heure": "category", "jour_ouvre": int}), dtype=float).to_numpy()
+      y = batiments["kwh"].to_numpy()
+      n_tr = int(0.8 * len(X))
+      norm = {"moy": X[:n_tr].mean(axis=0), "ec": X[:n_tr].std(axis=0) + 1e-9, "y_moy": y[:n_tr].mean(), "y_ec": y[:n_tr].std()}
+      Xn = (X - norm["moy"]) / norm["ec"]
+      X_tr, X_val, y_tr, y_val = Xn[:n_tr], Xn[n_tr:], (y[:n_tr] - norm["y_moy"]) / norm["y_ec"], y[n_tr:]
+
+
+      def initialiser(config, n_entrees):
+          rng = np.random.default_rng(config["graine"])
+          tailles = [n_entrees, *config["couches"], 1]
+          poids = {}
+          for i, (a, b) in enumerate(zip(tailles[:-1], tailles[1:])):
+              poids[f"{i}.W"] = rng.normal(0, np.sqrt(2 / a), (a, b)); poids[f"{i}.b"] = np.zeros(b)
+          return {"poids": poids, "adam": {k: [np.zeros_like(v), np.zeros_like(v)] for k, v in poids.items()},
+                  "t": 0, "epoque": 0, "rng": rng}
+
+
+      def predire_normalise(poids, X):
+          n_couches, A, caches = len(poids) // 2, X, []
+          for i in range(n_couches):
+              caches.append(A)
+              Z = A @ poids[f"{i}.W"] + poids[f"{i}.b"]
+              A = np.maximum(0, Z) if i < n_couches - 1 else Z
+          return A.ravel(), caches
+
+
+      def entrainer(etat, config, jusqu_a):
+          p, journal = etat["poids"], []
+          while etat["epoque"] < jusqu_a:
+              for idx in np.array_split(etat["rng"].permutation(len(X_tr)), len(X_tr) // config["lot"]):
+                  pred, caches = predire_normalise(p, X_tr[idx])
+                  d = (2 * (pred - y_tr[idx]) / len(idx))[:, None]
+                  n_couches = len(p) // 2
+                  for i in reversed(range(n_couches)):
+                      g_W, g_b = caches[i].T @ d, d.sum(axis=0)
+                      if i > 0:
+                          d = (d @ p[f"{i}.W"].T) * (caches[i] > 0)
+                      etat["t"] += 1 if i == n_couches - 1 else 0
+                      for k, g in ((f"{i}.W", g_W), (f"{i}.b", g_b)):
+                          m, v = etat["adam"][k]
+                          m[...] = 0.9 * m + 0.1 * g; v[...] = 0.999 * v + 0.001 * g ** 2
+                          t = etat["t"]
+                          p[k] -= config["taux"] * (m / (1 - 0.9 ** t)) / (np.sqrt(v / (1 - 0.999 ** t)) + 1e-8)
+              etat["epoque"] += 1
+              mae = np.abs(predire_normalise(p, X_val)[0] * norm["y_ec"] + norm["y_moy"] - y_val).mean()
+              journal.append({"epoque": etat["epoque"], "mae_val": round(float(mae), 4)})
+          return journal
+
+
+      def point_de_controle(etat):
+          tampon = io.BytesIO()
+          contenu = {f"poids|{k}": v for k, v in etat["poids"].items()}
+          contenu.update({f"adam_m|{k}": v[0] for k, v in etat["adam"].items()})
+          contenu.update({f"adam_v|{k}": v[1] for k, v in etat["adam"].items()})
+          np.savez(tampon, t=etat["t"], epoque=etat["epoque"], **contenu)
+          return tampon.getvalue(), etat["rng"].bit_generator.state
+
+
+      def reprendre(octets, etat_rng, config, n_entrees):
+          etat = initialiser(config, n_entrees)
+          donnees = np.load(io.BytesIO(octets))
+          for cle in donnees.files:
+              if "|" in cle:
+                  type_, k = cle.split("|")
+                  cible = etat["poids"][k] if type_ == "poids" else etat["adam"][k][0 if type_ == "adam_m" else 1]
+                  cible[...] = donnees[cle]
+          etat["t"], etat["epoque"] = int(donnees["t"]), int(donnees["epoque"])
+          etat["rng"].bit_generator.state = etat_rng
+          return etat
+
+
+      continu = initialiser(config, X.shape[1])
+      journal = entrainer(continu, config, config["epoques"])
+      interrompu = initialiser(config, X.shape[1])
+      entrainer(interrompu, config, 10)
+      sauvegarde, etat_rng = point_de_controle(interrompu)
+      repris = reprendre(sauvegarde, etat_rng, config, X.shape[1])
+      journal_repris = entrainer(repris, config, config["epoques"])
+      identiques = all(np.array_equal(continu["poids"][k], repris["poids"][k]) for k in continu["poids"])
+      print(pd.DataFrame(journal).iloc[[0, 4, 9, 14, 19]].to_string(index=False))
+      print("Poids identiques après reprise :", identiques)
+      print(f"Erreur absolue moyenne après reprise : {journal_repris[-1]['mae_val']:.3f} kWh")
+      ```
+
+      **Points d'attention**
+
+      - La reprise exacte exige de sauvegarder **aussi** l'état de l'optimiseur (moyennes d'Adam, compteur de pas) et celui du générateur aléatoire qui mélange les lots.
+      - La normalisation fait partie du modèle : elle doit être sauvegardée avec lui, sinon les prédictions futures seront fausses.
+      - En PyTorch : `torch.save({"modele": m.state_dict(), "optimiseur": opt.state_dict(), "epoque": e, "rng": torch.get_rng_state()}, chemin)`, puis `load_state_dict` des deux côtés et `torch.set_rng_state`.

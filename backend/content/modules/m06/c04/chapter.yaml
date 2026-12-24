@@ -1,0 +1,890 @@
+# Module 6, chapitre 4 : Réseaux convolutifs (CNN)
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les convolutions, le pooling, les architectures classiques et l'apprentissage par transfert.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-taille-sortie
+    title: La taille de sortie d'une convolution
+    difficulty: facile
+    objective: Appliquer la formule de la taille de sortie.
+    statement: |
+      Écrivez la fonction `taille_sortie(n, k, p, s)` qui renvoie la taille de sortie d'une convolution sur une entrée de taille `n`, avec un noyau `k`, un remplissage `p` et un pas `s` : $\lfloor (n + 2p - k)/s \rfloor + 1$.
+    starter_code: |
+      def taille_sortie(n, k, p, s):
+          return (n - k) // s
+
+
+      print(taille_sortie(32, 3, 1, 1), taille_sortie(32, 3, 1, 2), taille_sortie(28, 5, 0, 1))
+    hints:
+      - "N'oubliez pas le remplissage des deux côtés : `n + 2 * p`."
+      - "La division est entière : `//`."
+      - "Ajoutez 1 à la fin."
+    solution: |
+      def taille_sortie(n, k, p, s):
+          return (n + 2 * p - k) // s + 1
+
+
+      print(taille_sortie(32, 3, 1, 1), taille_sortie(32, 3, 1, 2), taille_sortie(28, 5, 0, 1))
+    explanations:
+      1: "La fonction reçoit la taille d'entrée, le noyau, le remplissage et le pas."
+      2: "La formule de la taille de sortie."
+      5: "Affiche 32 (padding « same »), 16 (pas de 2) et 24 (sans remplissage)."
+    check: |
+      assert taille_sortie(32, 3, 1, 1) == 32 and taille_sortie(32, 3, 1, 2) == 16
+      assert taille_sortie(28, 5, 0, 1) == 24 and taille_sortie(224, 7, 3, 2) == 112 and taille_sortie(7, 3, 0, 2) == 3
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-parametres
+    title: Les paramètres d'une couche convolutive
+    difficulty: facile
+    objective: Compter les poids d'une convolution.
+    statement: |
+      Écrivez la fonction `parametres_conv(k, canaux_entree, canaux_sortie, biais=True)` qui renvoie le nombre de paramètres d'une couche convolutive à noyaux carrés `k × k`. Chaque noyau a `k × k × canaux_entree` poids, plus un biais si `biais` vaut `True`.
+    starter_code: |
+      def parametres_conv(k, canaux_entree, canaux_sortie, biais=True):
+          return k * k * canaux_sortie
+
+
+      print(parametres_conv(3, 3, 64), parametres_conv(1, 256, 64, biais=False))
+    hints:
+      - "Un noyau couvre tous les canaux d'entrée : `k * k * canaux_entree` poids."
+      - "Il y a autant de noyaux que de canaux de sortie."
+      - "`(k * k * canaux_entree + int(biais)) * canaux_sortie`."
+    solution: |
+      def parametres_conv(k, canaux_entree, canaux_sortie, biais=True):
+          return (k * k * canaux_entree + int(biais)) * canaux_sortie
+
+
+      print(parametres_conv(3, 3, 64), parametres_conv(1, 256, 64, biais=False))
+    explanations:
+      1: "La fonction reçoit la taille du noyau, les canaux et la présence du biais."
+      2: "Poids d'un noyau, plus son biais éventuel, fois le nombre de noyaux."
+      5: "Affiche 1792 et 16384."
+    check: |
+      assert parametres_conv(3, 3, 64) == 1792 and parametres_conv(1, 256, 64, biais=False) == 16384
+      assert parametres_conv(5, 1, 6) == 156 and parametres_conv(3, 64, 128, biais=False) == 73728
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-max-pool
+    title: Le max pooling
+    difficulty: facile
+    objective: Réduire une carte de caractéristiques.
+    statement: |
+      Écrivez la fonction `max_pool(carte)` qui applique un max pooling 2 × 2 de pas 2 à une carte 2D de dimensions paires : chaque bloc 2 × 2 est remplacé par son maximum.
+    starter_code: |
+      import numpy as np
+
+
+      def max_pool(carte):
+          return carte[::2, ::2]
+
+
+      carte = np.array([[1, 3, 2, 0], [4, 2, 1, 1], [0, 1, 5, 2], [2, 2, 3, 6]])
+      print(max_pool(carte))
+    hints:
+      - "Garder un pixel sur deux ne prend pas le maximum du bloc."
+      - "`carte.reshape(h // 2, 2, l // 2, 2)` regroupe les blocs."
+      - "Puis `.max(axis=(1, 3))`."
+    solution: |
+      import numpy as np
+
+
+      def max_pool(carte):
+          h, l = carte.shape
+          return carte.reshape(h // 2, 2, l // 2, 2).max(axis=(1, 3))
+
+
+      carte = np.array([[1, 3, 2, 0], [4, 2, 1, 1], [0, 1, 5, 2], [2, 2, 3, 6]])
+      print(max_pool(carte))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit une carte 2D."
+      5: "Ses dimensions."
+      6: "Chaque bloc 2 × 2 devient deux axes, dont on prend le maximum."
+      9: "Une carte 4 × 4."
+      10: "Affiche [[4 2] [2 6]]."
+    check: |
+      import numpy as np
+      assert np.array_equal(max_pool(carte), [[4, 2], [2, 6]]), f"Obtenu {max_pool(carte)}."
+      c = np.arange(36).reshape(6, 6)
+      assert np.array_equal(max_pool(c), [[7, 9, 11], [19, 21, 23], [31, 33, 35]])
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-convolution
+    title: Programmer une convolution
+    difficulty: intermediaire
+    objective: Calculer une carte de caractéristiques.
+    statement: |
+      Écrivez la fonction `convolution(image, noyau)` qui calcule la convolution (au sens du deep learning, sans retourner le noyau) d'une image 2D par un noyau carré, **sans remplissage** et avec un pas de 1 : la sortie a la taille $n - k + 1$.
+    starter_code: |
+      import numpy as np
+
+
+      def convolution(image, noyau):
+          return image * noyau.sum()
+
+
+      image = np.zeros((5, 5))
+      image[:, 2:] = 1
+      noyau = np.array([[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]])
+      print(convolution(image, noyau))
+    hints:
+      - "La sortie a `image.shape[0] - k + 1` lignes et colonnes."
+      - "Pour chaque position `(i, j)`, extrayez `image[i:i + k, j:j + k]`."
+      - "La valeur de sortie est `np.sum(zone * noyau)`."
+    solution: |
+      import numpy as np
+
+
+      def convolution(image, noyau):
+          k = noyau.shape[0]
+          h, l = image.shape[0] - k + 1, image.shape[1] - k + 1
+          sortie = np.zeros((h, l))
+          for i in range(h):
+              for j in range(l):
+                  sortie[i, j] = np.sum(image[i:i + k, j:j + k] * noyau)
+          return sortie
+
+
+      image = np.zeros((5, 5))
+      image[:, 2:] = 1
+      noyau = np.array([[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]])
+      print(convolution(image, noyau))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit une image 2D et un noyau carré."
+      5: "La taille du noyau."
+      6: "La taille de la sortie sans remplissage."
+      7: "La carte de sortie."
+      8: "Pour chaque ligne de sortie."
+      9: "Pour chaque colonne de sortie."
+      10: "La somme des produits entre la zone recouverte et le noyau."
+      11: "Renvoie la carte de caractéristiques."
+      14: "Une image noire."
+      15: "Dont la partie droite est blanche - un bord vertical."
+      16: "Un détecteur de bords verticaux."
+      17: "Affiche une carte 3 × 3 dont les deux premières colonnes valent 3 et la dernière 0."
+    check: |
+      import numpy as np
+      r = convolution(image, noyau)
+      assert r.shape == (3, 3), f"Forme : {r.shape}."
+      assert np.array_equal(r, [[3, 3, 0]] * 3), f"Obtenu {r}."
+      rng = np.random.default_rng(0)
+      im, k = rng.random((7, 6)), rng.random((2, 2))
+      attendu = np.array([[np.sum(im[i:i + 2, j:j + 2] * k) for j in range(5)] for i in range(6)])
+      assert np.allclose(convolution(im, k), attendu), "Le calcul doit fonctionner pour une image rectangulaire et un noyau 2 × 2."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-champ-recepteur
+    title: Le champ récepteur
+    difficulty: intermediaire
+    objective: Mesurer la zone d'image vue par un neurone profond.
+    statement: |
+      Le **champ récepteur** d'un neurone est la taille de la zone d'image qui l'influence. Pour une suite de couches `(k, s)` (noyau, pas), on part de $r = 1$ et d'un écart $j = 1$, puis pour chaque couche : $r \leftarrow r + (k - 1) \cdot j$, puis $j \leftarrow j \cdot s$. Écrivez la fonction `champ_recepteur(couches)`.
+    starter_code: |
+      def champ_recepteur(couches):
+          return sum(k for k, s in couches)
+
+
+      vgg_debut = [(3, 1), (3, 1), (2, 2), (3, 1), (3, 1), (2, 2)]
+      print(champ_recepteur([(3, 1), (3, 1)]), champ_recepteur(vgg_debut))
+    hints:
+      - "Initialisez `r, j = 1, 1`."
+      - "Mettez `r` à jour **avant** `j` dans chaque itération."
+      - "Deux convolutions 3 × 3 de pas 1 voient une zone de 5 × 5."
+    solution: |
+      def champ_recepteur(couches):
+          r, j = 1, 1
+          for k, s in couches:
+              r += (k - 1) * j
+              j *= s
+          return r
+
+
+      vgg_debut = [(3, 1), (3, 1), (2, 2), (3, 1), (3, 1), (2, 2)]
+      print(champ_recepteur([(3, 1), (3, 1)]), champ_recepteur(vgg_debut))
+    explanations:
+      1: "La fonction reçoit la liste des couches (noyau, pas)."
+      2: "Un pixel voit d'abord une zone de 1 et l'écart entre deux neurones vaut 1 pixel."
+      3: "Pour chaque couche."
+      4: "La zone s'élargit de k − 1 fois l'écart courant."
+      5: "Le pas espace les neurones de la couche suivante."
+      6: "Renvoie la taille du champ récepteur."
+      9: "Les deux premiers blocs d'un VGG - deux convolutions puis un pooling, deux fois."
+      10: "Affiche 5 et 16."
+    check: |
+      assert champ_recepteur([(3, 1), (3, 1)]) == 5 and champ_recepteur([(3, 1)] * 3) == 7
+      assert champ_recepteur(vgg_debut) == 16, f"Obtenu {champ_recepteur(vgg_debut)}."
+      assert champ_recepteur([(7, 2), (3, 2)]) == 11
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-augmentation
+    title: Une augmentation de données
+    difficulty: intermediaire
+    objective: Programmer un retournement et un recadrage aléatoires.
+    statement: |
+      Écrivez la fonction `augmenter(image, rng, marge=2)` qui, dans cet ordre :
+
+      1. retourne l'image horizontalement si `rng.random() < 0.5` ;
+      2. ajoute `marge` pixels de zéros autour (`np.pad`) ;
+      3. tire `i, j = rng.integers(0, 2 * marge + 1, 2)` et renvoie la zone de la taille d'origine commençant en `(i, j)`.
+    starter_code: |
+      import numpy as np
+
+
+      def augmenter(image, rng, marge=2):
+          return image
+
+
+      image = np.arange(16).reshape(4, 4)
+      print(augmenter(image, np.random.default_rng(1)))
+    hints:
+      - "Le retournement horizontal : `image[:, ::-1]` ou `np.fliplr(image)`."
+      - "`np.pad(image, marge)` ajoute des zéros de tous les côtés."
+      - "`h, l = image.shape` puis `grande[i:i + h, j:j + l]`."
+    solution: |
+      import numpy as np
+
+
+      def augmenter(image, rng, marge=2):
+          if rng.random() < 0.5:
+              image = image[:, ::-1]
+          grande = np.pad(image, marge)
+          i, j = rng.integers(0, 2 * marge + 1, 2)
+          h, l = image.shape
+          return grande[i:i + h, j:j + l]
+
+
+      image = np.arange(16).reshape(4, 4)
+      print(augmenter(image, np.random.default_rng(1)))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit une image, un générateur aléatoire et la marge."
+      5: "Une chance sur deux."
+      6: "Le retournement horizontal - les colonnes sont inversées."
+      7: "Des zéros autour de l'image."
+      8: "La position aléatoire du recadrage."
+      9: "La taille d'origine."
+      10: "La zone recadrée, de la taille d'origine."
+      13: "Une image 4 × 4."
+      14: "Affiche l'image décalée, et éventuellement retournée."
+    check: |
+      import numpy as np
+      im = np.arange(1, 26).reshape(5, 5)
+      for graine in range(20):
+          r = augmenter(im, np.random.default_rng(graine))
+          g = np.random.default_rng(graine)
+          ref = im[:, ::-1] if g.random() < 0.5 else im
+          i, j = g.integers(0, 5, 2)
+          assert r.shape == (5, 5), f"Forme : {r.shape}."
+          assert np.array_equal(r, np.pad(ref, 2)[i:i + 5, j:j + 5]), "Respectez l'ordre des tirages aléatoires indiqué dans l'énoncé."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-multi-canaux
+    title: Une couche convolutive complète
+    difficulty: avance
+    objective: Gérer plusieurs canaux d'entrée et plusieurs noyaux.
+    statement: |
+      Écrivez la fonction `couche_conv(x, W, b)` où `x` a la forme `(C, H, L)` (canaux d'abord, comme en PyTorch), `W` la forme `(F, C, k, k)` et `b` la forme `(F,)`. Sans remplissage et avec un pas de 1, la sortie a la forme `(F, H − k + 1, L − k + 1)` : la carte `f` est la somme, sur tous les canaux, des produits avec le noyau `W[f]`, plus `b[f]`.
+    starter_code: |
+      import numpy as np
+
+
+      def couche_conv(x, W, b):
+          return np.zeros((W.shape[0], x.shape[1], x.shape[2]))
+
+
+      rng = np.random.default_rng(0)
+      x = rng.random((3, 6, 6))
+      W, b = rng.normal(size=(4, 3, 3, 3)), np.array([0.0, 1.0, -1.0, 0.5])
+      print(couche_conv(x, W, b).shape)
+    hints:
+      - "La forme de sortie : `(F, H - k + 1, L - k + 1)`."
+      - "Pour chaque position, la zone `x[:, i:i + k, j:j + k]` a la forme `(C, k, k)`, comme chaque `W[f]`."
+      - "`np.sum(zone * W[f]) + b[f]`, ou `np.tensordot(W, zone, axes=3) + b` pour tous les noyaux à la fois."
+    solution: |
+      import numpy as np
+
+
+      def couche_conv(x, W, b):
+          F, C, k, _ = W.shape
+          h, l = x.shape[1] - k + 1, x.shape[2] - k + 1
+          sortie = np.zeros((F, h, l))
+          for i in range(h):
+              for j in range(l):
+                  zone = x[:, i:i + k, j:j + k]
+                  sortie[:, i, j] = np.tensordot(W, zone, axes=3) + b
+          return sortie
+
+
+      rng = np.random.default_rng(0)
+      x = rng.random((3, 6, 6))
+      W, b = rng.normal(size=(4, 3, 3, 3)), np.array([0.0, 1.0, -1.0, 0.5])
+      print(couche_conv(x, W, b).shape)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit l'entrée, les noyaux et les biais."
+      5: "Le nombre de noyaux, de canaux et la taille des noyaux."
+      6: "La taille des cartes de sortie."
+      7: "Une carte par noyau."
+      8: "Pour chaque ligne de sortie."
+      9: "Pour chaque colonne de sortie."
+      10: "La zone recouverte, sur tous les canaux."
+      11: "Le produit de la zone par chacun des noyaux, sommé sur les canaux et les positions, plus le biais."
+      12: "Renvoie les cartes de caractéristiques."
+      15: "Générateur reproductible."
+      16: "Une image à 3 canaux de 6 × 6 pixels."
+      17: "Quatre noyaux 3 × 3 sur 3 canaux et leurs biais."
+      18: "Affiche (4, 4, 4)."
+    check: |
+      import numpy as np
+      r = couche_conv(x, W, b)
+      assert r.shape == (4, 4, 4), f"Forme : {r.shape}."
+      assert abs(r[2, 1, 3] - (np.sum(x[:, 1:4, 3:6] * W[2]) + b[2])) < 1e-9, "La carte f doit sommer les produits sur tous les canaux, plus b[f]."
+      x2 = np.zeros((2, 4, 5)); x2[1] = 1.0
+      W2 = np.zeros((1, 2, 2, 2)); W2[0, 1] = 1.0
+      assert np.allclose(couche_conv(x2, W2, np.zeros(1)), 4.0) and couche_conv(x2, W2, np.zeros(1)).shape == (1, 3, 4)
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-residuel
+    title: Un bloc résiduel avec projection
+    difficulty: avance
+    objective: Construire une connexion résiduelle quand le nombre de canaux change.
+    statement: |
+      Une convolution **1 × 1** mélange les canaux sans regarder les voisins : sur `x` de forme `(C, H, L)` et des poids `W` de forme `(F, C)`, elle donne `np.einsum("fc,chl->fhl", W, x)`.
+
+      Écrivez `bloc_residuel(x, W1, W2, Wp=None)` qui calcule $F(x) = W_2 \cdot \text{ReLU}(W_1 \cdot x)$ (deux convolutions 1 × 1), puis renvoie $\text{ReLU}(F(x) + \text{raccourci})$, où le raccourci vaut `x` si `Wp` est `None`, et la projection 1 × 1 `Wp · x` sinon. Levez une `ValueError` si `Wp` est `None` alors que `F(x)` et `x` n'ont pas le même nombre de canaux.
+    starter_code: |
+      import numpy as np
+
+
+      def conv1x1(W, x):
+          return np.einsum("fc,chl->fhl", W, x)
+
+
+      def bloc_residuel(x, W1, W2, Wp=None):
+          return np.maximum(0, conv1x1(W2, np.maximum(0, conv1x1(W1, x))))
+
+
+      rng = np.random.default_rng(0)
+      x = rng.normal(size=(8, 4, 4))
+      W1, W2 = rng.normal(size=(16, 8)) * 0.1, rng.normal(size=(8, 16)) * 0.1
+      print(bloc_residuel(x, W1, W2).shape)
+    hints:
+      - "`f = conv1x1(W2, np.maximum(0, conv1x1(W1, x)))`."
+      - "Le raccourci est `x` ou `conv1x1(Wp, x)`."
+      - "Comparez `f.shape[0]` et `x.shape[0]` quand il n'y a pas de projection."
+    solution: |
+      import numpy as np
+
+
+      def conv1x1(W, x):
+          return np.einsum("fc,chl->fhl", W, x)
+
+
+      def bloc_residuel(x, W1, W2, Wp=None):
+          f = conv1x1(W2, np.maximum(0, conv1x1(W1, x)))
+          if Wp is None:
+              if f.shape[0] != x.shape[0]:
+                  raise ValueError("Une projection est nécessaire quand le nombre de canaux change")
+              raccourci = x
+          else:
+              raccourci = conv1x1(Wp, x)
+          return np.maximum(0, f + raccourci)
+
+
+      rng = np.random.default_rng(0)
+      x = rng.normal(size=(8, 4, 4))
+      W1, W2 = rng.normal(size=(16, 8)) * 0.1, rng.normal(size=(8, 16)) * 0.1
+      print(bloc_residuel(x, W1, W2).shape)
+    explanations:
+      1: "Import de NumPy."
+      4: "La convolution 1 × 1."
+      5: "Chaque pixel de sortie mélange les canaux du même pixel d'entrée."
+      8: "Le bloc résiduel."
+      9: "La branche principale - deux convolutions 1 × 1 séparées par un ReLU."
+      10: "Sans projection."
+      11: "Les canaux doivent correspondre pour pouvoir additionner."
+      12: "Sinon, on le signale."
+      13: "Le raccourci est l'entrée elle-même."
+      14: "Avec projection."
+      15: "Le raccourci est l'entrée projetée sur le bon nombre de canaux."
+      16: "L'addition résiduelle puis le ReLU."
+      19: "Générateur reproductible."
+      20: "Une entrée à 8 canaux de 4 × 4."
+      21: "Des poids 8 → 16 → 8 canaux."
+      22: "Affiche (8, 4, 4)."
+    check: |
+      import numpy as np
+      r = bloc_residuel(x, W1, W2)
+      assert r.shape == (8, 4, 4)
+      attendu = np.maximum(0, conv1x1(W2, np.maximum(0, conv1x1(W1, x))) + x)
+      assert np.allclose(r, attendu), "Ajoutez l'entrée à la sortie de la branche avant le dernier ReLU."
+      assert np.allclose(bloc_residuel(x, np.zeros((16, 8)), np.zeros((8, 16))), np.maximum(0, x)), "Avec des poids nuls, le bloc doit laisser passer l'entrée."
+      Wp = rng.normal(size=(12, 8))
+      W2b = rng.normal(size=(12, 16)) * 0.1
+      r2 = bloc_residuel(x, W1, W2b, Wp)
+      assert r2.shape == (12, 4, 4) and np.allclose(r2, np.maximum(0, conv1x1(W2b, np.maximum(0, conv1x1(W1, x))) + conv1x1(Wp, x)))
+      try:
+          bloc_residuel(x, W1, W2b)
+          assert False, "Sans projection et avec des canaux différents, levez une ValueError."
+      except ValueError:
+          pass
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quel est le principal avantage du partage des poids dans une convolution ?
+        choices:
+          - text: Peu de paramètres et la détection d'un motif quelle que soit sa position.
+            correct: true
+          - text: Une meilleure résolution de l'image.
+          - text: L'absence de rétropropagation.
+          - text: Des images en couleur.
+        explanation: Le même noyau glisse sur toute l'image.
+        review: theorie
+      - type: single
+        prompt: Quelle est la taille de sortie d'une convolution 3 × 3, sans remplissage, pas de 1, sur une image 10 × 10 ?
+        choices:
+          - text: 8 × 8
+            correct: true
+          - text: 10 × 10
+          - text: 7 × 7
+          - text: 5 × 5
+        explanation: (10 − 3)/1 + 1 = 8.
+        review: explications
+      - type: single
+        prompt: Que fait un max pooling 2 × 2 de pas 2 ?
+        choices:
+          - text: Il divise la hauteur et la largeur par deux en gardant le maximum de chaque bloc.
+            correct: true
+          - text: Il double la taille de l'image.
+          - text: Il ajoute des canaux.
+          - text: Il applique un noyau appris.
+        explanation: Le pooling n'a pas de paramètres.
+        review: theorie
+      - type: single
+        prompt: Combien de paramètres a une convolution 3 × 3 de 3 à 16 canaux, avec biais ?
+        choices:
+          - text: "448"
+            correct: true
+          - text: "144"
+          - text: "160"
+          - text: "432"
+        explanation: (3 × 3 × 3 + 1) × 16 = 448.
+        review: explications
+      - type: single
+        prompt: Qu'est-ce qu'une connexion résiduelle ?
+        choices:
+          - text: L'ajout de l'entrée d'un bloc à sa sortie.
+            correct: true
+          - text: Une couche dense à la fin du réseau.
+          - text: Un type de pooling.
+          - text: Un taux d'apprentissage résiduel.
+        explanation: y = F(x) + x laisse passer le gradient.
+        review: demo
+      - type: single
+        prompt: Lors d'un apprentissage par transfert, que fait-on d'abord ?
+        choices:
+          - text: On gèle le corps pré-entraîné et on entraîne une nouvelle tête.
+            correct: true
+          - text: On réinitialise tous les poids.
+          - text: On entraîne tout avec un taux élevé.
+          - text: On supprime les couches convolutives.
+        explanation: L'ajustement fin à faible taux vient ensuite.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Pourquoi une couche dense est-elle mal adaptée aux images de grande taille ?
+        choices:
+          - text: Elle a un nombre énorme de poids et ignore la structure locale de l'image.
+            correct: true
+          - text: Elle ne peut pas traiter des valeurs entre 0 et 1.
+          - text: Elle ne fonctionne pas sur GPU.
+          - text: Elle ne peut pas être rétropropagée.
+        explanation: Une image 224 × 224 × 3 connectée à 1 000 neurones demande 150 millions de poids.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          def taille(n, k, p, s):
+              return (n + 2 * p - k) // s + 1
+          print(taille(64, 3, 1, 2))
+        choices:
+          - text: "32"
+            correct: true
+          - text: "64"
+          - text: "31"
+          - text: "62"
+        explanation: (64 + 2 − 3) // 2 + 1 = 32.
+        review: explications
+      - type: single
+        prompt: Quel remplissage conserve la taille de l'image avec un noyau 5 × 5 et un pas de 1 ?
+        choices:
+          - text: "2"
+            correct: true
+          - text: "1"
+          - text: "5"
+          - text: "0"
+        explanation: n + 4 − 5 + 1 = n.
+        review: theorie
+      - type: single
+        prompt: Que détectent généralement les premières couches d'un CNN entraîné ?
+        choices:
+          - text: Des bords et des textures simples.
+            correct: true
+          - text: Des objets entiers.
+          - text: Les classes finales.
+          - text: Le fond de l'image uniquement.
+        explanation: Les couches profondes combinent ces motifs en objets.
+        review: demo
+      - type: single
+        prompt: Quelle architecture a introduit les connexions résiduelles ?
+        choices:
+          - text: ResNet
+            correct: true
+          - text: LeNet
+          - text: AlexNet
+          - text: VGG
+        explanation: ResNet a remporté ImageNet en 2015 avec plus de 150 couches.
+        review: theorie
+      - type: single
+        prompt: Pourquoi les connexions résiduelles facilitent-elles l'entraînement des réseaux profonds ?
+        choices:
+          - text: Le gradient traverse l'addition sans être atténué.
+            correct: true
+          - text: Elles suppriment le besoin de fonction d'activation.
+          - text: Elles réduisent le nombre de couches.
+          - text: Elles remplacent l'optimiseur.
+        explanation: La dérivée de F(x) + x contient un terme 1.
+        review: demo
+      - type: single
+        prompt: Un modèle entraîné sans augmentation reconnaît bien les images centrées mais mal les images décalées d'un pixel. Que faire ?
+        choices:
+          - text: Ajouter des décalages aléatoires à l'entraînement.
+            correct: true
+          - text: Ajouter des décalages au jeu de test.
+          - text: Supprimer le pooling.
+          - text: Augmenter le taux d'apprentissage.
+        explanation: L'augmentation s'applique à l'entraînement uniquement.
+        review: demo
+      - type: single
+        prompt: Pour classer des radiographies de chiffres manuscrits, quelle augmentation est dangereuse ?
+        choices:
+          - text: Le retournement vertical, qui peut changer un 6 en 9.
+            correct: true
+          - text: Un léger décalage.
+          - text: Une petite variation de luminosité.
+          - text: Une rotation de 5°.
+        explanation: Les transformations doivent préserver la classe.
+        review: theorie
+      - type: single
+        prompt: En Keras, quel est le format d'un lot d'images couleur par défaut ?
+        choices:
+          - text: (lot, hauteur, largeur, canaux)
+            correct: true
+          - text: (lot, canaux, hauteur, largeur)
+          - text: (canaux, lot, hauteur, largeur)
+          - text: (hauteur, largeur, lot, canaux)
+        explanation: PyTorch place les canaux en deuxième position.
+        review: code
+      - type: single
+        prompt: Vous disposez de 200 photos par classe pour un nouveau problème. Quelle approche privilégier ?
+        choices:
+          - text: Un modèle pré-entraîné avec une nouvelle tête, puis un ajustement fin.
+            correct: true
+          - text: Un ResNet-152 entraîné de zéro.
+          - text: Un réseau dense sur les pixels.
+          - text: Un k-means sur les pixels.
+        explanation: Le transfert est la norme avec peu de données.
+        review: theorie
+      - type: multiple
+        prompt: Lors d'un ajustement fin, quelles pratiques sont recommandées ?
+        choices:
+          - text: Utiliser un taux d'apprentissage faible.
+            correct: true
+          - text: Prétraiter les images comme lors du pré-entraînement.
+            correct: true
+          - text: Dégeler progressivement les derniers blocs.
+            correct: true
+          - text: Réinitialiser les poids du corps.
+        explanation: Réinitialiser ferait perdre tout l'intérêt du pré-entraînement.
+        review: theorie
+      - type: truefalse
+        prompt: Le max pooling possède des poids appris par rétropropagation.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Il prend simplement le maximum ; le gradient passe par la position du maximum.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m06-c04-tp-defauts
+    kind: tp
+    title: La détection de défauts sur des pièces usinées
+    expected: "Exactitude du CNN sur le test :"
+    estimated_hours: 1.5
+    context: |
+      Une usine photographie chaque pièce usinée en sortie de ligne. Une petite caméra produit des images 16 × 16 en niveaux de gris de la surface. Trois cas : pièce **conforme**, **rayure** (un trait clair, de position et d'orientation quelconques), **trou** (une tache sombre). Vous construisez un CNN, et vous montrez qu'il fait mieux qu'un réseau dense (images fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+
+      rng = np.random.default_rng(241)
+      n, t = 2400, 16
+      yy, xx = np.mgrid[0:t, 0:t]
+      images = (0.5 + 0.1 * np.sin(xx[None] * rng.uniform(0.2, 0.6, (n, 1, 1)) + rng.uniform(0, 6, (n, 1, 1)))
+                + rng.normal(0, 0.06, (n, t, t)))                    # surface métallique striée et bruitée
+      defaut = rng.choice(3, n, p=[0.5, 0.25, 0.25])                   # 0 conforme, 1 rayure, 2 trou
+      for i in np.where(defaut == 1)[0]:
+          longueur, (r0, c0), sens = rng.integers(4, 8), rng.integers(2, t - 8, 2), rng.choice(4)
+          for k in range(longueur):
+              r, c = [(r0, c0 + k), (r0 + k, c0), (r0 + k, c0 + k), (r0 + k, c0 + longueur - k)][sens]
+              images[i, r, c] += 0.35
+      for i in np.where(defaut == 2)[0]:
+          r0, c0 = rng.integers(2, t - 2, 2)
+          images[i] -= 0.4 * np.exp(-((yy - r0) ** 2 + (xx - c0) ** 2) / 1.5)
+      images = np.clip(images, 0, 1)
+      noms = np.array(["conforme", "rayure", "trou"])
+      print(images.shape, np.bincount(defaut))
+      ```
+    objectives:
+      - Construire et entraîner un CNN de bout en bout
+      - Comparer un CNN à un réseau dense sur les pixels
+      - Analyser les erreurs d'un classifieur d'images
+    steps:
+      - title: Exploration
+        instructions: |
+          Affichez quelques images de chaque classe avec `plt.imshow`. Les défauts sont-ils toujours au même endroit ?
+      - title: Les références
+        instructions: |
+          Entraînez une régression logistique et un `MLPClassifier` sur les pixels aplatis. Notez leurs exactitudes.
+      - title: Le CNN
+        instructions: |
+          Construisez un CNN : convolution 3 × 3 à 8 noyaux (remplissage « same ») → ReLU → max pooling 2 × 2 → couche dense vers 3 classes. Entraînez-le avec Adam. Dans un notebook, faites-le en PyTorch ou Keras ; le corrigé exécutable le programme en NumPy.
+      - title: L'analyse
+        instructions: |
+          Donnez la matrice de confusion et visualisez les noyaux appris. Pourquoi le CNN fait-il mieux ?
+    deliverables:
+      - Le notebook avec les trois modèles
+      - La matrice de confusion et la visualisation des noyaux
+    criteria:
+      - {label: Exploration et références, points: 20}
+      - {label: Architecture et entraînement du CNN, points: 40}
+      - {label: Analyse des erreurs, points: 20}
+      - {label: Interprétation, points: 20}
+    solution: |
+      **Résultat attendu** : les modèles sur pixels plafonnent vers 65 % car les défauts apparaissent n'importe où ; le petit CNN, avec moins de 2 000 paramètres, dépasse nettement ce score grâce au partage des poids et au pooling.
+
+      ```python
+      import warnings
+
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import confusion_matrix
+      from sklearn.model_selection import train_test_split
+      from sklearn.neural_network import MLPClassifier
+
+      warnings.filterwarnings("ignore")
+      X_tr, X_te, y_tr, y_te = train_test_split(images, defaut, test_size=0.25, random_state=0, stratify=defaut)
+      plat_tr, plat_te = X_tr.reshape(len(X_tr), -1), X_te.reshape(len(X_te), -1)
+      print(f"Régression logistique sur pixels : {LogisticRegression(max_iter=2000).fit(plat_tr, y_tr).score(plat_te, y_te):.3f}")
+      print(f"Réseau dense sur pixels           : {MLPClassifier((128,), max_iter=300, random_state=0).fit(plat_tr, y_tr).score(plat_te, y_te):.3f}")
+
+      moy, ec = X_tr.mean(), X_tr.std()
+
+
+      def zones_3x3(x):
+          x = np.pad(x, ((0, 0), (1, 1), (1, 1)))
+          return np.lib.stride_tricks.sliding_window_view(x, (3, 3), axis=(1, 2)).reshape(len(x), t, t, 9)
+
+
+      Z_tr, Z_te = zones_3x3((X_tr - moy) / ec), zones_3x3((X_te - moy) / ec)
+      F = 8
+      graine = np.random.default_rng(0)
+      W1, b1 = graine.normal(0, np.sqrt(2 / 9), (9, F)), np.zeros(F)
+      W2, b2 = graine.normal(0, np.sqrt(2 / (F * 64)), (F * 64, 3)), np.zeros(3)
+      params = [W1, b1, W2, b2]
+
+
+      def avant(Z):
+          avant_relu = Z @ W1 + b1                                             # convolution : (n, 16, 16, F)
+          active = np.maximum(0, avant_relu)
+          poolee = active.reshape(len(Z), 8, 2, 8, 2, F).max(axis=(2, 4))      # (n, 8, 8, F)
+          return avant_relu, active, poolee, poolee.reshape(len(Z), -1) @ W2 + b2
+
+
+      m_adam, v_adam, pas = [np.zeros_like(p) for p in params], [np.zeros_like(p) for p in params], 0
+      for epoque in range(20):
+          for idx in np.array_split(graine.permutation(len(Z_tr)), len(Z_tr) // 64):
+              avant_relu, active, poolee, logits = avant(Z_tr[idx])
+              E = np.exp(logits - logits.max(axis=1, keepdims=True))
+              d = E / E.sum(axis=1, keepdims=True)
+              d[np.arange(len(idx)), y_tr[idx]] -= 1
+              d /= len(idx)
+              g_W2, g_b2 = poolee.reshape(len(idx), -1).T @ d, d.sum(axis=0)
+              d_pool = (d @ W2.T).reshape(poolee.shape)
+              blocs = active.reshape(len(idx), 8, 2, 8, 2, F)
+              masque = blocs == poolee[:, :, None, :, None, :]                 # le gradient passe par le maximum
+              d_act = (masque * d_pool[:, :, None, :, None, :]).reshape(active.shape)
+              d_conv = d_act * (avant_relu > 0)
+              g_W1, g_b1 = Z_tr[idx].reshape(-1, 9).T @ d_conv.reshape(-1, F), d_conv.sum(axis=(0, 1, 2))
+              pas += 1
+              for p, g, m, v in zip(params, [g_W1, g_b1, g_W2, g_b2], m_adam, v_adam):
+                  m[...] = 0.9 * m + 0.1 * g
+                  v[...] = 0.999 * v + 0.001 * g ** 2
+                  p -= 0.003 * (m / (1 - 0.9 ** pas)) / (np.sqrt(v / (1 - 0.999 ** pas)) + 1e-8)
+
+      pred = avant(Z_te)[3].argmax(axis=1)
+      print(f"Nombre de paramètres du CNN : {sum(p.size for p in params)}")
+      print(confusion_matrix(y_te, pred))
+      print(f"Exactitude du CNN sur le test : {(pred == y_te).mean():.3f}")
+      ```
+
+      **Explications**
+
+      - Une convolution 3 × 3 sur toutes les positions est un produit entre les **zones 3 × 3** de l'image et une matrice de noyaux `(9, F)` : c'est l'idée d'`im2col`.
+      - Le gradient du max pooling ne passe que par la position du maximum de chaque bloc (`masque`).
+      - Le gradient des noyaux additionne les contributions de **toutes les positions** : c'est le partage des poids qui permet de reconnaître une rayure où qu'elle soit.
+      - En PyTorch : `nn.Sequential(nn.Conv2d(1, 8, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2), nn.Flatten(), nn.Linear(8 * 8 * 8, 3))`, et la boucle du chapitre 3.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m06-c04-projet-dechets
+    kind: projet
+    title: Le tri automatique des déchets par transfert d'apprentissage
+    expected: "Exactitude de la tête sur le test :"
+    estimated_hours: 3
+    context: |
+      Un centre de tri veut une caméra qui reconnaisse six catégories de déchets sur un tapis roulant : plastique, verre, papier, carton, métal et déchet résiduel. Il ne dispose que de **1 500 photos annotées**, bien trop peu pour entraîner un CNN de zéro. Vous utilisez l'apprentissage par transfert.
+
+      Dans un notebook avec GPU, vous ferez passer les photos dans un MobileNetV3 pré-entraîné sur ImageNet. Pour que le projet s'exécute ici, le bloc suivant **simule** les vecteurs de caractéristiques que produirait le corps gelé du réseau (64 dimensions au lieu de 960).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(251)
+      n = 1500
+      categories = np.array(["plastique", "verre", "papier", "carton", "métal", "résiduel"])
+      classe = rng.choice(6, n, p=[0.25, 0.12, 0.2, 0.18, 0.1, 0.15])
+      centres = rng.normal(0, 1, (6, 64))
+      centres[3] = 0.75 * centres[2] + 0.36 * rng.normal(0, 1, 64)          # carton et papier se ressemblent
+      caracteristiques = centres[classe] + rng.normal(0, 1.6, (n, 64))
+      photos = pd.DataFrame(caracteristiques, columns=[f"c{i:02d}" for i in range(64)])
+      photos["categorie"] = categories[classe]
+      print(photos.shape)
+      print(photos["categorie"].value_counts())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Le **code PyTorch** (ou Keras) de transfert : chargement de `mobilenet_v3_large` pré-entraîné, prétraitement identique au pré-entraînement, gel du corps, nouvelle tête à 6 classes, augmentation de données.
+      2. L'entraînement de la tête et l'évaluation sur un jeu de test stratifié (exactitude, matrice de confusion, rappel par catégorie).
+      3. La **courbe d'apprentissage** : exactitude selon le nombre de photos annotées par catégorie (5, 10, 20, 50, toutes), pour dire au centre combien de photos supplémentaires seraient utiles.
+      4. Une **option de rejet** : quand la confiance maximale est inférieure à un seuil, le déchet est envoyé en tri manuel. Donnez le taux de rejet et l'exactitude sur les déchets acceptés.
+      5. Le plan d'**ajustement fin** : quels blocs dégeler, avec quel taux d'apprentissage, et comment vérifier que cela améliore la validation.
+      6. Une note pour le centre de tri : performances, confusions principales, recommandations.
+
+      **Bonus** : visualisez les caractéristiques en 2D (ACP) et commentez la position des catégories papier et carton.
+    objectives:
+      - Mettre en place un apprentissage par transfert
+      - Mesurer l'effet de la quantité de données
+      - Concevoir une décision avec rejet pour la production
+    deliverables:
+      - Le notebook de transfert et d'évaluation
+      - La note pour le centre de tri (une à deux pages)
+    criteria:
+      - {label: Code de transfert et prétraitement, points: 25}
+      - {label: Évaluation et courbe d'apprentissage, points: 25}
+      - {label: Option de rejet, points: 25}
+      - {label: Plan d'ajustement fin et note, points: 25}
+    solution: |
+      **Résultats de référence** : une simple régression logistique sur les caractéristiques pré-entraînées atteint environ 92 % d'exactitude ; les erreurs se concentrent sur le couple papier/carton. Avec un seuil de confiance de 0,7, environ 5 % des déchets partent en tri manuel et l'exactitude des déchets acceptés atteint 95 %.
+
+      ```python
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import confusion_matrix
+      from sklearn.model_selection import train_test_split
+
+      X = photos.drop(columns="categorie").to_numpy()
+      y = photos["categorie"].to_numpy()
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=0, stratify=y)
+      tete = LogisticRegression(max_iter=2000).fit(X_tr, y_tr)
+      print(pd.DataFrame(confusion_matrix(y_te, tete.predict(X_te), labels=categories), index=categories, columns=categories))
+
+      print("Courbe d'apprentissage :")
+      for par_classe in [5, 10, 20, 50]:
+          idx = np.concatenate([np.where(y_tr == c)[0][:par_classe] for c in categories])
+          exact = LogisticRegression(max_iter=2000).fit(X_tr[idx], y_tr[idx]).score(X_te, y_te)
+          print(f"  {par_classe:>3} photos par catégorie : {exact:.3f}")
+
+      probas = tete.predict_proba(X_te)
+      acceptes = probas.max(axis=1) >= 0.7
+      exact_acceptes = (tete.classes_[probas.argmax(axis=1)][acceptes] == y_te[acceptes]).mean()
+      print(f"  toutes les photos : {tete.score(X_te, y_te):.3f}")
+      print(f"Seuil 0,7 : {1 - acceptes.mean():.1%} des déchets en tri manuel, exactitude des acceptés {exact_acceptes:.3f}")
+      print(f"Exactitude de la tête sur le test : {tete.score(X_te, y_te):.3f}")
+      ```
+
+      **Le code de transfert, à exécuter sur GPU**
+
+      ```python
+      import torch
+      from torch import nn
+      from torchvision import datasets, models, transforms
+
+      poids = models.MobileNet_V3_Large_Weights.IMAGENET1K_V2
+      modele = models.mobilenet_v3_large(weights=poids)
+      for p in modele.parameters():
+          p.requires_grad = False                                             # 1. gel du corps
+      modele.classifier[3] = nn.Linear(modele.classifier[3].in_features, 6)   # 2. nouvelle tête
+      pretraitement = poids.transforms()                                      # le prétraitement du pré-entraînement
+      augmentation = transforms.Compose([transforms.RandomResizedCrop(224, scale=(0.7, 1)), transforms.RandomHorizontalFlip(),
+                                         transforms.ColorJitter(0.2, 0.2), transforms.ToTensor(),
+                                         transforms.Normalize(pretraitement.mean, pretraitement.std)])
+      entr = datasets.ImageFolder("dechets/entrainement", transform=augmentation)
+      optimiseur = torch.optim.AdamW(modele.classifier[3].parameters(), lr=1e-3)
+      # … boucle d'entraînement du chapitre 3 …
+
+      for p in modele.features[-3:].parameters():                             # 3. ajustement fin : derniers blocs
+          p.requires_grad = True
+      optimiseur = torch.optim.AdamW([p for p in modele.parameters() if p.requires_grad], lr=1e-5)
+      ```
+
+      **Points d'attention**
+
+      - Les erreurs papier/carton sont attendues : ces matériaux se ressemblent visuellement. Ajouter des photos de ces deux catégories ou une caméra plus proche aidera davantage que changer de modèle.
+      - La courbe d'apprentissage passe d'environ 85 % avec 5 photos par catégorie à 92 % avec toutes les photos : annoter davantage reste utile. Avec peu de photos, la mesure est bruitée (ici, 50 photos font moins bien que 20) : répétez le tirage plusieurs fois avant de conclure.
+      - L'option de rejet échange un peu de travail manuel contre beaucoup de fiabilité : le seuil se règle avec le centre selon le coût d'une erreur de tri.
+      - L'ajustement fin se fait avec un taux cent fois plus faible et se valide sur un jeu de validation séparé, pas sur le test.

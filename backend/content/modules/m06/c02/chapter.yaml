@@ -1,0 +1,984 @@
+# Module 6, chapitre 2 : Rétropropagation et descente de gradient
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# PyTorch et TensorFlow n'étant pas disponibles dans le navigateur, les blocs exécutables utilisent NumPy.
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les fonctions de perte, la descente de gradient, la rétropropagation et les optimiseurs.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-entropie
+    title: L'entropie croisée
+    difficulty: facile
+    objective: Calculer la perte d'une classification multiclasse.
+    statement: |
+      Écrivez la fonction `entropie_croisee(P, y)` qui reçoit une matrice de probabilités `P` (une ligne par exemple) et le vecteur des classes réelles `y`, et renvoie la moyenne de $-\log$ de la probabilité donnée à la vraie classe.
+    starter_code: |
+      import numpy as np
+
+
+      def entropie_croisee(P, y):
+          return float(-np.log(P).mean())
+
+
+      P = np.array([[0.7, 0.2, 0.1], [0.1, 0.1, 0.8], [0.3, 0.4, 0.3]])
+      print(entropie_croisee(P, np.array([0, 2, 0])))
+    hints:
+      - "`P[np.arange(len(y)), y]` sélectionne, pour chaque ligne, la probabilité de la vraie classe."
+      - "Prenez `-np.log(...)` puis la moyenne."
+      - "Pour le premier exemple, la perte vaut -log(0,7)."
+    solution: |
+      import numpy as np
+
+
+      def entropie_croisee(P, y):
+          return float(-np.log(P[np.arange(len(y)), y]).mean())
+
+
+      P = np.array([[0.7, 0.2, 0.1], [0.1, 0.1, 0.8], [0.3, 0.4, 0.3]])
+      print(entropie_croisee(P, np.array([0, 2, 0])))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les probabilités prédites et les classes réelles."
+      5: "La moyenne des pertes -log p de la vraie classe."
+      8: "Trois exemples, trois classes."
+      9: "Affiche environ 0.59."
+    check: |
+      import numpy as np
+      r = entropie_croisee(P, np.array([0, 2, 0]))
+      assert abs(r - np.mean(-np.log([0.7, 0.8, 0.3]))) < 1e-12, f"Obtenu {r}."
+      assert abs(entropie_croisee(np.array([[1.0, 0.0]]), np.array([0]))) < 1e-12
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-gradient-mse
+    title: Le gradient de l'erreur quadratique
+    difficulty: facile
+    objective: Calculer un gradient et faire un pas de descente.
+    statement: |
+      Pour un modèle linéaire $\hat{y} = Xw$, la perte $L = \frac{1}{m}\sum (Xw - y)^2$ a pour gradient $\frac{2}{m} X^\top (Xw - y)$. Écrivez la fonction `descente(X, y, eta, pas)` qui part de `w = 0` et fait `pas` mises à jour $w \leftarrow w - \eta \nabla L$. Elle renvoie `w`.
+    starter_code: |
+      import numpy as np
+
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(200, 2))
+      y = X @ np.array([3.0, -2.0]) + rng.normal(0, 0.1, 200)
+
+
+      def descente(X, y, eta, pas):
+          return np.zeros(X.shape[1])
+
+
+      print(descente(X, y, 0.1, 100).round(3))
+    hints:
+      - "`w = np.zeros(X.shape[1])`."
+      - "Le gradient : `2 / len(X) * X.T @ (X @ w - y)`."
+      - "Répétez `w = w - eta * gradient` dans une boucle."
+    solution: |
+      import numpy as np
+
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(200, 2))
+      y = X @ np.array([3.0, -2.0]) + rng.normal(0, 0.1, 200)
+
+
+      def descente(X, y, eta, pas):
+          w = np.zeros(X.shape[1])
+          for _ in range(pas):
+              gradient = 2 / len(X) * X.T @ (X @ w - y)
+              w = w - eta * gradient
+          return w
+
+
+      print(descente(X, y, 0.1, 100).round(3))
+    explanations:
+      1: "Import de NumPy."
+      3: "Générateur reproductible."
+      4: "Deux variables."
+      5: "La vraie relation a pour coefficients 3 et -2."
+      8: "La fonction reçoit les données, le taux d'apprentissage et le nombre de pas."
+      9: "Des poids nuls au départ."
+      10: "Pour chaque pas."
+      11: "Le gradient de l'erreur quadratique moyenne."
+      12: "Un pas dans la direction opposée."
+      13: "Renvoie les poids."
+      16: "Affiche des poids proches de 3 et -2."
+    check: |
+      import numpy as np
+      w = descente(X, y, 0.1, 100)
+      assert np.allclose(w, np.linalg.lstsq(X, y, rcond=None)[0], atol=1e-3), f"Obtenu {w}."
+      w1 = descente(X, y, 0.1, 1)
+      assert np.allclose(w1, -0.1 * 2 / len(X) * X.T @ (-y)), "Le premier pas part de w = 0."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-retro-relu
+    title: Rétropropager à travers une ReLU
+    difficulty: facile
+    objective: Appliquer la dérivée d'une activation.
+    statement: |
+      Écrivez la fonction `retro_relu(dA, Z)` qui renvoie le gradient par rapport à `Z` : `dA` là où `Z > 0`, et 0 ailleurs.
+    starter_code: |
+      import numpy as np
+
+
+      def retro_relu(dA, Z):
+          return dA
+
+
+      print(retro_relu(np.array([[0.5, -1.0, 2.0]]), np.array([[1.0, -3.0, 0.0]])))
+    hints:
+      - "La dérivée de ReLU vaut 1 si z > 0, 0 sinon."
+      - "`(Z > 0)` est un masque de booléens."
+      - "`dA * (Z > 0)`."
+    solution: |
+      import numpy as np
+
+
+      def retro_relu(dA, Z):
+          return dA * (Z > 0)
+
+
+      print(retro_relu(np.array([[0.5, -1.0, 2.0]]), np.array([[1.0, -3.0, 0.0]])))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit le gradient par rapport à la sortie de la ReLU et son entrée."
+      5: "Le gradient ne passe que pour les entrées positives."
+      8: "Affiche [[0.5, 0, 0]] - en z = 0, on prend une dérivée nulle par convention."
+    check: |
+      import numpy as np
+      r = retro_relu(np.array([[0.5, -1.0, 2.0]]), np.array([[1.0, -3.0, 0.0]]))
+      assert np.allclose(r, [[0.5, 0.0, 0.0]]), f"Obtenu {r}."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-numerique
+    title: Le gradient numérique
+    difficulty: intermediaire
+    objective: Vérifier un gradient par différences finies.
+    statement: |
+      Écrivez la fonction `gradient_numerique(f, w, eps=1e-6)` qui renvoie un tableau de même forme que `w` dont chaque élément vaut $\frac{f(w + \varepsilon e_i) - f(w - \varepsilon e_i)}{2\varepsilon}$, où $e_i$ ne modifie que l'élément `i`. `f` prend un tableau et renvoie un nombre. Ne modifiez pas `w`.
+    starter_code: |
+      import numpy as np
+
+
+      def gradient_numerique(f, w, eps=1e-6):
+          return np.zeros_like(w)
+
+
+      f = lambda w: (w ** 2).sum() + 3 * w[0]
+      print(gradient_numerique(f, np.array([1.0, -2.0, 0.5])))
+    hints:
+      - "Parcourez les indices avec `np.ndindex(w.shape)` pour gérer les matrices."
+      - "Copiez `w`, modifiez un élément de `+eps`, calculez `f`, puis de `-eps`."
+      - "Le gradient analytique de l'exemple vaut `2 w + [3, 0, 0]`."
+    solution: |
+      import numpy as np
+
+
+      def gradient_numerique(f, w, eps=1e-6):
+          g = np.zeros_like(w, dtype=float)
+          for i in np.ndindex(w.shape):
+              plus, moins = w.astype(float).copy(), w.astype(float).copy()
+              plus[i] += eps
+              moins[i] -= eps
+              g[i] = (f(plus) - f(moins)) / (2 * eps)
+          return g
+
+
+      f = lambda w: (w ** 2).sum() + 3 * w[0]
+      print(gradient_numerique(f, np.array([1.0, -2.0, 0.5])))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit une fonction de perte, un point et un petit écart."
+      5: "Le gradient à remplir."
+      6: "Chaque position du tableau, qu'il soit vecteur ou matrice."
+      7: "Deux copies du point."
+      8: "L'une décalée vers le haut sur la position i."
+      9: "L'autre vers le bas."
+      10: "La différence centrée."
+      11: "Renvoie le gradient approché."
+      14: "Une fonction dont le gradient est connu."
+      15: "Affiche environ [5, -4, 1]."
+    check: |
+      import numpy as np
+      w = np.array([1.0, -2.0, 0.5])
+      g = gradient_numerique(f, w)
+      assert np.allclose(g, [5.0, -4.0, 1.0], atol=1e-5), f"Obtenu {g}."
+      assert list(w) == [1.0, -2.0, 0.5], "w ne doit pas être modifié."
+      M = np.array([[1.0, 2.0], [3.0, 4.0]])
+      assert np.allclose(gradient_numerique(lambda m: (m ** 3).sum(), M), 3 * M ** 2, atol=1e-4), "La fonction doit aussi gérer les matrices."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-retro-dense
+    title: Rétropropager à travers une couche dense
+    difficulty: intermediaire
+    objective: Calculer les gradients d'une couche.
+    statement: |
+      Pour une couche $Z = A_{\text{préc}} W + b$, écrivez la fonction `retro_dense(dZ, A_prec, W)` qui renvoie `(dW, db, dA_prec)` : $A_{\text{préc}}^\top dZ$, la somme des lignes de $dZ$, et $dZ\, W^\top$.
+    starter_code: |
+      import numpy as np
+
+
+      def retro_dense(dZ, A_prec, W):
+          return W, np.zeros(W.shape[1]), A_prec
+
+
+      rng = np.random.default_rng(0)
+      A_prec, W, dZ = rng.normal(size=(4, 3)), rng.normal(size=(3, 2)), rng.normal(size=(4, 2))
+      dW, db, dA = retro_dense(dZ, A_prec, W)
+      print(dW.shape, db.shape, dA.shape)
+    hints:
+      - "`dW = A_prec.T @ dZ`, de même forme que W."
+      - "`db = dZ.sum(axis=0)`."
+      - "`dA_prec = dZ @ W.T`, de même forme que A_prec."
+    solution: |
+      import numpy as np
+
+
+      def retro_dense(dZ, A_prec, W):
+          return A_prec.T @ dZ, dZ.sum(axis=0), dZ @ W.T
+
+
+      rng = np.random.default_rng(0)
+      A_prec, W, dZ = rng.normal(size=(4, 3)), rng.normal(size=(3, 2)), rng.normal(size=(4, 2))
+      dW, db, dA = retro_dense(dZ, A_prec, W)
+      print(dW.shape, db.shape, dA.shape)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit le gradient par rapport à Z, l'entrée de la couche et ses poids."
+      5: "Les trois gradients, de mêmes formes que W, b et A_prec."
+      8: "Générateur reproductible."
+      9: "Quatre exemples, une couche 3 → 2."
+      10: "Les gradients."
+      11: "Affiche (3, 2) (2,) (4, 3)."
+    check: |
+      import numpy as np
+      dW, db, dA = retro_dense(dZ, A_prec, W)
+      b = np.zeros(2)
+      perte = lambda A, W_, b_: ((A @ W_ + b_) * dZ).sum()          # dL/dZ = dZ
+      e = 1e-6
+      num_W = np.zeros_like(W)
+      for i in np.ndindex(W.shape):
+          Wp, Wm = W.copy(), W.copy(); Wp[i] += e; Wm[i] -= e
+          num_W[i] = (perte(A_prec, Wp, b) - perte(A_prec, Wm, b)) / (2 * e)
+      assert dW.shape == (3, 2) and np.allclose(dW, num_W, atol=1e-6), "dW est faux."
+      assert np.allclose(db, dZ.sum(axis=0)) and np.allclose(dA, dZ @ W.T)
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-momentum
+    title: Un pas de momentum
+    difficulty: intermediaire
+    objective: Implémenter l'optimiseur à momentum.
+    statement: |
+      Écrivez la fonction `pas_momentum(w, v, g, eta, beta)` qui renvoie `(w, v)` mis à jour : $v \leftarrow \beta v + g$ puis $w \leftarrow w - \eta v$. Puis utilisez-la pour minimiser $f(w) = w_0^2 + 10 w_1^2$ (gradient $[2w_0, 20w_1]$) en 200 pas depuis `[5, 1]`, avec `eta=0.02` et `beta=0.9` : rangez le résultat dans `w_final`.
+    starter_code: |
+      import numpy as np
+
+
+      def pas_momentum(w, v, g, eta, beta):
+          return w - eta * g, v
+
+
+      w, v = np.array([5.0, 1.0]), np.zeros(2)
+      w_final = w
+      print(w_final)
+    hints:
+      - "`v = beta * v + g` puis `w = w - eta * v`."
+      - "Dans une boucle de 100 pas : `g = np.array([2 * w[0], 20 * w[1]])`."
+      - "`w, v = pas_momentum(w, v, g, 0.02, 0.9)`."
+    solution: |
+      import numpy as np
+
+
+      def pas_momentum(w, v, g, eta, beta):
+          v = beta * v + g
+          return w - eta * v, v
+
+
+      w, v = np.array([5.0, 1.0]), np.zeros(2)
+      for _ in range(200):
+          g = np.array([2 * w[0], 20 * w[1]])
+          w, v = pas_momentum(w, v, g, 0.02, 0.9)
+      w_final = w
+      print(w_final)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les poids, la vitesse, le gradient, le taux et le coefficient de momentum."
+      5: "La vitesse accumule les gradients passés, atténués par beta."
+      6: "Les poids avancent selon la vitesse."
+      9: "Le point de départ et une vitesse nulle."
+      10: "Deux cents pas."
+      11: "Le gradient de la fonction au point actuel."
+      12: "Un pas de momentum."
+      13: "Le point atteint."
+      14: "Affiche un point très proche de (0, 0)."
+    check: |
+      import numpy as np
+      w2, v2 = pas_momentum(np.array([1.0]), np.array([2.0]), np.array([3.0]), 0.1, 0.5)
+      assert np.allclose(v2, [4.0]) and np.allclose(w2, [0.6]), f"Un pas : {(w2, v2)}."
+      assert np.abs(w_final).max() < 1e-3, f"w_final vaut {w_final}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-adam
+    title: Un pas d'Adam
+    difficulty: avance
+    objective: Implémenter l'optimiseur Adam.
+    statement: |
+      Écrivez la fonction `pas_adam(w, m, v, g, t, eta=0.001, b1=0.9, b2=0.999, eps=1e-8)` qui renvoie `(w, m, v)` :
+
+      - $m \leftarrow b_1 m + (1 - b_1) g$ et $v \leftarrow b_2 v + (1 - b_2) g^2$ ;
+      - $\hat{m} = m / (1 - b_1^t)$ et $\hat{v} = v / (1 - b_2^t)$ ($t$ commence à 1) ;
+      - $w \leftarrow w - \eta\, \hat{m} / (\sqrt{\hat{v}} + \varepsilon)$.
+    starter_code: |
+      import numpy as np
+
+
+      def pas_adam(w, m, v, g, t, eta=0.001, b1=0.9, b2=0.999, eps=1e-8):
+          return w - eta * g, m, v
+
+
+      w, m, v = np.array([1.0, -1.0]), np.zeros(2), np.zeros(2)
+      w, m, v = pas_adam(w, m, v, np.array([0.5, -100.0]), 1)
+      print(w)
+    hints:
+      - "Mettez d'abord à jour `m` et `v`."
+      - "Corrigez le biais avec `1 - b1 ** t` et `1 - b2 ** t`."
+      - "Au premier pas, chaque poids bouge d'environ `eta`, quelle que soit la taille du gradient."
+    solution: |
+      import numpy as np
+
+
+      def pas_adam(w, m, v, g, t, eta=0.001, b1=0.9, b2=0.999, eps=1e-8):
+          m = b1 * m + (1 - b1) * g
+          v = b2 * v + (1 - b2) * g ** 2
+          m_hat = m / (1 - b1 ** t)
+          v_hat = v / (1 - b2 ** t)
+          return w - eta * m_hat / (np.sqrt(v_hat) + eps), m, v
+
+
+      w, m, v = np.array([1.0, -1.0]), np.zeros(2), np.zeros(2)
+      w, m, v = pas_adam(w, m, v, np.array([0.5, -100.0]), 1)
+      print(w)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les poids, les deux moyennes mobiles, le gradient, le numéro du pas et les réglages."
+      5: "La moyenne mobile des gradients."
+      6: "La moyenne mobile des carrés des gradients."
+      7: "La correction du biais de démarrage."
+      8: "Idem pour les carrés."
+      9: "Un pas adapté à chaque paramètre."
+      12: "Des poids et des moyennes au départ."
+      13: "Un premier pas avec deux gradients d'ordres de grandeur très différents."
+      14: "Affiche environ [0.999, -0.999] - les deux poids bougent de la même quantité."
+    check: |
+      import numpy as np
+      w, m, v = pas_adam(np.array([1.0, -1.0]), np.zeros(2), np.zeros(2), np.array([0.5, -100.0]), 1)
+      assert np.allclose(w, [0.999, -0.999], atol=1e-6), f"Premier pas : {w}."
+      assert np.allclose(m, [0.05, -10.0]) and np.allclose(v, [0.00025, 10.0])
+      w2, m2, v2 = pas_adam(w, m, v, np.array([0.5, -100.0]), 2)
+      assert np.allclose(w2, [0.998, -0.998], atol=1e-6), f"Deuxième pas : {w2}."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-entrainer
+    title: Entraîner un réseau de bout en bout
+    difficulty: avance
+    objective: Assembler propagation avant, rétropropagation et descente de gradient.
+    statement: |
+      Complétez la fonction `entrainer(X, y, n_caches, eta, epoques, graine)` qui entraîne un réseau `2 → n_caches (ReLU) → 1 (sigmoïde)` par descente de gradient **complète** (tout le jeu à chaque pas) sur l'entropie croisée binaire, et renvoie le dictionnaire des paramètres. L'initialisation est fournie. Le réseau doit dépasser 95 % d'exactitude sur les deux lunes.
+    starter_code: |
+      import numpy as np
+      from sklearn.datasets import make_moons
+
+      X, y = make_moons(n_samples=400, noise=0.1, random_state=0)
+
+
+      def predire(X, p):
+          A1 = np.maximum(0, X @ p["W1"] + p["b1"])
+          return 1 / (1 + np.exp(-(A1 @ p["W2"] + p["b2"]))).ravel()
+
+
+      def entrainer(X, y, n_caches, eta, epoques, graine):
+          rng = np.random.default_rng(graine)
+          p = {"W1": rng.normal(0, 1, (2, n_caches)), "b1": np.zeros(n_caches),
+               "W2": rng.normal(0, np.sqrt(2 / n_caches), (n_caches, 1)), "b2": np.zeros(1)}
+          return p
+
+
+      p = entrainer(X, y, 16, 0.5, 2000, 0)
+      print(f"Exactitude : {((predire(X, p) >= 0.5) == y).mean():.1%}")
+    hints:
+      - "Propagation avant : `Z1 = X @ W1 + b1`, `A1 = relu(Z1)`, `P = sigmoïde(A1 @ W2 + b2)`."
+      - "Rétropropagation : `dZ2 = (P - y[:, None]) / len(X)`, `dW2 = A1.T @ dZ2`, `dZ1 = (dZ2 @ W2.T) * (Z1 > 0)`, `dW1 = X.T @ dZ1`."
+      - "Mettez à jour chaque paramètre avec `p[k] -= eta * gradient[k]`."
+    solution: |
+      import numpy as np
+      from sklearn.datasets import make_moons
+
+      X, y = make_moons(n_samples=400, noise=0.1, random_state=0)
+
+
+      def predire(X, p):
+          A1 = np.maximum(0, X @ p["W1"] + p["b1"])
+          return 1 / (1 + np.exp(-(A1 @ p["W2"] + p["b2"]))).ravel()
+
+
+      def entrainer(X, y, n_caches, eta, epoques, graine):
+          rng = np.random.default_rng(graine)
+          p = {"W1": rng.normal(0, 1, (2, n_caches)), "b1": np.zeros(n_caches),
+               "W2": rng.normal(0, np.sqrt(2 / n_caches), (n_caches, 1)), "b2": np.zeros(1)}
+          for _ in range(epoques):
+              Z1 = X @ p["W1"] + p["b1"]
+              A1 = np.maximum(0, Z1)
+              P = 1 / (1 + np.exp(-(A1 @ p["W2"] + p["b2"])))
+              dZ2 = (P - y[:, None]) / len(X)
+              dZ1 = (dZ2 @ p["W2"].T) * (Z1 > 0)
+              grads = {"W2": A1.T @ dZ2, "b2": dZ2.sum(axis=0), "W1": X.T @ dZ1, "b1": dZ1.sum(axis=0)}
+              for k in p:
+                  p[k] -= eta * grads[k]
+          return p
+
+
+      p = entrainer(X, y, 16, 0.5, 2000, 0)
+      print(f"Exactitude : {((predire(X, p) >= 0.5) == y).mean():.1%}")
+    explanations:
+      1: "Import de NumPy."
+      2: "Le jeu des deux lunes."
+      4: "Quatre cents points en deux classes imbriquées."
+      7: "La prédiction d'un réseau entraîné."
+      8: "La couche cachée."
+      9: "La probabilité de sortie."
+      12: "La fonction reçoit les données, la taille de la couche cachée, le taux, le nombre d'époques et une graine."
+      13: "Générateur reproductible."
+      14: "L'initialisation des poids de la couche cachée…"
+      15: "… et de la couche de sortie."
+      16: "Pour chaque époque."
+      17: "Les sommes pondérées de la couche cachée."
+      18: "L'activation ReLU."
+      19: "Les probabilités de sortie."
+      20: "Le gradient de sortie (sigmoïde et entropie croisée binaire)."
+      21: "Le gradient rétropropagé à travers la ReLU."
+      22: "Les gradients de tous les paramètres."
+      23: "Pour chaque paramètre."
+      24: "Un pas de descente de gradient."
+      25: "Renvoie les paramètres entraînés."
+      28: "L'entraînement."
+      29: "Affiche une exactitude supérieure à 95 %."
+    check: |
+      import numpy as np
+      p = entrainer(X, y, 16, 0.5, 2000, 0)
+      assert set(p) == {"W1", "b1", "W2", "b2"}, "Renvoyez le dictionnaire des paramètres."
+      exactitude = ((predire(X, p) >= 0.5) == y).mean()
+      assert exactitude > 0.95, f"Exactitude de {exactitude:.1%} : le réseau n'apprend pas assez."
+      p0 = entrainer(X, y, 16, 0.5, 0, 0)
+      assert ((predire(X, p0) >= 0.5) == y).mean() < 0.95, "Sans époque, le réseau ne doit pas être entraîné."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quelle perte pour une classification multiclasse avec softmax ?
+        choices:
+          - text: L'entropie croisée
+            correct: true
+          - text: L'erreur quadratique moyenne
+          - text: L'erreur absolue
+          - text: Le R²
+        explanation: Elle mesure -log de la probabilité donnée à la vraie classe.
+        review: theorie
+      - type: single
+        prompt: Que se passe-t-il avec un taux d'apprentissage trop grand ?
+        choices:
+          - text: La perte oscille ou diverge.
+            correct: true
+          - text: L'apprentissage est très lent.
+          - text: Le réseau ne peut plus prédire.
+          - text: Rien.
+        explanation: Les pas dépassent le minimum.
+        review: explications
+      - type: single
+        prompt: Dans quel sens la rétropropagation calcule-t-elle les gradients ?
+        choices:
+          - text: De la sortie vers l'entrée.
+            correct: true
+          - text: De l'entrée vers la sortie.
+          - text: Au hasard.
+          - text: Couche par couche dans les deux sens à la fois.
+        explanation: Elle applique la dérivation en chaîne à partir de la perte.
+        review: theorie
+      - type: single
+        prompt: Que vaut le gradient de la perte par rapport aux scores de sortie, pour softmax et entropie croisée ?
+        choices:
+          - text: (P − Y) / m
+            correct: true
+          - text: P × Y
+          - text: log P
+          - text: Y / P
+        explanation: Une expression remarquablement simple.
+        review: theorie
+      - type: single
+        prompt: Pourquoi les réseaux profonds à sigmoïdes apprennent-ils mal leurs premières couches ?
+        choices:
+          - text: Les gradients disparaissent en étant multipliés par des dérivées inférieures à 0,25.
+            correct: true
+          - text: Les sigmoïdes sont trop lentes à calculer.
+          - text: Les premières couches n'ont pas de poids.
+          - text: Les gradients explosent toujours.
+        explanation: ReLU et une bonne initialisation limitent ce problème.
+        review: demo
+      - type: single
+        prompt: Que fait le dropout à l'inférence ?
+        choices:
+          - text: "Rien : il est désactivé."
+            correct: true
+          - text: Il éteint la moitié des neurones.
+          - text: Il double les poids.
+          - text: Il ajoute du bruit aux prédictions.
+        explanation: Les sorties ont déjà été remises à l'échelle pendant l'entraînement.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle est la mise à jour de la descente de gradient ?
+        choices:
+          - text: w ← w − η ∇L
+            correct: true
+          - text: w ← w + η ∇L
+          - text: w ← ∇L
+          - text: w ← w × η
+        explanation: On descend dans la direction opposée au gradient.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          print(round(-np.log(0.5), 3))
+        choices:
+          - text: "`0.693`"
+            correct: true
+          - text: "`0.5`"
+          - text: "`-0.693`"
+          - text: "`1.0`"
+        explanation: C'est la perte d'une prédiction à 50 % pour la vraie classe.
+        review: code
+      - type: single
+        prompt: Avec 10 000 exemples et des lots de 100, combien de mises à jour par époque ?
+        choices:
+          - text: "100"
+            correct: true
+          - text: "10 000"
+          - text: "1"
+          - text: "1 000 000"
+        explanation: 10 000 / 100.
+        review: theorie
+      - type: single
+        prompt: Pour une couche Z = A W + b, que vaut ∂L/∂W ?
+        choices:
+          - text: Aᵀ (∂L/∂Z)
+            correct: true
+          - text: (∂L/∂Z) Wᵀ
+          - text: A + ∂L/∂Z
+          - text: W (∂L/∂Z)
+        explanation: (∂L/∂Z) Wᵀ est le gradient transmis à la couche précédente.
+        review: code
+      - type: single
+        prompt: À quoi sert la vérification numérique des gradients ?
+        choices:
+          - text: À détecter une erreur dans le calcul analytique des gradients.
+            correct: true
+          - text: À accélérer l'entraînement.
+          - text: À remplacer la rétropropagation en production.
+          - text: À choisir le taux d'apprentissage.
+        explanation: Elle est trop lente pour l'entraînement, mais précieuse pour déboguer.
+        review: explications
+      - type: single
+        prompt: Qu'apporte le momentum ?
+        choices:
+          - text: Une accumulation de vitesse qui accélère dans les directions constantes et amortit les oscillations.
+            correct: true
+          - text: Un taux d'apprentissage nul.
+          - text: Une régularisation L2.
+          - text: Le calcul exact du minimum.
+        explanation: v ← βv + g, w ← w − ηv.
+        review: demo
+      - type: single
+        prompt: Quel est le taux d'apprentissage par défaut usuel d'Adam ?
+        choices:
+          - text: "0,001"
+            correct: true
+          - text: "1"
+          - text: "10"
+          - text: "0,5"
+        explanation: Une valeur robuste dans la plupart des cas.
+        review: theorie
+      - type: single
+        prompt: Que fait la dérivée de ReLU dans la rétropropagation ?
+        choices:
+          - text: Elle laisse passer le gradient pour les entrées positives et le bloque ailleurs.
+            correct: true
+          - text: Elle divise le gradient par 4.
+          - text: Elle inverse le gradient.
+          - text: Elle le met toujours à zéro.
+        explanation: Un masque Z > 0.
+        review: code
+      - type: single
+        prompt: Pourquoi multiplier par 1/(1−p) dans le dropout « inversé » ?
+        choices:
+          - text: Pour conserver la même valeur moyenne des activations à l'entraînement et à l'inférence.
+            correct: true
+          - text: Pour éteindre plus de neurones.
+          - text: Pour accélérer le calcul.
+          - text: Pour rendre les activations négatives.
+        explanation: On peut alors utiliser le réseau tel quel à l'inférence.
+        review: demo
+      - type: single
+        prompt: Quel remède à l'explosion des gradients, fréquente dans les RNN ?
+        choices:
+          - text: L'écrêtage des gradients
+            correct: true
+          - text: Un taux d'apprentissage plus grand
+          - text: Supprimer les biais
+          - text: Plus de couches
+        explanation: On limite la norme du gradient à une valeur maximale.
+        review: theorie
+      - type: multiple
+        prompt: Quelles techniques réduisent le sur-apprentissage d'un réseau ?
+        choices:
+          - text: La pénalité L2
+            correct: true
+          - text: Le dropout
+            correct: true
+          - text: L'arrêt anticipé
+            correct: true
+          - text: Doubler le nombre d'époques
+        explanation: L'augmentation de données aide aussi.
+        review: theorie
+      - type: truefalse
+        prompt: La rétropropagation coûte environ autant de calcul que la propagation avant.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Du même ordre de grandeur, ce qui rend l'entraînement des grands réseaux possible.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m06-c02-tp-soudure
+    kind: tp
+    title: Un réseau NumPy pour détecter des défauts de soudure
+    expected: "Exactitude du réseau NumPy sur le test :"
+    estimated_hours: 1.5
+    context: |
+      Une usine automobile contrôle ses soudures par des capteurs (courant, tension, température, vibrations). Vous devez entraîner **sans bibliothèque de deep learning** un réseau qui détecte les soudures défectueuses, en codant vous-même la rétropropagation (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(201)
+      n = 3000
+      soudures = pd.DataFrame({
+          "courant_a": rng.normal(180, 15, n),
+          "tension_v": rng.normal(24, 2, n),
+          "vitesse_mm_s": rng.normal(8, 1.2, n),
+          "temperature_c": rng.normal(1450, 60, n),
+          "vibration_g": rng.gamma(2, 0.3, n),
+          "epaisseur_mm": rng.choice([1.5, 2.0, 3.0], n),
+      })
+      energie = soudures["courant_a"] * soudures["tension_v"] / soudures["vitesse_mm_s"] / 1000
+      ideal = 0.18 * soudures["epaisseur_mm"] + 0.2
+      score = (-6 + 400 * (energie - ideal) ** 2 + 1.5 * (soudures["vibration_g"] > 1.2)
+               + 0.02 * np.abs(soudures["temperature_c"] - 1450) / 10)
+      soudures["defaut"] = (rng.random(n) < 1 / (1 + np.exp(-score))).astype(int)
+      print(soudures.head().round(2))
+      print(f"Taux de défauts : {soudures['defaut'].mean():.1%}")
+      ```
+    objectives:
+      - Implémenter un réseau et sa rétropropagation en NumPy
+      - Vérifier les gradients
+      - Comparer descente complète, mini-lots et Adam
+    steps:
+      - title: Préparation
+        instructions: |
+          Découpez en entraînement (80 %) et test, standardisez les variables avec les statistiques de l'entraînement.
+      - title: Réseau
+        instructions: |
+          Codez un réseau `6 → 32 (ReLU) → 1 (sigmoïde)` : propagation avant, entropie croisée binaire et rétropropagation.
+      - title: Vérification
+        instructions: |
+          Vérifiez vos gradients par différences finies sur un petit lot.
+      - title: Entraînement
+        instructions: |
+          Entraînez par mini-lots de 64 avec Adam. Tracez la perte par époque.
+      - title: Comparaison
+        instructions: |
+          Comparez l'exactitude et l'AUC avec une régression logistique et un `MLPClassifier`.
+    deliverables:
+      - Le notebook commenté
+      - La courbe de perte et le tableau comparatif
+    criteria:
+      - {label: Préparation, points: 15}
+      - {label: Réseau et rétropropagation, points: 35}
+      - {label: Vérification des gradients, points: 20}
+      - {label: Entraînement et comparaison, points: 30}
+    solution: |
+      **Résultat attendu** : les gradients vérifiés coïncident avec les différences finies ; le réseau NumPy rivalise avec `MLPClassifier` et bat nettement la régression logistique, car le défaut dépend de façon non linéaire (en U) de l'énergie de soudage.
+
+      ```python
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import roc_auc_score
+      from sklearn.model_selection import train_test_split
+      from sklearn.neural_network import MLPClassifier
+
+      X = soudures.drop(columns="defaut").to_numpy()
+      y = soudures["defaut"].to_numpy()
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, random_state=0, stratify=y)
+      moy, ec = X_tr.mean(axis=0), X_tr.std(axis=0)
+      X_tr, X_te = (X_tr - moy) / ec, (X_te - moy) / ec
+
+      rng = np.random.default_rng(0)
+      p = {"W1": rng.normal(0, np.sqrt(2 / 6), (6, 32)), "b1": np.zeros(32), "W2": rng.normal(0, np.sqrt(2 / 32), (32, 1)), "b2": np.zeros(1)}
+
+
+      def propager(X, p):
+          Z1 = X @ p["W1"] + p["b1"]
+          A1 = np.maximum(0, Z1)
+          return Z1, A1, 1 / (1 + np.exp(-(A1 @ p["W2"] + p["b2"])))
+
+
+      def perte(X, y, p):
+          P = np.clip(propager(X, p)[2].ravel(), 1e-12, 1 - 1e-12)
+          return -np.mean(y * np.log(P) + (1 - y) * np.log(1 - P))
+
+
+      def gradients(X, y, p):
+          Z1, A1, P = propager(X, p)
+          dZ2 = (P - y[:, None]) / len(X)
+          dZ1 = (dZ2 @ p["W2"].T) * (Z1 > 0)
+          return {"W2": A1.T @ dZ2, "b2": dZ2.sum(axis=0), "W1": X.T @ dZ1, "b1": dZ1.sum(axis=0)}
+
+
+      g = gradients(X_tr[:20], y_tr[:20], p)
+      ecarts = []
+      for (i, j) in [(0, 0), (3, 5), (5, 31)]:
+          plus, moins = {k: v.copy() for k, v in p.items()}, {k: v.copy() for k, v in p.items()}
+          plus["W1"][i, j] += 1e-6; moins["W1"][i, j] -= 1e-6
+          num = (perte(X_tr[:20], y_tr[:20], plus) - perte(X_tr[:20], y_tr[:20], moins)) / 2e-6
+          ecarts.append(abs(num - g["W1"][i, j]) / max(abs(num) + abs(g["W1"][i, j]), 1e-12))
+      print(f"Écart relatif maximal des gradients vérifiés : {max(ecarts):.1e}")
+
+      m = {k: np.zeros_like(v) for k, v in p.items()}; v = {k: np.zeros_like(x) for k, x in p.items()}; t = 0
+      for epoque in range(60):
+          for idx in np.array_split(rng.permutation(len(X_tr)), len(X_tr) // 64):
+              g = gradients(X_tr[idx], y_tr[idx], p); t += 1
+              for k in p:
+                  m[k] = 0.9 * m[k] + 0.1 * g[k]; v[k] = 0.999 * v[k] + 0.001 * g[k] ** 2
+                  p[k] -= 0.003 * (m[k] / (1 - 0.9 ** t)) / (np.sqrt(v[k] / (1 - 0.999 ** t)) + 1e-8)
+          if epoque % 20 == 19:
+              print(f"époque {epoque + 1} : perte d'entraînement {perte(X_tr, y_tr, p):.4f}")
+
+      proba = propager(X_te, p)[2].ravel()
+      lr = LogisticRegression().fit(X_tr, y_tr)
+      mlp = MLPClassifier(hidden_layer_sizes=(32,), max_iter=500, random_state=0).fit(X_tr, y_tr)
+      print(f"Régression logistique : exactitude {lr.score(X_te, y_te):.3f} | AUC {roc_auc_score(y_te, lr.predict_proba(X_te)[:, 1]):.3f}")
+      print(f"MLPClassifier          : exactitude {mlp.score(X_te, y_te):.3f} | AUC {roc_auc_score(y_te, mlp.predict_proba(X_te)[:, 1]):.3f}")
+      print(f"Réseau NumPy           : AUC {roc_auc_score(y_te, proba):.3f}")
+      print(f"Exactitude du réseau NumPy sur le test : {((proba >= 0.5) == y_te).mean():.3f}")
+      ```
+
+      **Explications**
+
+      - `np.clip` évite de calculer `log(0)` si une probabilité devient exactement 0 ou 1.
+      - Un écart relatif de l'ordre de 1e-7 ou moins confirme que la rétropropagation est correcte.
+      - La régression logistique ne peut pas représenter un risque qui augmente quand l'énergie est **trop faible ou trop forte** : c'est l'apport de la couche cachée.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m06-c02-projet-bibliotheque
+    kind: projet
+    title: Une mini-bibliothèque de réseaux de neurones
+    expected: "Exactitude de la mini-bibliothèque sur le test :"
+    estimated_hours: 3
+    context: |
+      Pour comprendre en profondeur ce que font PyTorch et Keras, vous allez écrire une petite bibliothèque de réseaux de neurones en NumPy, organisée en **couches** réutilisables, puis l'utiliser sur un problème de classification de vêtements simplifié (données fictives générées ci-dessous : 12 mesures par article, 4 catégories).
+
+      ```python-run
+      import numpy as np
+
+      rng = np.random.default_rng(211)
+      centres = rng.normal(0, 1.6, (4, 12))
+      n_par_classe = 600
+      X = np.vstack([c + rng.normal(0, 1, (n_par_classe, 12)) @ rng.normal(0, 0.6, (12, 12)) + 0.5 * np.sin(c * 3)
+                     for c in centres])
+      y = np.repeat(np.arange(4), n_par_classe)
+      melange = rng.permutation(len(X))
+      X, y = X[melange], y[melange]
+      print(X.shape, np.bincount(y))
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Des classes de couches avec une interface commune `avant(X)` et `arriere(dSortie)` : `Dense`, `ReLU`, `Dropout` (comportement différent à l'entraînement et à l'inférence).
+      2. Une fonction de perte `SoftmaxEntropieCroisee` qui renvoie la perte et le gradient de sortie.
+      3. Des optimiseurs `SGD` (avec momentum optionnel) et `Adam`, qui mettent à jour les paramètres de toutes les couches `Dense`.
+      4. Une classe `Sequentiel` avec `ajuster(X, y, epoques, taille_lot)` qui gère les mini-lots, le mélange et l'historique des pertes, et `predire(X)`.
+      5. Des **tests** : vérification numérique des gradients de chaque couche.
+      6. L'entraînement sur les données ci-dessus, la comparaison de SGD et Adam, et l'effet du dropout.
+
+      **Bonus** : ajoutez la pénalité L2 (*weight decay*) et l'arrêt anticipé sur un jeu de validation.
+    objectives:
+      - Structurer un code de réseau en couches réutilisables
+      - Implémenter les optimiseurs
+      - Tester une implémentation par vérification des gradients
+    deliverables:
+      - Le module Python de la bibliothèque et ses tests
+      - Un notebook d'expériences
+    criteria:
+      - {label: Couches et interface, points: 30}
+      - {label: Perte et optimiseurs, points: 25}
+      - {label: Tests de gradients, points: 20}
+      - {label: Expériences et analyse, points: 25}
+    solution: |
+      **Résultats de référence** : la bibliothèque atteint une exactitude de test élevée ; Adam converge en moins d'époques que SGD sans momentum.
+
+      ```python
+      class Dense:
+          def __init__(self, n_in, n_out, rng):
+              self.W = rng.normal(0, np.sqrt(2 / n_in), (n_in, n_out))
+              self.b = np.zeros(n_out)
+
+          def avant(self, X, entrainement=True):
+              self.X = X
+              return X @ self.W + self.b
+
+          def arriere(self, d):
+              self.dW, self.db = self.X.T @ d, d.sum(axis=0)
+              return d @ self.W.T
+
+          def parametres(self):
+              return [(self.W, self.dW), (self.b, self.db)]
+
+
+      class ReLU:
+          def avant(self, X, entrainement=True):
+              self.masque = X > 0
+              return X * self.masque
+
+          def arriere(self, d):
+              return d * self.masque
+
+
+      class Dropout:
+          def __init__(self, p, rng):
+              self.p, self.rng = p, rng
+
+          def avant(self, X, entrainement=True):
+              if not entrainement:
+                  return X
+              self.masque = (self.rng.random(X.shape) >= self.p) / (1 - self.p)
+              return X * self.masque
+
+          def arriere(self, d):
+              return d * self.masque
+
+
+      def softmax_entropie(Z, y):
+          E = np.exp(Z - Z.max(axis=1, keepdims=True))
+          P = E / E.sum(axis=1, keepdims=True)
+          perte = -np.log(P[np.arange(len(y)), y] + 1e-12).mean()
+          d = P.copy(); d[np.arange(len(y)), y] -= 1
+          return perte, d / len(y)
+
+
+      class Adam:
+          def __init__(self, eta=0.001):
+              self.eta, self.t, self.etat = eta, 0, {}
+
+          def pas(self, couches):
+              self.t += 1
+              for c in couches:
+                  for i, (w, g) in enumerate(getattr(c, "parametres", lambda: [])()):
+                      m, v = self.etat.get((id(c), i), (np.zeros_like(w), np.zeros_like(w)))
+                      m, v = 0.9 * m + 0.1 * g, 0.999 * v + 0.001 * g ** 2
+                      self.etat[(id(c), i)] = (m, v)
+                      w -= self.eta * (m / (1 - 0.9 ** self.t)) / (np.sqrt(v / (1 - 0.999 ** self.t)) + 1e-8)
+
+
+      class SGD:
+          def __init__(self, eta=0.05):
+              self.eta = eta
+
+          def pas(self, couches):
+              for c in couches:
+                  for w, g in getattr(c, "parametres", lambda: [])():
+                      w -= self.eta * g
+
+
+      class Sequentiel:
+          def __init__(self, couches, optimiseur):
+              self.couches, self.opt, self.historique = couches, optimiseur, []
+
+          def _avant(self, X, entrainement):
+              for c in self.couches:
+                  X = c.avant(X, entrainement)
+              return X
+
+          def ajuster(self, X, y, epoques, taille_lot, rng):
+              for _ in range(epoques):
+                  pertes = []
+                  for idx in np.array_split(rng.permutation(len(X)), max(1, len(X) // taille_lot)):
+                      perte, d = softmax_entropie(self._avant(X[idx], True), y[idx])
+                      for c in reversed(self.couches):
+                          d = c.arriere(d)
+                      self.opt.pas(self.couches)
+                      pertes.append(perte)
+                  self.historique.append(np.mean(pertes))
+              return self
+
+          def predire(self, X):
+              return self._avant(X, False).argmax(axis=1)
+
+
+      rng = np.random.default_rng(0)
+      d = Dense(5, 3, rng); Xg = rng.normal(size=(4, 5)); yg = np.array([0, 2, 1, 2])
+      perte0, dZ = softmax_entropie(d.avant(Xg), yg); d.arriere(dZ)
+      W = d.W.copy(); W[1, 2] += 1e-6; d.W, W = W, d.W
+      plus = softmax_entropie(Xg @ d.W + d.b, yg)[0]; d.W = W
+      print(f"Test de gradient Dense : {abs((plus - perte0) / 1e-6 - d.dW[1, 2]):.1e}")
+
+      n = int(0.8 * len(X)); moy, ec = X[:n].mean(axis=0), X[:n].std(axis=0)
+      X_tr, X_te, y_tr, y_te = (X[:n] - moy) / ec, (X[n:] - moy) / ec, y[:n], y[n:]
+      for nom, opt in [("SGD", SGD(0.05)), ("Adam", Adam(0.002))]:
+          r = np.random.default_rng(1)
+          modele = Sequentiel([Dense(12, 64, r), ReLU(), Dropout(0.2, r), Dense(64, 4, r)], opt).ajuster(X_tr, y_tr, 20, 64, r)
+          print(f"{nom:<5} perte après 5 époques {modele.historique[4]:.3f}, après 20 {modele.historique[-1]:.3f}")
+      print(f"Exactitude de la mini-bibliothèque sur le test : {(modele.predire(X_te) == y_te).mean():.3f}")
+      ```
+
+      **Points d'attention**
+
+      - Chaque couche **mémorise** ce dont elle a besoin pour sa rétropropagation (`self.X`, `self.masque`) : c'est le principe du graphe de calcul de PyTorch.
+      - Les optimiseurs modifient les poids **sur place** (`w -= ...`) : les tableaux de la couche sont mis à jour directement.
+      - Le dropout est désactivé dans `predire` grâce au paramètre `entrainement=False`, l'équivalent de `model.eval()`.

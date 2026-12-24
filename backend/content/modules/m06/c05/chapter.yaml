@@ -1,0 +1,945 @@
+# Module 6, chapitre 5 : RNN et LSTM
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les réseaux récurrents, la rétropropagation dans le temps et les portes du LSTM.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-fenetres
+    title: Des fenêtres glissantes
+    difficulty: facile
+    objective: Transformer une série en exemples d'apprentissage.
+    statement: |
+      Écrivez la fonction `fenetres(serie, longueur, horizon=1)` qui renvoie `(X, y)` : chaque ligne de `X` contient `longueur` valeurs consécutives, et la cible correspondante est la valeur située `horizon` pas après la dernière valeur de la fenêtre.
+    starter_code: |
+      import numpy as np
+
+
+      def fenetres(serie, longueur, horizon=1):
+          X = np.array([serie[i:i + longueur] for i in range(len(serie) - longueur)])
+          return X, serie[longueur:]
+
+
+      serie = np.arange(10) * 10
+      X, y = fenetres(serie, 3, horizon=2)
+      print(X[:2], y[:2], len(X))
+    hints:
+      - "Le nombre de fenêtres est `len(serie) - longueur - horizon + 1`."
+      - "La fenêtre qui commence en `i` a pour cible `serie[i + longueur + horizon - 1]`."
+      - "Avec un horizon de 2, la fenêtre [0, 10, 20] a pour cible 40."
+    solution: |
+      import numpy as np
+
+
+      def fenetres(serie, longueur, horizon=1):
+          n = len(serie) - longueur - horizon + 1
+          X = np.array([serie[i:i + longueur] for i in range(n)])
+          y = np.array([serie[i + longueur + horizon - 1] for i in range(n)])
+          return X, y
+
+
+      serie = np.arange(10) * 10
+      X, y = fenetres(serie, 3, horizon=2)
+      print(X[:2], y[:2], len(X))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit la série, la longueur des fenêtres et l'horizon de prévision."
+      5: "Le nombre de fenêtres qui ont une cible."
+      6: "Les fenêtres."
+      7: "La valeur située horizon pas après la fin de chaque fenêtre."
+      8: "Renvoie les entrées et les cibles."
+      11: "Une série de 10 valeurs."
+      12: "Des fenêtres de 3 valeurs, pour prévoir 2 pas plus loin."
+      13: "Affiche [[0 10 20] [10 20 30]], [40 50] et 6."
+    check: |
+      import numpy as np
+      X, y = fenetres(np.arange(10) * 10, 3, horizon=2)
+      assert len(X) == len(y) == 6, f"{len(X)} fenêtres et {len(y)} cibles."
+      assert list(X[0]) == [0, 10, 20] and y[0] == 40 and y[-1] == 90
+      X1, y1 = fenetres(np.arange(5), 2)
+      assert len(X1) == 3 and list(y1) == [2, 3, 4]
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-parametres
+    title: Les paramètres des couches récurrentes
+    difficulty: facile
+    objective: Comparer la taille d'un RNN, d'un GRU et d'un LSTM.
+    statement: |
+      Une couche récurrente simple a $h(d + h) + h$ paramètres pour $d$ variables d'entrée et un état de taille $h$. Un GRU a trois blocs de cette taille, un LSTM quatre. Écrivez la fonction `parametres_recurrents(d, h, type_couche)` avec `type_couche` parmi `"rnn"`, `"gru"` et `"lstm"`.
+    starter_code: |
+      def parametres_recurrents(d, h, type_couche):
+          return h * (d + h)
+
+
+      print(parametres_recurrents(10, 32, "rnn"), parametres_recurrents(10, 32, "lstm"))
+    hints:
+      - "Un bloc : `h * (d + h) + h` (poids d'entrée, poids récurrents, biais)."
+      - "Associez à chaque type un nombre de blocs : 1, 3 ou 4."
+      - "Un dictionnaire `{\"rnn\": 1, \"gru\": 3, \"lstm\": 4}` fait l'affaire."
+    solution: |
+      def parametres_recurrents(d, h, type_couche):
+          blocs = {"rnn": 1, "gru": 3, "lstm": 4}[type_couche]
+          return blocs * (h * (d + h) + h)
+
+
+      print(parametres_recurrents(10, 32, "rnn"), parametres_recurrents(10, 32, "lstm"))
+    explanations:
+      1: "La fonction reçoit le nombre de variables, la taille de l'état et le type de couche."
+      2: "Le nombre de blocs de poids selon le type."
+      3: "Chaque bloc a des poids d'entrée, des poids récurrents et un biais."
+      6: "Affiche 1376 et 5504."
+    check: |
+      assert parametres_recurrents(10, 32, "rnn") == 1376
+      assert parametres_recurrents(10, 32, "gru") == 4128 and parametres_recurrents(10, 32, "lstm") == 5504
+      assert parametres_recurrents(1, 50, "lstm") == 10400
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-remplissage
+    title: Remplir un lot de séquences
+    difficulty: facile
+    objective: Préparer des séquences de longueurs différentes.
+    statement: |
+      Écrivez la fonction `remplir(sequences, valeur=0)` qui reçoit une liste de listes d'entiers et renvoie `(lot, masque)` : `lot` est un tableau dont chaque ligne est complétée à droite par `valeur` jusqu'à la longueur de la plus longue séquence, et `masque` un tableau booléen qui vaut `True` sur les vraies positions.
+    starter_code: |
+      import numpy as np
+
+
+      def remplir(sequences, valeur=0):
+          lot = np.array([(list(s) + [valeur] * 3)[:3] for s in sequences])
+          return lot, lot != valeur
+
+
+      lot, masque = remplir([[4, 8, 15], [16], [23, 42]])
+      print(lot)
+      print(masque.sum(axis=1))
+    hints:
+      - "`longueur = max(len(s) for s in sequences)`."
+      - "`s + [valeur] * (longueur - len(s))` complète une séquence."
+      - "Construisez le masque à partir des longueurs, pas des valeurs : une séquence peut contenir la valeur 0."
+    solution: |
+      import numpy as np
+
+
+      def remplir(sequences, valeur=0):
+          longueur = max(len(s) for s in sequences)
+          lot = np.array([list(s) + [valeur] * (longueur - len(s)) for s in sequences])
+          masque = np.array([[j < len(s) for j in range(longueur)] for s in sequences])
+          return lot, masque
+
+
+      lot, masque = remplir([[4, 8, 15], [16], [23, 42]])
+      print(lot)
+      print(masque.sum(axis=1))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les séquences et la valeur de remplissage."
+      5: "La longueur de la plus longue séquence."
+      6: "Chaque séquence est complétée à droite."
+      7: "Le masque vaut True sur les positions réellement occupées."
+      8: "Renvoie le lot et le masque."
+      11: "Trois séquences de longueurs 3, 1 et 2."
+      12: "Affiche le lot 3 × 3."
+      13: "Affiche les longueurs réelles [3 1 2]."
+    check: |
+      import numpy as np
+      lot, masque = remplir([[4, 8, 15], [16], [23, 42]])
+      assert lot.shape == (3, 3) and lot[1].tolist() == [16, 0, 0]
+      assert masque.sum(axis=1).tolist() == [3, 1, 2]
+      lot2, masque2 = remplir([[0, 5], [7]], valeur=-1)
+      assert lot2.tolist() == [[0, 5], [7, -1]] and masque2.tolist() == [[True, True], [True, False]], "Le masque doit dépendre des longueurs, pas des valeurs."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-etat-final
+    title: L'état final d'un RNN
+    difficulty: intermediaire
+    objective: Programmer la propagation avant d'un réseau récurrent.
+    statement: |
+      Écrivez la fonction `etats_rnn(X, W_x, W_h, b)` où `X` a la forme `(lot, pas, variables)`. Partant d'un état nul, elle applique $h_t = \tanh(x_t W_x + h_{t-1} W_h + b)$ à chaque pas et renvoie le tableau de **tous** les états, de forme `(lot, pas, taille_etat)`.
+    starter_code: |
+      import numpy as np
+
+
+      def etats_rnn(X, W_x, W_h, b):
+          return np.tanh(X @ W_x + b)
+
+
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(4, 6, 2))
+      W_x, W_h, b = rng.normal(size=(2, 3)), rng.normal(size=(3, 3)) * 0.5, np.zeros(3)
+      print(etats_rnn(X, W_x, W_h, b).shape)
+    hints:
+      - "Initialisez `h = np.zeros((X.shape[0], W_h.shape[0]))`."
+      - "Bouclez sur `t in range(X.shape[1])` avec `X[:, t]`."
+      - "Accumulez les états dans une liste puis `np.stack(etats, axis=1)`."
+    solution: |
+      import numpy as np
+
+
+      def etats_rnn(X, W_x, W_h, b):
+          h = np.zeros((X.shape[0], W_h.shape[0]))
+          etats = []
+          for t in range(X.shape[1]):
+              h = np.tanh(X[:, t] @ W_x + h @ W_h + b)
+              etats.append(h)
+          return np.stack(etats, axis=1)
+
+
+      rng = np.random.default_rng(0)
+      X = rng.normal(size=(4, 6, 2))
+      W_x, W_h, b = rng.normal(size=(2, 3)), rng.normal(size=(3, 3)) * 0.5, np.zeros(3)
+      print(etats_rnn(X, W_x, W_h, b).shape)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les séquences et les poids."
+      5: "Un état nul pour chaque séquence du lot."
+      6: "La liste des états successifs."
+      7: "Pour chaque pas de temps."
+      8: "Le nouvel état dépend de l'entrée du pas et de l'état précédent."
+      9: "On le conserve."
+      10: "Les états, empilés sur l'axe du temps."
+      13: "Générateur reproductible."
+      14: "Quatre séquences de 6 pas et 2 variables."
+      15: "Les poids d'un RNN à 3 neurones."
+      16: "Affiche (4, 6, 3)."
+    check: |
+      import numpy as np
+      E = etats_rnn(X, W_x, W_h, b)
+      assert E.shape == (4, 6, 3), f"Forme : {E.shape}."
+      assert np.allclose(E[:, 0], np.tanh(X[:, 0] @ W_x + b)), "Le premier état part d'un état nul."
+      assert np.allclose(E[:, 3], np.tanh(X[:, 3] @ W_x + E[:, 2] @ W_h + b)), "Chaque état dépend de l'état précédent."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-lstm
+    title: Un pas de LSTM
+    difficulty: intermediaire
+    objective: Programmer les portes d'un LSTM.
+    statement: |
+      Écrivez `pas_lstm(x, h, c, W, b)` pour un seul exemple. On calcule `z = np.concatenate([h, x]) @ W + b`, de taille `4n` où `n = len(h)`, découpé dans l'ordre : porte d'oubli `f`, porte d'entrée `i`, porte de sortie `o` (sigmoïdes), puis candidat (tanh). Renvoyez `(h, c)` avec $c = f \odot c + i \odot \text{candidat}$ et $h = o \odot \tanh(c)$.
+    starter_code: |
+      import numpy as np
+
+
+      def pas_lstm(x, h, c, W, b):
+          z = np.concatenate([h, x]) @ W + b
+          return np.tanh(z[:len(h)]), c
+
+
+      rng = np.random.default_rng(0)
+      n, d = 3, 2
+      W, b = rng.normal(size=(n + d, 4 * n)), np.zeros(4 * n)
+      h, c = pas_lstm(np.array([0.5, -1.0]), np.zeros(n), np.ones(n), W, b)
+      print(h.round(3), c.round(3))
+    hints:
+      - "`sig = lambda v: 1 / (1 + np.exp(-v))`."
+      - "`f, i, o = sig(z[:n]), sig(z[n:2 * n]), sig(z[2 * n:3 * n])` et `candidat = np.tanh(z[3 * n:])`."
+      - "Calculez d'abord la nouvelle cellule, puis `h` à partir de cette nouvelle cellule."
+    solution: |
+      import numpy as np
+
+
+      def pas_lstm(x, h, c, W, b):
+          n = len(h)
+          z = np.concatenate([h, x]) @ W + b
+          sig = 1 / (1 + np.exp(-z[:3 * n]))
+          f, i, o = sig[:n], sig[n:2 * n], sig[2 * n:]
+          c = f * c + i * np.tanh(z[3 * n:])
+          return o * np.tanh(c), c
+
+
+      rng = np.random.default_rng(0)
+      n, d = 3, 2
+      W, b = rng.normal(size=(n + d, 4 * n)), np.zeros(4 * n)
+      h, c = pas_lstm(np.array([0.5, -1.0]), np.zeros(n), np.ones(n), W, b)
+      print(h.round(3), c.round(3))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit l'entrée, l'état, la cellule et les poids."
+      5: "La taille de l'état."
+      6: "Les quatre blocs calculés en un seul produit."
+      7: "Les sigmoïdes des trois portes."
+      8: "Porte d'oubli, porte d'entrée et porte de sortie."
+      9: "La mise à jour additive de la cellule."
+      10: "Le nouvel état, et la nouvelle cellule."
+      13: "Générateur reproductible."
+      14: "Un état de 3 et 2 variables d'entrée."
+      15: "Des poids aléatoires et des biais nuls."
+      16: "Un pas depuis un état nul et une cellule pleine."
+      17: "Affiche l'état et la cellule."
+    check: |
+      import numpy as np
+      sig = lambda v: 1 / (1 + np.exp(-v))
+      x0, h0, c0 = np.array([0.5, -1.0]), np.array([0.1, -0.2, 0.3]), np.array([1.0, -1.0, 0.5])
+      z = np.concatenate([h0, x0]) @ W + b
+      c_att = sig(z[:3]) * c0 + sig(z[3:6]) * np.tanh(z[9:])
+      h_att = sig(z[6:9]) * np.tanh(c_att)
+      h1, c1 = pas_lstm(x0, h0, c0, W, b)
+      assert np.allclose(c1, c_att), "Vérifiez l'ordre des blocs (oubli, entrée, sortie, candidat) et la mise à jour de la cellule."
+      assert np.allclose(h1, h_att), "h = o × tanh(nouvelle cellule)."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-ecretage
+    title: L'écrêtage du gradient
+    difficulty: intermediaire
+    objective: Protéger un entraînement contre l'explosion du gradient.
+    statement: |
+      Écrivez la fonction `ecreter(gradients, norme_max)` qui reçoit une liste de tableaux et calcule leur **norme globale** $\sqrt{\sum \|g\|^2}$. Si elle dépasse `norme_max`, tous les tableaux sont multipliés par `norme_max / norme` ; sinon ils sont renvoyés tels quels. Renvoyez `(nouveaux_gradients, norme_avant)`.
+    starter_code: |
+      import numpy as np
+
+
+      def ecreter(gradients, norme_max):
+          return [np.clip(g, -norme_max, norme_max) for g in gradients], 0.0
+
+
+      grads = [np.array([3.0, 4.0]), np.array([[12.0]])]
+      nouveaux, norme = ecreter(grads, 1.0)
+      print(norme, [g.round(3) for g in nouveaux])
+    hints:
+      - "Écrêter chaque valeur séparément change la **direction** du gradient : on veut seulement réduire sa longueur."
+      - "`norme = np.sqrt(sum(np.sum(g ** 2) for g in gradients))`."
+      - "Le facteur `norme_max / norme` s'applique à tous les tableaux."
+    solution: |
+      import numpy as np
+
+
+      def ecreter(gradients, norme_max):
+          norme = float(np.sqrt(sum(np.sum(g ** 2) for g in gradients)))
+          if norme > norme_max:
+              gradients = [g * norme_max / norme for g in gradients]
+          return gradients, norme
+
+
+      grads = [np.array([3.0, 4.0]), np.array([[12.0]])]
+      nouveaux, norme = ecreter(grads, 1.0)
+      print(norme, [g.round(3) for g in nouveaux])
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les gradients et la norme maximale."
+      5: "La norme de tous les gradients réunis."
+      6: "Si elle est trop grande."
+      7: "Tous les gradients sont réduits du même facteur - la direction est conservée."
+      8: "Renvoie les gradients et la norme d'origine."
+      11: "Des gradients de norme globale 13."
+      12: "Écrêtage à 1."
+      13: "Affiche 13.0 et les gradients divisés par 13."
+    check: |
+      import numpy as np
+      g, n = ecreter([np.array([3.0, 4.0]), np.array([[12.0]])], 1.0)
+      assert abs(n - 13.0) < 1e-12, f"Norme : {n}."
+      assert np.allclose(g[0], [3 / 13, 4 / 13]) and np.allclose(g[1], [[12 / 13]]), "Tous les tableaux doivent être multipliés par norme_max / norme."
+      g2, n2 = ecreter([np.array([0.3, 0.4])], 1.0)
+      assert np.allclose(g2[0], [0.3, 0.4]) and abs(n2 - 0.5) < 1e-12, "Sous la limite, les gradients restent inchangés."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-bptt
+    title: La rétropropagation dans le temps
+    difficulty: avance
+    objective: Calculer le gradient des poids récurrents.
+    statement: |
+      Un RNN sans biais lit des séquences `X` de forme `(lot, pas, variables)` ; la prévision est $\hat{y} = h_T W_s$ (un nombre par séquence) et la perte l'erreur quadratique moyenne. Écrivez `gradient_W_h(X, y, W_x, W_h, W_s)` qui renvoie le gradient de la perte par rapport à `W_h`, calculé par BPTT : remontez le temps avec `dz = dh * (1 - h_t ** 2)`, ajoutez `h_(t-1).T @ dz` au gradient, puis `dh = dz @ W_h.T`.
+    starter_code: |
+      import numpy as np
+
+
+      def gradient_W_h(X, y, W_x, W_h, W_s):
+          return np.zeros_like(W_h)
+
+
+      rng = np.random.default_rng(0)
+      X, y = rng.normal(size=(5, 4, 2)), rng.normal(size=5)
+      W_x, W_h, W_s = rng.normal(size=(2, 3)), rng.normal(size=(3, 3)) * 0.5, rng.normal(size=(3, 1))
+      print(gradient_W_h(X, y, W_x, W_h, W_s).round(4))
+    hints:
+      - "Propagation avant : gardez la liste `etats` en commençant par l'état nul."
+      - "Le gradient vers le dernier état : `dh = (2 * (pred - y) / len(y))[:, None] @ W_s.T`."
+      - "Pour `t` de `T - 1` à `0` : `dz = dh * (1 - etats[t + 1] ** 2)`, `g += etats[t].T @ dz`, `dh = dz @ W_h.T`."
+    solution: |
+      import numpy as np
+
+
+      def gradient_W_h(X, y, W_x, W_h, W_s):
+          h = np.zeros((X.shape[0], W_h.shape[0]))
+          etats = [h]
+          for t in range(X.shape[1]):
+              h = np.tanh(X[:, t] @ W_x + h @ W_h)
+              etats.append(h)
+          pred = (h @ W_s).ravel()
+          dh = (2 * (pred - y) / len(y))[:, None] @ W_s.T
+          g = np.zeros_like(W_h)
+          for t in reversed(range(X.shape[1])):
+              dz = dh * (1 - etats[t + 1] ** 2)
+              g += etats[t].T @ dz
+              dh = dz @ W_h.T
+          return g
+
+
+      rng = np.random.default_rng(0)
+      X, y = rng.normal(size=(5, 4, 2)), rng.normal(size=5)
+      W_x, W_h, W_s = rng.normal(size=(2, 3)), rng.normal(size=(3, 3)) * 0.5, rng.normal(size=(3, 1))
+      print(gradient_W_h(X, y, W_x, W_h, W_s).round(4))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les séquences, les cibles et les poids."
+      5: "L'état initial nul."
+      6: "La liste des états, en commençant par l'état nul."
+      7: "La propagation avant, pas à pas."
+      8: "Le nouvel état."
+      9: "On le conserve pour la rétropropagation."
+      10: "La prévision depuis le dernier état."
+      11: "Le gradient de l'erreur quadratique, ramené vers le dernier état."
+      12: "Le gradient de W_h, accumulé sur tous les pas."
+      13: "On remonte le temps."
+      14: "À travers tanh."
+      15: "La contribution du pas t - l'état précédent fois le gradient."
+      16: "Le gradient passe à l'état précédent."
+      17: "Renvoie le gradient."
+      20: "Générateur reproductible."
+      21: "Cinq séquences de 4 pas et 2 variables."
+      22: "Les poids d'un RNN à 3 neurones."
+      23: "Affiche la matrice 3 × 3 du gradient."
+    check: |
+      import numpy as np
+      def perte(Wh):
+          h = np.zeros((5, 3))
+          for t in range(4):
+              h = np.tanh(X[:, t] @ W_x + h @ Wh)
+          return np.mean(((h @ W_s).ravel() - y) ** 2)
+      g = gradient_W_h(X, y, W_x, W_h, W_s)
+      num = np.zeros_like(W_h)
+      for i in range(3):
+          for j in range(3):
+              E = np.zeros_like(W_h); E[i, j] = 1e-6
+              num[i, j] = (perte(W_h + E) - perte(W_h - E)) / 2e-6
+      assert g.shape == (3, 3) and np.allclose(g, num, atol=1e-6), "Le gradient doit correspondre à la dérivée numérique."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-recursif
+    title: La prévision récursive sur plusieurs pas
+    difficulty: avance
+    objective: Prévoir plusieurs pas avec un modèle à un pas.
+    statement: |
+      Un modèle prévoit une seule valeur à partir d'une fenêtre. Pour prévoir `n` pas, on réinjecte chaque prévision dans la fenêtre. Écrivez `prevoir_recursif(modele, fenetre, n)` où `modele` est une fonction qui reçoit une fenêtre (tableau 1D) et renvoie un nombre. À chaque pas, la fenêtre glisse : on retire la plus ancienne valeur et on ajoute la prévision. Renvoyez le tableau des `n` prévisions, sans modifier la fenêtre reçue.
+    starter_code: |
+      import numpy as np
+
+
+      def prevoir_recursif(modele, fenetre, n):
+          return np.array([modele(fenetre)] * n)
+
+
+      def tendance(f):
+          return 2 * f[-1] - f[-2]
+
+
+      fenetre = np.array([1.0, 2.0, 3.0])
+      print(prevoir_recursif(tendance, fenetre, 4), fenetre)
+    hints:
+      - "Travaillez sur une copie : `f = np.array(fenetre, dtype=float)`."
+      - "`p = modele(f)` puis `f = np.append(f[1:], p)`."
+      - "Le modèle de tendance prolonge une droite : 4, 5, 6, 7."
+    solution: |
+      import numpy as np
+
+
+      def prevoir_recursif(modele, fenetre, n):
+          f = np.array(fenetre, dtype=float)
+          previsions = []
+          for _ in range(n):
+              p = modele(f)
+              previsions.append(p)
+              f = np.append(f[1:], p)
+          return np.array(previsions)
+
+
+      def tendance(f):
+          return 2 * f[-1] - f[-2]
+
+
+      fenetre = np.array([1.0, 2.0, 3.0])
+      print(prevoir_recursif(tendance, fenetre, 4), fenetre)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit un modèle à un pas, la fenêtre de départ et le nombre de pas."
+      5: "Une copie - la fenêtre d'origine ne doit pas changer."
+      6: "La liste des prévisions."
+      7: "Pour chaque pas à prévoir."
+      8: "La prévision du pas suivant."
+      9: "On la garde."
+      10: "La fenêtre glisse et contient désormais la prévision."
+      11: "Renvoie les n prévisions."
+      14: "Un modèle qui prolonge la tendance des deux dernières valeurs."
+      15: "Il renvoie la dernière valeur plus le dernier écart."
+      18: "Une fenêtre de trois valeurs."
+      19: "Affiche [4. 5. 6. 7.] et la fenêtre intacte."
+    check: |
+      import numpy as np
+      f0 = np.array([1.0, 2.0, 3.0])
+      r = prevoir_recursif(tendance, f0, 4)
+      assert np.allclose(r, [4, 5, 6, 7]) and f0.tolist() == [1.0, 2.0, 3.0], f"Obtenu {r} ; la fenêtre d'origine doit rester intacte."
+      moyenne = lambda f: f.mean()
+      assert np.allclose(prevoir_recursif(moyenne, [3.0, 6.0], 3), [4.5, 5.25, 4.875]), "La fenêtre doit glisser à chaque pas."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Que représente l'état caché d'un RNN ?
+        choices:
+          - text: Un résumé de ce que le réseau a lu jusqu'ici.
+            correct: true
+          - text: La prévision finale.
+          - text: Les poids du réseau.
+          - text: La longueur de la séquence.
+        explanation: Il est mis à jour à chaque pas avec les mêmes poids.
+        review: theorie
+      - type: single
+        prompt: Pourquoi un RNN simple apprend-il mal les dépendances lointaines ?
+        choices:
+          - text: Le gradient s'évanouit en remontant de nombreux pas de temps.
+            correct: true
+          - text: Il n'a pas assez de paramètres.
+          - text: Il ne lit pas les séquences dans l'ordre.
+          - text: Il ne peut pas utiliser de GPU.
+        explanation: Il est multiplié à chaque pas par les poids récurrents et la dérivée de tanh.
+        review: demo
+      - type: single
+        prompt: Quel est le rôle de la porte d'oubli d'un LSTM ?
+        choices:
+          - text: Décider quelle part de la mémoire précédente conserver.
+            correct: true
+          - text: Choisir la sortie du réseau.
+          - text: Réinitialiser les poids.
+          - text: Supprimer des pas de temps.
+        explanation: Proche de 1, elle garde la mémoire et laisse passer le gradient.
+        review: theorie
+      - type: single
+        prompt: Combien d'exemples donne une série de 100 valeurs avec des fenêtres de 10 et un horizon de 1 ?
+        choices:
+          - text: "90"
+            correct: true
+          - text: "100"
+          - text: "91"
+          - text: "10"
+        explanation: 100 − 10 − 1 + 1 = 90.
+        review: explications
+      - type: single
+        prompt: Que fait l'écrêtage du gradient ?
+        choices:
+          - text: Il réduit la norme du gradient quand elle dépasse un seuil, sans changer sa direction.
+            correct: true
+          - text: Il supprime les gradients négatifs.
+          - text: Il empêche l'évanouissement du gradient.
+          - text: Il augmente le taux d'apprentissage.
+        explanation: Il protège contre l'explosion, pas contre l'évanouissement.
+        review: code
+      - type: single
+        prompt: Pourquoi remplit-on les séquences d'un lot ?
+        choices:
+          - text: Pour qu'elles aient toutes la même longueur et forment un tableau.
+            correct: true
+          - text: Pour augmenter les données.
+          - text: Pour normaliser les valeurs.
+          - text: Pour mélanger les mots.
+        explanation: Un masque permet ensuite d'ignorer le remplissage.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle tâche relève de la configuration plusieurs-vers-un ?
+        choices:
+          - text: Prédire le sentiment d'un avis client.
+            correct: true
+          - text: Traduire une phrase.
+          - text: Générer la légende d'une image.
+          - text: Étiqueter chaque mot d'une phrase.
+        explanation: Une séquence en entrée, une seule valeur en sortie.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          def parametres(d, h, blocs):
+              return blocs * (h * (d + h) + h)
+          print(parametres(4, 8, 4))
+        choices:
+          - text: "416"
+            correct: true
+          - text: "104"
+          - text: "384"
+          - text: "128"
+        explanation: 4 × (8 × 12 + 8) = 416, le nombre de paramètres d'un LSTM.
+        review: explications
+      - type: single
+        prompt: Pourquoi la cellule mémoire du LSTM préserve-t-elle le gradient ?
+        choices:
+          - text: Sa mise à jour est additive, contrôlée par la porte d'oubli.
+            correct: true
+          - text: Elle utilise ReLU.
+          - text: Elle n'a pas de poids.
+          - text: Elle est réinitialisée à chaque pas.
+        explanation: Comme une connexion résiduelle dans le temps.
+        review: theorie
+      - type: single
+        prompt: En quoi le GRU diffère-t-il du LSTM ?
+        choices:
+          - text: Deux portes et pas de cellule séparée, donc moins de paramètres.
+            correct: true
+          - text: Il n'a aucune porte.
+          - text: Il lit les séquences à l'envers.
+          - text: Il ne fonctionne que sur du texte.
+        explanation: Ses performances sont souvent comparables.
+        review: theorie
+      - type: single
+        prompt: Comment découper une série temporelle en entraînement et test ?
+        choices:
+          - text: Dans le temps, le test après l'entraînement.
+            correct: true
+          - text: Au hasard, pour mélanger les saisons.
+          - text: Un point sur deux.
+          - text: Par valeur croissante.
+        explanation: Les fenêtres aléatoires se chevauchent et rendent le score trop optimiste.
+        review: demo
+      - type: single
+        prompt: Dans quel cas un LSTM bidirectionnel est-il impossible ?
+        choices:
+          - text: Pour la prévision du futur d'une série.
+            correct: true
+          - text: Pour la classification d'un avis.
+          - text: Pour l'étiquetage des mots d'une phrase.
+          - text: Pour la détection d'entités nommées.
+        explanation: Le futur n'est pas disponible au moment de la prévision.
+        review: theorie
+      - type: single
+        prompt: Que contient `sorties` après `sorties, (h_n, c_n) = nn.LSTM(3, 32, batch_first=True)(x)` avec `x` de forme (64, 48, 3) ?
+        choices:
+          - text: L'état à chaque pas, de forme (64, 48, 32).
+            correct: true
+          - text: L'état final seulement, de forme (64, 32).
+          - text: Les prévisions, de forme (64, 1).
+          - text: Les portes, de forme (64, 48, 128).
+        explanation: Pour un problème plusieurs-vers-un, on prend sorties[:, -1].
+        review: explications
+      - type: single
+        prompt: En Keras, quand faut-il `return_sequences=True` ?
+        choices:
+          - text: Quand une autre couche récurrente suit.
+            correct: true
+          - text: Toujours sur la dernière couche.
+          - text: Pour activer le dropout.
+          - text: Pour la classification d'un avis avec une seule couche.
+        explanation: La couche suivante a besoin de l'état à chaque pas.
+        review: explications
+      - type: single
+        prompt: Quel est le principal inconvénient des RNN face aux Transformers ?
+        choices:
+          - text: Leur calcul est séquentiel, donc mal parallélisable.
+            correct: true
+          - text: Ils ont trop de paramètres.
+          - text: Ils ne gèrent pas les nombres.
+          - text: Ils ne peuvent pas être entraînés par rétropropagation.
+        explanation: L'attention traite toute la séquence en parallèle.
+        review: theorie
+      - type: single
+        prompt: Une prévision récursive à 24 pas réinjecte chaque prévision dans la fenêtre. Quel risque ?
+        choices:
+          - text: Les erreurs s'accumulent au fil des pas.
+            correct: true
+          - text: Le modèle sur-apprend.
+          - text: Les prévisions deviennent toutes nulles.
+          - text: La fenêtre s'agrandit sans fin.
+        explanation: On peut aussi prévoir directement plusieurs pas en sortie.
+        review: theorie
+      - type: multiple
+        prompt: Quelles pratiques conviennent à l'entraînement d'un LSTM de prévision ?
+        choices:
+          - text: Écrêter la norme du gradient.
+            correct: true
+          - text: Normaliser avec les statistiques d'entraînement.
+            correct: true
+          - text: Comparer à une référence naïve.
+            correct: true
+          - text: Évaluer sur des fenêtres tirées au hasard dans toute la série.
+        explanation: L'évaluation doit être temporelle.
+        review: code
+      - type: truefalse
+        prompt: Un RNN utilise les mêmes poids à chaque pas de temps.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: C'est le partage des poids dans le temps.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m06-c05-tp-solaire
+    kind: tp
+    title: La prévision de la production d'un parc solaire
+    expected: "Erreur absolue moyenne du RNN sur le test :"
+    estimated_hours: 1.5
+    context: |
+      L'exploitant d'un parc solaire de 5 MW doit annoncer au gestionnaire du réseau sa production de l'heure suivante. Il dispose d'une année de mesures horaires de production et de nébulosité. Vous construisez un réseau récurrent de prévision et le comparez à des références (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(261)
+      heures = pd.date_range("2025-01-01", periods=24 * 365, freq="h")
+      jour, h = heures.dayofyear.to_numpy(), heures.hour.to_numpy()
+      duree = 12 + 4 * np.sin(2 * np.pi * (jour - 80) / 365)                       # durée du jour en heures
+      lever = 12 - duree / 2
+      soleil = np.clip(np.sin(np.pi * (h + 0.5 - lever) / duree), 0, None) * (h + 0.5 > lever) * (h + 0.5 < lever + duree)
+      nebulosite, x = np.zeros(len(heures)), 0.4
+      for k in range(len(heures)):
+          x = np.clip(0.97 * x + 0.03 * 0.45 + rng.normal(0, 0.08), 0, 1)
+          nebulosite[k] = x
+      production = 5000 * soleil * (1 - 0.75 * nebulosite) * (0.85 + 0.15 * np.sin(2 * np.pi * (jour - 80) / 365))
+      production = np.clip(production + rng.normal(0, 60, len(heures)) * (soleil > 0), 0, None).round(1)
+      parc = pd.DataFrame({"horodatage": heures, "production_kw": production, "nebulosite": nebulosite.round(3)})
+      print(parc.iloc[8:14])
+      ```
+    objectives:
+      - Préparer des séquences multivariées
+      - Entraîner un réseau récurrent avec arrêt anticipé
+      - Comparer un réseau récurrent à des références honnêtes
+    steps:
+      - title: Préparation
+        instructions: |
+          Construisez des fenêtres de 24 heures avec 4 variables : production (divisée par 5 000), nébulosité, et l'heure encodée par son sinus et son cosinus. La cible est la production de l'heure suivante. Découpez dans le temps : 70 % d'entraînement, 5 % de validation, 25 % de test.
+      - title: Références
+        instructions: |
+          Calculez l'erreur absolue moyenne (en kW) de la référence « même heure la veille » et d'une régression ridge sur les fenêtres aplaties.
+      - title: Réseau récurrent
+        instructions: |
+          Entraînez un RNN (état de 24) avec Adam, écrêtage du gradient et arrêt anticipé sur la validation. En notebook, utilisez un LSTM PyTorch ou Keras.
+      - title: Comparaison
+        instructions: |
+          Comparez les erreurs. Ajoutez un gradient boosting sur les fenêtres aplaties. Quel modèle recommandez-vous ?
+    deliverables:
+      - Le notebook complet
+      - Un tableau comparatif et une recommandation de quelques lignes
+    criteria:
+      - {label: Préparation des séquences et découpage temporel, points: 25}
+      - {label: Références, points: 20}
+      - {label: Réseau récurrent et arrêt anticipé, points: 35}
+      - {label: Comparaison et recommandation, points: 20}
+    solution: |
+      **Résultat attendu** : le réseau récurrent divise nettement l'erreur de la référence « veille » et bat la régression linéaire, qui ne sait pas représenter l'effet multiplicatif des nuages. Mais le gradient boosting sur les fenêtres aplaties fait ici nettement mieux (environ 60 kW contre 100 kW) : notre petit RNN programmé à la main, entraîné quelques dizaines d'époques, ne rivalise pas. Il faut toujours tester ce type de modèle avant un réseau récurrent.
+
+      ```python
+      import warnings
+
+      from sklearn.ensemble import HistGradientBoostingRegressor
+      from sklearn.linear_model import Ridge
+
+      warnings.filterwarnings("ignore")
+      prod = parc["production_kw"].to_numpy() / 5000
+      angle = 2 * np.pi * parc["horodatage"].dt.hour.to_numpy() / 24
+      V = np.stack([prod, parc["nebulosite"].to_numpy(), np.sin(angle), np.cos(angle)], axis=1)
+      L = 24
+      X = np.lib.stride_tricks.sliding_window_view(V[:-1], (L, 4))[:, 0]               # (fenêtres, 24, 4)
+      y = prod[L:]
+      n = len(X)
+      k_tr, k_val = int(0.70 * n), int(0.75 * n)
+      X_tr, y_tr, X_val, y_val, X_te, y_te = X[:k_tr], y[:k_tr], X[k_tr:k_val], y[k_tr:k_val], X[k_val:], y[k_val:]
+
+
+      def mae_kw(pred, cible):
+          return np.mean(np.abs(pred - cible)) * 5000
+
+
+      print(f"Référence « même heure la veille » : {mae_kw(X_te[:, 0, 0], y_te):.0f} kW")
+      ridge = Ridge(alpha=1.0).fit(X_tr.reshape(len(X_tr), -1), y_tr)
+      print(f"Régression ridge                     : {mae_kw(ridge.predict(X_te.reshape(len(X_te), -1)), y_te):.0f} kW")
+      boosting = HistGradientBoostingRegressor(random_state=0).fit(X_tr.reshape(len(X_tr), -1), y_tr)
+      print(f"Gradient boosting                    : {mae_kw(boosting.predict(X_te.reshape(len(X_te), -1)), y_te):.0f} kW")
+
+      graine = np.random.default_rng(0)
+      H, D = 24, 4
+      params = [graine.normal(0, 0.5, (D, H)), graine.normal(0, 1 / np.sqrt(H), (H, H)), np.zeros(H),
+                graine.normal(0, 1 / np.sqrt(H), (H, 1)), np.zeros(1)]
+
+
+      def avant(X, p):
+          W_x, W_h, b, W_s, b_s = p
+          h = np.zeros((len(X), H))
+          etats = [h]
+          for t in range(X.shape[1]):
+              h = np.tanh(X[:, t] @ W_x + h @ W_h + b)
+              etats.append(h)
+          return etats, (h @ W_s + b_s).ravel()
+
+
+      m_adam, v_adam, pas = [np.zeros_like(q) for q in params], [np.zeros_like(q) for q in params], 0
+      meilleure, meilleurs, attente = np.inf, None, 0
+      for epoque in range(60):
+          for idx in np.array_split(graine.permutation(len(X_tr)), len(X_tr) // 64):
+              W_x, W_h, b, W_s, b_s = params
+              etats, pred = avant(X_tr[idx], params)
+              d = (2 * (pred - y_tr[idx]) / len(idx))[:, None]
+              g_Ws, g_bs, dh = etats[-1].T @ d, d.sum(axis=0), d @ W_s.T
+              g_Wx, g_Wh, g_b = np.zeros_like(W_x), np.zeros_like(W_h), np.zeros_like(b)
+              for t in reversed(range(L)):
+                  dz = dh * (1 - etats[t + 1] ** 2)
+                  g_Wx += X_tr[idx, t].T @ dz
+                  g_Wh += etats[t].T @ dz
+                  g_b += dz.sum(axis=0)
+                  dh = dz @ W_h.T
+              grads = [g_Wx, g_Wh, g_b, g_Ws, g_bs]
+              norme = np.sqrt(sum((g ** 2).sum() for g in grads))
+              if norme > 1:
+                  grads = [g / norme for g in grads]
+              pas += 1
+              for q, g, m, v in zip(params, grads, m_adam, v_adam):
+                  m[...] = 0.9 * m + 0.1 * g
+                  v[...] = 0.999 * v + 0.001 * g ** 2
+                  q -= 0.006 * (m / (1 - 0.9 ** pas)) / (np.sqrt(v / (1 - 0.999 ** pas)) + 1e-8)
+          erreur_val = mae_kw(np.clip(avant(X_val, params)[1], 0, None), y_val)
+          if erreur_val < meilleure:
+              meilleure, meilleurs, attente = erreur_val, [q.copy() for q in params], 0
+          else:
+              attente += 1
+              if attente >= 8:
+                  break
+      print(f"Arrêt après {epoque + 1} époques (meilleure validation {meilleure:.0f} kW)")
+      pred_te = np.clip(avant(X_te, meilleurs)[1], 0, None)                            # une production est positive
+      print(f"Erreur absolue moyenne du RNN sur le test : {mae_kw(pred_te, y_te):.0f} kW")
+      ```
+
+      **Explications**
+
+      - L'heure est encodée par son **sinus et son cosinus** : 23 h et 0 h sont ainsi voisines.
+      - La fenêtre de test commence au début de la période de test : aucune information future n'est utilisée.
+      - L'**arrêt anticipé** garde les poids de la meilleure époque de validation : l'erreur du RNN fluctue d'une époque à l'autre.
+      - Les prévisions négatives sont ramenées à zéro : la nuit, la production est nulle.
+      - Recommandation : mettre en production le gradient boosting, et réévaluer un LSTM PyTorch (plus grand, entraîné plus longtemps sur GPU) quand l'historique, les variables météo et l'horizon de prévision augmenteront.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m06-c05-projet-anomalies
+    kind: projet
+    title: La détection d'anomalies sur des capteurs de moteurs
+    expected: "Rappel des pannes détectées :"
+    estimated_hours: 3
+    context: |
+      Une compagnie de transport équipe les moteurs de ses autorails de capteurs de vibration et de température relevés chaque minute. Les pannes sont précédées de **dérives anormales** du signal. Il n'existe presque pas d'exemples de pannes annotés : on vous demande un détecteur d'anomalies **non supervisé**, fondé sur la prévision (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(271)
+      n = 20000
+      minute = np.arange(n)
+      regime = 0.6 + 0.4 * (np.sin(2 * np.pi * minute / 180) > 0)                  # alternance de régimes moteur
+      vibration = 2.0 * regime + 0.3 * np.sin(2 * np.pi * minute / 12) + rng.normal(0, 0.12, n)
+      temperature = 70 + 15 * np.convolve(regime, np.ones(30) / 30, mode="same") + rng.normal(0, 0.4, n)
+      anomalie = np.zeros(n, dtype=bool)
+      for debut in [12500, 15200, 17800, 19100]:                                    # quatre épisodes de panne naissante
+          duree = 60
+          vibration[debut:debut + duree] += np.linspace(0, 1.2, duree) * rng.choice([-1, 1])
+          temperature[debut:debut + duree] += np.linspace(0, 4, duree)
+          anomalie[debut:debut + duree] = True
+      capteurs = pd.DataFrame({"minute": minute, "vibration_mm_s": vibration.round(3),
+                               "temperature_c": temperature.round(2), "regime": regime})
+      print(capteurs.describe().round(2))
+      ```
+
+      La colonne `anomalie` sert **uniquement** à évaluer le détecteur ; les 10 000 premières minutes sont réputées normales.
+
+      **Fonctionnalités attendues**
+
+      1. Un modèle qui **prévoit** la minute suivante (vibration et température) à partir d'une fenêtre de 30 minutes, entraîné sur la période normale (LSTM en PyTorch ou Keras dans le notebook ; un modèle linéaire sur fenêtres comme référence).
+      2. Un **score d'anomalie** : l'erreur de prévision normalisée, lissée sur quelques minutes.
+      3. Un **seuil** choisi sur une période de validation normale (par exemple le quantile 99,9 % du score), sans utiliser les étiquettes.
+      4. L'**évaluation** sur la période de test avec les étiquettes : combien d'épisodes de panne sont détectés, avec quel délai, et combien de fausses alertes par jour.
+      5. Un graphique du signal, du score et du seuil autour de chaque épisode.
+      6. Une note pour l'équipe de maintenance : fonctionnement, performances, réglage du seuil.
+
+      **Bonus** : comparez avec un auto-encodeur LSTM qui reconstruit la fenêtre entière.
+    objectives:
+      - Détecter des anomalies sans étiquettes par l'erreur de prévision
+      - Choisir un seuil sur des données normales
+      - Évaluer un détecteur par épisodes et fausses alertes
+    deliverables:
+      - Le notebook complet et les graphiques
+      - La note pour l'équipe de maintenance
+    criteria:
+      - {label: Modèle de prévision entraîné sur la période normale, points: 25}
+      - {label: Score et seuil sans étiquettes, points: 25}
+      - {label: Évaluation par épisodes et fausses alertes, points: 30}
+      - {label: Note et graphiques, points: 20}
+    solution: |
+      **Résultats de référence** : un modèle de prévision linéaire sur fenêtres, entraîné sur la période normale, suffit à détecter les quatre épisodes ; le seuil fixé sans étiquettes produit environ une fausse alerte par jour, que l'on peut réduire en relevant le seuil au prix d'un délai de détection plus long.
+
+      ```python
+      from sklearn.linear_model import Ridge
+
+      anomalie_vraie = anomalie
+      signaux = capteurs[["vibration_mm_s", "temperature_c"]].to_numpy()
+      moy, ec = signaux[:8000].mean(axis=0), signaux[:8000].std(axis=0)
+      S = (signaux - moy) / ec
+      L = 30
+      X = np.lib.stride_tricks.sliding_window_view(S[:-1], (L, 2))[:, 0].reshape(n - L, -1)
+      cible = S[L:]
+      temps = np.arange(L, n)                                               # la minute prévue par chaque fenêtre
+
+      entr, valid, test = temps < 8000, (temps >= 8000) & (temps < 10000), temps >= 10000
+      modele = Ridge(alpha=1.0).fit(X[entr], cible[entr])
+      residus = cible - modele.predict(X)
+      ec_res = residus[entr].std(axis=0)
+      score = np.sqrt(((residus / ec_res) ** 2).mean(axis=1))                # erreur normalisée
+      score = pd.Series(score).rolling(10, min_periods=1).mean().to_numpy()   # lissage sur 10 minutes
+      seuil = np.quantile(score[valid], 0.999)
+      alerte = score > seuil
+      print(f"Seuil fixé sur la validation normale : {seuil:.2f}")
+
+      etiquettes = anomalie_vraie[temps]
+      debuts = [12500, 15200, 17800, 19100]
+      detectes = 0
+      for d in debuts:
+          fenetre = (temps >= d) & (temps < d + 60)
+          if alerte[fenetre].any():
+              detectes += 1
+              delai = temps[fenetre][alerte[fenetre]][0] - d
+              print(f"Épisode à la minute {d} : détecté après {delai} minutes")
+          else:
+              print(f"Épisode à la minute {d} : manqué")
+      fausses = alerte & test & ~etiquettes
+      debuts_fausses = np.sum(fausses[1:] & ~fausses[:-1]) + int(fausses[0])
+      jours_test = test.sum() / (60 * 24)
+      print(f"Fausses alertes : {debuts_fausses} en {jours_test:.1f} jours de test")
+      print(f"Rappel des pannes détectées : {detectes}/{len(debuts)}")
+      ```
+
+      **Points d'attention**
+
+      - Le modèle n'apprend que le **comportement normal** : une panne se manifeste par une erreur de prévision inhabituelle.
+      - Le seuil est choisi sur une validation **normale**, sans étiquette : c'est la situation réelle. Les étiquettes ne servent qu'à l'évaluation.
+      - On compte les **épisodes** détectés et les **débuts** de fausses alertes, plus parlants pour l'équipe de maintenance que des métriques par minute.
+      - Un LSTM capture mieux les dynamiques non linéaires (changements de régime) ; comparez-le à cette référence linéaire avant de l'adopter.

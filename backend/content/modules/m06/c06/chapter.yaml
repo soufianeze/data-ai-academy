@@ -1,0 +1,943 @@
+# Module 6, chapitre 6 : Introduction aux Transformers
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur l'attention, le bloc Transformer et les familles de modèles (encodeur, décodeur, encodeur-décodeur).
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-softmax
+    title: Un softmax par ligne
+    difficulty: facile
+    objective: Transformer des scores en poids d'attention.
+    statement: |
+      Écrivez la fonction `softmax_lignes(scores)` qui applique le softmax à **chaque ligne** d'une matrice : $p_{ij} = e^{s_{ij}} / \sum_k e^{s_{ik}}$. Pour la stabilité numérique, soustrayez le maximum de chaque ligne avant l'exponentielle. Les valeurs `-np.inf` doivent donner un poids nul.
+    starter_code: |
+      import numpy as np
+
+
+      def softmax_lignes(scores):
+          e = np.exp(scores)
+          return e / e.sum()
+
+
+      s = np.array([[1.0, 2.0, 3.0], [1000.0, 1000.0, -np.inf]])
+      print(softmax_lignes(s).round(3))
+    hints:
+      - "`scores.max(axis=1, keepdims=True)` donne le maximum de chaque ligne en gardant la forme."
+      - "Normalisez par la somme de chaque ligne : `e.sum(axis=1, keepdims=True)`."
+      - "`np.exp(-np.inf)` vaut 0 : le masque fonctionne tout seul."
+    solution: |
+      import numpy as np
+
+
+      def softmax_lignes(scores):
+          e = np.exp(scores - scores.max(axis=1, keepdims=True))
+          return e / e.sum(axis=1, keepdims=True)
+
+
+      s = np.array([[1.0, 2.0, 3.0], [1000.0, 1000.0, -np.inf]])
+      print(softmax_lignes(s).round(3))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit une matrice de scores."
+      5: "Les exponentielles, après soustraction du maximum de chaque ligne."
+      6: "Chaque ligne est divisée par sa somme."
+      9: "Une ligne ordinaire, et une ligne avec de très grands scores et une position masquée."
+      10: "Affiche [[0.09 0.245 0.665] [0.5 0.5 0.]]."
+    check: |
+      import numpy as np
+      r = softmax_lignes(np.array([[1.0, 2.0, 3.0], [1000.0, 1000.0, -np.inf]]))
+      assert np.all(np.isfinite(r)), "Soustrayez le maximum de chaque ligne pour éviter les débordements."
+      assert np.allclose(r.sum(axis=1), 1), "Chaque ligne doit avoir une somme de 1."
+      assert np.allclose(r[1], [0.5, 0.5, 0.0]) and np.allclose(r[0], np.exp([1, 2, 3]) / np.exp([1, 2, 3]).sum())
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-parametres
+    title: Les paramètres d'un bloc Transformer
+    difficulty: facile
+    objective: Dimensionner un bloc.
+    statement: |
+      Un bloc Transformer de dimension `d` contient : quatre projections d'attention $d \times d$ avec biais ($4(d^2 + d)$), un réseau position par position $d \to r d \to d$ avec biais ($d \cdot rd + rd + rd \cdot d + d$), et deux normalisations à $2d$ paramètres chacune. Écrivez `parametres_bloc(d, r=4)`.
+    starter_code: |
+      def parametres_bloc(d, r=4):
+          return 12 * d * d
+
+
+      print(parametres_bloc(768), 12 * parametres_bloc(768))
+    hints:
+      - "Attention : `4 * (d * d + d)`."
+      - "Réseau : `d * r * d + r * d + r * d * d + d`."
+      - "Normalisations : `2 * 2 * d`."
+    solution: |
+      def parametres_bloc(d, r=4):
+          attention = 4 * (d * d + d)
+          reseau = d * r * d + r * d + r * d * d + d
+          normalisations = 2 * 2 * d
+          return attention + reseau + normalisations
+
+
+      print(parametres_bloc(768), 12 * parametres_bloc(768))
+    explanations:
+      1: "La fonction reçoit la dimension et le facteur d'élargissement du réseau."
+      2: "Les projections des requêtes, clés, valeurs et de sortie, avec leurs biais."
+      3: "Les deux couches denses du réseau position par position."
+      4: "Le gain et le décalage des deux normalisations."
+      5: "Le total."
+      8: "Affiche 7087872 et 85054464 - les 12 blocs de BERT-base."
+    check: |
+      assert parametres_bloc(768) == 7087872 and parametres_bloc(64, r=2) == 33472
+      assert parametres_bloc(16) == 3280
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-masque
+    title: Le masque causal
+    difficulty: facile
+    objective: Empêcher un jeton de voir le futur.
+    statement: |
+      Écrivez `masque_causal(n)` qui renvoie une matrice booléenne `n × n` valant `True` là où l'attention est **autorisée** : la position `i` peut voir les positions `j ≤ i`.
+    starter_code: |
+      import numpy as np
+
+
+      def masque_causal(n):
+          return np.ones((n, n), dtype=bool)
+
+
+      print(masque_causal(4).astype(int))
+    hints:
+      - "Autorisé signifie sur ou sous la diagonale."
+      - "`np.tril` garde la partie inférieure d'une matrice."
+      - "`np.tril(np.ones((n, n), dtype=bool))`."
+    solution: |
+      import numpy as np
+
+
+      def masque_causal(n):
+          return np.tril(np.ones((n, n), dtype=bool))
+
+
+      print(masque_causal(4).astype(int))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit la longueur de la séquence."
+      5: "La diagonale et tout ce qui est en dessous - le passé et le présent."
+      8: "Affiche une matrice triangulaire inférieure de 1."
+    check: |
+      import numpy as np
+      m = masque_causal(4)
+      assert m.dtype == bool and m.shape == (4, 4)
+      assert m[2, 1] and m[2, 2] and not m[1, 2] and not m[0, 3], "La position i voit j seulement si j <= i."
+      assert m.sum() == 10
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-attention
+    title: L'attention par produit scalaire
+    difficulty: intermediaire
+    objective: Programmer la formule de l'attention.
+    statement: |
+      Écrivez `attention(Q, K, V, autorise=None)` qui renvoie `(sortie, poids)` : $\text{poids} = \text{softmax}(QK^\top / \sqrt{d_k})$ par ligne, et $\text{sortie} = \text{poids} \cdot V$. Si `autorise` (matrice booléenne) est fourni, les scores des positions où il vaut `False` sont remplacés par `-np.inf` avant le softmax.
+    starter_code: |
+      import numpy as np
+
+
+      def attention(Q, K, V, autorise=None):
+          poids = Q @ K.T
+          return poids @ V, poids
+
+
+      rng = np.random.default_rng(0)
+      Q, K, V = rng.normal(size=(3, 4)), rng.normal(size=(5, 4)), rng.normal(size=(5, 2))
+      sortie, poids = attention(Q, K, V)
+      print(sortie.shape, poids.sum(axis=1).round(3))
+    hints:
+      - "`scores = Q @ K.T / np.sqrt(K.shape[1])`."
+      - "`np.where(autorise, scores, -np.inf)` applique le masque."
+      - "Softmax stable par ligne, puis `poids @ V`."
+    solution: |
+      import numpy as np
+
+
+      def attention(Q, K, V, autorise=None):
+          scores = Q @ K.T / np.sqrt(K.shape[1])
+          if autorise is not None:
+              scores = np.where(autorise, scores, -np.inf)
+          e = np.exp(scores - scores.max(axis=1, keepdims=True))
+          poids = e / e.sum(axis=1, keepdims=True)
+          return poids @ V, poids
+
+
+      rng = np.random.default_rng(0)
+      Q, K, V = rng.normal(size=(3, 4)), rng.normal(size=(5, 4)), rng.normal(size=(5, 2))
+      sortie, poids = attention(Q, K, V)
+      print(sortie.shape, poids.sum(axis=1).round(3))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les requêtes, les clés, les valeurs et un masque facultatif."
+      5: "Les similarités requête-clé, mises à l'échelle."
+      6: "Si un masque est donné."
+      7: "Les positions interdites reçoivent un score de moins l'infini."
+      8: "Les exponentielles stabilisées."
+      9: "Le softmax par ligne."
+      10: "La moyenne pondérée des valeurs, et les poids."
+      13: "Générateur reproductible."
+      14: "Trois requêtes, cinq clés et cinq valeurs de dimension 2."
+      15: "Le calcul de l'attention."
+      16: "Affiche (3, 2) et des sommes de poids égales à 1."
+    check: |
+      import numpy as np
+      s, p = attention(Q, K, V)
+      sc = Q @ K.T / 2.0
+      ref = np.exp(sc) / np.exp(sc).sum(axis=1, keepdims=True)
+      assert np.allclose(p, ref), "N'oubliez pas la division par la racine de d_k."
+      assert np.allclose(s, ref @ V)
+      A = np.array([[True, False, False, False, False], [True, True, False, False, False], [True] * 5])
+      s2, p2 = attention(Q, K, V, A)
+      assert np.allclose(p2[0], [1, 0, 0, 0, 0]) and np.allclose(s2[0], V[0]) and np.allclose(p2[1, 2:], 0)
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-position
+    title: L'encodage de position sinusoïdal
+    difficulty: intermediaire
+    objective: Donner une notion d'ordre à l'attention.
+    statement: |
+      Écrivez `encodage_position(n, d)` qui renvoie une matrice `n × d` (avec `d` pair) : pour la position `p` et `i` de 0 à `d/2 − 1`, l'angle vaut $p / 10000^{2i/d}$ ; la colonne `2i` contient le sinus de l'angle et la colonne `2i + 1` son cosinus.
+    starter_code: |
+      import numpy as np
+
+
+      def encodage_position(n, d):
+          return np.zeros((n, d))
+
+
+      pe = encodage_position(10, 8)
+      print(pe[1].round(3))
+    hints:
+      - "`pos = np.arange(n)[:, None]` et `i = np.arange(d // 2)[None, :]`."
+      - "`angles = pos / 10000 ** (2 * i / d)` a la forme `(n, d/2)`."
+      - "`pe[:, 0::2] = np.sin(angles)` et `pe[:, 1::2] = np.cos(angles)`."
+    solution: |
+      import numpy as np
+
+
+      def encodage_position(n, d):
+          pos = np.arange(n)[:, None]
+          i = np.arange(d // 2)[None, :]
+          angles = pos / 10000 ** (2 * i / d)
+          pe = np.zeros((n, d))
+          pe[:, 0::2] = np.sin(angles)
+          pe[:, 1::2] = np.cos(angles)
+          return pe
+
+
+      pe = encodage_position(10, 8)
+      print(pe[1].round(3))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit le nombre de positions et la dimension."
+      5: "Les positions en colonne."
+      6: "Les indices des paires de dimensions en ligne."
+      7: "Les angles, de fréquences décroissantes."
+      8: "La matrice d'encodage."
+      9: "Les colonnes paires reçoivent les sinus."
+      10: "Les colonnes impaires reçoivent les cosinus."
+      11: "Renvoie l'encodage."
+      14: "Dix positions en dimension 8."
+      15: "Affiche l'encodage de la position 1."
+    check: |
+      import numpy as np
+      pe = encodage_position(10, 8)
+      assert pe.shape == (10, 8)
+      assert np.allclose(pe[0], [0, 1] * 4), "La position 0 vaut sin(0) = 0 et cos(0) = 1."
+      assert np.isclose(pe[1, 0], np.sin(1)) and np.isclose(pe[1, 1], np.cos(1)) and np.isclose(pe[3, 2], np.sin(3 / 10)) and np.isclose(pe[3, 7], np.cos(3 / 1000))
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-tetes
+    title: Découper et fusionner les têtes
+    difficulty: intermediaire
+    objective: Organiser les tenseurs de l'attention multi-têtes.
+    statement: |
+      Écrivez `decouper(X, tetes)` qui transforme `X` de forme `(n, d)` en un tableau `(tetes, n, d / tetes)` : la tête `h` reçoit les colonnes `h · d_tete` à `(h + 1) · d_tete − 1`. Écrivez aussi `fusionner(T)`, l'opération inverse.
+    starter_code: |
+      import numpy as np
+
+
+      def decouper(X, tetes):
+          return X.reshape(tetes, X.shape[0], -1)
+
+
+      def fusionner(T):
+          return T.reshape(T.shape[1], -1)
+
+
+      X = np.arange(24).reshape(3, 8)
+      T = decouper(X, 2)
+      print(T[1])
+      print(np.array_equal(fusionner(T), X))
+    hints:
+      - "Un simple `reshape` vers `(tetes, n, …)` mélange les lignes : il faut d'abord passer par `(n, tetes, d_tete)`."
+      - "`X.reshape(n, tetes, d_tete).transpose(1, 0, 2)`."
+      - "Pour fusionner : `T.transpose(1, 0, 2).reshape(n, -1)`."
+    solution: |
+      import numpy as np
+
+
+      def decouper(X, tetes):
+          n, d = X.shape
+          return X.reshape(n, tetes, d // tetes).transpose(1, 0, 2)
+
+
+      def fusionner(T):
+          tetes, n, d_tete = T.shape
+          return T.transpose(1, 0, 2).reshape(n, tetes * d_tete)
+
+
+      X = np.arange(24).reshape(3, 8)
+      T = decouper(X, 2)
+      print(T[1])
+      print(np.array_equal(fusionner(T), X))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit une matrice et le nombre de têtes."
+      5: "Le nombre de jetons et la dimension."
+      6: "Chaque ligne est coupée en morceaux, puis l'axe des têtes passe en premier."
+      9: "L'opération inverse."
+      10: "Les dimensions du tableau découpé."
+      11: "L'axe des jetons repasse en premier et les morceaux sont recollés."
+      14: "Trois jetons de dimension 8."
+      15: "Deux têtes de dimension 4."
+      16: "Affiche les colonnes 4 à 7 de chaque jeton."
+      17: "Affiche True."
+    check: |
+      import numpy as np
+      X = np.arange(24).reshape(3, 8)
+      T = decouper(X, 2)
+      assert T.shape == (2, 3, 4), f"Forme : {T.shape}."
+      assert np.array_equal(T[1, 2], X[2, 4:]) and np.array_equal(T[0, 1], X[1, :4]), "La tête h doit recevoir un bloc de colonnes de chaque jeton."
+      assert np.array_equal(fusionner(T), X)
+      Y = np.random.default_rng(0).random((5, 12))
+      assert np.array_equal(fusionner(decouper(Y, 3)), Y) and np.array_equal(decouper(Y, 3)[2], Y[:, 8:])
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-multi-tetes
+    title: L'attention multi-têtes
+    difficulty: avance
+    objective: Assembler projections, têtes et projection de sortie.
+    statement: |
+      Écrivez `multi_tetes(X, W_q, W_k, W_v, W_o, tetes, causal=False)` pour une séquence `X` de forme `(n, d)` : projetez `X` avec `W_q`, `W_k`, `W_v` (`d × d`), découpez chaque projection en têtes, calculez l'attention de chaque tête (avec un masque causal si demandé), fusionnez les têtes et appliquez `W_o`. Les fonctions `decouper`, `fusionner` et `attention` sont fournies.
+    starter_code: |
+      import numpy as np
+
+
+      def decouper(X, tetes):
+          n, d = X.shape
+          return X.reshape(n, tetes, d // tetes).transpose(1, 0, 2)
+
+
+      def fusionner(T):
+          tetes, n, d_tete = T.shape
+          return T.transpose(1, 0, 2).reshape(n, tetes * d_tete)
+
+
+      def attention(Q, K, V, autorise=None):
+          scores = Q @ K.T / np.sqrt(K.shape[1])
+          if autorise is not None:
+              scores = np.where(autorise, scores, -np.inf)
+          e = np.exp(scores - scores.max(axis=1, keepdims=True))
+          return (e / e.sum(axis=1, keepdims=True)) @ V
+
+
+      def multi_tetes(X, W_q, W_k, W_v, W_o, tetes, causal=False):
+          return attention(X @ W_q, X @ W_k, X @ W_v) @ W_o
+
+
+      rng = np.random.default_rng(0)
+      d = 8
+      X = rng.normal(size=(5, d))
+      W_q, W_k, W_v, W_o = (rng.normal(size=(d, d)) * 0.3 for _ in range(4))
+      print(multi_tetes(X, W_q, W_k, W_v, W_o, tetes=2, causal=True).round(2))
+    hints:
+      - "`Q, K, V = decouper(X @ W_q, tetes), decouper(X @ W_k, tetes), decouper(X @ W_v, tetes)`."
+      - "Le masque causal : `np.tril(np.ones((n, n), dtype=bool))` si `causal`, sinon `None`."
+      - "`T = np.stack([attention(Q[h], K[h], V[h], autorise) for h in range(tetes)])` puis `fusionner(T) @ W_o`."
+    solution: |
+      import numpy as np
+
+
+      def decouper(X, tetes):
+          n, d = X.shape
+          return X.reshape(n, tetes, d // tetes).transpose(1, 0, 2)
+
+
+      def fusionner(T):
+          tetes, n, d_tete = T.shape
+          return T.transpose(1, 0, 2).reshape(n, tetes * d_tete)
+
+
+      def attention(Q, K, V, autorise=None):
+          scores = Q @ K.T / np.sqrt(K.shape[1])
+          if autorise is not None:
+              scores = np.where(autorise, scores, -np.inf)
+          e = np.exp(scores - scores.max(axis=1, keepdims=True))
+          return (e / e.sum(axis=1, keepdims=True)) @ V
+
+
+      def multi_tetes(X, W_q, W_k, W_v, W_o, tetes, causal=False):
+          Q, K, V = decouper(X @ W_q, tetes), decouper(X @ W_k, tetes), decouper(X @ W_v, tetes)
+          autorise = np.tril(np.ones((len(X), len(X)), dtype=bool)) if causal else None
+          T = np.stack([attention(Q[h], K[h], V[h], autorise) for h in range(tetes)])
+          return fusionner(T) @ W_o
+
+
+      rng = np.random.default_rng(0)
+      d = 8
+      X = rng.normal(size=(5, d))
+      W_q, W_k, W_v, W_o = (rng.normal(size=(d, d)) * 0.3 for _ in range(4))
+      print(multi_tetes(X, W_q, W_k, W_v, W_o, tetes=2, causal=True).round(2))
+    explanations:
+      1: "Import de NumPy."
+      4: "Découpe une matrice en têtes."
+      5: "Le nombre de jetons et la dimension."
+      6: "Le tableau (têtes, jetons, dimension par tête)."
+      9: "Recolle les têtes."
+      10: "Les dimensions du tableau découpé."
+      11: "Le tableau (jetons, dimension totale)."
+      14: "L'attention d'une tête."
+      15: "Les similarités mises à l'échelle."
+      16: "Si un masque est donné."
+      17: "Les positions interdites reçoivent moins l'infini."
+      18: "Les exponentielles stabilisées."
+      19: "Le softmax par ligne, puis la moyenne pondérée des valeurs."
+      22: "L'attention multi-têtes."
+      23: "Les trois projections, découpées en têtes."
+      24: "Le masque causal, si demandé."
+      25: "Chaque tête calcule son attention séparément."
+      26: "Les têtes sont recollées puis projetées."
+      29: "Générateur reproductible."
+      30: "La dimension du modèle."
+      31: "Une séquence de 5 jetons."
+      32: "Les quatre matrices de projection."
+      33: "Affiche la sortie 5 × 8 avec deux têtes et un masque causal."
+    check: |
+      import numpy as np
+      r = multi_tetes(X, W_q, W_k, W_v, W_o, tetes=2, causal=True)
+      assert r.shape == (5, 8)
+      Q, K, V = X @ W_q, X @ W_k, X @ W_v
+      A = np.tril(np.ones((5, 5), dtype=bool))
+      ref = np.hstack([attention(Q[:, :4], K[:, :4], V[:, :4], A), attention(Q[:, 4:], K[:, 4:], V[:, 4:], A)]) @ W_o
+      assert np.allclose(r, ref), "Chaque tête doit travailler sur son bloc de colonnes, avec le masque causal."
+      X2 = X.copy(); X2[4] += 10
+      assert np.allclose(multi_tetes(X2, W_q, W_k, W_v, W_o, 2, True)[:4], r[:4]), "Avec le masque causal, modifier le dernier jeton ne change pas les sorties précédentes."
+      assert not np.allclose(multi_tetes(X2, W_q, W_k, W_v, W_o, 2, False)[:4], multi_tetes(X, W_q, W_k, W_v, W_o, 2, False)[:4])
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-cache
+    title: Une génération avec cache KV
+    difficulty: avance
+    objective: Ajouter un jeton sans recalculer le passé.
+    statement: |
+      Écrivez `pas_avec_cache(x, cache, W_q, W_k, W_v)` qui traite **un** nouveau jeton `x` (vecteur de taille `d`) : il calcule sa requête, sa clé et sa valeur, ajoute la clé et la valeur au `cache` (un dictionnaire `{"K": tableau (t, d), "V": tableau (t, d)}`, éventuellement vide au départ avec `t = 0`), puis renvoie la sortie d'attention du nouveau jeton sur **toutes** les clés du cache (passé et présent). Le résultat doit être identique à la dernière ligne d'une attention causale complète.
+    starter_code: |
+      import numpy as np
+
+
+      def pas_avec_cache(x, cache, W_q, W_k, W_v):
+          q, k, v = x @ W_q, x @ W_k, x @ W_v
+          return v
+
+
+      rng = np.random.default_rng(0)
+      d = 4
+      W_q, W_k, W_v = (rng.normal(size=(d, d)) for _ in range(3))
+      cache = {"K": np.zeros((0, d)), "V": np.zeros((0, d))}
+      for x in rng.normal(size=(3, d)):
+          sortie = pas_avec_cache(x, cache, W_q, W_k, W_v)
+      print(cache["K"].shape, sortie.round(3))
+    hints:
+      - "Mettez le cache à jour : `cache[\"K\"] = np.vstack([cache[\"K\"], k])`, de même pour `V`."
+      - "Les scores : `cache[\"K\"] @ q / np.sqrt(d)`."
+      - "Softmax des scores, puis `poids @ cache[\"V\"]`."
+    solution: |
+      import numpy as np
+
+
+      def pas_avec_cache(x, cache, W_q, W_k, W_v):
+          q, k, v = x @ W_q, x @ W_k, x @ W_v
+          cache["K"] = np.vstack([cache["K"], k])
+          cache["V"] = np.vstack([cache["V"], v])
+          scores = cache["K"] @ q / np.sqrt(len(q))
+          poids = np.exp(scores - scores.max())
+          poids /= poids.sum()
+          return poids @ cache["V"]
+
+
+      rng = np.random.default_rng(0)
+      d = 4
+      W_q, W_k, W_v = (rng.normal(size=(d, d)) for _ in range(3))
+      cache = {"K": np.zeros((0, d)), "V": np.zeros((0, d))}
+      for x in rng.normal(size=(3, d)):
+          sortie = pas_avec_cache(x, cache, W_q, W_k, W_v)
+      print(cache["K"].shape, sortie.round(3))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit le nouveau jeton, le cache et les projections."
+      5: "La requête, la clé et la valeur du seul nouveau jeton."
+      6: "Sa clé rejoint le cache."
+      7: "Sa valeur aussi."
+      8: "Les similarités de la requête avec toutes les clés connues."
+      9: "Les exponentielles stabilisées."
+      10: "Les poids d'attention, de somme 1."
+      11: "La moyenne pondérée des valeurs connues."
+      14: "Générateur reproductible."
+      15: "La dimension."
+      16: "Les projections."
+      17: "Un cache vide au départ."
+      18: "Trois jetons générés l'un après l'autre."
+      19: "Un pas de génération."
+      20: "Affiche (3, 4) et la sortie du dernier jeton."
+    check: |
+      import numpy as np
+      X = np.random.default_rng(5).normal(size=(6, 4))
+      c = {"K": np.zeros((0, 4)), "V": np.zeros((0, 4))}
+      sorties = np.array([pas_avec_cache(x, c, W_q, W_k, W_v) for x in X])
+      assert c["K"].shape == (6, 4) and c["V"].shape == (6, 4), "Le cache doit grandir d'une ligne par jeton."
+      Q, K, V = X @ W_q, X @ W_k, X @ W_v
+      s = np.where(np.tril(np.ones((6, 6), dtype=bool)), Q @ K.T / 2.0, -np.inf)
+      p = np.exp(s - s.max(axis=1, keepdims=True)); p /= p.sum(axis=1, keepdims=True)
+      assert np.allclose(sorties, p @ V), "Chaque sortie doit égaler la ligne correspondante d'une attention causale complète."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quel est le principal avantage du Transformer sur les RNN ?
+        choices:
+          - text: Il traite toute la séquence en parallèle et relie directement des positions éloignées.
+            correct: true
+          - text: Il a toujours moins de paramètres.
+          - text: Il n'a pas besoin de données d'entraînement.
+          - text: Son coût ne dépend pas de la longueur du texte.
+        explanation: Son coût croît au contraire avec le carré de la longueur.
+        review: theorie
+      - type: single
+        prompt: Dans l'attention, que représente la ligne i de la matrice des poids ?
+        choices:
+          - text: La façon dont le jeton i répartit son attention sur tous les jetons.
+            correct: true
+          - text: L'embedding du jeton i.
+          - text: La position du jeton i.
+          - text: La probabilité du jeton suivant.
+        explanation: Chaque ligne est positive et de somme 1.
+        review: explications
+      - type: single
+        prompt: Pourquoi divise-t-on les scores par la racine de d_k ?
+        choices:
+          - text: Pour éviter un softmax trop pointu en grande dimension.
+            correct: true
+          - text: Pour normaliser les valeurs.
+          - text: Pour réduire le nombre de paramètres.
+          - text: Pour appliquer le masque causal.
+        explanation: Sans elle, les gradients du softmax deviennent presque nuls.
+        review: explications
+      - type: single
+        prompt: Que fait le masque causal ?
+        choices:
+          - text: Il empêche chaque jeton de regarder les jetons suivants.
+            correct: true
+          - text: Il cache les mots rares.
+          - text: Il supprime le remplissage.
+          - text: Il mélange les têtes.
+        explanation: Il est indispensable aux modèles génératifs de type GPT.
+        review: theorie
+      - type: single
+        prompt: Pourquoi ajoute-t-on un encodage de position ?
+        choices:
+          - text: Parce que l'attention seule ignore l'ordre des jetons.
+            correct: true
+          - text: Pour réduire la taille du vocabulaire.
+          - text: Pour accélérer le softmax.
+          - text: Pour remplacer les embeddings.
+        explanation: Permuter les entrées permute simplement les sorties.
+        review: demo
+      - type: single
+        prompt: Quelle famille de Transformers est la plus adaptée à la génération de texte ?
+        choices:
+          - text: Les décodeurs, comme GPT
+            correct: true
+          - text: Les encodeurs, comme BERT
+          - text: Les réseaux convolutifs
+          - text: Les LSTM bidirectionnels
+        explanation: Ils sont pré-entraînés à prédire le jeton suivant.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du module
+    description: Douze questions. Le score minimum affiché en haut du chapitre valide le module 6.
+    questions:
+      - type: single
+        prompt: Quelle est la formule de l'attention par produit scalaire ?
+        choices:
+          - text: softmax(QKᵀ / √d_k) V
+            correct: true
+          - text: softmax(QV) K
+          - text: tanh(QK) V
+          - text: QKᵀV / d_k
+        explanation: Similarité requête-clé, softmax, moyenne pondérée des valeurs.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          print(np.tril(np.ones((4, 4))).sum())
+        choices:
+          - text: "10.0"
+            correct: true
+          - text: "16.0"
+          - text: "6.0"
+          - text: "4.0"
+        explanation: Le masque causal de 4 jetons autorise 4 + 3 + 2 + 1 = 10 positions.
+        review: explications
+      - type: single
+        prompt: Dans l'auto-attention, d'où viennent les requêtes, les clés et les valeurs ?
+        choices:
+          - text: De la même séquence, par trois projections apprises.
+            correct: true
+          - text: De trois séquences différentes.
+          - text: Du vocabulaire uniquement.
+          - text: Des positions uniquement.
+        explanation: Dans l'attention croisée, les clés et valeurs viennent d'une autre séquence.
+        review: theorie
+      - type: single
+        prompt: Qu'apporte l'attention multi-têtes ?
+        choices:
+          - text: Plusieurs attentions en parallèle qui peuvent se spécialiser.
+            correct: true
+          - text: Un contexte plus long.
+          - text: La suppression des connexions résiduelles.
+          - text: Un masque causal automatique.
+        explanation: Les têtes sont ensuite concaténées et projetées.
+        review: theorie
+      - type: single
+        prompt: Que contient un bloc Transformer, en plus de l'attention ?
+        choices:
+          - text: Un réseau position par position, des connexions résiduelles et des normalisations.
+            correct: true
+          - text: Une couche convolutive et un pooling.
+          - text: Une cellule LSTM.
+          - text: Un softmax sur le vocabulaire.
+        explanation: Le softmax sur le vocabulaire n'intervient qu'en sortie du modèle.
+        review: code
+      - type: single
+        prompt: Combien de poids (hors biais et normalisations) compte un bloc de dimension 512 ?
+        choices:
+          - text: Environ 3,1 millions (12 × 512²)
+            correct: true
+          - text: Environ 262 000 (512²)
+          - text: Environ 1 million (4 × 512²)
+          - text: Environ 50 millions
+        explanation: 4 d² pour l'attention et 8 d² pour le réseau.
+        review: code
+      - type: single
+        prompt: Quel modèle choisir pour classer des courriels en catégories ?
+        choices:
+          - text: Un encodeur de type BERT, ajusté sur des exemples annotés.
+            correct: true
+          - text: Un encodeur-décodeur de traduction.
+          - text: Un RNN non entraîné.
+          - text: Un modèle génératif sans aucune consigne.
+        explanation: Un LLM génératif avec une bonne consigne est aussi possible (module 7).
+        review: theorie
+      - type: single
+        prompt: Le contexte passe de 4 000 à 16 000 jetons. Comment évolue le coût de l'attention ?
+        choices:
+          - text: Il est multiplié par 16.
+            correct: true
+          - text: Il est multiplié par 4.
+          - text: Il ne change pas.
+          - text: Il est multiplié par 2.
+        explanation: Le coût est proportionnel au carré de la longueur.
+        review: demo
+      - type: single
+        prompt: À quoi sert le cache KV ?
+        choices:
+          - text: À ne pas recalculer les clés et valeurs des jetons déjà traités pendant la génération.
+            correct: true
+          - text: À stocker les poids du modèle.
+          - text: À mémoriser les conversations passées entre sessions.
+          - text: À compresser le vocabulaire.
+        explanation: Il économise du calcul au prix de mémoire.
+        review: demo
+      - type: single
+        prompt: Que fait RoPE ?
+        choices:
+          - text: Il encode la position en faisant tourner les requêtes et les clés.
+            correct: true
+          - text: Il réduit le nombre de têtes.
+          - text: Il remplace le softmax.
+          - text: Il supprime le masque causal.
+        explanation: C'est l'encodage de position de la plupart des LLM récents.
+        review: theorie
+      - type: multiple
+        prompt: Quelles affirmations sur les Transformers sont exactes ?
+        choices:
+          - text: Ils s'appliquent aussi aux images, découpées en morceaux.
+            correct: true
+          - text: Les connexions résiduelles permettent d'empiler de nombreux blocs.
+            correct: true
+          - text: Un modèle décodeur est pré-entraîné à prédire le jeton suivant.
+            correct: true
+          - text: L'attention connaît naturellement l'ordre des jetons.
+        explanation: L'ordre doit être apporté par l'encodage de position.
+        review: theorie
+      - type: truefalse
+        prompt: Les poids d'attention d'une ligne sont positifs et ont une somme de 1.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Ce sont les sorties d'un softmax.
+        review: explications
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m06-c06-tp-bloc
+    kind: tp
+    title: Un bloc Transformer construit et vérifié de A à Z
+    expected: "Paramètres du bloc :"
+    estimated_hours: 1.5
+    context: |
+      L'équipe data d'un éditeur de logiciels va adopter des modèles Transformers. Avant de les utiliser comme des boîtes noires, la responsable technique veut que chacun ait construit **un bloc complet** et vérifié ses propriétés fondamentales par des tests. Vous disposez d'une séquence de jetons déjà transformés en embeddings (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+
+      rng = np.random.default_rng(281)
+      vocabulaire = ["<debut>", "le", "serveur", "ne", "répond", "plus", "depuis", "la", "mise", "à", "jour"]
+      d, tetes = 32, 4
+      embeddings = rng.normal(0, 1, (len(vocabulaire), d))
+      phrase = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+      X = embeddings[phrase]
+      parametres = {nom: rng.normal(0, d ** -0.5, forme) for nom, forme in
+                    [("W_q", (d, d)), ("W_k", (d, d)), ("W_v", (d, d)), ("W_o", (d, d)),
+                     ("W_1", (d, 4 * d)), ("W_2", (4 * d, d))]}
+      parametres.update({"b_q": np.zeros(d), "b_k": np.zeros(d), "b_v": np.zeros(d), "b_o": np.zeros(d),
+                         "b_1": np.zeros(4 * d), "b_2": np.zeros(d),
+                         "gain_1": np.ones(d), "decalage_1": np.zeros(d), "gain_2": np.ones(d), "decalage_2": np.zeros(d)})
+      print(X.shape, len(parametres), "tableaux de paramètres")
+      ```
+    objectives:
+      - Programmer tous les éléments d'un bloc Transformer
+      - Vérifier ses propriétés par des tests automatiques
+      - Relier le nombre de paramètres aux formules du cours
+    steps:
+      - title: Les briques
+        instructions: |
+          Programmez la normalisation de couche (avec gain et décalage), l'encodage de position sinusoïdal, l'attention multi-têtes (avec masque causal optionnel) et le réseau position par position (GELU ou ReLU).
+      - title: Le bloc
+        instructions: |
+          Assemblez un bloc en pré-norme : `x + attention(norme(x))`, puis `x + réseau(norme(x))`. Appliquez-le à `X` plus l'encodage de position.
+      - title: Les tests
+        instructions: |
+          Vérifiez par des `assert` : la forme de sortie ; la somme des poids d'attention égale à 1 ; le masque causal (modifier un jeton ne change pas les sorties des jetons précédents) ; l'équivariance par permutation sans encodage de position ; le nombre de paramètres comparé à la formule de l'exercice 2.
+      - title: L'interprétation
+        instructions: |
+          Affichez la carte d'attention d'une tête avec `plt.imshow`. Dans un notebook, comparez avec les cartes d'attention de `camembert-base` sur la même phrase (`output_attentions=True`).
+    deliverables:
+      - Le notebook avec les briques, le bloc et les tests
+      - Une carte d'attention commentée
+    criteria:
+      - {label: Briques correctes, points: 35}
+      - {label: Assemblage du bloc, points: 20}
+      - {label: Tests des propriétés, points: 35}
+      - {label: Interprétation, points: 10}
+    solution: |
+      **Résultat attendu** : tous les tests passent, et le nombre de paramètres compté sur les tableaux est exactement celui de la formule $4(d^2 + d) + 2 \cdot 4d^2 + 5d + 4d$ pour $d = 32$, soit 12 704.
+
+      ```python
+      def normalisation(x, gain, decalage, eps=1e-5):
+          return gain * (x - x.mean(axis=-1, keepdims=True)) / np.sqrt(x.var(axis=-1, keepdims=True) + eps) + decalage
+
+
+      def encodage_position(n, d):
+          angles = np.arange(n)[:, None] / 10000 ** (2 * np.arange(d // 2)[None, :] / d)
+          pe = np.zeros((n, d))
+          pe[:, 0::2], pe[:, 1::2] = np.sin(angles), np.cos(angles)
+          return pe
+
+
+      def multi_tetes(x, p, causal):
+          n = len(x)
+          def decouper(m):
+              return m.reshape(n, tetes, d // tetes).transpose(1, 0, 2)
+          Q, K, V = (decouper(x @ p[f"W_{c}"] + p[f"b_{c}"]) for c in "qkv")
+          scores = Q @ K.transpose(0, 2, 1) / np.sqrt(d // tetes)
+          if causal:
+              scores = np.where(np.tril(np.ones((n, n), dtype=bool)), scores, -np.inf)
+          e = np.exp(scores - scores.max(axis=-1, keepdims=True))
+          poids = e / e.sum(axis=-1, keepdims=True)
+          sortie = (poids @ V).transpose(1, 0, 2).reshape(n, d)
+          return sortie @ p["W_o"] + p["b_o"], poids
+
+
+      def reseau(x, p):
+          h = x @ p["W_1"] + p["b_1"]
+          h = 0.5 * h * (1 + np.tanh(np.sqrt(2 / np.pi) * (h + 0.044715 * h ** 3)))   # GELU
+          return h @ p["W_2"] + p["b_2"]
+
+
+      def bloc(x, p, causal=True):
+          a, poids = multi_tetes(normalisation(x, p["gain_1"], p["decalage_1"]), p, causal)
+          x = x + a
+          return x + reseau(normalisation(x, p["gain_2"], p["decalage_2"]), p), poids
+
+
+      entree = X + encodage_position(len(X), d)
+      Y, poids = bloc(entree, parametres)
+
+      assert Y.shape == X.shape
+      assert np.allclose(poids.sum(axis=-1), 1)
+      modifiee = entree.copy()
+      modifiee[7] += 5.0
+      Y2, _ = bloc(modifiee, parametres)
+      assert np.allclose(Y2[:7], Y[:7]) and not np.allclose(Y2[7:], Y[7:])
+      permutation = np.random.default_rng(0).permutation(len(X))
+      Y_sans, _ = bloc(X, parametres, causal=False)
+      Y_perm, _ = bloc(X[permutation], parametres, causal=False)
+      assert np.allclose(Y_perm, Y_sans[permutation])
+      n_param = sum(t.size for t in parametres.values())
+      assert n_param == 4 * (d * d + d) + (d * 4 * d + 4 * d + 4 * d * d + d) + 2 * 2 * d
+      print("Tous les tests passent.")
+
+      tete = 0
+      plus_regarde = [vocabulaire[phrase[j]] for j in poids[tete].argmax(axis=1)]
+      for i, mot in enumerate(vocabulaire):
+          print(f"{mot:>10} regarde surtout « {plus_regarde[i]} »")
+      print(f"Paramètres du bloc : {n_param:,}".replace(",", " "))
+      ```
+
+      **Explications**
+
+      - Le test causal modifie le jeton 7 : les sorties 0 à 6 ne bougent pas, les suivantes changent.
+      - Le test de permutation se fait **sans** encodage de position et **sans** masque causal : le bloc est alors équivariant, permuter l'entrée permute la sortie.
+      - Les poids étant aléatoires, la carte d'attention n'a pas encore de sens linguistique ; avec `camembert-base`, certaines têtes relient « répond » à « serveur » ou regardent le jeton précédent.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m06-c06-projet-dimensionnement
+    kind: projet
+    title: Le dimensionnement d'un modèle de langage pour une entreprise
+    expected: "Recommandation :"
+    estimated_hours: 3
+    context: |
+      Une mutuelle de 1 200 salariés veut un assistant interne qui répond aux questions des conseillers à partir de ses procédures. Le DSI hésite entre **héberger un modèle ouvert** sur ses propres GPU et **appeler une API** de modèle hébergé. Il vous demande une étude chiffrée. Toutes les données ci-dessous sont **fictives et simplifiées** : dans la réalité, vérifiez les caractéristiques des modèles et les tarifs en vigueur.
+
+      ```python-run
+      import pandas as pd
+
+      modeles = pd.DataFrame({
+          "modele": ["ouvert-8B", "ouvert-70B"],
+          "parametres_milliards": [8.0, 70.6],
+          "couches": [32, 80],
+          "dimension": [4096, 8192],
+          "tetes_kv": [8, 8],                  # attention à têtes groupées : moins de têtes pour K et V
+          "dimension_tete": [128, 128],
+          "contexte_max": [128_000, 128_000],
+          "jetons_par_seconde_par_gpu": [2500, 400],     # débit de génération agrégé, simplifié
+      })
+      gpu = {"nom": "GPU 80 Go", "memoire_go": 80, "prix_heure_eur": 2.5}
+      api = {"prix_entree_eur_par_million": 2.5, "prix_sortie_eur_par_million": 10.0}
+      usage = {"conseillers_actifs": 400, "questions_par_jour": 25, "jours_par_mois": 21,
+               "jetons_entree_par_question": 3000, "jetons_sortie_par_question": 400,
+               "conversations_simultanees_pointe": 60, "contexte_par_conversation": 8000}
+      print(modeles.to_string(index=False))
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. La **mémoire des poids** de chaque modèle en 16 bits (2 octets par paramètre) et en 4 bits (0,5 octet), et le nombre minimal de GPU.
+      2. La taille du **cache KV** d'une conversation ($2 \times$ couches $\times$ têtes KV $\times$ dimension de tête $\times$ contexte $\times$ 2 octets), et la mémoire nécessaire à la pointe.
+      3. Le **volume mensuel** de jetons d'entrée et de sortie.
+      4. Le **coût mensuel** de l'API et celui de l'hébergement (nombre de GPU nécessaires pour la mémoire **et** pour le débit, allumés en continu).
+      5. Une **recommandation** argumentée : coût, mais aussi confidentialité des données, qualité attendue, compétences internes, montée en charge.
+      6. Une analyse de **sensibilité** : à partir de quel volume de questions l'hébergement devient-il rentable ?
+
+      **Bonus** : refaites le calcul avec un contexte de 32 000 jetons par conversation, et discutez l'effet sur le cache KV.
+    objectives:
+      - Relier l'architecture d'un Transformer à ses besoins en mémoire
+      - Chiffrer le coût d'une solution d'IA générative
+      - Formuler une recommandation technique et économique
+    deliverables:
+      - Le notebook de calcul
+      - Une note de deux pages pour le DSI
+    criteria:
+      - {label: Mémoire des poids et du cache KV, points: 30}
+      - {label: Volumes et coûts, points: 30}
+      - {label: Analyse de sensibilité, points: 15}
+      - {label: Recommandation argumentée, points: 25}
+    solution: |
+      **Résultats de référence** (avec ces hypothèses fictives) : les poids du petit modèle tiennent sur un GPU, mais le cache KV de la pointe en demande un second ; le grand modèle exige cinq GPU en 16 bits. Au volume prévu, l'API reste moins chère que l'hébergement continu : l'hébergement du petit modèle devient rentable vers 1,5 fois le volume prévu, celui du grand vers 3,7 fois. La confidentialité peut aussi justifier l'hébergement.
+
+      ```python
+      import math
+
+      mensuel = usage["conseillers_actifs"] * usage["questions_par_jour"] * usage["jours_par_mois"]
+      jetons_entree = mensuel * usage["jetons_entree_par_question"]
+      jetons_sortie = mensuel * usage["jetons_sortie_par_question"]
+      cout_api = (jetons_entree * api["prix_entree_eur_par_million"] + jetons_sortie * api["prix_sortie_eur_par_million"]) / 1e6
+      print(f"Questions par mois : {mensuel:,} | jetons d'entrée {jetons_entree / 1e6:.0f} M | de sortie {jetons_sortie / 1e6:.0f} M")
+      print(f"Coût mensuel de l'API : {cout_api:,.0f} €")
+
+      heures_mois = 24 * 30
+      sortie_par_seconde_pointe = usage["conversations_simultanees_pointe"] * 20     # environ 20 jetons/s par conversation
+      lignes = []
+      for _, m in modeles.iterrows():
+          poids_16 = m["parametres_milliards"] * 2
+          poids_4 = m["parametres_milliards"] * 0.5
+          cache_conv = 2 * m["couches"] * m["tetes_kv"] * m["dimension_tete"] * usage["contexte_par_conversation"] * 2 / 1e9
+          cache_pointe = cache_conv * usage["conversations_simultanees_pointe"]
+          memoire = poids_16 + cache_pointe
+          gpu_memoire = math.ceil(memoire / (gpu["memoire_go"] * 0.9))              # 10 % de marge
+          gpu_debit = math.ceil(sortie_par_seconde_pointe / m["jetons_par_seconde_par_gpu"])
+          n_gpu = max(gpu_memoire, gpu_debit)
+          lignes.append({"modele": m["modele"], "poids 16 bits (Go)": round(poids_16), "poids 4 bits (Go)": round(poids_4),
+                         "cache/conversation (Go)": round(cache_conv, 2), "cache pointe (Go)": round(cache_pointe),
+                         "GPU": n_gpu, "coût mensuel (€)": round(n_gpu * gpu["prix_heure_eur"] * heures_mois)})
+      etude = pd.DataFrame(lignes)
+      print(etude.to_string(index=False))
+
+      cout_question_api = cout_api / mensuel
+      for _, ligne in etude.iterrows():
+          seuil = ligne["coût mensuel (€)"] / cout_question_api
+          print(f"{ligne['modele']} : rentable au-delà d'environ {seuil:,.0f} questions par mois "
+                f"({seuil / mensuel:.1f} fois le volume prévu)")
+      print("Recommandation : démarrer avec une API (sous contrat garantissant la non-réutilisation des données), "
+            "mesurer l'usage réel, et réétudier l'hébergement du modèle 8B si le volume ou les exigences de confidentialité augmentent.")
+      ```
+
+      **Points d'attention**
+
+      - Le **cache KV** se calcule avec les têtes **KV** (8 ici), pas avec toutes les têtes : l'attention à têtes groupées (GQA) divise sa taille par 4 à 8 dans les modèles récents.
+      - L'hébergement se dimensionne pour la **pointe**, et les GPU sont payés même la nuit ; l'API se paie à l'usage.
+      - Le coût n'est qu'un critère : la confidentialité (données de santé), la qualité des réponses sur les procédures internes et les compétences pour exploiter des GPU pèsent autant.
+      - Ces chiffres sont fictifs : refaites le calcul avec les caractéristiques réelles des modèles et les tarifs du moment.

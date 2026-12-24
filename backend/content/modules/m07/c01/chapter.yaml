@@ -1,0 +1,857 @@
+# Module 7, chapitre 1 : Introduction au NLP et prétraitement du texte
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le prétraitement du texte, le sac de mots, TF-IDF et la classification de texte.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-espaces
+    title: Normaliser la casse et les espaces
+    difficulty: facile
+    objective: Écrire la première étape d'un nettoyage.
+    statement: |
+      Écrivez la fonction `normaliser(texte)` qui met le texte en minuscules, remplace toute suite d'espaces, de tabulations ou de retours à la ligne par **un seul** espace, et retire les espaces au début et à la fin.
+    starter_code: |
+      def normaliser(texte):
+          return texte.lower()
+
+
+      print(repr(normaliser("  Colis   REÇU\n\ten retard  ")))
+    hints:
+      - "`texte.split()` découpe sur n'importe quelle suite d'espaces et ignore ceux des extrémités."
+      - "`\" \".join(...)` recolle les morceaux avec un seul espace."
+      - "Avec le module `re` : `re.sub(r\"\\s+\", \" \", texte).strip()`."
+    solution: |
+      def normaliser(texte):
+          return " ".join(texte.lower().split())
+
+
+      print(repr(normaliser("  Colis   REÇU\n\ten retard  ")))
+    explanations:
+      1: "La fonction reçoit un texte brut."
+      2: "Minuscules, découpage sur tous les blancs, puis recollage avec un seul espace."
+      5: "Affiche 'colis reçu en retard'."
+    check: |
+      assert normaliser("  Colis   REÇU\n\ten retard  ") == "colis reçu en retard", f"Obtenu {normaliser('  Colis   REÇU  en retard  ')!r}."
+      assert normaliser("A\n\nB") == "a b" and normaliser("   ") == ""
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-accents
+    title: Retirer les accents
+    difficulty: facile
+    objective: Utiliser la décomposition Unicode.
+    statement: |
+      Écrivez `sans_accents(texte)` qui retire les accents et cédilles en gardant les lettres de base : « Reçu été à Noël » devient « Recu ete a Noel ». Utilisez `unicodedata.normalize("NFD", texte)`, qui sépare chaque lettre de ses signes diacritiques (catégorie Unicode `"Mn"`).
+    starter_code: |
+      import unicodedata
+
+
+      def sans_accents(texte):
+          return unicodedata.normalize("NFD", texte)
+
+
+      print(sans_accents("Reçu été à Noël, très déçu"))
+    hints:
+      - "Après `normalize(\"NFD\", ...)`, « é » devient « e » suivi d'un accent séparé."
+      - "`unicodedata.category(c)` vaut `\"Mn\"` pour ces accents séparés."
+      - "Gardez les caractères dont la catégorie n'est pas `\"Mn\"` et recollez-les."
+    solution: |
+      import unicodedata
+
+
+      def sans_accents(texte):
+          decompose = unicodedata.normalize("NFD", texte)
+          return "".join(c for c in decompose if unicodedata.category(c) != "Mn")
+
+
+      print(sans_accents("Reçu été à Noël, très déçu"))
+    explanations:
+      1: "Le module de la bibliothèque standard qui connaît les caractères Unicode."
+      4: "La fonction reçoit un texte."
+      5: "Chaque lettre accentuée est séparée en lettre de base et signe diacritique."
+      6: "On ne garde que les caractères qui ne sont pas des signes diacritiques."
+      9: "Affiche Recu ete a Noel, tres decu."
+    check: |
+      assert sans_accents("Reçu été à Noël, très déçu") == "Recu ete a Noel, tres decu"
+      assert sans_accents("ÉLÈVE œuvre") == "ELEVE œuvre" and len(sans_accents("é")) == 1
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-mots-vides
+    title: Retirer les mots vides sans perdre la négation
+    difficulty: facile
+    objective: Filtrer une liste de mots avec discernement.
+    statement: |
+      Écrivez `filtrer(mots, mots_vides, a_garder)` qui renvoie la liste des mots qui ne sont pas des mots vides, **sauf** ceux de `a_garder`, toujours conservés. L'ordre est préservé.
+    starter_code: |
+      def filtrer(mots, mots_vides, a_garder):
+          return [m for m in mots if m not in mots_vides]
+
+
+      vides = {"le", "la", "est", "pas", "ne", "de", "du", "tout"}
+      negations = {"pas", "ne", "jamais"}
+      print(filtrer("le produit ne est pas du tout conforme".split(), vides, negations))
+    hints:
+      - "Un mot est conservé s'il n'est pas un mot vide…"
+      - "… ou s'il fait partie de `a_garder`."
+      - "`[m for m in mots if m not in mots_vides or m in a_garder]`."
+    solution: |
+      def filtrer(mots, mots_vides, a_garder):
+          return [m for m in mots if m not in mots_vides or m in a_garder]
+
+
+      vides = {"le", "la", "est", "pas", "ne", "de", "du", "tout"}
+      negations = {"pas", "ne", "jamais"}
+      print(filtrer("le produit ne est pas du tout conforme".split(), vides, negations))
+    explanations:
+      1: "La fonction reçoit les mots, les mots vides et les mots à toujours garder."
+      2: "Un mot reste s'il n'est pas vide ou s'il doit être gardé."
+      5: "Des mots vides, dont certaines négations."
+      6: "Les négations à conserver."
+      7: "Affiche ['produit', 'ne', 'pas', 'conforme']."
+    check: |
+      r = filtrer("le produit ne est pas du tout conforme".split(), vides, negations)
+      assert r == ["produit", "ne", "pas", "conforme"], f"Obtenu {r}."
+      assert filtrer(["a", "b", "a"], {"a"}, set()) == ["b"]
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-jetons-generiques
+    title: Remplacer les URL, courriels et nombres
+    difficulty: intermediaire
+    objective: Utiliser des expressions régulières de nettoyage.
+    statement: |
+      Écrivez `anonymiser(texte)` qui remplace, **dans cet ordre** : les URL (commençant par `http://`, `https://` ou `www.`, jusqu'au prochain espace) par `<url>` ; les adresses électroniques (une suite sans espace, un `@`, puis un domaine avec un point) par `<courriel>` ; les nombres (chiffres, éventuellement avec une virgule ou un point décimal) par `<nombre>`.
+    starter_code: |
+      import re
+
+
+      def anonymiser(texte):
+          return re.sub(r"\d", "<nombre>", texte)
+
+
+      print(anonymiser("Commande 4821 de 59,90 € : voir https://boutique.fr/c/4821 ou écrire à sav@boutique.fr"))
+    hints:
+      - "URL : `r\"(https?://|www\\.)\\S+\"`."
+      - "Courriel : `r\"\\S+@\\S+\\.\\w+\"`. Remplacez-le **avant** les nombres, sinon les chiffres d'une adresse seraient remplacés."
+      - "Nombre : `r\"\\d+([.,]\\d+)?\"`."
+    solution: |
+      import re
+
+
+      def anonymiser(texte):
+          texte = re.sub(r"(https?://|www\.)\S+", "<url>", texte)
+          texte = re.sub(r"\S+@\S+\.\w+", "<courriel>", texte)
+          return re.sub(r"\d+([.,]\d+)?", "<nombre>", texte)
+
+
+      print(anonymiser("Commande 4821 de 59,90 € : voir https://boutique.fr/c/4821 ou écrire à sav@boutique.fr"))
+    explanations:
+      1: "Le module des expressions régulières."
+      4: "La fonction reçoit un texte."
+      5: "Les URL - un préfixe web suivi de caractères sans espace."
+      6: "Les adresses électroniques - un @ et un domaine avec un point."
+      7: "Les nombres, entiers ou décimaux."
+      10: "Affiche Commande <nombre> de <nombre> € - voir <url> ou écrire à <courriel>."
+    check: |
+      r = anonymiser("Commande 4821 de 59,90 € : voir https://boutique.fr/c/4821 ou écrire à sav@boutique.fr")
+      assert r == "Commande <nombre> de <nombre> € : voir <url> ou écrire à <courriel>", f"Obtenu {r!r}."
+      assert anonymiser("www.site.com et jean.dupont2@mail.fr, tél 0601020304") == "<url> et <courriel>, tél <nombre>"
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-sac-de-mots
+    title: Un sac de mots à la main
+    difficulty: intermediaire
+    objective: Construire une matrice documents × mots.
+    statement: |
+      Écrivez `sac_de_mots(documents)` qui renvoie `(vocabulaire, matrice)` : `vocabulaire` est la liste **triée** des mots distincts (découpage par `split()`), et `matrice` un tableau NumPy d'entiers de forme `(nombre de documents, taille du vocabulaire)` dont la case `(i, j)` compte les occurrences du mot `j` dans le document `i`.
+    starter_code: |
+      import numpy as np
+
+
+      def sac_de_mots(documents):
+          vocabulaire = sorted(set(" ".join(documents).split()))
+          return vocabulaire, np.zeros((len(documents), len(vocabulaire)), dtype=int)
+
+
+      voc, M = sac_de_mots(["colis en retard", "retard retard encore", "colis reçu"])
+      print(voc)
+      print(M)
+    hints:
+      - "Associez à chaque mot sa colonne : `index = {m: j for j, m in enumerate(vocabulaire)}`."
+      - "Parcourez les documents et leurs mots, et ajoutez 1 dans la bonne case."
+      - "`M[i, index[mot]] += 1`."
+    solution: |
+      import numpy as np
+
+
+      def sac_de_mots(documents):
+          vocabulaire = sorted(set(" ".join(documents).split()))
+          index = {m: j for j, m in enumerate(vocabulaire)}
+          matrice = np.zeros((len(documents), len(vocabulaire)), dtype=int)
+          for i, doc in enumerate(documents):
+              for mot in doc.split():
+                  matrice[i, index[mot]] += 1
+          return vocabulaire, matrice
+
+
+      voc, M = sac_de_mots(["colis en retard", "retard retard encore", "colis reçu"])
+      print(voc)
+      print(M)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit une liste de documents."
+      5: "Le vocabulaire trié."
+      6: "La colonne de chaque mot."
+      7: "Une matrice de zéros."
+      8: "Pour chaque document."
+      9: "Pour chaque mot du document."
+      10: "Une occurrence de plus dans la bonne case."
+      11: "Renvoie le vocabulaire et la matrice."
+      14: "Trois petits documents."
+      15: "Affiche ['colis', 'en', 'encore', 'retard', 'reçu']."
+      16: "Affiche la matrice des comptes - la ligne 2 contient deux « retard »."
+    check: |
+      import numpy as np
+      voc, M = sac_de_mots(["colis en retard", "retard retard encore", "colis reçu"])
+      assert voc == ["colis", "en", "encore", "retard", "reçu"]
+      assert M.tolist() == [[1, 1, 0, 1, 0], [0, 0, 1, 2, 0], [1, 0, 0, 0, 1]], f"Obtenu {M.tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-idf
+    title: Calculer l'IDF
+    difficulty: intermediaire
+    objective: Retrouver la pondération de scikit-learn.
+    statement: |
+      Écrivez `idf(matrice)` qui reçoit une matrice de comptes (documents × mots) et renvoie, pour chaque mot, $\ln\frac{1 + N}{1 + \text{df}} + 1$, où $N$ est le nombre de documents et df le nombre de documents où le mot apparaît au moins une fois. C'est la formule de `TfidfVectorizer` par défaut.
+    starter_code: |
+      import numpy as np
+
+
+      def idf(matrice):
+          return np.log(matrice.shape[0] / matrice.sum(axis=0))
+
+
+      M = np.array([[1, 1, 0, 1], [0, 0, 1, 2], [1, 0, 0, 0]])
+      print(idf(M).round(3))
+    hints:
+      - "df compte les **documents**, pas les occurrences : `(matrice > 0).sum(axis=0)`."
+      - "`N = matrice.shape[0]`."
+      - "`np.log((1 + N) / (1 + df)) + 1`."
+    solution: |
+      import numpy as np
+
+
+      def idf(matrice):
+          N = matrice.shape[0]
+          df = (matrice > 0).sum(axis=0)
+          return np.log((1 + N) / (1 + df)) + 1
+
+
+      M = np.array([[1, 1, 0, 1], [0, 0, 1, 2], [1, 0, 0, 0]])
+      print(idf(M).round(3))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit une matrice de comptes."
+      5: "Le nombre de documents."
+      6: "Le nombre de documents qui contiennent chaque mot."
+      7: "La formule lissée de scikit-learn."
+      10: "Trois documents et quatre mots."
+      11: "Affiche [1.288 1.693 1.693 1.288]."
+    check: |
+      import numpy as np
+      from sklearn.feature_extraction.text import TfidfVectorizer
+      r = idf(np.array([[1, 1, 0, 1], [0, 0, 1, 2], [1, 0, 0, 0]]))
+      assert np.allclose(r, [np.log(4 / 3) + 1, np.log(2) + 1, np.log(2) + 1, np.log(4 / 3) + 1]), "df compte les documents, pas les occurrences."
+      docs = ["aa bb bb", "bb cc", "cc cc dd", "aa dd"]
+      v = TfidfVectorizer().fit(docs)
+      comptes = np.array([[d.split().count(m) for m in v.get_feature_names_out()] for d in docs])
+      assert np.allclose(idf(comptes), v.idf_)
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-tfidf
+    title: TF-IDF complet
+    difficulty: avance
+    objective: Reproduire exactement TfidfVectorizer.
+    statement: |
+      Écrivez `tfidf(matrice)` qui reçoit une matrice de comptes et renvoie la matrice TF-IDF de scikit-learn : chaque compte est multiplié par l'IDF de son mot (formule de l'exercice précédent), puis **chaque ligne** est divisée par sa norme euclidienne (les lignes nulles restent nulles).
+    starter_code: |
+      import numpy as np
+
+
+      def tfidf(matrice):
+          return matrice / matrice.sum(axis=1, keepdims=True)
+
+
+      M = np.array([[1, 1, 0, 1], [0, 0, 1, 2], [1, 0, 0, 0]])
+      print(tfidf(M).round(3))
+    hints:
+      - "Calculez l'IDF comme dans l'exercice 6, puis `poids = matrice * idf`."
+      - "`normes = np.linalg.norm(poids, axis=1, keepdims=True)`."
+      - "Pour éviter la division par zéro : `np.where(normes == 0, 1, normes)`."
+    solution: |
+      import numpy as np
+
+
+      def tfidf(matrice):
+          N = matrice.shape[0]
+          idf = np.log((1 + N) / (1 + (matrice > 0).sum(axis=0))) + 1
+          poids = matrice * idf
+          normes = np.linalg.norm(poids, axis=1, keepdims=True)
+          return poids / np.where(normes == 0, 1, normes)
+
+
+      M = np.array([[1, 1, 0, 1], [0, 0, 1, 2], [1, 0, 0, 0]])
+      print(tfidf(M).round(3))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit une matrice de comptes."
+      5: "Le nombre de documents."
+      6: "L'IDF de chaque mot."
+      7: "Les comptes pondérés par l'IDF."
+      8: "La norme euclidienne de chaque ligne."
+      9: "Chaque ligne est ramenée à une norme de 1 ; les lignes nulles restent nulles."
+      12: "Trois documents et quatre mots."
+      13: "Affiche la matrice TF-IDF ; la ligne 3 vaut [1 0 0 0]."
+    check: |
+      import numpy as np
+      from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+      docs = ["colis en retard", "retard retard encore", "colis reçu", "service client rapide colis"]
+      c = CountVectorizer().fit(docs)
+      M = c.transform(docs).toarray()
+      ref = TfidfVectorizer(vocabulary=c.vocabulary_).fit_transform(docs).toarray()
+      assert np.allclose(tfidf(M), ref), "Le résultat doit être identique à celui de TfidfVectorizer."
+      assert np.allclose(tfidf(np.array([[0, 0], [1, 2]]))[0], 0), "Une ligne nulle doit rester nulle."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-termes-influents
+    title: Les termes les plus influents
+    difficulty: avance
+    objective: Interpréter un classifieur de texte linéaire.
+    statement: |
+      Écrivez `termes_influents(pipeline, k)` qui reçoit un pipeline **entraîné** (un `TfidfVectorizer` suivi d'une `LogisticRegression` binaire) et renvoie un dictionnaire `{classe: liste de k termes}` : pour `classes_[1]`, les `k` termes aux coefficients les plus **élevés**, du plus fort au moins fort ; pour `classes_[0]`, les `k` termes aux coefficients les plus **bas**, du plus bas au moins bas.
+    starter_code: |
+      import numpy as np
+      from sklearn.feature_extraction.text import TfidfVectorizer
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.pipeline import make_pipeline
+
+
+      def termes_influents(pipeline, k):
+          termes = pipeline[0].get_feature_names_out()
+          return {c: list(termes[:k]) for c in pipeline[-1].classes_}
+
+
+      textes = ["livraison rapide parfait", "colis perdu remboursement", "parfait je recommande", "retard colis abîmé",
+                "rapide et soigné", "remboursement refusé retard", "très bon vendeur", "abîmé et perdu"]
+      etiquettes = ["positif", "négatif", "positif", "négatif", "positif", "négatif", "positif", "négatif"]
+      modele = make_pipeline(TfidfVectorizer(), LogisticRegression()).fit(textes, etiquettes)
+      print(termes_influents(modele, 3))
+    hints:
+      - "Les coefficients sont dans `pipeline[-1].coef_[0]`, dans l'ordre de `get_feature_names_out()`."
+      - "`np.argsort(coefs)` trie du plus bas au plus haut."
+      - "Les `k` premiers indices pour `classes_[0]`, les `k` derniers inversés pour `classes_[1]`."
+    solution: |
+      import numpy as np
+      from sklearn.feature_extraction.text import TfidfVectorizer
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.pipeline import make_pipeline
+
+
+      def termes_influents(pipeline, k):
+          termes = pipeline[0].get_feature_names_out()
+          coefs = pipeline[-1].coef_[0]
+          ordre = np.argsort(coefs)
+          classes = pipeline[-1].classes_
+          return {classes[0]: list(termes[ordre[:k]]), classes[1]: list(termes[ordre[::-1][:k]])}
+
+
+      textes = ["livraison rapide parfait", "colis perdu remboursement", "parfait je recommande", "retard colis abîmé",
+                "rapide et soigné", "remboursement refusé retard", "très bon vendeur", "abîmé et perdu"]
+      etiquettes = ["positif", "négatif", "positif", "négatif", "positif", "négatif", "positif", "négatif"]
+      modele = make_pipeline(TfidfVectorizer(), LogisticRegression()).fit(textes, etiquettes)
+      print(termes_influents(modele, 3))
+    explanations:
+      1: "Import de NumPy."
+      2: "La représentation TF-IDF."
+      3: "Le classifieur linéaire."
+      4: "L'assemblage en pipeline."
+      7: "La fonction reçoit un pipeline entraîné et un nombre de termes."
+      8: "Les termes du vocabulaire, dans l'ordre des colonnes."
+      9: "Le poids de chaque terme vers la deuxième classe."
+      10: "Les indices triés du coefficient le plus bas au plus haut."
+      11: "Les deux classes, dans l'ordre alphabétique."
+      12: "Les plus bas pour la première classe, les plus hauts (ordre inversé) pour la seconde."
+      15: "Huit petits avis."
+      16: "La suite des avis."
+      17: "Leurs étiquettes."
+      18: "L'entraînement du pipeline."
+      19: "Affiche les trois termes les plus négatifs et les trois plus positifs."
+    check: |
+      import numpy as np
+      r = termes_influents(modele, 3)
+      assert set(r) == {"négatif", "positif"} and all(len(v) == 3 for v in r.values())
+      termes = modele[0].get_feature_names_out(); coefs = modele[-1].coef_[0]
+      assert r["positif"][0] == termes[np.argmax(coefs)] and r["négatif"][0] == termes[np.argmin(coefs)], "Le premier terme doit être le plus influent de sa classe."
+      assert coefs[list(termes).index(r["positif"][0])] >= coefs[list(termes).index(r["positif"][2])]
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Pourquoi faut-il être prudent en retirant les mots vides pour l'analyse de sentiment ?
+        choices:
+          - text: Les listes de mots vides contiennent souvent des négations comme « pas » ou « ne ».
+            correct: true
+          - text: Les mots vides sont toujours les plus informatifs.
+          - text: Retirer des mots ralentit le modèle.
+          - text: scikit-learn ne sait pas retirer les mots vides.
+        explanation: Retirer « pas » rend « pas conforme » identique à « conforme ».
+        review: theorie
+      - type: single
+        prompt: Quelle est la différence entre racinisation et lemmatisation ?
+        choices:
+          - text: La racinisation coupe les terminaisons par des règles ; la lemmatisation donne la forme du dictionnaire.
+            correct: true
+          - text: Elles sont identiques.
+          - text: La lemmatisation retire les accents.
+          - text: La racinisation traduit les mots.
+        explanation: « étaient » donne « être » par lemmatisation.
+        review: theorie
+      - type: single
+        prompt: Un mot présent dans tous les documents d'un corpus a…
+        choices:
+          - text: un IDF minimal.
+            correct: true
+          - text: un IDF maximal.
+          - text: un IDF nul dans tous les cas.
+          - text: un IDF négatif.
+        explanation: Avec la formule de scikit-learn, son IDF vaut 1.
+        review: explications
+      - type: single
+        prompt: Qu'apportent les bigrammes ?
+        choices:
+          - text: Des suites de deux mots, comme « pas bon », qui capturent une partie du contexte.
+            correct: true
+          - text: Des mots coupés en deux.
+          - text: Un vocabulaire plus petit.
+          - text: Une traduction automatique.
+        explanation: "Le vocabulaire grandit beaucoup : on le limite avec min_df."
+        review: demo
+      - type: single
+        prompt: Pourquoi mettre TfidfVectorizer dans un pipeline avec le classifieur ?
+        choices:
+          - text: Pour que le vocabulaire et les IDF soient appris sur les données d'entraînement seulement.
+            correct: true
+          - text: Pour accélérer le calcul de l'IDF.
+          - text: Parce que TfidfVectorizer ne fonctionne pas seul.
+          - text: Pour retirer les accents.
+        explanation: C'est la même logique que pour la normalisation des variables numériques.
+        review: code
+      - type: single
+        prompt: Que fait un modèle TF-IDF face à un mot jamais vu à l'entraînement ?
+        choices:
+          - text: Il l'ignore.
+            correct: true
+          - text: Il le remplace par un synonyme.
+          - text: Il lève une erreur.
+          - text: Il lui donne le poids maximal.
+        explanation: C'est une limite majeure des représentations classiques.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle tâche relève de la classification de texte ?
+        choices:
+          - text: Router un courriel vers le bon service.
+            correct: true
+          - text: Traduire un document.
+          - text: Résumer un compte rendu.
+          - text: Repérer les dates dans un contrat.
+        explanation: Repérer des dates relève de l'extraction d'entités.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import re
+          print(re.sub(r"\d+", "<nombre>", "2 colis et 15 euros"))
+        choices:
+          - text: "`<nombre> colis et <nombre> euros`"
+            correct: true
+          - text: "`2 colis et 15 euros`"
+          - text: "`<nombre> colis et <nombre><nombre> euros`"
+          - text: "`colis et euros`"
+        explanation: "\\d+ capture chaque suite de chiffres en entier."
+        review: explications
+      - type: single
+        prompt: Que représente une ligne de la matrice produite par CountVectorizer ?
+        choices:
+          - text: Un document, décrit par le nombre d'occurrences de chaque mot du vocabulaire.
+            correct: true
+          - text: Un mot, décrit par ses documents.
+          - text: Une phrase traduite.
+          - text: Un embedding dense.
+        explanation: "La matrice est creuse : la plupart des comptes sont nuls."
+        review: explications
+      - type: single
+        prompt: Dans TF-IDF, pourquoi normalise-t-on chaque vecteur ?
+        choices:
+          - text: Pour que la longueur du document influence moins sa représentation.
+            correct: true
+          - text: Pour supprimer les mots rares.
+          - text: Pour trier le vocabulaire.
+          - text: Pour retirer la ponctuation.
+        explanation: Sans normalisation, un long document aurait des valeurs plus grandes.
+        review: theorie
+      - type: single
+        prompt: Quel modèle est généralement un bon premier choix sur des vecteurs TF-IDF ?
+        choices:
+          - text: Une régression logistique ou un SVM linéaire.
+            correct: true
+          - text: Un k plus proches voisins sur la distance euclidienne.
+          - text: Un arbre de décision très profond.
+          - text: Un k-means.
+        explanation: Les modèles linéaires gèrent bien la grande dimension creuse.
+        review: theorie
+      - type: single
+        prompt: Un avis dit « pas mauvais du tout ». Quelle représentation a le plus de chances de le classer correctement ?
+        choices:
+          - text: TF-IDF avec unigrammes et bigrammes.
+            correct: true
+          - text: TF-IDF avec unigrammes, sans « pas ».
+          - text: Le nombre de mots de l'avis.
+          - text: TF-IDF avec unigrammes et suppression des mots vides.
+        explanation: Le bigramme « pas mauvais » devient une variable apprise comme positive.
+        review: demo
+      - type: single
+        prompt: Pourquoi remplacer les URL par un jeton `<url>` ?
+        choices:
+          - text: Leur texte exact est rarement utile, mais leur présence peut l'être.
+            correct: true
+          - text: Pour les rendre cliquables.
+          - text: Pour traduire les URL.
+          - text: Parce que scikit-learn refuse les URL.
+        explanation: Cela réduit aussi le vocabulaire et évite de mémoriser des données personnelles.
+        review: explications
+      - type: single
+        prompt: Avec deux classes « négatif » et « positif », que représente coef_[0] d'une régression logistique ?
+        choices:
+          - text: Le poids de chaque terme vers la classe « positif ».
+            correct: true
+          - text: Le poids vers la classe « négatif ».
+          - text: La fréquence de chaque terme.
+          - text: L'IDF de chaque terme.
+        explanation: Les coefficients poussent vers classes_[1], ici « positif » par ordre alphabétique.
+        review: code
+      - type: single
+        prompt: Vous n'avez que 50 exemples annotés. Que tester en priorité ?
+        choices:
+          - text: Un Bayes naïf et une régression logistique sur TF-IDF.
+            correct: true
+          - text: Un réseau de neurones profond entraîné de zéro.
+          - text: Un modèle TF-IDF à 1 million de variables.
+          - text: Aucun modèle, il faut 10 000 exemples.
+        explanation: Les modèles pré-entraînés (chapitres suivants) sont aussi une bonne piste.
+        review: demo
+      - type: single
+        prompt: Pourquoi les représentations TF-IDF peinent-elles avec les synonymes ?
+        choices:
+          - text: Chaque mot est une colonne indépendante, sans notion de sens.
+            correct: true
+          - text: Elles retirent les synonymes.
+          - text: Elles ne gèrent que l'anglais.
+          - text: Elles sont trop lentes.
+        explanation: Les embeddings donnent des vecteurs proches aux mots de sens proche.
+        review: theorie
+      - type: multiple
+        prompt: Quelles étapes de prétraitement sont des choix à valider sur la tâche ?
+        choices:
+          - text: Retirer les accents.
+            correct: true
+          - text: Retirer les mots vides.
+            correct: true
+          - text: Raciniser.
+            correct: true
+          - text: Ajuster TfidfVectorizer sur le jeu de test.
+        explanation: Ajuster sur le test est une fuite de données, jamais un choix acceptable.
+        review: theorie
+      - type: truefalse
+        prompt: Une référence TF-IDF + régression logistique reste utile même quand on prévoit d'utiliser un LLM.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Elle est rapide, peu coûteuse et fixe le niveau à dépasser.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m07-c01-tp-avis
+    kind: tp
+    title: Le tri automatique des avis clients d'une enseigne
+    expected: "F1 macro du meilleur modèle sur le test :"
+    estimated_hours: 1.5
+    context: |
+      Une enseigne de vente en ligne reçoit des milliers d'avis par semaine. Le service qualité veut détecter automatiquement les avis négatifs pour y répondre en priorité. Les avis sont courts, souvent mal orthographiés, parfois en majuscules. Vous comparez plusieurs choix de prétraitement et de modèles (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(301)
+      positifs = ["livraison rapide", "produit conforme à la description", "très bonne qualité", "vendeur très réactif",
+                  "je recommande vivement", "emballage soigné", "pas mal du tout", "pas déçu", "rien à redire",
+                  "excellent rapport qualité prix", "taille parfaite", "conforme et solide"]
+      negatifs = ["livraison en retard", "produit abîmé à la réception", "pas conforme", "service client injoignable",
+                  "je ne recommande pas", "emballage déchiré", "pas du tout satisfait", "remboursement toujours pas reçu",
+                  "beaucoup trop cher", "colis jamais arrivé", "taille pas du tout adaptée", "très déçu"]
+      neutres = ["commande passée lundi", "reçu hier", "acheté pour mon fils", "deuxième achat sur le site",
+                 "taille standard", "couleur bleue", "livré en point relais"]
+      fautes = {"livraison": "livraisson", "très": "tres", "reçu": "recu", "déçu": "decu", "qualité": "qualite"}
+      lignes = []
+      for _ in range(4000):
+          positif = rng.random() < 0.55
+          principal, autre = (positifs, negatifs) if positif else (negatifs, positifs)
+          morceaux = list(rng.choice(principal, rng.integers(1, 3), replace=False))
+          if rng.random() < 0.35:
+              morceaux.append(rng.choice(autre))                                   # un avis nuancé
+          morceaux += list(rng.choice(neutres, rng.integers(0, 3), replace=False))
+          rng.shuffle(morceaux)
+          texte = ", ".join(morceaux)
+          for juste, faux in fautes.items():
+              if rng.random() < 0.15:
+                  texte = texte.replace(juste, faux)
+          if rng.random() < 0.3:
+              texte = texte.upper() if rng.random() < 0.2 else texte.capitalize()
+          texte += rng.choice([".", " !", " !!!", "", " :)" if positif else " :("])
+          lignes.append((texte, "positif" if positif != (rng.random() < 0.04) else "négatif"))
+      avis = pd.DataFrame(lignes, columns=["texte", "sentiment"])
+      print(avis.sample(5, random_state=1).to_string(index=False))
+      print(avis["sentiment"].value_counts(normalize=True).round(2))
+      ```
+    objectives:
+      - Comparer des choix de prétraitement par validation croisée
+      - Comparer Bayes naïf et régression logistique
+      - Analyser les erreurs d'un classifieur de texte
+    steps:
+      - title: Découpage
+        instructions: |
+          Gardez 25 % des avis pour le test (stratifié). Toutes les comparaisons se font par validation croisée sur l'entraînement.
+      - title: Les configurations
+        instructions: |
+          Comparez en F1 macro : (a) unigrammes ; (b) unigrammes avec une liste de mots vides qui contient « pas » et « ne » ; (c) unigrammes et bigrammes sans accents, `min_df=2` ; (d) la même chose avec un Bayes naïf ; (e) des n-grammes de **caractères** (`analyzer="char_wb"`, de 2 à 5).
+      - title: Le meilleur modèle
+        instructions: |
+          Réentraînez la meilleure configuration et évaluez-la une seule fois sur le test : rapport de classification et matrice de confusion.
+      - title: L'analyse
+        instructions: |
+          Affichez les termes les plus influents et quelques erreurs. Que pensez-vous des émoticônes ? Quelles erreurs sont inévitables ?
+    deliverables:
+      - Le notebook avec le tableau comparatif
+      - Une analyse des erreurs d'une demi-page
+    criteria:
+      - {label: Protocole de comparaison, points: 30}
+      - {label: Configurations testées, points: 30}
+      - {label: Évaluation finale, points: 15}
+      - {label: Analyse des erreurs, points: 25}
+    solution: |
+      **Résultat attendu** : retirer les négations dégrade le modèle ; les bigrammes améliorent légèrement les unigrammes ; les n-grammes de caractères sont les meilleurs, car ils résistent aux fautes de frappe et aux majuscules.
+
+      ```python
+      from sklearn.feature_extraction.text import TfidfVectorizer
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import classification_report, confusion_matrix
+      from sklearn.model_selection import cross_val_score, train_test_split
+      from sklearn.naive_bayes import MultinomialNB
+      from sklearn.pipeline import make_pipeline
+
+      X_tr, X_te, y_tr, y_te = train_test_split(avis["texte"], avis["sentiment"], test_size=0.25,
+                                                random_state=0, stratify=avis["sentiment"])
+      vides = ["le", "la", "les", "de", "du", "des", "et", "à", "en", "pas", "ne", "très", "sur", "pour", "mon", "au"]
+      configurations = {
+          "(a) unigrammes": make_pipeline(TfidfVectorizer(), LogisticRegression(max_iter=1000)),
+          "(b) mots vides avec négations": make_pipeline(TfidfVectorizer(stop_words=vides), LogisticRegression(max_iter=1000)),
+          "(c) uni + bigrammes": make_pipeline(TfidfVectorizer(ngram_range=(1, 2), strip_accents="unicode", min_df=2),
+                                               LogisticRegression(max_iter=1000)),
+          "(d) uni + bigrammes, Bayes naïf": make_pipeline(TfidfVectorizer(ngram_range=(1, 2), strip_accents="unicode", min_df=2),
+                                                           MultinomialNB()),
+          "(e) n-grammes de caractères": make_pipeline(TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=2),
+                                                       LogisticRegression(max_iter=1000)),
+      }
+      resultats = {nom: cross_val_score(m, X_tr, y_tr, cv=5, scoring="f1_macro").mean() for nom, m in configurations.items()}
+      for nom, score in sorted(resultats.items(), key=lambda x: -x[1]):
+          print(f"{nom:<34} F1 macro {score:.3f}")
+
+      meilleur_nom = max(resultats, key=resultats.get)
+      meilleur = configurations[meilleur_nom].fit(X_tr, y_tr)
+      pred = meilleur.predict(X_te)
+      print(f"\nMeilleure configuration : {meilleur_nom}")
+      print(classification_report(y_te, pred, digits=3))
+      print(confusion_matrix(y_te, pred, labels=["négatif", "positif"]))
+      erreurs = X_te[pred != y_te]
+      print("Exemples d'erreurs :", list(erreurs.head(3)))
+      print(f"F1 macro du meilleur modèle sur le test : {classification_report(y_te, pred, output_dict=True)['macro avg']['f1-score']:.3f}")
+      ```
+
+      **Explications**
+
+      - La liste (b) retire « pas » et « ne » : « pas conforme » devient « conforme ». Le score baisse.
+      - Les n-grammes de caractères (`char_wb`) découpent chaque mot en morceaux (« livr », « ivra »…) : « livraisson » partage la plupart de ses morceaux avec « livraison ».
+      - Les émoticônes « :) » et « :( » sont de très bons indices, mais le `TfidfVectorizer` par mots les ignore (ce ne sont pas des lettres) ; l'analyseur par caractères les voit.
+      - Les erreurs restantes sont des avis nuancés (un élément positif et un négatif) et les 4 % d'étiquettes erronées.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m07-c01-projet-courriels
+    kind: projet
+    title: Le routage des courriels d'un service client
+    expected: "Taux de routage automatique :"
+    estimated_hours: 3
+    context: |
+      Un fournisseur d'énergie reçoit 3 000 courriels par jour, aujourd'hui triés à la main entre cinq équipes : **facturation**, **déménagement**, **dépannage**, **résiliation** et **réclamation**. Il veut un routage automatique, mais refuse les erreurs coûteuses : un courriel incertain doit aller à une file de **tri manuel** (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(311)
+      themes = {
+          "facturation": ["ma facture est trop élevée", "erreur sur le montant prélevé", "je ne comprends pas ma régularisation",
+                          "demande d'échéancier de paiement", "double prélèvement ce mois-ci", "changer mon RIB"],
+          "déménagement": ["je déménage le mois prochain", "transfert de contrat vers mon nouveau logement",
+                           "relevé de compteur à mon départ", "mise en service à ma nouvelle adresse", "changement d'adresse"],
+          "dépannage": ["plus de courant depuis ce matin", "le compteur affiche une erreur", "coupure de gaz",
+                        "disjoncteur qui saute", "panne dans tout l'immeuble", "intervention technique urgente"],
+          "résiliation": ["je souhaite résilier mon contrat", "fin de contrat", "je pars chez un autre fournisseur",
+                          "clôture de mon compte client", "arrêt de l'abonnement"],
+          "réclamation": ["je suis très mécontent du service", "personne ne répond au téléphone", "je veux parler à un responsable",
+                          "troisième relance sans réponse", "je vais saisir le médiateur", "conseiller désagréable"],
+      }
+      politesse = ["Bonjour,", "Madame, Monsieur,", "Bonsoir,", ""]
+      fins = ["Merci d'avance.", "Cordialement.", "Bien à vous.", "Merci de me rappeler.", ""]
+      contexte = ["client depuis dix ans", "référence client 48213", "mon numéro de contrat est le 99812", "je vous écris à nouveau",
+                  "voir pièce jointe", "c'est urgent"]
+      services = list(themes)
+      lignes = []
+      for _ in range(5000):
+          s = rng.choice(len(services), p=[0.3, 0.15, 0.2, 0.15, 0.2])
+          phrases = list(rng.choice(themes[services[s]], rng.integers(1, 3), replace=False))
+          if rng.random() < 0.3:
+              phrases.append(rng.choice(themes[services[rng.choice(len(services))]]))      # un deuxième sujet
+          phrases += list(rng.choice(contexte, rng.integers(0, 3), replace=False))
+          rng.shuffle(phrases)
+          texte = " ".join([rng.choice(politesse)] + [p.capitalize() + "." for p in phrases] + [rng.choice(fins)]).strip()
+          service = services[s] if rng.random() > 0.05 else services[rng.choice(len(services))]
+          lignes.append((texte, service))
+      courriels = pd.DataFrame(lignes, columns=["texte", "service"])
+      print(courriels.head(3).to_string(index=False))
+      print(courriels["service"].value_counts())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un **nettoyage** adapté : numéros de contrat et références remplacés par des jetons, formules de politesse sans effet.
+      2. Un **classifieur** à cinq classes, choisi par validation croisée parmi plusieurs configurations (n-grammes de mots ou de caractères, régression logistique, Bayes naïf, SVM linéaire).
+      3. Une évaluation sur le test : F1 macro, rappel par service, matrice de confusion.
+      4. Une **règle de décision** : le courriel est routé automatiquement si la probabilité maximale dépasse un seuil, sinon il part en tri manuel. Choisissez le seuil (sur une validation, pas sur le test) pour que l'exactitude des courriels routés dépasse 97 %.
+      5. Le **taux de routage automatique** et l'exactitude des courriels routés sur le test.
+      6. Une note pour le responsable du service client : gain de temps attendu, erreurs restantes, suivi à mettre en place (dérive du vocabulaire, nouveaux motifs).
+
+      **Bonus** : la réclamation peut accompagner n'importe quel autre motif. Proposez une approche **multi-étiquette** (un courriel peut avoir plusieurs services).
+    objectives:
+      - Construire un classifieur de texte multi-classe complet
+      - Concevoir une décision avec rejet vers un humain
+      - Évaluer le gain opérationnel d'un modèle
+    deliverables:
+      - Le notebook complet
+      - La note pour le responsable du service client
+    criteria:
+      - {label: Nettoyage et représentation, points: 20}
+      - {label: Choix du modèle par validation croisée, points: 25}
+      - {label: Règle de décision et choix du seuil, points: 30}
+      - {label: Note et recommandations, points: 25}
+    solution: |
+      **Résultats de référence** : la régression logistique sur unigrammes et bigrammes atteint un F1 macro d'environ 0,9 ; avec le seuil de 0,95 choisi sur la validation, environ la moitié des courriels est routée automatiquement, avec une exactitude d'environ 95 % sur le test : l'objectif de 97 %, atteint sur la validation, n'est pas tout à fait tenu. Le reste part en tri manuel.
+
+      ```python
+      import re
+
+      from sklearn.feature_extraction.text import TfidfVectorizer
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import classification_report
+      from sklearn.model_selection import cross_val_score, train_test_split
+      from sklearn.naive_bayes import MultinomialNB
+      from sklearn.pipeline import make_pipeline
+      from sklearn.preprocessing import FunctionTransformer
+
+
+      def nettoyer(textes):
+          return [re.sub(r"\d+", " <nombre> ", t.lower()) for t in textes]
+
+
+      X_tr, X_te, y_tr, y_te = train_test_split(courriels["texte"], courriels["service"], test_size=0.2,
+                                                random_state=0, stratify=courriels["service"])
+      X_fit, X_val, y_fit, y_val = train_test_split(X_tr, y_tr, test_size=0.25, random_state=0, stratify=y_tr)
+      nettoyage = FunctionTransformer(nettoyer)
+      candidats = {
+          "mots 1-2 + logistique": make_pipeline(nettoyage, TfidfVectorizer(ngram_range=(1, 2), strip_accents="unicode", min_df=2),
+                                                 LogisticRegression(max_iter=2000, C=5.0)),
+          "mots 1-2 + Bayes naïf": make_pipeline(nettoyage, TfidfVectorizer(ngram_range=(1, 2), strip_accents="unicode", min_df=2),
+                                                 MultinomialNB(alpha=0.1)),
+          "caractères + logistique": make_pipeline(nettoyage, TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), min_df=3),
+                                                   LogisticRegression(max_iter=2000, C=5.0)),
+      }
+      scores = {n: cross_val_score(m, X_fit, y_fit, cv=3, scoring="f1_macro").mean() for n, m in candidats.items()}
+      for n, s in scores.items():
+          print(f"{n:<26} F1 macro {s:.3f}")
+      nom = max(scores, key=scores.get)
+      modele = candidats[nom].fit(X_fit, y_fit)
+
+      proba_val = modele.predict_proba(X_val)
+      pred_val = modele.classes_[proba_val.argmax(axis=1)]
+      seuil = 0.5
+      for s in np.arange(0.3, 0.96, 0.05):
+          garde = proba_val.max(axis=1) >= s
+          if garde.any() and (pred_val[garde] == y_val.to_numpy()[garde]).mean() >= 0.97:
+              seuil = s
+              break
+      print(f"Seuil retenu sur la validation : {seuil:.2f}")
+
+      modele = candidats[nom].fit(X_tr, y_tr)
+      proba = modele.predict_proba(X_te)
+      pred = modele.classes_[proba.argmax(axis=1)]
+      print(classification_report(y_te, pred, digits=3))
+      route = proba.max(axis=1) >= seuil
+      print(f"Exactitude des courriels routés : {(pred[route] == y_te.to_numpy()[route]).mean():.3f}")
+      print(f"Taux de routage automatique : {route.mean():.1%}")
+      ```
+
+      **Points d'attention**
+
+      - Le seuil est choisi sur une **validation**, puis appliqué une seule fois au test : sinon le taux annoncé serait optimiste.
+      - Les numéros (contrat, référence client) sont remplacés par `<nombre>` : ils n'apprennent rien d'utile et ce sont des données personnelles.
+      - Une partie des erreurs vient des courriels à deux sujets et des 5 % d'étiquettes erronées ; le multi-étiquette (bonus) traite le premier cas. Avec 5 % d'étiquettes fausses, même un modèle parfait ne dépasserait guère 96 % d'accord avec les étiquettes : l'objectif de 97 % se discute avec le métier, et il faut prévoir une marge entre validation et test.
+      - En production, surveillez la part de courriels envoyés en tri manuel : si elle augmente, le vocabulaire des clients a changé et il faut réentraîner.

@@ -1,0 +1,872 @@
+# Module 6, chapitre 1 : Introduction aux réseaux de neurones et perceptron
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# PyTorch et TensorFlow n'étant pas disponibles dans le navigateur, les blocs exécutables utilisent NumPy et scikit-learn.
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le neurone artificiel, le perceptron, les fonctions d'activation et la propagation avant.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-neurone
+    title: La sortie d'un neurone
+    difficulty: facile
+    objective: Calculer la sortie d'un neurone artificiel.
+    statement: |
+      Écrivez la fonction `neurone(x, w, b)` qui renvoie la sortie d'un neurone à activation **sigmoïde** : $\sigma(\mathbf{w} \cdot \mathbf{x} + b)$.
+    starter_code: |
+      import numpy as np
+
+
+      def neurone(x, w, b):
+          return x @ w + b
+
+
+      print(neurone(np.array([1.0, 2.0]), np.array([0.5, -0.25]), 0.0))
+    hints:
+      - "La somme pondérée : `z = x @ w + b`."
+      - "La sigmoïde : `1 / (1 + np.exp(-z))`."
+      - "Avec une somme pondérée nulle, la sortie vaut 0,5."
+    solution: |
+      import numpy as np
+
+
+      def neurone(x, w, b):
+          z = x @ w + b
+          return 1 / (1 + np.exp(-z))
+
+
+      print(neurone(np.array([1.0, 2.0]), np.array([0.5, -0.25]), 0.0))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les entrées, les poids et le biais."
+      5: "La somme pondérée des entrées plus le biais."
+      6: "L'activation sigmoïde ramène le résultat entre 0 et 1."
+      9: "Affiche 0.5, car la somme pondérée vaut 0."
+    check: |
+      import numpy as np
+      assert abs(neurone(np.array([1.0, 2.0]), np.array([0.5, -0.25]), 0.0) - 0.5) < 1e-12
+      assert abs(neurone(np.array([1.0, 1.0]), np.array([1.0, 1.0]), 1.0) - 1 / (1 + np.exp(-3))) < 1e-12
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-activations
+    title: Les fonctions d'activation
+    difficulty: facile
+    objective: Coder les activations courantes.
+    statement: |
+      Écrivez les fonctions `relu(z)`, `sigmoide(z)` et `derivee_sigmoide(z)` qui s'appliquent élément par élément à un tableau NumPy. La dérivée de la sigmoïde vaut $\sigma(z)(1 - \sigma(z))$.
+    starter_code: |
+      import numpy as np
+
+
+      def relu(z):
+          return z
+
+
+      def sigmoide(z):
+          return z
+
+
+      def derivee_sigmoide(z):
+          return z
+
+
+      z = np.array([-2.0, 0.0, 3.0])
+      print(relu(z), sigmoide(z), derivee_sigmoide(z))
+    hints:
+      - "`np.maximum(0, z)` pour la ReLU."
+      - "`1 / (1 + np.exp(-z))` pour la sigmoïde."
+      - "Réutilisez `sigmoide` dans la dérivée : `s = sigmoide(z)` puis `s * (1 - s)`."
+    solution: |
+      import numpy as np
+
+
+      def relu(z):
+          return np.maximum(0, z)
+
+
+      def sigmoide(z):
+          return 1 / (1 + np.exp(-z))
+
+
+      def derivee_sigmoide(z):
+          s = sigmoide(z)
+          return s * (1 - s)
+
+
+      z = np.array([-2.0, 0.0, 3.0])
+      print(relu(z), sigmoide(z), derivee_sigmoide(z))
+    explanations:
+      1: "Import de NumPy."
+      4: "La ReLU."
+      5: "Les valeurs négatives deviennent 0, les positives sont conservées."
+      8: "La sigmoïde."
+      9: "Ramène chaque valeur entre 0 et 1."
+      12: "La dérivée de la sigmoïde."
+      13: "La sigmoïde de z."
+      14: "Sa dérivée, maximale (0,25) en z = 0."
+      17: "Trois valeurs."
+      18: "Affiche [0. 0. 3.], les sigmoïdes et leurs dérivées."
+    check: |
+      import numpy as np
+      z = np.array([-2.0, 0.0, 3.0])
+      assert list(relu(z)) == [0.0, 0.0, 3.0], f"relu : {relu(z)}."
+      assert np.allclose(sigmoide(z), 1 / (1 + np.exp(-z))), f"sigmoide : {sigmoide(z)}."
+      assert abs(derivee_sigmoide(np.array([0.0]))[0] - 0.25) < 1e-12, "La dérivée vaut 0,25 en 0."
+      e = 1e-6
+      assert np.allclose(derivee_sigmoide(z), (sigmoide(z + e) - sigmoide(z - e)) / (2 * e), atol=1e-8)
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-softmax
+    title: Un softmax stable
+    difficulty: facile
+    objective: Transformer des scores en probabilités sans dépassement numérique.
+    statement: |
+      Écrivez la fonction `softmax(Z)` qui reçoit une matrice de scores (une ligne par exemple) et renvoie, pour chaque ligne, les probabilités $\frac{e^{z_k}}{\sum_j e^{z_j}}$. Soustrayez le maximum de chaque ligne avant l'exponentielle pour éviter les dépassements.
+    starter_code: |
+      import numpy as np
+
+
+      def softmax(Z):
+          return np.exp(Z) / np.exp(Z).sum()
+
+
+      print(softmax(np.array([[1.0, 2.0, 3.0], [1000.0, 1000.0, 1001.0]])).round(3))
+    hints:
+      - "`Z.max(axis=1, keepdims=True)` donne le maximum de chaque ligne, sous forme de colonne."
+      - "`E = np.exp(Z - Z.max(axis=1, keepdims=True))`."
+      - "Divisez par `E.sum(axis=1, keepdims=True)`."
+    solution: |
+      import numpy as np
+
+
+      def softmax(Z):
+          E = np.exp(Z - Z.max(axis=1, keepdims=True))
+          return E / E.sum(axis=1, keepdims=True)
+
+
+      print(softmax(np.array([[1.0, 2.0, 3.0], [1000.0, 1000.0, 1001.0]])).round(3))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit une matrice de scores."
+      5: "Les exponentielles des scores décalés ; la plus grande vaut 1, aucun dépassement."
+      6: "Chaque ligne est divisée par sa somme."
+      9: "Affiche deux lignes de probabilités, sans valeur manquante malgré des scores de 1 000."
+    check: |
+      import numpy as np
+      p = softmax(np.array([[1.0, 2.0, 3.0], [1000.0, 1000.0, 1001.0]]))
+      assert not np.isnan(p).any(), "Des valeurs manquantes : soustrayez le maximum de chaque ligne."
+      assert np.allclose(p.sum(axis=1), 1), "Chaque ligne doit sommer à 1."
+      assert np.allclose(p[0], np.exp([1, 2, 3]) / np.exp([1, 2, 3]).sum())
+      assert np.allclose(p[1], p[1][[1, 0, 2]]) and p[1, 2] > p[1, 0]
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-perceptron
+    title: Une époque du perceptron
+    difficulty: intermediaire
+    objective: Implémenter la règle d'apprentissage du perceptron.
+    statement: |
+      Écrivez la fonction `epoque(X, y, w, b, eta)` qui parcourt les exemples dans l'ordre et, pour chacun, calcule la prédiction `int(x @ w + b >= 0)` puis met à jour `w ← w + eta (y - pred) x` et `b ← b + eta (y - pred)`. Elle renvoie `(w, b, erreurs)` où `erreurs` est le nombre d'exemples mal classés pendant l'époque. Ne modifiez pas le tableau `w` reçu : travaillez sur une copie.
+    starter_code: |
+      import numpy as np
+
+
+      def epoque(X, y, w, b, eta):
+          return w, b, 0
+
+
+      X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])
+      y = np.array([0, 0, 0, 1])
+      w, b = np.zeros(2), 0.0
+      for i in range(5):
+          w, b, erreurs = epoque(X, y, w, b, 0.1)
+          print(i, w, round(b, 2), erreurs)
+    hints:
+      - "Commencez par `w = w.astype(float).copy()`."
+      - "Dans la boucle : `pred = int(xi @ w + b >= 0)` puis `w = w + eta * (yi - pred) * xi`."
+      - "Comptez les erreurs avec `erreurs += int(pred != yi)`."
+    solution: |
+      import numpy as np
+
+
+      def epoque(X, y, w, b, eta):
+          w = w.astype(float).copy()
+          erreurs = 0
+          for xi, yi in zip(X, y):
+              pred = int(xi @ w + b >= 0)
+              w = w + eta * (yi - pred) * xi
+              b = b + eta * (yi - pred)
+              erreurs += int(pred != yi)
+          return w, b, erreurs
+
+
+      X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])
+      y = np.array([0, 0, 0, 1])
+      w, b = np.zeros(2), 0.0
+      for i in range(5):
+          w, b, erreurs = epoque(X, y, w, b, 0.1)
+          print(i, w, round(b, 2), erreurs)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les exemples, les classes, les poids, le biais et le taux d'apprentissage."
+      5: "Une copie des poids, pour ne pas modifier le tableau reçu."
+      6: "Aucune erreur au départ."
+      7: "Pour chaque exemple, dans l'ordre."
+      8: "La prédiction par la marche d'escalier."
+      9: "Les poids bougent seulement si l'exemple est mal classé."
+      10: "Le biais aussi."
+      11: "Une erreur de plus si la prédiction était fausse."
+      12: "Renvoie les nouveaux poids, le nouveau biais et le nombre d'erreurs."
+      15: "Les quatre combinaisons de deux entrées binaires."
+      16: "La fonction ET."
+      17: "Des poids et un biais nuls au départ."
+      18: "Cinq époques."
+      19: "Une époque d'apprentissage."
+      20: "Affiche des erreurs qui tombent à 0 : le ET est appris."
+    check: |
+      import numpy as np
+      w0 = np.zeros(2)
+      w1, b1, e1 = epoque(X, y, w0, 0.0, 0.1)
+      assert list(w0) == [0.0, 0.0], "Le tableau w reçu ne doit pas être modifié."
+      assert np.allclose(w1, [0.1, 0.1]) and abs(b1) < 1e-12 and e1 == 2, f"Première époque : {(w1, b1, e1)}."
+      w, b = np.zeros(2), 0.0
+      for _ in range(10):
+          w, b, e = epoque(X, y, w, b, 0.1)
+      assert e == 0, "Après dix époques, le ET doit être appris."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-parametres
+    title: Compter les paramètres d'un réseau
+    difficulty: intermediaire
+    objective: Relier l'architecture au nombre de poids.
+    statement: |
+      Écrivez la fonction `nombre_parametres(tailles)` qui reçoit la liste des tailles de couches (entrée comprise, par exemple `[784, 128, 10]`) et renvoie le nombre total de poids et de biais d'un perceptron multicouche dense.
+    starter_code: |
+      def nombre_parametres(tailles):
+          return sum(tailles)
+
+
+      print(nombre_parametres([784, 128, 10]), nombre_parametres([20, 64, 32, 3]))
+    hints:
+      - "Une couche de `n_in` entrées et `n_out` neurones a `n_in * n_out` poids et `n_out` biais."
+      - "`zip(tailles[:-1], tailles[1:])` parcourt les paires de couches consécutives."
+      - "Additionnez `n_in * n_out + n_out` pour chaque paire."
+    solution: |
+      def nombre_parametres(tailles):
+          return sum(n_in * n_out + n_out for n_in, n_out in zip(tailles[:-1], tailles[1:]))
+
+
+      print(nombre_parametres([784, 128, 10]), nombre_parametres([20, 64, 32, 3]))
+    explanations:
+      1: "La fonction reçoit les tailles des couches."
+      2: "Pour chaque paire de couches consécutives, les poids puis les biais."
+      5: "Affiche 101770 et 3523."
+    check: |
+      assert nombre_parametres([784, 128, 10]) == 101770, f"Obtenu {nombre_parametres([784, 128, 10])}."
+      assert nombre_parametres([20, 64, 32, 3]) == 3523
+      assert nombre_parametres([3, 1]) == 4
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-couche
+    title: Une couche dense
+    difficulty: intermediaire
+    objective: Calculer la sortie d'une couche pour un lot d'exemples.
+    statement: |
+      Écrivez la fonction `couche_dense(X, W, b, activation)` qui calcule $Z = XW + b$ puis applique l'activation : `"relu"`, `"sigmoide"` ou `"identite"`. Toute autre valeur lève une `ValueError`.
+    starter_code: |
+      import numpy as np
+
+
+      def couche_dense(X, W, b, activation):
+          return X
+
+
+      X = np.array([[1.0, 2.0], [0.0, -1.0], [3.0, 1.0]])
+      W = np.array([[1.0, -1.0, 0.5], [0.5, 1.0, -2.0]])
+      b = np.array([0.0, -1.0, 1.0])
+      print(couche_dense(X, W, b, "relu"))
+    hints:
+      - "`Z = X @ W + b` : le biais est ajouté à chaque ligne par diffusion."
+      - "Un dictionnaire de fonctions simplifie le choix de l'activation."
+      - "`raise ValueError(...)` si l'activation est inconnue."
+    solution: |
+      import numpy as np
+
+
+      def couche_dense(X, W, b, activation):
+          Z = X @ W + b
+          fonctions = {"relu": lambda z: np.maximum(0, z), "sigmoide": lambda z: 1 / (1 + np.exp(-z)), "identite": lambda z: z}
+          if activation not in fonctions:
+              raise ValueError(f"Activation inconnue : {activation}")
+          return fonctions[activation](Z)
+
+
+      X = np.array([[1.0, 2.0], [0.0, -1.0], [3.0, 1.0]])
+      W = np.array([[1.0, -1.0, 0.5], [0.5, 1.0, -2.0]])
+      b = np.array([0.0, -1.0, 1.0])
+      print(couche_dense(X, W, b, "relu"))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit le lot, les poids, les biais et le nom de l'activation."
+      5: "Les sommes pondérées de tout le lot, de forme (exemples, neurones)."
+      6: "Les activations disponibles."
+      7: "Si le nom n'est pas connu."
+      8: "On signale l'erreur."
+      9: "Applique l'activation choisie."
+      12: "Trois exemples de deux variables."
+      13: "Une couche de trois neurones."
+      14: "Leurs biais."
+      15: "Affiche une matrice 3 × 3 sans valeur négative."
+    check: |
+      import numpy as np
+      r = couche_dense(X, W, b, "relu")
+      assert r.shape == (3, 3) and np.allclose(r, np.maximum(0, X @ W + b)), f"Obtenu {r}."
+      assert np.allclose(couche_dense(X, W, b, "identite"), X @ W + b)
+      assert np.allclose(couche_dense(X, W, b, "sigmoide"), 1 / (1 + np.exp(-(X @ W + b))))
+      try:
+          couche_dense(X, W, b, "inconnue")
+          assert False, "Une activation inconnue doit lever une ValueError."
+      except ValueError:
+          pass
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-propagation
+    title: La propagation avant complète
+    difficulty: avance
+    objective: Enchaîner les couches d'un réseau.
+    statement: |
+      Écrivez la fonction `propager(X, poids, biais)` qui applique les couches dans l'ordre : ReLU pour toutes les couches **sauf la dernière**, qui utilise un **softmax** (stable, par ligne). `poids` et `biais` sont des listes de même longueur. Elle renvoie les probabilités de sortie.
+    starter_code: |
+      import numpy as np
+
+      rng = np.random.default_rng(0)
+      poids = [rng.normal(size=(4, 8)), rng.normal(size=(8, 6)), rng.normal(size=(6, 3))]
+      biais = [np.zeros(8), np.zeros(6), np.zeros(3)]
+      X = rng.normal(size=(5, 4))
+
+
+      def propager(X, poids, biais):
+          return X @ poids[0]
+
+
+      print(propager(X, poids, biais).round(3))
+    hints:
+      - "Une boucle `for i, (W, b) in enumerate(zip(poids, biais))`."
+      - "`A = A @ W + b`, puis ReLU si `i < len(poids) - 1`."
+      - "Pour la dernière couche : `E = np.exp(Z - Z.max(axis=1, keepdims=True))` puis normaliser."
+    solution: |
+      import numpy as np
+
+      rng = np.random.default_rng(0)
+      poids = [rng.normal(size=(4, 8)), rng.normal(size=(8, 6)), rng.normal(size=(6, 3))]
+      biais = [np.zeros(8), np.zeros(6), np.zeros(3)]
+      X = rng.normal(size=(5, 4))
+
+
+      def propager(X, poids, biais):
+          A = X
+          for i, (W, b) in enumerate(zip(poids, biais)):
+              Z = A @ W + b
+              if i < len(poids) - 1:
+                  A = np.maximum(0, Z)
+              else:
+                  E = np.exp(Z - Z.max(axis=1, keepdims=True))
+                  A = E / E.sum(axis=1, keepdims=True)
+          return A
+
+
+      print(propager(X, poids, biais).round(3))
+    explanations:
+      1: "Import de NumPy."
+      3: "Générateur reproductible."
+      4: "Un réseau 4 → 8 → 6 → 3."
+      5: "Des biais nuls."
+      6: "Un lot de cinq exemples."
+      9: "La fonction reçoit le lot et les listes de poids et de biais."
+      10: "L'entrée de la première couche."
+      11: "Pour chaque couche."
+      12: "Les sommes pondérées."
+      13: "Si ce n'est pas la dernière couche."
+      14: "Activation ReLU."
+      15: "Sinon."
+      16: "Les exponentielles stabilisées."
+      17: "Le softmax."
+      18: "Renvoie les probabilités de sortie."
+      21: "Affiche une matrice 5 × 3 dont chaque ligne somme à 1."
+    check: |
+      import numpy as np
+      p = propager(X, poids, biais)
+      A = np.maximum(0, np.maximum(0, X @ poids[0]) @ poids[1]) @ poids[2]
+      ref = np.exp(A - A.max(axis=1, keepdims=True)); ref /= ref.sum(axis=1, keepdims=True)
+      assert p.shape == (5, 3) and np.allclose(p, ref), "ReLU sur les couches cachées, softmax en sortie."
+      p2 = propager(X, poids[:1], biais[:1])
+      assert p2.shape == (5, 8) and np.allclose(p2.sum(axis=1), 1), "Avec une seule couche, c'est directement un softmax."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-mlp
+    title: Un premier réseau entraîné
+    difficulty: avance
+    objective: Entraîner et évaluer un MLPClassifier.
+    statement: |
+      Entraînez `reseau`, un pipeline `make_pipeline(StandardScaler(), MLPClassifier(...))` avec une couche cachée de 32 neurones, `max_iter=300`, `early_stopping=True` et `random_state=0`, sur `X_tr`, `y_tr`. Renseignez `exactitude` (sur le test) et `n_epoques` (le nombre d'époques réalisées, attribut `n_iter_` du MLP).
+    starter_code: |
+      from sklearn.datasets import load_digits
+      from sklearn.model_selection import train_test_split
+      from sklearn.neural_network import MLPClassifier
+      from sklearn.pipeline import make_pipeline
+      from sklearn.preprocessing import StandardScaler
+
+      X, y = load_digits(return_X_y=True)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+
+      reseau = None
+      exactitude = n_epoques = None
+      print(exactitude, n_epoques)
+    hints:
+      - "`MLPClassifier(hidden_layer_sizes=(32,), max_iter=300, early_stopping=True, random_state=0)`."
+      - "Le MLP du pipeline : `reseau.named_steps[\"mlpclassifier\"]` ou `reseau[-1]`."
+      - "`reseau.score(X_te, y_te)` donne l'exactitude."
+    solution: |
+      from sklearn.datasets import load_digits
+      from sklearn.model_selection import train_test_split
+      from sklearn.neural_network import MLPClassifier
+      from sklearn.pipeline import make_pipeline
+      from sklearn.preprocessing import StandardScaler
+
+      X, y = load_digits(return_X_y=True)
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=0, stratify=y)
+
+      reseau = make_pipeline(StandardScaler(), MLPClassifier(hidden_layer_sizes=(32,), max_iter=300, early_stopping=True,
+                                                             random_state=0)).fit(X_tr, y_tr)
+      exactitude = reseau.score(X_te, y_te)
+      n_epoques = reseau[-1].n_iter_
+      print(exactitude, n_epoques)
+    explanations:
+      1: "Les chiffres manuscrits de 8 × 8 pixels."
+      2: "La fonction de découpage."
+      3: "Le perceptron multicouche de scikit-learn."
+      4: "La construction de pipeline."
+      5: "La standardisation."
+      7: "1 797 images de 64 pixels et leur chiffre."
+      8: "Un jeu de test stratifié."
+      10: "Standardisation puis réseau à une couche cachée de 32 neurones, avec arrêt anticipé…"
+      11: "… reproductible, entraîné sur le jeu d'entraînement."
+      12: "L'exactitude sur le test."
+      13: "Le nombre d'époques avant l'arrêt."
+      14: "Affiche une exactitude proche de 95 % et le nombre d'époques."
+    check: |
+      from sklearn.neural_network import MLPClassifier
+      assert reseau is not None and isinstance(reseau[-1], MLPClassifier), "Le dernier élément du pipeline doit être un MLPClassifier."
+      assert reseau[-1].hidden_layer_sizes == (32,) and reseau[-1].early_stopping is True
+      assert abs(exactitude - reseau.score(X_te, y_te)) < 1e-12 and exactitude > 0.9, f"exactitude vaut {exactitude}."
+      assert n_epoques == reseau[-1].n_iter_ and n_epoques < 300
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Que calcule un neurone artificiel avant son activation ?
+        choices:
+          - text: La somme pondérée de ses entrées plus un biais.
+            correct: true
+          - text: Le produit de ses entrées.
+          - text: La moyenne de ses poids.
+          - text: Le maximum de ses entrées.
+        explanation: z = w · x + b, puis a = f(z).
+        review: theorie
+      - type: single
+        prompt: Pourquoi le perceptron simple ne peut-il pas apprendre le OU exclusif ?
+        choices:
+          - text: Ses classes ne sont pas séparables par une droite.
+            correct: true
+          - text: Il manque de données.
+          - text: Son taux d'apprentissage est trop faible.
+          - text: Il ne gère que des entrées continues.
+        explanation: Le perceptron ne trace qu'une frontière linéaire.
+        review: theorie
+      - type: single
+        prompt: Quelle activation utilise-t-on par défaut dans les couches cachées ?
+        choices:
+          - text: ReLU
+            correct: true
+          - text: Softmax
+          - text: Identité
+          - text: Marche d'escalier
+        explanation: Elle ne sature pas pour les valeurs positives et se calcule vite.
+        review: theorie
+      - type: single
+        prompt: Que se passe-t-il si l'on empile des couches sans activation non linéaire ?
+        choices:
+          - text: Le réseau reste équivalent à une seule couche linéaire.
+            correct: true
+          - text: Le réseau devient plus puissant.
+          - text: L'entraînement échoue toujours.
+          - text: Les poids deviennent nuls.
+        explanation: Une composition de fonctions linéaires est linéaire.
+        review: demo
+      - type: single
+        prompt: Quelle activation de sortie pour une classification en 10 classes ?
+        choices:
+          - text: Softmax
+            correct: true
+          - text: ReLU
+          - text: Identité
+          - text: Tangente hyperbolique
+        explanation: Elle produit dix probabilités de somme 1.
+        review: theorie
+      - type: single
+        prompt: Combien de paramètres a une couche dense de 100 entrées et 20 neurones ?
+        choices:
+          - text: "2 020"
+            correct: true
+          - text: "2 000"
+          - text: "120"
+          - text: "100"
+        explanation: 100 × 20 poids et 20 biais.
+        review: explications
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Un neurone à activation sigmoïde est équivalent à…
+        choices:
+          - text: une régression logistique.
+            correct: true
+          - text: un arbre de décision.
+          - text: K-Means.
+          - text: une forêt aléatoire.
+        explanation: Même formule σ(w · x + b).
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          print(np.maximum(0, np.array([-1.5, 0.0, 2.0])))
+        choices:
+          - text: "`[0. 0. 2.]`"
+            correct: true
+          - text: "`[-1.5  0.   2. ]`"
+          - text: "`[1.5 0.  2. ]`"
+          - text: "`[0. 0. 0.]`"
+        explanation: C'est la ReLU.
+        review: code
+      - type: single
+        prompt: Dans la propagation avant $Z = XW + b$, quelle est la forme de $W$ pour une couche de 64 entrées et 32 neurones ?
+        choices:
+          - text: (64, 32)
+            correct: true
+          - text: (32, 64)
+          - text: (64, 64)
+          - text: (32,)
+        explanation: X de forme (m, 64) fois W de forme (64, 32) donne (m, 32).
+        review: code
+      - type: single
+        prompt: Que dit le théorème d'approximation universelle ?
+        choices:
+          - text: Un réseau à une couche cachée assez large peut approcher toute fonction continue.
+            correct: true
+          - text: Tout réseau converge en une époque.
+          - text: Les réseaux profonds sont toujours meilleurs.
+          - text: Un neurone suffit pour tout problème.
+        explanation: Il ne dit rien de la facilité d'apprentissage ni du nombre de neurones nécessaires.
+        review: theorie
+      - type: single
+        prompt: Qu'est-ce que la saturation d'une activation ?
+        choices:
+          - text: Une dérivée presque nulle pour les grandes valeurs, qui ralentit l'apprentissage.
+            correct: true
+          - text: Une sortie supérieure à 1.
+          - text: Un dépassement de mémoire.
+          - text: Un neurone toujours actif.
+        explanation: La sigmoïde et la tangente saturent, la ReLU non pour z > 0.
+        review: explications
+      - type: single
+        prompt: Pourquoi soustraire le maximum dans le calcul du softmax ?
+        choices:
+          - text: Pour éviter que les exponentielles dépassent la capacité des nombres flottants.
+            correct: true
+          - text: Pour changer les probabilités.
+          - text: Pour rendre les scores négatifs positifs.
+          - text: Pour accélérer l'entraînement.
+        explanation: Le résultat est mathématiquement identique.
+        review: code
+      - type: single
+        prompt: Qu'est-ce qu'une époque ?
+        choices:
+          - text: Un passage complet sur toutes les données d'entraînement.
+            correct: true
+          - text: Une mise à jour d'un seul poids.
+          - text: Une couche du réseau.
+          - text: Le temps de prédiction.
+        explanation: L'entraînement compte généralement des dizaines ou centaines d'époques.
+        review: demo
+      - type: single
+        prompt: Pourquoi initialiser les poids avec un écart-type de $\sqrt{2/n_{in}}$ pour des couches ReLU ?
+        choices:
+          - text: Pour conserver à peu près la variance des activations d'une couche à l'autre.
+            correct: true
+          - text: Pour rendre les poids positifs.
+          - text: Pour accélérer la prédiction.
+          - text: Pour réduire le nombre de paramètres.
+        explanation: C'est l'initialisation de He.
+        review: code
+      - type: single
+        prompt: Quelle activation de sortie pour prévoir un prix ?
+        choices:
+          - text: Identité
+            correct: true
+          - text: Sigmoïde
+          - text: Softmax
+          - text: ReLU obligatoirement
+        explanation: La sortie doit pouvoir prendre toute valeur réelle.
+        review: theorie
+      - type: single
+        prompt: Quelle règle met à jour les poids du perceptron pour un exemple mal classé ?
+        choices:
+          - text: w ← w + η (y − ŷ) x
+            correct: true
+          - text: w ← w − x
+          - text: w ← 0
+          - text: w ← w × η
+        explanation: Les poids bougent dans la direction qui corrige l'erreur.
+        review: theorie
+      - type: multiple
+        prompt: Pourquoi standardiser les entrées d'un réseau de neurones ?
+        choices:
+          - text: Pour que toutes les variables aient une échelle comparable
+            correct: true
+          - text: Pour accélérer et stabiliser l'entraînement
+            correct: true
+          - text: Pour que l'initialisation des poids soit adaptée
+            correct: true
+          - text: Parce que les réseaux refusent les valeurs négatives
+        explanation: Des entrées d'échelles très différentes ralentissent la descente de gradient.
+        review: demo
+      - type: truefalse
+        prompt: Deux neurones cachés à activation ReLU suffisent à résoudre le OU exclusif.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: C'est l'exemple construit dans les explications.
+        review: explications
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m06-c01-tp-chiffres
+    kind: tp
+    title: La reconnaissance de chiffres manuscrits
+    expected: "Exactitude du réseau sur le test :"
+    estimated_hours: 1.5
+    context: |
+      La Poste d'un pays fictif veut automatiser la lecture des codes postaux écrits à la main. Vous travaillez sur des images de chiffres de 8 × 8 pixels (le jeu `digits` de scikit-learn) et comparez plusieurs architectures de réseau.
+
+      ```python-run
+      import matplotlib.pyplot as plt
+      import numpy as np
+      from sklearn.datasets import load_digits
+
+      chiffres = load_digits()
+      X, y = chiffres.data, chiffres.target
+      print(X.shape, "images de", chiffres.images.shape[1:], "pixels ; valeurs de", X.min(), "à", X.max())
+      fig, axes = plt.subplots(1, 10, figsize=(12, 1.6))
+      for ax, img, cible in zip(axes, chiffres.images, y):
+          ax.imshow(img, cmap="gray_r")
+          ax.set_title(cible)
+          ax.axis("off")
+      plt.show()
+      ```
+    objectives:
+      - Préparer des images pour un réseau dense
+      - Comparer un modèle linéaire et des réseaux de tailles différentes
+      - Analyser les erreurs d'un classifieur multiclasse
+    steps:
+      - title: Préparation
+        instructions: |
+          Découpez en entraînement (75 %) et test (25 %), de façon stratifiée. Ramenez les pixels entre 0 et 1.
+      - title: Référence linéaire
+        instructions: |
+          Entraînez une régression logistique multiclasse et mesurez son exactitude.
+      - title: Architectures
+        instructions: |
+          Comparez en validation croisée des MLP à une couche (16, 64, 256 neurones) et à deux couches (64, 32). Comptez leurs paramètres.
+      - title: Modèle final
+        instructions: |
+          Entraînez la meilleure architecture avec arrêt anticipé et tracez sa courbe de perte.
+      - title: Erreurs
+        instructions: |
+          Affichez la matrice de confusion et les images mal classées. Quelles confusions sont les plus fréquentes ?
+    deliverables:
+      - Le notebook commenté
+      - Un tableau comparatif (architecture, paramètres, exactitude)
+    criteria:
+      - {label: Préparation et protocole, points: 20}
+      - {label: Comparaison des architectures, points: 35}
+      - {label: Modèle final et courbe, points: 20}
+      - {label: Analyse des erreurs, points: 25}
+    solution: |
+      **Résultat attendu** : la régression logistique atteint déjà une bonne exactitude ; un MLP à une couche cachée d'au moins 64 neurones fait mieux. Les confusions restantes concernent des chiffres de forme proche.
+
+      ```python
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.metrics import confusion_matrix
+      from sklearn.model_selection import cross_val_score, train_test_split
+      from sklearn.neural_network import MLPClassifier
+
+      X_tr, X_te, y_tr, y_te = train_test_split(X / 16, y, test_size=0.25, random_state=0, stratify=y)
+      lin = LogisticRegression(max_iter=3000).fit(X_tr, y_tr)
+      print(f"Régression logistique : exactitude test {lin.score(X_te, y_te):.3f}")
+
+      resultats = {}
+      for couches in [(16,), (64,), (256,), (64, 32)]:
+          mlp = MLPClassifier(hidden_layer_sizes=couches, max_iter=500, random_state=0)
+          score = cross_val_score(mlp, X_tr, y_tr, cv=3).mean()
+          tailles = [64, *couches, 10]
+          n_param = sum(a * b + b for a, b in zip(tailles[:-1], tailles[1:]))
+          resultats[couches] = score
+          print(f"MLP {str(couches):<9} {n_param:>6} paramètres | exactitude CV {score:.3f}")
+
+      meilleure = max(resultats, key=resultats.get)
+      final = MLPClassifier(hidden_layer_sizes=meilleure, max_iter=500, early_stopping=True, n_iter_no_change=20,
+                            random_state=0).fit(X_tr, y_tr)
+      pred = final.predict(X_te)
+      cm = confusion_matrix(y_te, pred)
+      np.fill_diagonal(cm, 0)
+      i, j = np.unravel_index(cm.argmax(), cm.shape)
+      print(f"Architecture retenue : {meilleure}, {final.n_iter_} époques")
+      print(f"Confusion la plus fréquente : {i} pris pour {j} ({cm[i, j]} fois)")
+      print(f"Exactitude du réseau sur le test : {final.score(X_te, y_te):.3f}")
+      ```
+
+      **Explications**
+
+      - Ramener les pixels entre 0 et 1 joue le même rôle que la standardisation : l'entraînement est plus rapide et plus stable.
+      - Un réseau dense traite l'image comme une liste de 64 nombres et ignore la proximité des pixels : les réseaux convolutifs (chapitre 4) exploitent cette structure.
+      - Version PyTorch : `nn.Sequential(nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, 10))` entraîné avec `nn.CrossEntropyLoss` et l'optimiseur Adam (chapitre 3).
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m06-c01-projet-qualite
+    kind: projet
+    title: Un réseau pour prévoir la résistance d'un béton
+    expected: "Erreur absolue moyenne du réseau sur le test :"
+    estimated_hours: 3
+    context: |
+      Une cimenterie veut prévoir la résistance à la compression de ses bétons à 28 jours à partir de leur composition, pour éviter des essais en laboratoire longs et coûteux. Vous disposez de 1 500 formulations testées (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(191)
+      n = 1500
+      beton = pd.DataFrame({
+          "ciment_kg": rng.uniform(150, 520, n).round(),
+          "laitier_kg": np.where(rng.random(n) < 0.5, 0, rng.uniform(20, 300, n)).round(),
+          "cendres_kg": np.where(rng.random(n) < 0.55, 0, rng.uniform(30, 200, n)).round(),
+          "eau_kg": rng.uniform(140, 230, n).round(),
+          "adjuvant_kg": np.where(rng.random(n) < 0.35, 0, rng.uniform(1, 25, n)).round(1),
+          "gravier_kg": rng.uniform(800, 1150, n).round(),
+          "sable_kg": rng.uniform(600, 950, n).round(),
+          "age_jours": rng.choice([3, 7, 14, 28, 56, 90], n, p=[0.1, 0.15, 0.1, 0.4, 0.15, 0.1]),
+      })
+      liant = beton["ciment_kg"] + 0.7 * beton["laitier_kg"] + 0.4 * beton["cendres_kg"]
+      ratio = beton["eau_kg"] / liant
+      maturite = np.log1p(beton["age_jours"]) / np.log1p(28)
+      beton["resistance_mpa"] = (95 * np.exp(-2.2 * ratio) * maturite ** 0.8 * (1 + 0.012 * beton["adjuvant_kg"])
+                                 + rng.normal(0, 3, n)).round(1)
+      print(beton.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Une **exploration** : distributions, liens entre la résistance et le rapport eau / liant, l'âge.
+      2. Un **protocole** : 20 % de test, standardisation dans un pipeline.
+      3. Des **références** : régression linéaire, régression linéaire avec variables construites (rapport eau / liant, logarithme de l'âge), forêt aléatoire.
+      4. Un **MLPRegressor** dont vous comparez plusieurs architectures et forces de régularisation (`alpha`) en validation croisée.
+      5. L'analyse des **courbes de perte** et de l'effet de la standardisation (essayez sans).
+      6. Une **note** au responsable qualité : précision attendue, formulations où le modèle se trompe le plus, et recommandation sur son usage (remplacer ou compléter les essais ?).
+
+      **Bonus** : reproduisez le meilleur réseau en PyTorch ou Keras dans un notebook.
+    objectives:
+      - Entraîner un réseau de régression sur des données tabulaires
+      - Comparer un réseau à des modèles classiques
+      - Juger l'intérêt d'un réseau selon les données
+    deliverables:
+      - Le notebook complet
+      - Une note d'une page au responsable qualité
+    criteria:
+      - {label: Exploration et protocole, points: 20}
+      - {label: Références et variables construites, points: 25}
+      - {label: Réseau, architectures et régularisation, points: 30}
+      - {label: Analyse et note, points: 25}
+    solution: |
+      **Résultats de référence** : la régression linéaire sur les variables brutes est nettement battue ; le MLP, qui apprend seul les non-linéarités, rivalise avec la forêt et avec une régression sur des variables bien construites.
+
+      ```python
+      from sklearn.ensemble import RandomForestRegressor
+      from sklearn.linear_model import LinearRegression
+      from sklearn.metrics import mean_absolute_error
+      from sklearn.model_selection import KFold, cross_val_score, train_test_split
+      from sklearn.neural_network import MLPRegressor
+      from sklearn.pipeline import make_pipeline
+      from sklearn.preprocessing import StandardScaler
+
+      X, y = beton.drop(columns="resistance_mpa"), beton["resistance_mpa"]
+      X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, random_state=0)
+      cv = KFold(5, shuffle=True, random_state=0)
+      mae = lambda m, A: -cross_val_score(m, A, y_tr, cv=cv, scoring="neg_mean_absolute_error").mean()
+
+
+      def construire(df):
+          d = df.copy()
+          d["ratio_eau_liant"] = d["eau_kg"] / (d["ciment_kg"] + 0.7 * d["laitier_kg"] + 0.4 * d["cendres_kg"])
+          d["log_age"] = np.log1p(d["age_jours"])
+          return d
+
+
+      print(f"Linéaire brute         : MAE CV {mae(LinearRegression(), X_tr):.2f} MPa")
+      print(f"Linéaire construite    : MAE CV {mae(LinearRegression(), construire(X_tr)):.2f} MPa")
+      print(f"Forêt aléatoire        : MAE CV {mae(RandomForestRegressor(n_estimators=200, random_state=0), X_tr):.2f} MPa")
+      meilleur = None
+      for couches in [(32,), (64, 32), (128, 64)]:
+          for alpha in [1e-4, 1e-2, 1.0]:
+              reseau = make_pipeline(StandardScaler(), MLPRegressor(hidden_layer_sizes=couches, alpha=alpha, max_iter=2000,
+                                                                    early_stopping=True, n_iter_no_change=30, random_state=0))
+              score = mae(reseau, X_tr)
+              if meilleur is None or score < meilleur[0]:
+                  meilleur = (score, couches, alpha, reseau)
+      print(f"Meilleur MLP {meilleur[1]}, alpha={meilleur[2]} : MAE CV {meilleur[0]:.2f} MPa")
+      final = meilleur[3].fit(X_tr, y_tr)
+      erreurs = (y_te - final.predict(X_te)).abs()
+      print("Erreur moyenne par âge :", erreurs.groupby(X_te["age_jours"]).mean().round(2).to_dict())
+      print(f"Erreur absolue moyenne du réseau sur le test : {erreurs.mean():.2f} MPa")
+      ```
+
+      **Points d'attention**
+
+      - Sans standardisation, le MLP converge mal : les quantités en kilogrammes (des centaines) dominent l'âge en jours.
+      - Le réseau retrouve seul l'effet du rapport eau / liant que la régression linéaire ne voit qu'avec une variable construite : c'est l'intérêt d'un modèle non linéaire flexible. Sur des données tabulaires de taille modeste, il ne bat pas systématiquement une forêt ou un gradient boosting.
+      - Avec une erreur d'environ 2 à 3 MPa, le modèle peut **trier** les formulations à tester en priorité, mais ne remplace pas l'essai réglementaire.
