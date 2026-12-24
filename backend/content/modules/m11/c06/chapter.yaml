@@ -1,0 +1,1084 @@
+# Module 11, chapitre 6 : Monitoring et mise en production
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les journaux, les métriques, les alertes, la dérive et la mise en production.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  - key: ex01-journal
+    title: "Un journal structuré et sobre"
+    difficulty: facile
+    objective: "Produire des lignes JSON sans donnée personnelle."
+    statement: |
+      Écrivez `ligne(niveau, evenement, champs, interdits)` qui renvoie une chaîne JSON (`ensure_ascii=False`) contenant `niveau`, `evenement`, puis les `champs`. La valeur d'un champ dont le nom est dans `interdits` devient `"***"`, y compris dans les dictionnaires imbriqués. Le dictionnaire reçu ne doit pas être modifié.
+    starter_code: |
+      import json
+
+
+      def ligne(niveau, evenement, champs, interdits):
+          return json.dumps({"niveau": niveau, "evenement": evenement, **champs}, ensure_ascii=False)
+
+
+      C = {"requete": "a1", "client": {"id": 7, "email": "client@example.org"}, "duree_ms": 82}
+      print(ligne("info", "prédiction", C, {"email", "jeton"}))
+    hints:
+      - "Une fonction récursive nettoie un dictionnaire et appelle la même sur ses sous-dictionnaires."
+      - "Construisez un nouveau dictionnaire au lieu de modifier l'original."
+      - "`isinstance(v, dict)`"
+    solution: |
+      import json
+
+
+      def ligne(niveau, evenement, champs, interdits):
+          def nettoyer(d):
+              return {k: "***" if k in interdits else nettoyer(v) if isinstance(v, dict) else v for k, v in d.items()}
+          return json.dumps({"niveau": niveau, "evenement": evenement, **nettoyer(champs)}, ensure_ascii=False)
+
+
+      C = {"requete": "a1", "client": {"id": 7, "email": "client@example.org"}, "duree_ms": 82}
+      print(ligne("info", "prédiction", C, {"email", "jeton"}))
+    explanations:
+      1: "Le format des journaux."
+      4: "Une ligne de journal."
+      5: "Une copie sans donnée sensible."
+      6: "Masqué, nettoyé en profondeur ou gardé tel quel."
+      7: "Une seule ligne, accents lisibles."
+      10: "Un champ sensible se cache dans un sous-dictionnaire."
+      11: "L'adresse est remplacée par ***."
+    check: |
+      import json as _j
+      s = ligne("info", "prédiction", C, {"email", "jeton"})
+      assert _j.loads(s) == {"niveau": "info", "evenement": "prédiction", "requete": "a1", "client": {"id": 7, "email": "***"}, "duree_ms": 82}
+      assert "prédiction" in s and "\n" not in s and C["client"]["email"] == "client@example.org"
+      assert _j.loads(ligne("error", "x", {"a": {"b": {"jeton": "abc"}}}, {"jeton"}))["a"]["b"]["jeton"] == "***"
+
+  - key: ex02-resume
+    title: "Résumer une fenêtre de trafic"
+    difficulty: facile
+    objective: "Calculer débit, taux d'erreurs et centiles."
+    statement: |
+      Les requêtes sont des couples `(code, duree_ms)`. Écrivez `resumer(requetes, secondes)` qui renvoie `{"debit", "erreurs", "p50", "p95"}` : débit en requêtes par seconde (2 décimales), part des codes supérieurs ou égaux à 500 (4 décimales), centiles des durées par `np.percentile` (1 décimale). Les codes 4xx ne sont pas des erreurs du service. Une fenêtre vide renvoie un débit et des erreurs à `0.0` et des centiles à `None`.
+    starter_code: |
+      import numpy as np
+
+
+      def resumer(requetes, secondes):
+          return {"debit": 0.0, "erreurs": 0.0, "p50": None, "p95": None}
+
+
+      R = [(200, 40)] * 90 + [(404, 15)] * 4 + [(500, 900)] * 6
+      print(resumer(R, 60))
+    hints:
+      - "Traitez d'abord la fenêtre vide."
+      - "`sum(c >= 500 for c, _ in requetes)`"
+      - "Convertissez en `float` avant d'arrondir."
+    solution: |
+      import numpy as np
+
+
+      def resumer(requetes, secondes):
+          if not requetes:
+              return {"debit": 0.0, "erreurs": 0.0, "p50": None, "p95": None}
+          durees = [d for _, d in requetes]
+          erreurs = sum(c >= 500 for c, _ in requetes) / len(requetes)
+          return {"debit": round(len(requetes) / secondes, 2), "erreurs": round(erreurs, 4),
+                  "p50": round(float(np.percentile(durees, 50)), 1), "p95": round(float(np.percentile(durees, 95)), 1)}
+
+
+      R = [(200, 40)] * 90 + [(404, 15)] * 4 + [(500, 900)] * 6
+      print(resumer(R, 60))
+    explanations:
+      1: "Les centiles."
+      4: "Les requêtes et la durée de la fenêtre."
+      5: "Aucune requête."
+      6: "Pas de centile à inventer."
+      7: "Les durées."
+      8: "Les erreurs du service, pas celles du client."
+      9: "Trafic et erreurs."
+      10: "Le cas courant et les moins bien servis."
+      13: "Six pour cent d'erreurs, très lentes."
+      14: "Le p50 est rassurant, le p95 ne l'est pas."
+    check: |
+      assert resumer(R, 60) == {"debit": 1.67, "erreurs": 0.06, "p50": 40.0, "p95": 900.0}
+      assert resumer([], 60) == {"debit": 0.0, "erreurs": 0.0, "p50": None, "p95": None}
+      assert resumer([(404, 10), (200, 20)], 1)["erreurs"] == 0.0
+
+  - key: ex03-budget
+    title: "Le budget d'erreur"
+    difficulty: facile
+    objective: "Suivre la consommation d'un objectif de service."
+    statement: |
+      Écrivez `budget(requetes, erreurs, objectif)` qui renvoie `(autorisees, restantes, consomme)` : erreurs autorisées (entier arrondi), erreurs restantes (négatif si dépassé) et part consommée (2 décimales). Écrivez `decision(consomme)` : `"livrer"` sous 0.5, `"prudence"` de 0.5 inclus à 1 exclu, `"geler"` à partir de 1.
+    starter_code: |
+      def budget(requetes, erreurs, objectif):
+          return 0, 0, 0.0
+
+
+      def decision(consomme):
+          return "livrer"
+
+
+      for erreurs in (400, 1300, 2400):
+          b = budget(400_000, erreurs, 0.995)
+          print(b, decision(b[2]))
+    hints:
+      - "Les erreurs autorisées : `requetes * (1 - objectif)`."
+      - "Arrondissez : `1 - 0.995` n'est pas exactement 0,005 en virgule flottante."
+      - "Testez les seuils du plus grand au plus petit."
+    solution: |
+      def budget(requetes, erreurs, objectif):
+          autorisees = round(requetes * (1 - objectif))
+          return autorisees, autorisees - erreurs, round(erreurs / autorisees, 2)
+
+
+      def decision(consomme):
+          if consomme >= 1:
+              return "geler"
+          return "prudence" if consomme >= 0.5 else "livrer"
+
+
+      for erreurs in (400, 1300, 2400):
+          b = budget(400_000, erreurs, 0.995)
+          print(b, decision(b[2]))
+    explanations:
+      1: "Le trafic, les erreurs et l'objectif."
+      2: "Le droit à l'erreur, arrondi."
+      3: "Autorisées, restantes et part consommée."
+      6: "Ce que l'équipe en fait."
+      7: "Budget épuisé."
+      8: "On fiabilise avant de livrer."
+      9: "À moitié consommé, on ralentit."
+      12: "Trois situations."
+      13: "Deux mille erreurs autorisées."
+      14: "livrer, prudence puis geler."
+    check: |
+      assert budget(400_000, 400, 0.995) == (2000, 1600, 0.2) and budget(400_000, 2400, 0.995) == (2000, -400, 1.2)
+      assert [decision(x) for x in (0.0, 0.49, 0.5, 0.99, 1.0, 3)] == ["livrer", "livrer", "prudence", "prudence", "geler", "geler"]
+
+  - key: ex04-psi
+    title: "Mesurer une dérive par catégorie"
+    difficulty: intermediaire
+    objective: "Calculer un PSI et trouver sa cause principale."
+    statement: |
+      Écrivez `psi_categories(reference, actuel, eps=1e-4)` : deux listes de catégories. Pour chaque catégorie présente dans l'une ou l'autre, calculez les parts `p` et `q` (jamais inférieures à `eps`) et la contribution `(q - p) * ln(q / p)`. Renvoyez `(total, detail)` : le total arrondi à 3 décimales et la liste `(categorie, contribution)` arrondie à 3 décimales, triée par contribution décroissante puis par nom.
+    starter_code: |
+      import math
+
+
+      def psi_categories(reference, actuel, eps=1e-4):
+          return 0.0, []
+
+
+      REF = ["web"] * 60 + ["magasin"] * 40
+      ACT = ["web"] * 55 + ["magasin"] * 25 + ["appli"] * 20
+      print(psi_categories(REF, ACT))
+    hints:
+      - "`set(reference) | set(actuel)` donne toutes les catégories."
+      - "`max(eps, liste.count(c) / len(liste))` évite le logarithme de zéro."
+      - "Arrondissez le total à partir des contributions non arrondies."
+    solution: |
+      import math
+
+
+      def psi_categories(reference, actuel, eps=1e-4):
+          detail = []
+          for c in set(reference) | set(actuel):
+              p = max(eps, reference.count(c) / len(reference))
+              q = max(eps, actuel.count(c) / len(actuel))
+              detail.append((c, (q - p) * math.log(q / p)))
+          total = round(sum(v for _, v in detail), 3)
+          detail = sorted(((c, round(v, 3)) for c, v in detail), key=lambda x: (-x[1], x[0]))
+          return total, detail
+
+
+      REF = ["web"] * 60 + ["magasin"] * 40
+      ACT = ["web"] * 55 + ["magasin"] * 25 + ["appli"] * 20
+      print(psi_categories(REF, ACT))
+    explanations:
+      1: "Le logarithme."
+      4: "Les deux populations."
+      5: "Les contributions."
+      6: "Toutes les catégories, y compris les nouvelles."
+      7: "Part de référence."
+      8: "Part actuelle."
+      9: "Sa contribution, toujours positive."
+      10: "Le PSI."
+      11: "La cause principale en premier."
+      12: "Le total et son explication."
+      15: "Deux canaux à l'entraînement."
+      16: "Un canal inconnu apparaît."
+      17: "Le nouveau canal explique presque tout."
+    check: |
+      t, d = psi_categories(REF, ACT)
+      assert t == 1.594 and [c for c, _ in d] == ["appli", "magasin", "web"] and d[0][1] > 1.5, (t, d)
+      assert psi_categories(REF, REF) == (0.0, [("magasin", 0.0), ("web", 0.0)])
+
+  - key: ex05-qualite
+    title: "Contrôler les entrées avant le modèle"
+    difficulty: intermediaire
+    objective: "Repérer des données cassées à partir d'un profil de référence."
+    statement: |
+      `profil` associe une colonne à `{"min", "max", "nuls_max"}` (`nuls_max` : part de valeurs manquantes tolérée). Écrivez `controler(df, profil)` qui renvoie la liste des problèmes, colonnes dans l'ordre du profil : `"<col> absente"` ; sinon `"<col> : <x> % de valeurs manquantes"` si la tolérance est dépassée ; puis `"<col> : <n> valeurs hors limites"` ; puis `"<col> constante"` si les valeurs présentes sont toutes identiques et qu'il y en a au moins deux. Le pourcentage est arrondi à l'entier. Une même colonne peut cumuler plusieurs problèmes.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+
+      def controler(df, profil):
+          return []
+
+
+      P = {"age": {"min": 18, "max": 110, "nuls_max": 0.05}, "prix": {"min": 0, "max": 500, "nuls_max": 0.0}, "visites": {"min": 0, "max": 200, "nuls_max": 0.1}}
+      DF = pd.DataFrame({"age": [34, 51, np.nan, 230], "prix": [20.0, 20.0, 20.0, 20.0]})
+      print(controler(DF, P))
+    hints:
+      - "`df[c].isna().mean()` donne la part de valeurs manquantes."
+      - "Travaillez ensuite sur `df[c].dropna()`."
+      - "`s.nunique() == 1` détecte une colonne constante."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+
+      def controler(df, profil):
+          problemes = []
+          for c, regle in profil.items():
+              if c not in df:
+                  problemes.append(f"{c} absente")
+                  continue
+              nuls, s = df[c].isna().mean(), df[c].dropna()
+              if nuls > regle["nuls_max"]:
+                  problemes.append(f"{c} : {nuls * 100:.0f} % de valeurs manquantes")
+              hors = int(((s < regle["min"]) | (s > regle["max"])).sum())
+              if hors:
+                  problemes.append(f"{c} : {hors} valeurs hors limites")
+              if len(s) > 1 and s.nunique() == 1:
+                  problemes.append(f"{c} constante")
+          return problemes
+
+
+      P = {"age": {"min": 18, "max": 110, "nuls_max": 0.05}, "prix": {"min": 0, "max": 500, "nuls_max": 0.0}, "visites": {"min": 0, "max": 200, "nuls_max": 0.1}}
+      DF = pd.DataFrame({"age": [34, 51, np.nan, 230], "prix": [20.0, 20.0, 20.0, 20.0]})
+      print(controler(DF, P))
+    explanations:
+      1: "Les valeurs manquantes."
+      2: "Les tableaux."
+      5: "Les données reçues et ce qu'on attend."
+      6: "Les constats."
+      7: "Chaque colonne attendue."
+      8: "La colonne n'est pas arrivée."
+      9: "Constat."
+      10: "Rien d'autre à vérifier."
+      11: "Part manquante et valeurs présentes."
+      12: "Trop de trous."
+      13: "Constat."
+      14: "Les valeurs impossibles."
+      15: "Au moins une."
+      16: "Constat."
+      17: "Toujours la même valeur."
+      18: "Souvent un capteur ou une jointure en panne."
+      19: "La liste, vide si tout va bien."
+      22: "Le profil appris à l'entraînement."
+      23: "Des données abîmées."
+      24: "Quatre constats, dont une colonne absente."
+    check: |
+      assert controler(DF, P) == ["age : 25 % de valeurs manquantes", "age : 1 valeurs hors limites", "prix constante", "visites absente"]
+      ok = pd.DataFrame({"age": [20, 40], "prix": [1.0, 2.0], "visites": [3, 9]})
+      assert controler(ok, P) == [] and controler(ok.head(1), P) == []
+
+  - key: ex06-alerte
+    title: "Une alerte à deux fenêtres"
+    difficulty: intermediaire
+    objective: "N'alerter que pour un problème important et toujours en cours."
+    statement: |
+      `minutes` est une liste de `(requetes, erreurs)`. La vitesse sur une fenêtre est le taux d'erreurs de cette fenêtre divisé par `(1 - objectif)` ; elle vaut 0 sans requête. Écrivez `alertes(minutes, objectif=0.995, longue=30, courte=5, seuil=6)` qui renvoie les indices où une notification **démarre** : l'état est « en alerte » quand les vitesses des deux fenêtres (qui se terminent à la minute courante incluse, tronquées au début) dépassent strictement `seuil` ; on notifie seulement au passage de calme à alerte.
+    starter_code: |
+      def alertes(minutes, objectif=0.995, longue=30, courte=5, seuil=6):
+          return [t for t, (n, e) in enumerate(minutes) if n and e / n > 0.03]
+
+
+      CALME, PIC, PANNE = (100, 0), (100, 10), (100, 12)
+      M = [CALME] * 40 + [PIC] + [CALME] * 30 + [PANNE] * 20 + [CALME] * 20
+      print(alertes(M))
+    hints:
+      - "Une fonction `vitesse(t, fenetre)` évite de se répéter."
+      - "`minutes[max(0, t - fenetre + 1): t + 1]`"
+      - "Mémorisez l'état de la minute précédente."
+    solution: |
+      def alertes(minutes, objectif=0.995, longue=30, courte=5, seuil=6):
+          def vitesse(t, fenetre):
+              extrait = minutes[max(0, t - fenetre + 1): t + 1]
+              n = sum(r for r, _ in extrait)
+              return sum(e for _, e in extrait) / n / (1 - objectif) if n else 0
+          notifications, avant = [], False
+          for t in range(len(minutes)):
+              en_alerte = vitesse(t, longue) > seuil and vitesse(t, courte) > seuil
+              if en_alerte and not avant:
+                  notifications.append(t)
+              avant = en_alerte
+          return notifications
+
+
+      CALME, PIC, PANNE = (100, 0), (100, 10), (100, 12)
+      M = [CALME] * 40 + [PIC] + [CALME] * 30 + [PANNE] * 20 + [CALME] * 20
+      print(alertes(M))
+    explanations:
+      1: "Le trafic et les réglages."
+      2: "La vitesse de consommation du budget."
+      3: "La fenêtre qui se termine à t."
+      4: "Les requêtes."
+      5: "Taux d'erreurs rapporté au taux permis."
+      6: "Les débuts d'alerte et l'état précédent."
+      7: "Chaque minute."
+      8: "Important et toujours en cours."
+      9: "Passage de calme à alerte."
+      10: "Une seule notification."
+      11: "Retenu pour la minute suivante."
+      12: "Les débuts d'alerte."
+      15: "Trois types de minutes."
+      16: "Un pic isolé à 40, une panne de 71 à 90."
+      17: "Une seule notification, pendant la panne."
+    check: |
+      r = alertes(M)
+      assert r == [78], r
+      assert alertes([CALME] * 50) == [] and alertes([(0, 0)] * 10) == [] and alertes([PANNE] * 10) == [0]
+      assert alertes([CALME] * 40 + [PIC] + [CALME] * 20) == []
+
+  - key: ex07-etiquettes
+    title: "Rapprocher prédictions et réalité"
+    difficulty: avance
+    objective: "Suivre l'erreur réelle malgré des étiquettes tardives."
+    statement: |
+      `predictions` est une liste de `(id, semaine, version, valeur)` et `realites` un dictionnaire `{id: vraie_valeur}` incomplet, car la réalité arrive avec retard. Écrivez `suivi(predictions, realites, couverture_min=0.5)` qui renvoie `{(semaine, version): (couverture, mae)}` : `couverture` est la part des prédictions dont la réalité est connue (2 décimales) et `mae` l'erreur absolue moyenne sur celles-ci (2 décimales), ou `None` si la couverture est inférieure à `couverture_min`. Clés triées. Si un même `id` apparaît plusieurs fois dans la même semaine et la même version, seule la **dernière** prédiction compte.
+    starter_code: |
+      def suivi(predictions, realites, couverture_min=0.5):
+          return {}
+
+
+      P = [("a", 1, "v1", 50), ("b", 1, "v1", 70), ("a", 1, "v1", 54), ("c", 2, "v1", 60), ("d", 2, "v2", 61), ("e", 2, "v2", 40), ("f", 2, "v2", 45), ("g", 2, "v1", 10)]
+      V = {"a": 55, "b": 67, "c": 80, "d": 60, "g": 12}
+      print(suivi(P, V))
+    hints:
+      - "Un dictionnaire par groupe, `{id: valeur}`, garde naturellement la dernière prédiction."
+      - "Calculez la couverture avant l'erreur."
+      - "Une erreur calculée sur trop peu de cas trompe : mieux vaut `None`."
+    solution: |
+      def suivi(predictions, realites, couverture_min=0.5):
+          groupes = {}
+          for ident, semaine, version, valeur in predictions:
+              groupes.setdefault((semaine, version), {})[ident] = valeur
+          resultat = {}
+          for cle in sorted(groupes):
+              connus = [(v, realites[i]) for i, v in groupes[cle].items() if i in realites]
+              couverture = len(connus) / len(groupes[cle])
+              mae = sum(abs(v - r) for v, r in connus) / len(connus) if connus and couverture >= couverture_min else None
+              resultat[cle] = (round(couverture, 2), None if mae is None else round(mae, 2))
+          return resultat
+
+
+      P = [("a", 1, "v1", 50), ("b", 1, "v1", 70), ("a", 1, "v1", 54), ("c", 2, "v1", 60), ("d", 2, "v2", 61), ("e", 2, "v2", 40), ("f", 2, "v2", 45), ("g", 2, "v1", 10)]
+      V = {"a": 55, "b": 67, "c": 80, "d": 60, "g": 12}
+      print(suivi(P, V))
+    explanations:
+      1: "Les prédictions et ce qu'on sait déjà de la réalité."
+      2: "Les prédictions par semaine et version."
+      3: "Chaque prédiction."
+      4: "La dernière remplace les précédentes."
+      5: "Le suivi."
+      6: "Dans l'ordre."
+      7: "Les prédictions vérifiables."
+      8: "Leur part."
+      9: "L'erreur, si elle est fiable."
+      10: "Le bilan du groupe."
+      11: "Le suivi complet."
+      14: "Deux semaines, deux versions, une prédiction refaite."
+      15: "La réalité connue à ce jour."
+      16: "v2 a l'air parfaite, mais un seul cas sur trois est connu : None."
+    check: |
+      assert suivi(P, V) == {(1, "v1"): (1.0, 2.0), (2, "v1"): (1.0, 11.0), (2, "v2"): (0.33, None)}
+      assert suivi(P, {}) == {(1, "v1"): (0.0, None), (2, "v1"): (0.0, None), (2, "v2"): (0.0, None)} and suivi([], V) == {}
+      assert suivi(P, V, couverture_min=0.3)[(2, "v2")] == (0.33, 1.0)
+
+  - key: ex08-diagnostic
+    title: "Du constat à la décision"
+    difficulty: avance
+    objective: "Choisir la bonne réaction à une dérive."
+    statement: |
+      Écrivez `decider(etat)` ; `etat` contient `"problemes_donnees"` (liste), `"psi_max"`, `"mae"` (ou `None` si inconnue), `"mae_reference"`, `"jours_depuis_deploiement"`. Renvoyez `(action, raison)` selon la **première** règle vraie :
+
+      1. `mae` connue, supérieure à 1,5 fois la référence, et déploiement datant de 2 jours ou moins : `("retour arrière", "erreur en hausse juste après un déploiement")` ;
+      2. des problèmes de données : `("réparer la source", <premier problème>)` ;
+      3. `mae` connue et supérieure à 1,2 fois la référence : `("réentraîner", "erreur multipliée par <x>")` avec une décimale ;
+      4. `psi_max` supérieur à 0,25 : `("enquêter", "étiquettes à obtenir")` si la `mae` est inconnue, sinon `("surveiller", "entrées décalées, erreur stable")` ;
+      5. sinon `("rien", "stable")`.
+    starter_code: |
+      def decider(etat):
+          return "rien", "stable"
+
+
+      BASE = {"problemes_donnees": [], "psi_max": 0.05, "mae": 3.3, "mae_reference": 3.2, "jours_depuis_deploiement": 30}
+      for ecart in [{}, {"psi_max": 4.7}, {"psi_max": 4.7, "mae": None}, {"mae": 24.6}, {"mae": 24.6, "jours_depuis_deploiement": 1}, {"mae": 24.6, "problemes_donnees": ["prix absente"]}]:
+          print(ecart, "→", decider({**BASE, **ecart}))
+    hints:
+      - "Calculez d'abord le rapport `mae / mae_reference`, ou `None`."
+      - "L'ordre des règles compte : on ne réentraîne pas sur des données cassées."
+      - "Des `return` successifs suffisent."
+    solution: |
+      def decider(etat):
+          rapport = None if etat["mae"] is None else etat["mae"] / etat["mae_reference"]
+          if rapport is not None and rapport > 1.5 and etat["jours_depuis_deploiement"] <= 2:
+              return "retour arrière", "erreur en hausse juste après un déploiement"
+          if etat["problemes_donnees"]:
+              return "réparer la source", etat["problemes_donnees"][0]
+          if rapport is not None and rapport > 1.2:
+              return "réentraîner", f"erreur multipliée par {rapport:.1f}"
+          if etat["psi_max"] > 0.25:
+              if rapport is None:
+                  return "enquêter", "étiquettes à obtenir"
+              return "surveiller", "entrées décalées, erreur stable"
+          return "rien", "stable"
+
+
+      BASE = {"problemes_donnees": [], "psi_max": 0.05, "mae": 3.3, "mae_reference": 3.2, "jours_depuis_deploiement": 30}
+      for ecart in [{}, {"psi_max": 4.7}, {"psi_max": 4.7, "mae": None}, {"mae": 24.6}, {"mae": 24.6, "jours_depuis_deploiement": 1}, {"mae": 24.6, "problemes_donnees": ["prix absente"]}]:
+          print(ecart, "→", decider({**BASE, **ecart}))
+    explanations:
+      1: "L'état de santé du modèle."
+      2: "L'erreur par rapport à la référence."
+      3: "Le déploiement est le premier suspect."
+      4: "On rétablit, on analyse ensuite."
+      5: "Les entrées sont cassées."
+      6: "Réentraîner n'arrangerait rien."
+      7: "Le modèle se trompe sur des données saines."
+      8: "Le monde a changé."
+      9: "Les entrées ont changé."
+      10: "On ne sait pas encore si le modèle se trompe."
+      11: "Il faut mesurer."
+      12: "Pas d'urgence."
+      13: "Tout va bien."
+      16: "Une situation normale."
+      17: "Six situations."
+      18: "Une réaction différente pour chacune."
+    check: |
+      d = lambda **k: decider({**BASE, **k})
+      assert d() == ("rien", "stable") and d(psi_max=4.7) == ("surveiller", "entrées décalées, erreur stable")
+      assert d(psi_max=4.7, mae=None) == ("enquêter", "étiquettes à obtenir") and d(mae=24.6) == ("réentraîner", "erreur multipliée par 7.7")
+      assert d(mae=24.6, jours_depuis_deploiement=1, problemes_donnees=["x"])[0] == "retour arrière"
+      assert d(mae=24.6, problemes_donnees=["prix absente"]) == ("réparer la source", "prix absente")
+      assert d(mae=4.0, jours_depuis_deploiement=1) == ("réentraîner", "erreur multipliée par 1.2") and d(mae=None) == ("rien", "stable")
+
+
+quizzes:
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: "Pourquoi superviser le modèle en plus du service ?"
+        choices:
+          - text: "Un modèle dépassé répond vite et sans erreur technique, mais faux."
+            correct: true
+          - text: "Parce que l'API ralentit toujours."
+          - text: "Pour remplacer les tests."
+          - text: "Pour réduire la facture."
+        explanation: "Le code 200 ne dit rien de la qualité d'une prédiction."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi préférer le p95 à la moyenne pour la latence ?"
+        choices:
+          - text: "Il montre ce que vivent les utilisateurs les moins bien servis."
+            correct: true
+          - text: "Il est toujours plus petit."
+          - text: "Il est plus simple à calculer."
+          - text: "Il compte les erreurs."
+        explanation: "Quelques requêtes très lentes déforment la moyenne sans décrire personne."
+        review: explications
+      - type: single
+        prompt: "Que devient l'adresse électronique passée au journal dans le code commenté ?"
+        choices:
+          - text: "Elle est remplacée par des étoiles."
+            correct: true
+          - text: "Elle est écrite en clair."
+          - text: "Elle provoque une erreur."
+          - text: "Elle est chiffrée puis conservée."
+        explanation: "Le champ fait partie des noms interdits."
+        review: code
+      - type: single
+        prompt: "Combien de fausses alertes le seuil naïf déclenche-t-il dans la démonstration ?"
+        choices:
+          - text: "Trois"
+            correct: true
+          - text: "Aucune"
+          - text: "Une"
+          - text: "Dix"
+        explanation: "Quatre notifications, dont une seule pour le véritable incident."
+        review: demo
+      - type: single
+        prompt: "Que se passe-t-il à partir de la semaine 4 de la démonstration ?"
+        choices:
+          - text: "Les entrées dérivent, mais l'erreur du modèle reste stable."
+            correct: true
+          - text: "Le modèle se trompe sept fois plus."
+          - text: "L'API tombe en panne."
+          - text: "Les visites changent de distribution."
+        explanation: "La clientèle rajeunit, dans une zone que le modèle connaît déjà."
+        review: demo
+      - type: single
+        prompt: "Une colonne d'entrée arrive soudain vide. Quelle est la première réaction ?"
+        choices:
+          - text: "Réparer la source de données."
+            correct: true
+          - text: "Réentraîner immédiatement."
+          - text: "Supprimer la colonne du modèle."
+          - text: "Baisser le seuil d'alerte."
+        explanation: "Un réentraînement apprendrait la panne."
+        review: theorie
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: "Quelle est la différence entre un journal et une métrique ?"
+        choices:
+          - text: "Le journal détaille un événement, la métrique agrège une tendance."
+            correct: true
+          - text: "Le journal est un nombre, la métrique un texte."
+          - text: "Ils sont identiques."
+          - text: "La métrique contient les données personnelles."
+        explanation: "On détecte avec les métriques, on comprend avec les journaux."
+        review: theorie
+      - type: single
+        prompt: "Quelle étiquette faut-il éviter sur une métrique Prometheus ?"
+        choices:
+          - text: "L'identifiant du client."
+            correct: true
+          - text: "La version du modèle."
+          - text: "Le statut de la réponse."
+          - text: "Le nom de la route."
+        explanation: "Chaque valeur différente crée une série à stocker."
+        review: theorie
+      - type: single
+        prompt: "Un objectif de 99,5 % sur 6 millions de requêtes autorise combien d'erreurs ?"
+        choices:
+          - text: "30 000"
+            correct: true
+          - text: "3 000"
+          - text: "300 000"
+          - text: "60 000"
+        explanation: "C'est 0,5 % du total."
+        review: explications
+      - type: single
+        prompt: "Que fait-on quand le budget d'erreur est épuisé ?"
+        choices:
+          - text: "On ralentit les nouveautés et on fiabilise."
+            correct: true
+          - text: "On supprime l'objectif."
+          - text: "On désactive les alertes."
+          - text: "On double le nombre de déploiements."
+        explanation: "Le budget sert à arbitrer entre vitesse et fiabilité."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi vérifier deux fenêtres avant d'alerter ?"
+        choices:
+          - text: "La longue montre que le problème est important, la courte qu'il est en cours."
+            correct: true
+          - text: "Pour envoyer deux notifications."
+          - text: "Pour calculer une moyenne."
+          - text: "Pour couvrir deux serveurs."
+        explanation: "Un pic isolé d'une minute ne franchit pas les deux seuils."
+        review: demo
+      - type: single
+        prompt: "Qu'est-ce qu'une dérive du concept ?"
+        choices:
+          - text: "La relation entre les entrées et la cible change."
+            correct: true
+          - text: "Les entrées contiennent des valeurs manquantes."
+          - text: "Le serveur ralentit."
+          - text: "Le code du modèle est modifié."
+        explanation: "Les entrées peuvent sembler normales alors que le modèle se trompe."
+        review: theorie
+      - type: single
+        prompt: "Qu'affiche ce programme ?"
+        code: |
+          import math
+          p, q = 0.2, 0.2
+          print((q - p) * math.log(q / p))
+        choices:
+          - text: "0.0"
+            correct: true
+          - text: "1.0"
+          - text: "0.2"
+          - text: "Une erreur"
+        explanation: "Deux parts égales ne contribuent pas au PSI."
+        review: explications
+      - type: single
+        prompt: "Qu'est-ce qui révèle la dérive du concept à la semaine 8 ?"
+        choices:
+          - text: "La comparaison des prédictions avec la réalité."
+            correct: true
+          - text: "Le PSI de l'ancienneté."
+          - text: "Le PSI des visites."
+          - text: "Le nombre de requêtes."
+        explanation: "Aucune entrée ne change à ce moment-là."
+        review: demo
+      - type: single
+        prompt: "Dans le TP, pourquoi ne pas réentraîner aux jours 9 et 10 ?"
+        choices:
+          - text: "L'erreur vient de valeurs manquantes à la source."
+            correct: true
+          - text: "Le modèle est trop récent."
+          - text: "L'erreur est identique aux autres jours."
+          - text: "Il manque une version dans le registre."
+        explanation: "Une fois la source réparée, l'erreur revient seule à la normale."
+        review: tp
+      - type: single
+        prompt: "Que faire si l'erreur bondit juste après un déploiement ?"
+        choices:
+          - text: "Revenir en arrière d'abord, analyser ensuite."
+            correct: true
+          - text: "Attendre une semaine."
+          - text: "Réentraîner la nouvelle version."
+          - text: "Supprimer les journaux."
+        explanation: "Rétablir le service passe avant la compréhension."
+        review: theorie
+      - type: multiple
+        prompt: "Que doit prévoir une procédure de mise en production ?"
+        choices:
+          - text: "Un retour arrière déjà testé."
+            correct: true
+          - text: "Des alertes et un tableau de bord en place."
+            correct: true
+          - text: "Une personne responsable."
+            correct: true
+          - text: "Un déploiement direct à tous les utilisateurs."
+        explanation: "Le déploiement se fait progressivement."
+        review: theorie
+      - type: truefalse
+        prompt: "Un compte rendu d'incident sert d'abord à désigner un coupable."
+        choices:
+          - text: "Vrai"
+          - text: "Faux"
+            correct: true
+        explanation: "Il décrit les faits, les causes et des actions, sans reproche, pour que chacun parle librement."
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m11-c06-tp-diagnostic-production
+    kind: tp
+    title: Le diagnostic de quatre semaines de production
+    expected: "Diagnostic : 5 épisodes, réentraînement au jour 22, MAE de 18.1 à 3.2"
+    estimated_hours: 1
+    context: |
+      Un modèle de panier moyen tourne depuis quatre semaines. Le service commercial trouve les prévisions « bizarres depuis quelque temps ». Vous disposez des entrées et des paniers réels de chaque jour. À vous de raconter ce qui s'est passé et de proposer un remède. Le bloc ci-dessous fournit la boîte à outils, le modèle et les données.
+
+      ```python-run
+      # Une boîte à outils de supervision : journaux structurés, métriques, objectifs de service (SLO) et mesure de la dérive.
+      import json
+      import math
+      import numpy as np
+      import pandas as pd
+
+      CHAMPS_INTERDITS = {"email", "telephone", "mot_de_passe", "jeton"}
+
+
+      class Journal:
+          """Des journaux structurés : une ligne JSON par événement, reliée à sa requête, sans donnée personnelle."""
+
+          def __init__(self):
+              self.lignes = []
+
+          def ecrire(self, niveau, evenement, t, **champs):
+              propres = {k: ("***" if k in CHAMPS_INTERDITS else v) for k, v in champs.items()}
+              self.lignes.append(json.dumps({"t": t, "niveau": niveau, "evenement": evenement, **propres}, ensure_ascii=False))
+
+          def chercher(self, **criteres):
+              evenements = [json.loads(l) for l in self.lignes]
+              return [e for e in evenements if all(e.get(k) == v for k, v in criteres.items())]
+
+
+      class Histogramme:
+          """Comme un histogramme Prometheus : des compteurs par seau, dont on déduit un centile approché."""
+
+          def __init__(self, bornes=(25, 50, 100, 200, 400, 800, 1600)):
+              self.bornes, self.seaux, self.total = bornes, [0] * (len(bornes) + 1), 0
+
+          def observer(self, valeur):
+              self.seaux[int(np.searchsorted(self.bornes, valeur))] += 1
+              self.total += 1
+
+          def centile(self, q):
+              if self.total == 0:
+                  return None
+              rang, cumul = q * self.total, 0
+              for i, n in enumerate(self.seaux):
+                  if n and cumul + n >= rang:
+                      if i == len(self.bornes):
+                          return float(self.bornes[-1])                          # au-delà du dernier seau : on ne sait pas mieux
+                      bas = self.bornes[i - 1] if i else 0
+                      return round(bas + (self.bornes[i] - bas) * (rang - cumul) / n, 1)   # interpolation dans le seau
+                  cumul += n
+
+
+      def budget_erreur(requetes, erreurs, objectif=0.995):
+          """Part du budget d'erreur déjà consommée : 1.0 = tout le droit à l'erreur de la période est épuisé."""
+          return erreurs / (requetes * (1 - objectif))
+
+
+      def psi(reference, actuel, n_seaux=10):
+          """Indice de stabilité de population : < 0,10 stable, 0,10 à 0,25 à surveiller, > 0,25 dérive nette."""
+          bornes = np.unique(np.quantile(reference, np.linspace(0, 1, n_seaux + 1))[1:-1])
+          p = np.bincount(np.searchsorted(bornes, reference, side="right"), minlength=len(bornes) + 1) / len(reference)
+          q = np.bincount(np.searchsorted(bornes, actuel, side="right"), minlength=len(bornes) + 1) / len(actuel)
+          p, q = np.clip(p, 1e-4, None), np.clip(q, 1e-4, None)
+          return float(np.sum((q - p) * np.log(q / p)))
+
+
+      def niveau_derive(valeur):
+          return "stable" if valeur < 0.10 else "à surveiller" if valeur < 0.25 else "dérive"
+
+
+      # ---------------------------------------------------------------------------- quatre semaines de production d'un modèle de panier moyen
+      from sklearn.ensemble import GradientBoostingRegressor
+      from sklearn.metrics import mean_absolute_error
+
+      rng = np.random.default_rng(2026)
+
+      def jour(j, n=400):
+          """Les données du jour j (1 à 28). Ce qui se passe réellement est à découvrir."""
+          haut = 45 if j >= 15 else 120
+          df = pd.DataFrame({"anciennete": rng.uniform(1, haut, n), "visites": rng.poisson(6, n).astype(float)})
+          panier = 40 + 0.3 * df.anciennete + 4 * df.visites + (18 if j >= 22 else 0) + rng.normal(0, 4, n)
+          if j in (9, 10):
+              df.loc[rng.uniform(size=n) < 0.6, "visites"] = np.nan
+          return df, panier
+
+      X_ref, y_ref = jour(1, 3000)
+      MODELE = GradientBoostingRegressor(random_state=0).fit(X_ref, y_ref)
+      MAE_REFERENCE = 3.4                                                        # mesurée sur le jeu de test avant la mise en production
+      PRODUCTION = {j: jour(j) for j in range(1, 29)}
+      print(f"{len(PRODUCTION)} jours, {sum(len(df) for df, _ in PRODUCTION.values())} prédictions à examiner")
+      ```
+    objectives:
+      - Distinguer panne de données, dérive des données et dérive du concept
+      - Transformer 28 mesures en un récit court
+      - Vérifier l'effet d'un réentraînement
+    steps:
+      - title: L'examen d'un jour
+        instructions: |
+          Écrivez `examiner(df, panier)` : part de valeurs manquantes, PSI maximal, erreur absolue moyenne, et une décision parmi « rien », « surveiller », « réparer la source » et « réentraîner ». Les données cassées passent avant tout le reste.
+      - title: Les épisodes
+        instructions: |
+          Appliquez la fonction aux 28 jours et regroupez les jours consécutifs qui ont la même décision. Présentez chaque épisode en une ligne.
+      - title: Le remède
+        instructions: |
+          Réentraînez sur les jours 22 à 25, puis comparez l'ancien et le nouveau modèle sur les jours 26 à 28, que le nouveau n'a pas vus.
+    deliverables:
+      - Le tableau des épisodes
+      - Un message de cinq lignes au service commercial, sans jargon
+    criteria:
+      - {label: Examen quotidien, points: 35}
+      - {label: Épisodes, points: 25}
+      - {label: Réentraînement et validation, points: 25}
+      - {label: Message, points: 15}
+    solution: |
+      **Résultat attendu** : cinq épisodes. Tout va bien, sauf une panne de la colonne `visites` aux jours 9 et 10, une clientèle plus récente à partir du jour 15 (sans effet sur l'erreur) et une hausse des paniers à partir du jour 22, que le modèle ignore. Après réentraînement, l'erreur passe de 18,1 à 3,2.
+
+      ```python
+      def examiner(df, panier):
+          nuls = df.isna().mean()
+          problemes = [f"{c} : {p:.0%} de valeurs manquantes" for c, p in nuls.items() if p > 0.05]
+          ecarts = {c: psi(X_ref[c], df[c].dropna()) for c in df}
+          pred = MODELE.predict(df.fillna(X_ref.median()))                       # ce que ferait l'API : remplacer par la médiane
+          mae = float(mean_absolute_error(panier, pred))
+          if problemes:
+              decision = "réparer la source"
+          elif mae > 1.5 * MAE_REFERENCE:
+              decision = "réentraîner"
+          elif max(ecarts.values()) > 0.25:
+              decision = "surveiller"
+          else:
+              decision = "rien"
+          return {"decision": decision, "mae": round(mae, 1), "psi": round(max(ecarts.values()), 2), "detail": "; ".join(problemes)}
+
+
+      bilan = pd.DataFrame([{"jour": j, **examiner(*donnees)} for j, donnees in PRODUCTION.items()])
+
+      # regrouper les jours consécutifs qui appellent la même décision : ce sont les épisodes à raconter
+      bilan["episode"] = (bilan.decision != bilan.decision.shift()).cumsum()
+      episodes = bilan.groupby("episode").agg(du=("jour", "min"), au=("jour", "max"), decision=("decision", "first"),
+                                              mae=("mae", "mean"), psi=("psi", "mean"), detail=("detail", "first"))
+      for e in episodes.itertuples():
+          print(f"jours {e.du:>2} à {e.au:>2} : {e.decision:<18} MAE {e.mae:>5.1f}, PSI {e.psi:.2f}  {e.detail}")
+
+      # le remède : réentraîner sur les jours récents, puis vérifier sur des jours que le nouveau modèle n'a pas vus
+      X_new = pd.concat([PRODUCTION[j][0] for j in range(22, 26)])
+      y_new = pd.concat([PRODUCTION[j][1] for j in range(22, 26)])
+      nouveau = GradientBoostingRegressor(random_state=0).fit(X_new, y_new)
+      X_val = pd.concat([PRODUCTION[j][0] for j in range(26, 29)])
+      y_val = pd.concat([PRODUCTION[j][1] for j in range(26, 29)])
+      avant, apres = mean_absolute_error(y_val, MODELE.predict(X_val)), mean_absolute_error(y_val, nouveau.predict(X_val))
+      print(f"Diagnostic : {len(episodes)} épisodes, réentraînement au jour {episodes[episodes.decision == 'réentraîner'].du.min()}, MAE de {avant:.1f} à {apres:.1f}")
+      ```
+
+      **Explications**
+
+      - L'alerte de dérive du jour 15 ne demandait aucune urgence, celle du jour 22 si. Le PSI est pourtant identique dans les deux cas : c'est l'erreur réelle qui tranche.
+      - Valider sur les jours 26 à 28 évite de juger le nouveau modèle sur ses propres données d'entraînement.
+      - Exemple de message : « Les prévisions étaient fausses les 9 et 10 (données manquantes, corrigé) et sont trop basses d'environ 18 € depuis le 22, car les paniers ont augmenté. Un modèle mis à jour ramène l'erreur habituelle à environ 3 €. »
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m11-c06-projet-superviseur
+    kind: projet
+    title: Un superviseur de modèle testé
+    expected: "Projet validé : 9 tests réussis sur 9"
+    estimated_hours: 4
+    context: |
+      Personne dans l'équipe ne regarde les tableaux de bord tous les jours. Vous allez écrire un superviseur qui autorise la mise en production, examine chaque lot, ouvre et ferme les incidents, et rédige un compte rendu. Le bloc ci-dessous fournit la boîte à outils, une référence et un générateur de lots.
+
+      ```python-run
+      # Une boîte à outils de supervision : journaux structurés, métriques, objectifs de service (SLO) et mesure de la dérive.
+      import json
+      import math
+      import numpy as np
+      import pandas as pd
+
+      CHAMPS_INTERDITS = {"email", "telephone", "mot_de_passe", "jeton"}
+
+
+      class Journal:
+          """Des journaux structurés : une ligne JSON par événement, reliée à sa requête, sans donnée personnelle."""
+
+          def __init__(self):
+              self.lignes = []
+
+          def ecrire(self, niveau, evenement, t, **champs):
+              propres = {k: ("***" if k in CHAMPS_INTERDITS else v) for k, v in champs.items()}
+              self.lignes.append(json.dumps({"t": t, "niveau": niveau, "evenement": evenement, **propres}, ensure_ascii=False))
+
+          def chercher(self, **criteres):
+              evenements = [json.loads(l) for l in self.lignes]
+              return [e for e in evenements if all(e.get(k) == v for k, v in criteres.items())]
+
+
+      class Histogramme:
+          """Comme un histogramme Prometheus : des compteurs par seau, dont on déduit un centile approché."""
+
+          def __init__(self, bornes=(25, 50, 100, 200, 400, 800, 1600)):
+              self.bornes, self.seaux, self.total = bornes, [0] * (len(bornes) + 1), 0
+
+          def observer(self, valeur):
+              self.seaux[int(np.searchsorted(self.bornes, valeur))] += 1
+              self.total += 1
+
+          def centile(self, q):
+              if self.total == 0:
+                  return None
+              rang, cumul = q * self.total, 0
+              for i, n in enumerate(self.seaux):
+                  if n and cumul + n >= rang:
+                      if i == len(self.bornes):
+                          return float(self.bornes[-1])                          # au-delà du dernier seau : on ne sait pas mieux
+                      bas = self.bornes[i - 1] if i else 0
+                      return round(bas + (self.bornes[i] - bas) * (rang - cumul) / n, 1)   # interpolation dans le seau
+                  cumul += n
+
+
+      def budget_erreur(requetes, erreurs, objectif=0.995):
+          """Part du budget d'erreur déjà consommée : 1.0 = tout le droit à l'erreur de la période est épuisé."""
+          return erreurs / (requetes * (1 - objectif))
+
+
+      def psi(reference, actuel, n_seaux=10):
+          """Indice de stabilité de population : < 0,10 stable, 0,10 à 0,25 à surveiller, > 0,25 dérive nette."""
+          bornes = np.unique(np.quantile(reference, np.linspace(0, 1, n_seaux + 1))[1:-1])
+          p = np.bincount(np.searchsorted(bornes, reference, side="right"), minlength=len(bornes) + 1) / len(reference)
+          q = np.bincount(np.searchsorted(bornes, actuel, side="right"), minlength=len(bornes) + 1) / len(actuel)
+          p, q = np.clip(p, 1e-4, None), np.clip(q, 1e-4, None)
+          return float(np.sum((q - p) * np.log(q / p)))
+
+
+      def niveau_derive(valeur):
+          return "stable" if valeur < 0.10 else "à surveiller" if valeur < 0.25 else "dérive"
+
+
+      # ---------------------------------------------------------------------------- une référence et des lots à surveiller
+      rng = np.random.default_rng(99)
+
+      def lot(n=500, haut=120, hausse=0, nuls=0.0):
+          df = pd.DataFrame({"anciennete": rng.uniform(1, haut, n), "visites": rng.poisson(6, n).astype(float)})
+          y = (40 + 0.3 * df.anciennete + 4 * df.visites + hausse + rng.normal(0, 4, n)).to_numpy()
+          if nuls:
+              df.loc[rng.uniform(size=n) < nuls, "visites"] = np.nan
+          return df, y
+
+      def modele(df):                                                            # le modèle en production : la bonne formule, au bruit près
+          return (40 + 0.3 * df.anciennete + 4 * df.visites.fillna(6)).to_numpy()
+
+      REFERENCE = lot(3000)[0]
+      LISTE_CONTROLE = ["tests_verts", "modele_valide", "alertes_en_place", "retour_arriere_teste", "responsable"]
+      DOSSIER_COMPLET = {"tests_verts": True, "modele_valide": True, "alertes_en_place": True, "retour_arriere_teste": True, "responsable": "Lea"}
+      print("référence :", REFERENCE.shape, "| points de contrôle :", len(LISTE_CONTROLE))
+      ```
+
+      **Fonctionnalités attendues** : une classe `Superviseur` :
+
+      1. `autoriser(dossier)` : refuse la mise en production tant qu'un point de la liste de contrôle manque, et dit lequel ;
+      2. `examiner(jour, df, predictions, realites)` : renvoie `stable`, `surveillance`, `enquête` (réalité inconnue), `données` ou `modèle` ;
+      3. un incident s'ouvre après deux constats graves identiques de suite, et se ferme après deux constats sans gravité ;
+      4. un journal structuré de chaque examen ;
+      5. un compte rendu en une phrase, avec une action adaptée ;
+      6. neuf tests.
+    objectives:
+      - Automatiser la surveillance d'un modèle
+      - Éviter les alertes inutiles par confirmation
+      - Formaliser une procédure de mise en production
+    deliverables:
+      - Le code du superviseur et les tests
+      - La liste de contrôle de mise en production de votre équipe
+    criteria:
+      - {label: Liste de contrôle, points: 15}
+      - {label: Examen des lots, points: 30}
+      - {label: Cycle des incidents, points: 25}
+      - {label: Tests, points: 30}
+    solution: |
+      **Résultats de référence** : sur onze jours simulés, deux incidents sont ouverts puis fermés (données du jour 4 au jour 6, modèle du jour 8 au jour 11) ; les neuf tests passent.
+
+      ```python
+      class Superviseur:
+          """Autorise la mise en production, examine chaque lot, ouvre et ferme des incidents, produit un compte rendu."""
+
+          def __init__(self, reference, mae_reference, confirmations=2):
+              self.reference, self.mae_reference, self.confirmations = reference, mae_reference, confirmations
+              self.journal, self.historique, self.incident, self.clos = Journal(), [], None, []
+
+          def autoriser(self, dossier):
+              manques = [p for p in LISTE_CONTROLE if not dossier.get(p)]
+              self.journal.ecrire("info", "mise_en_production", t=0, accordee=not manques, manques=manques)
+              return not manques, manques
+
+          def examiner(self, jour, df, predictions, realites=None):
+              problemes = [f"{c} absente" for c in self.reference if c not in df]
+              problemes += [f"{c} : {df[c].isna().mean():.0%} manquantes" for c in self.reference if c in df and df[c].isna().mean() > 0.05]
+              ecarts = {c: psi(self.reference[c], df[c].dropna()) for c in self.reference if c in df and df[c].notna().any()}
+              mae = None if realites is None else float(np.mean(np.abs(predictions - realites)))
+              if problemes:
+                  constat = "données"
+              elif mae is not None and mae > 1.5 * self.mae_reference:
+                  constat = "modèle"
+              elif ecarts and max(ecarts.values()) > 0.25:
+                  constat = "enquête" if mae is None else "surveillance"
+              else:
+                  constat = "stable"
+              self.historique.append({"jour": jour, "constat": constat, "mae": mae, "problemes": problemes})
+              self.journal.ecrire("warning" if constat != "stable" else "info", "examen", t=jour, constat=constat)
+              self._suivre(jour, constat, problemes)
+              return constat
+
+          def _suivre(self, jour, constat, problemes):
+              grave = constat in ("données", "modèle")
+              derniers = [h["constat"] for h in self.historique[-self.confirmations:]]
+              if self.incident is None and grave and len(derniers) == self.confirmations and set(derniers) == {constat}:
+                  self.incident = {"type": constat, "ouvert": jour, "detail": "; ".join(problemes)}   # confirmé, donc ouvert
+              elif self.incident and not grave and all(d not in ("données", "modèle") for d in derniers):
+                  self.clos.append({**self.incident, "ferme": jour})                                   # retour au calme confirmé
+                  self.incident = None
+
+          def compte_rendu(self, i=-1):
+              c = self.clos[i]
+              action = {"données": "réparer la source et ajouter un contrôle à l'entrée",
+                        "modèle": "réentraîner sur des données récentes et valider par segment"}[c["type"]]
+              return f"Incident {c['type']} du jour {c['ouvert']} au jour {c['ferme']}. {c['detail'] or 'Erreur du modèle en hausse'}. Action : {action}."
+
+
+      def passer(s, jours, avec_realite=True, **options):                       # faire défiler des jours aux mêmes caractéristiques
+          constats = []
+          for j in jours:
+              df, y = lot(**options)
+              constats.append(s.examiner(j, df, modele(df), y if avec_realite else None))
+          return constats
+
+      nouveau = lambda **k: Superviseur(REFERENCE, mae_reference=3.2, **k)
+
+
+      def test_autorisation():
+          s = nouveau()
+          assert s.autoriser(DOSSIER_COMPLET) == (True, [])
+          assert s.autoriser({**DOSSIER_COMPLET, "retour_arriere_teste": False, "responsable": ""}) == (False, ["retour_arriere_teste", "responsable"])
+
+      def test_stable():
+          s = nouveau()
+          assert set(passer(s, range(1, 6))) == {"stable"} and s.incident is None
+
+      def test_derive_des_donnees_sans_incident():
+          s = nouveau()
+          assert set(passer(s, range(1, 4), haut=45)) == {"surveillance"} and s.incident is None
+
+      def test_sans_etiquettes():
+          assert set(passer(nouveau(), [1, 2], avec_realite=False, haut=45)) == {"enquête"}
+
+      def test_derive_du_concept():
+          s = nouveau()
+          assert passer(s, [1, 2], hausse=20) == ["modèle", "modèle"] and s.incident["type"] == "modèle" and s.incident["ouvert"] == 2
+
+      def test_un_jour_isole_n_ouvre_rien():
+          s = nouveau()
+          passer(s, [1], hausse=20); passer(s, [2])
+          assert s.incident is None and s.clos == []
+
+      def test_donnees_prioritaires():
+          s = nouveau()
+          assert passer(s, [1, 2], hausse=20, nuls=0.5) == ["données", "données"] and "manquantes" in s.incident["detail"]
+
+      def test_colonne_absente():
+          s, (df, y) = nouveau(), lot()
+          assert s.examiner(1, df.drop(columns="visites"), y, y) == "données" and s.historique[-1]["problemes"] == ["visites absente"]
+
+      def test_cycle_complet():
+          s = nouveau()
+          passer(s, [1, 2, 3], hausse=20); passer(s, [4, 5])
+          assert s.incident is None and s.clos[0]["ouvert"] == 2 and s.clos[0]["ferme"] == 5
+          texte = s.compte_rendu()
+          assert texte.startswith("Incident modèle du jour 2 au jour 5.") and "réentraîner" in texte
+          assert len(s.journal.chercher(evenement="examen")) == 5
+
+
+      TESTS = [test_autorisation, test_stable, test_derive_des_donnees_sans_incident, test_sans_etiquettes, test_derive_du_concept,
+               test_un_jour_isole_n_ouvre_rien, test_donnees_prioritaires, test_colonne_absente, test_cycle_complet]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      s = nouveau()
+      passer(s, [1, 2]); passer(s, [3, 4], nuls=0.4); passer(s, [5, 6]); passer(s, [7, 8, 9], hausse=20); passer(s, [10, 11])
+      for i in range(len(s.clos)):
+          print(s.compte_rendu(i))
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - Exiger deux jours de confirmation évite les fausses alertes, au prix d'un jour de retard. Pour un modèle critique (fraude, santé), réduisez ce délai.
+      - Sans réalité connue, le superviseur dit « enquête » et non « tout va bien » : l'absence de mesure n'est pas une bonne nouvelle.
+      - Le superviseur propose une action, il ne réentraîne pas seul : un réentraînement automatique sans validation peut mettre en production un modèle pire que l'ancien.

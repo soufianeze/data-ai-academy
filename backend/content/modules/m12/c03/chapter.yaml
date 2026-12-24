@@ -1,0 +1,1091 @@
+# Module 12, chapitre 3 : ML, LLM et RAG
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le modèle prédictif et l'assistant documentaire du projet.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  - key: ex01-references
+    title: "Trois références"
+    difficulty: facile
+    objective: "Calculer l'erreur de prévisions naïves."
+    statement: |
+      Écrivez `mae(reel, prevu)`, l'erreur absolue moyenne arrondie à 2 décimales, puis `references(serie, n_test)` : pour les `n_test` derniers jours de `serie`, renvoyez un dictionnaire des erreurs de trois prévisions : `"veille"` (jour précédent), `"semaine"` (7 jours avant) et `"moyenne"` (moyenne de **tout** ce qui précède la période de test, constante).
+    starter_code: |
+      def mae(reel, prevu):
+          return 0.0
+
+
+      def references(serie, n_test):
+          return {"veille": 0.0, "semaine": 0.0, "moyenne": 0.0}
+
+
+      S = [20, 21, 19, 22, 25, 40, 38, 21, 20, 22, 23, 26, 42, 39, 22, 21, 20, 24, 27, 41, 40]
+      print(references(S, 7))
+    hints:
+      - "Les indices de test vont de `len(serie) - n_test` à la fin."
+      - "`serie[i - 7]` pour la même journée, une semaine plus tôt."
+      - "La moyenne n'utilise que `serie[:debut]`."
+    solution: |
+      def mae(reel, prevu):
+          return round(sum(abs(r - p) for r, p in zip(reel, prevu)) / len(reel), 2)
+
+
+      def references(serie, n_test):
+          debut = len(serie) - n_test
+          reel, jours = serie[debut:], range(debut, len(serie))
+          moyenne = sum(serie[:debut]) / debut
+          return {"veille": mae(reel, [serie[i - 1] for i in jours]),
+                  "semaine": mae(reel, [serie[i - 7] for i in jours]),
+                  "moyenne": mae(reel, [moyenne] * n_test)}
+
+
+      S = [20, 21, 19, 22, 25, 40, 38, 21, 20, 22, 23, 26, 42, 39, 22, 21, 20, 24, 27, 41, 40]
+      print(references(S, 7))
+    explanations:
+      1: "Deux listes de même longueur."
+      2: "Écart moyen, sans le signe."
+      5: "Ce que tout modèle doit battre."
+      6: "Le début du test."
+      7: "Les vraies valeurs et leurs indices."
+      8: "Le passé seulement."
+      9: "Comme hier."
+      10: "Comme la semaine dernière."
+      11: "Toujours la même valeur."
+      14: "Trois semaines avec des week-ends chargés."
+      15: "La semaine passée gagne très largement."
+    check: |
+      assert references(S, 7) == {"veille": 5.86, "semaine": 1.14, "moyenne": 6.86}, references(S, 7)
+      assert mae([1, 2], [2, 4]) == 1.5
+
+  - key: ex02-decoupe
+    title: "Validation glissante"
+    difficulty: facile
+    objective: "Découper une série sans mélanger passé et futur."
+    statement: |
+      Écrivez `decoupes(n, taille_test, nombre, ecart=0)` qui renvoie `nombre` couples `(fin_train, (debut_test, fin_test))`, bornes de fin exclues, du plus ancien au plus récent. Les tests sont contigus et le dernier finit à `n`. L'entraînement va de 0 à `debut_test - ecart`. Levez `ValueError` si un entraînement serait vide.
+    starter_code: |
+      def decoupes(n, taille_test, nombre, ecart=0):
+          return [(n - taille_test, (n - taille_test, n))]
+
+
+      try:
+          print(decoupes(100, 10, 3), decoupes(100, 10, 2, ecart=7))
+          print(decoupes(30, 10, 3))
+      except ValueError as e:
+          print("refusé :", e)
+    hints:
+      - "Le test numéro k (en partant de la fin) finit à `n - k * taille_test`."
+      - "L'écart sert quand la vraie valeur n'est connue qu'après quelques jours."
+      - "Construisez dans l'ordre inverse puis retournez la liste."
+    solution: |
+      def decoupes(n, taille_test, nombre, ecart=0):
+          resultat = []
+          for k in range(nombre - 1, -1, -1):
+              fin = n - k * taille_test
+              debut = fin - taille_test
+              if debut - ecart <= 0:
+                  raise ValueError("pas assez d'historique")
+              resultat.append((debut - ecart, (debut, fin)))
+          return resultat
+
+
+      try:
+          print(decoupes(100, 10, 3), decoupes(100, 10, 2, ecart=7))
+          print(decoupes(30, 10, 3))
+      except ValueError as e:
+          print("refusé :", e)
+    explanations:
+      1: "Longueur, taille des tests, nombre de découpes."
+      2: "Les découpes."
+      3: "De la plus ancienne à la plus récente."
+      4: "La fin de ce test."
+      5: "Son début."
+      6: "Rien pour apprendre."
+      7: "Mieux vaut le dire."
+      8: "On apprend avant, on juge après."
+      9: "Plusieurs jugements au lieu d'un seul."
+      12: "Deux cas possibles, un impossible."
+      13: "L'entraînement s'allonge à chaque découpe."
+      14: "Le premier entraînement serait vide."
+      15: "Le refus."
+      16: "Un message clair."
+    check: |
+      assert decoupes(100, 10, 3) == [(70, (70, 80)), (80, (80, 90)), (90, (90, 100))] and decoupes(100, 10, 2, ecart=7) == [(73, (80, 90)), (83, (90, 100))]
+      ok = False
+      try:
+          decoupes(30, 10, 3)
+      except ValueError:
+          ok = True
+      assert ok
+
+  - key: ex03-prompt
+    title: "Le message envoyé au modèle"
+    difficulty: facile
+    objective: "Assembler un prompt documentaire borné."
+    statement: |
+      `passages` est une liste de `(score, source, texte)` par score décroissant. Écrivez `construire(question, passages, max_caracteres)` qui renvoie un texte : la ligne `"Réponds uniquement avec les extraits. Cite leur numéro. Sinon, dis que tu ne sais pas."`, puis une ligne `"[i] (source) texte"` par extrait, puis `"Question : ..."`. Ajoutez les extraits dans l'ordre tant que la somme de leurs lignes ne dépasse pas `max_caracteres` ; arrêtez au premier qui déborde. Renvoyez `None` si aucun extrait ne tient.
+    starter_code: |
+      CONSIGNE = "Réponds uniquement avec les extraits. Cite leur numéro. Sinon, dis que tu ne sais pas."
+
+
+      def construire(question, passages, max_caracteres):
+          return question
+
+
+      P = [(0.8, "retard", "Un retard coûte 5 euros par heure."), (0.5, "caution", "La caution est de 200 euros."), (0.3, "vol", "Une plainte est exigée.")]
+      print(construire("Combien coûte un retard ?", P, 90))
+    hints:
+      - "Numérotez à partir de 1 : le modèle citera [1]."
+      - "Comptez la longueur des lignes d'extraits seulement."
+      - "`break` dès qu'un extrait déborde."
+    solution: |
+      CONSIGNE = "Réponds uniquement avec les extraits. Cite leur numéro. Sinon, dis que tu ne sais pas."
+
+
+      def construire(question, passages, max_caracteres):
+          lignes, utilise = [], 0
+          for i, (_, source, texte) in enumerate(passages, 1):
+              ligne = f"[{i}] ({source}) {texte}"
+              if utilise + len(ligne) > max_caracteres:
+                  break
+              lignes.append(ligne)
+              utilise += len(ligne)
+          return "\n".join([CONSIGNE, *lignes, f"Question : {question}"]) if lignes else None
+
+
+      P = [(0.8, "retard", "Un retard coûte 5 euros par heure."), (0.5, "caution", "La caution est de 200 euros."), (0.3, "vol", "Une plainte est exigée.")]
+      print(construire("Combien coûte un retard ?", P, 90))
+    explanations:
+      1: "La règle du jeu."
+      4: "La question, les extraits et le budget."
+      5: "Les extraits retenus et leur taille."
+      6: "Les meilleurs d'abord."
+      7: "Un numéro à citer et une source."
+      8: "Le budget est dépassé."
+      9: "On s'arrête là."
+      10: "Retenu."
+      11: "Budget consommé."
+      12: "Sans extrait, pas d'appel au modèle."
+      15: "Trois extraits classés."
+      16: "Deux extraits tiennent."
+    check: |
+      r = construire("Q ?", P, 90)
+      assert r.split("\n") == [CONSIGNE, "[1] (retard) Un retard coûte 5 euros par heure.", "[2] (caution) La caution est de 200 euros.", "Question : Q ?"]
+      assert construire("Q ?", P, 10) is None and construire("Q ?", [], 100) is None and construire("Q ?", P, 1000).count("[") == 3
+
+  - key: ex04-intervalle
+    title: "Prévoir avec une fourchette"
+    difficulty: intermediaire
+    objective: "Construire un intervalle à partir des erreurs passées."
+    statement: |
+      Écrivez `intervalle(erreurs, prevision, couverture=0.8)` : `erreurs` contient des `réel - prévu` sur une période de validation. Triez-les ; la borne basse utilise l'erreur d'indice `int(n * (1 - couverture) / 2)`, la borne haute celle d'indice `n - 1 - int(n * (1 - couverture) / 2)`. Renvoyez `(bas, haut)` arrondis à 1 décimale, `bas` n'étant jamais négatif. Écrivez `couverture_reelle(cas)` pour des `(reel, bas, haut)` : la part des valeurs dans l'intervalle, bornes incluses, 2 décimales.
+    starter_code: |
+      def intervalle(erreurs, prevision, couverture=0.8):
+          return (prevision, prevision)
+
+
+      def couverture_reelle(cas):
+          return 1.0
+
+
+      E = [-4, -3, -2, -1, -1, 0, 1, 2, 3, 8]
+      print(intervalle(E, 20), intervalle(E, 2), couverture_reelle([(18, 17, 23), (25, 17, 23), (23, 17, 23), (20, 17, 23)]))
+    hints:
+      - "Avec 10 erreurs et 80 %, on écarte une erreur de chaque côté. Attention à `int` sur un flottant : arrondissez d'abord avec `round(..., 9)`."
+      - "La borne haute **ajoute** l'erreur à la prévision."
+      - "`max(0, ...)` pour un nombre de vélos."
+    solution: |
+      def intervalle(erreurs, prevision, couverture=0.8):
+          e, n = sorted(erreurs), len(erreurs)
+          k = int(round(n * (1 - couverture) / 2, 9))
+          return round(max(0, prevision + e[k]), 1), round(prevision + e[n - 1 - k], 1)
+
+
+      def couverture_reelle(cas):
+          return round(sum(bas <= r <= haut for r, bas, haut in cas) / len(cas), 2)
+
+
+      E = [-4, -3, -2, -1, -1, 0, 1, 2, 3, 8]
+      print(intervalle(E, 20), intervalle(E, 2), couverture_reelle([(18, 17, 23), (25, 17, 23), (23, 17, 23), (20, 17, 23)]))
+    explanations:
+      1: "Les erreurs passées décrivent les erreurs à venir."
+      2: "Triées, et leur nombre."
+      3: "Combien écarter de chaque côté, sans surprise d'arrondi."
+      4: "Deux bornes, pas forcément symétriques."
+      7: "L'intervalle tient-il sa promesse ?"
+      8: "Part des valeurs dedans."
+      11: "Dix erreurs de validation."
+      12: "(17, 23), (0, 5) et 75 %."
+    check: |
+      assert intervalle(E, 20) == (17, 23) and intervalle(E, 2) == (0, 5) and intervalle(E, 20, 1.0) == (16, 28)
+      assert couverture_reelle([(18, 17, 23), (25, 17, 23), (23, 17, 23), (20, 17, 23)]) == 0.75
+
+  - key: ex05-recherche
+    title: "Rappel et rang moyen"
+    difficulty: intermediaire
+    objective: "Mesurer la recherche documentaire seule."
+    statement: |
+      `cas` est une liste de `(resultats, attendu)` : `resultats` est la liste ordonnée des identifiants trouvés. Écrivez `mesurer(cas, k)` qui renvoie `{"rappel", "mrr"}` sur les `k` premiers résultats : part des cas où `attendu` y figure, et moyenne des `1 / rang` (0 si absent), 3 décimales. Écrivez `meilleur_k(cas, ks, cible)` : le plus petit `k` de `ks` dont le rappel atteint `cible`, ou `None`.
+    starter_code: |
+      def mesurer(cas, k):
+          return {"rappel": 0.0, "mrr": 0.0}
+
+
+      def meilleur_k(cas, ks, cible):
+          return max(ks)
+
+
+      C = [(["a", "b", "c"], "a"), (["d", "a", "b"], "a"), (["c", "d", "e"], "e"), (["b", "c", "d"], "z")]
+      print(mesurer(C, 1), mesurer(C, 3), meilleur_k(C, [1, 2, 3], 0.7))
+    hints:
+      - "Coupez d'abord : `resultats[:k]`."
+      - "`liste.index(x) + 1` donne le rang."
+      - "Triez `ks` avant de chercher le plus petit."
+    solution: |
+      def mesurer(cas, k):
+          inverses = []
+          for resultats, attendu in cas:
+              vus = resultats[:k]
+              inverses.append(1 / (vus.index(attendu) + 1) if attendu in vus else 0)
+          return {"rappel": round(sum(x > 0 for x in inverses) / len(cas), 3), "mrr": round(sum(inverses) / len(cas), 3)}
+
+
+      def meilleur_k(cas, ks, cible):
+          return next((k for k in sorted(ks) if mesurer(cas, k)["rappel"] >= cible), None)
+
+
+      C = [(["a", "b", "c"], "a"), (["d", "a", "b"], "a"), (["c", "d", "e"], "e"), (["b", "c", "d"], "z")]
+      print(mesurer(C, 1), mesurer(C, 3), meilleur_k(C, [1, 2, 3], 0.7))
+    explanations:
+      1: "Des recherches et leur bonne réponse."
+      2: "Un score par cas."
+      3: "Chaque recherche."
+      4: "Ce que le modèle recevra."
+      5: "1 en tête, 0,5 en deuxième, 0 si absent."
+      6: "Trouvé ? Et à quel rang ?"
+      9: "Le moins de passages possible."
+      10: "Moins de passages, moins de coût et de bruit."
+      13: "Rangs 1, 2, 3 et introuvable."
+      14: "Il faut 3 passages pour 75 % de rappel."
+    check: |
+      assert mesurer(C, 1) == {"rappel": 0.25, "mrr": 0.25} and mesurer(C, 3) == {"rappel": 0.75, "mrr": 0.458}
+      assert meilleur_k(C, [3, 2, 1], 0.7) == 3 and meilleur_k(C, [1, 2], 0.5) == 2 and meilleur_k(C, [1, 2, 3], 0.9) is None
+
+  - key: ex06-citations
+    title: "Vérifier une réponse citée"
+    difficulty: intermediaire
+    objective: "Contrôler citations et nombres."
+    statement: |
+      `extraits` associe un numéro à un texte. Écrivez `verifier(reponse, extraits)` : pour chaque phrase (découpée sur un point, un point d'exclamation ou d'interrogation suivi d'une espace ou de la fin), signalez dans l'ordre `"sans citation : <phrase>"` si elle ne contient aucun `[n]` ; sinon `"citation inconnue : n"` pour chaque numéro absent ; sinon `"nombre non sourcé : x"` pour chaque nombre de la phrase (hors citations) absent des extraits cités. Les phrases sont affichées sans ponctuation finale ni espaces autour.
+    starter_code: |
+      import re
+
+
+      def verifier(reponse, extraits):
+          return []
+
+
+      X = {1: "Un retard coûte 5 euros par heure.", 2: "La caution est de 200 euros."}
+      print(verifier("Le retard coûte 5 euros [1]. La caution est de 300 euros [2]. Elle est rendue vite. Voir aussi [4].", X))
+    hints:
+      - "`re.split(r\"[.!?](?:\\s+|$)\", reponse)` donne les phrases."
+      - "Retirez les `[n]` avant de chercher les nombres."
+      - "Comparez des nombres entiers complets avec `re.findall(r\"\\d+\", ...)`, pas des sous-chaînes."
+    solution: |
+      import re
+
+
+      def verifier(reponse, extraits):
+          problemes = []
+          for phrase in (p.strip() for p in re.split(r"[.!?](?:\s+|$)", reponse)):
+              if not phrase:
+                  continue
+              cites = [int(n) for n in re.findall(r"\[(\d+)\]", phrase)]
+              inconnues = [n for n in cites if n not in extraits]
+              if not cites:
+                  problemes.append(f"sans citation : {phrase}")
+              elif inconnues:
+                  problemes += [f"citation inconnue : {n}" for n in inconnues]
+              else:
+                  permis = {x for n in cites for x in re.findall(r"\d+", extraits[n])}
+                  problemes += [f"nombre non sourcé : {x}" for x in re.findall(r"\d+", re.sub(r"\[\d+\]", "", phrase)) if x not in permis]
+          return problemes
+
+
+      X = {1: "Un retard coûte 5 euros par heure.", 2: "La caution est de 200 euros."}
+      print(verifier("Le retard coûte 5 euros [1]. La caution est de 300 euros [2]. Elle est rendue vite. Voir aussi [4].", X))
+    explanations:
+      1: "Les motifs."
+      4: "La réponse rédigée et ses sources."
+      5: "Ce qui empêche de l'afficher."
+      6: "Phrase par phrase."
+      7: "La fin du texte."
+      8: "Rien à vérifier."
+      9: "Les sources annoncées."
+      10: "Des sources qui n'existent pas."
+      11: "Une affirmation gratuite."
+      12: "On ne peut pas la vérifier."
+      13: "Une source inventée."
+      14: "Chacune est signalée."
+      15: "Les sources existent."
+      16: "Leurs nombres."
+      17: "Les nombres inventés."
+      18: "Vide si la réponse peut être montrée."
+      21: "Deux extraits."
+      22: "Trois problèmes sur quatre phrases."
+    check: |
+      assert verifier("Le retard coûte 5 euros [1]. La caution est de 300 euros [2]. Elle est rendue vite. Voir aussi [4].", X) == ["nombre non sourcé : 300", "sans citation : Elle est rendue vite", "citation inconnue : 4"]
+      assert verifier("Le retard coûte 5 euros [1]. Caution : 200 euros [2] !", X) == [] and verifier("Caution : 20 euros [2].", X) == ["nombre non sourcé : 20"]
+
+  - key: ex07-hybride
+    title: "Combiner deux recherches"
+    difficulty: avance
+    objective: "Fusionner des classements et filtrer les droits."
+    statement: |
+      Écrivez `fusionner(classements, documents, role, k=3, c=60)`. `classements` est une liste de listes ordonnées d'identifiants (par mots, par sens). Le score d'un document est la somme, sur les classements où il figure, de `1 / (c + rang)`, rang à partir de 1. `documents` associe un identifiant à `{"roles": ensemble, "perime": bool}`. Écartez **avant** de calculer les rangs les documents périmés, inconnus, ou interdits au `role`. Renvoyez les `k` meilleurs `(id, score arrondi à 4 décimales)`, par score décroissant puis identifiant.
+    starter_code: |
+      def fusionner(classements, documents, role, k=3, c=60):
+          return [(d, 0.0) for d in classements[0][:k]]
+
+
+      D = {"retard": {"roles": {"agent", "client"}, "perime": False}, "marges": {"roles": {"direction"}, "perime": False},
+           "caution-2024": {"roles": {"agent"}, "perime": True}, "caution": {"roles": {"agent", "client"}, "perime": False}, "vol": {"roles": {"agent"}, "perime": False}}
+      print(fusionner([["marges", "retard", "caution-2024", "caution"], ["caution", "vol", "retard"]], D, "agent"))
+    hints:
+      - "Filtrez chaque classement avant `enumerate(..., 1)`."
+      - "Un dictionnaire de scores accumule les contributions."
+      - "Triez par `(-score, id)`, sur le score non arrondi."
+    solution: |
+      def fusionner(classements, documents, role, k=3, c=60):
+          def permis(d):
+              return d in documents and not documents[d]["perime"] and role in documents[d]["roles"]
+          scores = {}
+          for classement in classements:
+              for rang, d in enumerate(filter(permis, classement), 1):
+                  scores[d] = scores.get(d, 0) + 1 / (c + rang)
+          return [(d, round(s, 4)) for d, s in sorted(scores.items(), key=lambda x: (-x[1], x[0]))[:k]]
+
+
+      D = {"retard": {"roles": {"agent", "client"}, "perime": False}, "marges": {"roles": {"direction"}, "perime": False},
+           "caution-2024": {"roles": {"agent"}, "perime": True}, "caution": {"roles": {"agent", "client"}, "perime": False}, "vol": {"roles": {"agent"}, "perime": False}}
+      print(fusionner([["marges", "retard", "caution-2024", "caution"], ["caution", "vol", "retard"]], D, "agent"))
+    explanations:
+      1: "Plusieurs classements, des droits."
+      2: "Ce document peut-il être montré ?"
+      3: "Connu, à jour, autorisé."
+      4: "Un score par document."
+      5: "Chaque méthode de recherche."
+      6: "Les rangs après filtrage : l'interdit ne laisse aucune trace."
+      7: "Bien placé dans les deux, bien classé au total."
+      8: "Les meilleurs."
+      11: "Un document réservé à la direction."
+      12: "Une version périmée."
+      13: "Ni marges, ni ancienne caution."
+    check: |
+      r = [["marges", "retard", "caution-2024", "caution"], ["caution", "vol", "retard"]]
+      assert fusionner(r, D, "agent") == [("caution", 0.0325), ("retard", 0.0323), ("vol", 0.0161)]
+      assert fusionner(r, D, "client") == [("caution", 0.0325), ("retard", 0.0325)] and fusionner(r, D, "direction") == [("marges", 0.0164)] and fusionner(r, D, "inconnu") == []
+
+  - key: ex08-porte
+    title: "Remplacer le modèle en service ?"
+    difficulty: avance
+    objective: "Comparer deux modèles sur les mêmes cas."
+    statement: |
+      Écrivez `comparer(reel, ancien, nouveau, segments, tolerance=0.05)`. L'erreur est l'écart absolu. Renvoyez un dictionnaire : `"gain"` (baisse relative de l'erreur moyenne, 3 décimales), `"victoires"` (part des cas où le nouveau est strictement meilleur, parmi les cas **non ex æquo**, 2 décimales ; 0.0 s'il n'y en a aucun), `"regressions"` (segments triés où l'erreur moyenne augmente de plus de `tolerance` en relatif) et `"decision"` : `"garder"` si le gain est inférieur à `tolerance`, `"examiner"` s'il y a une régression, sinon `"remplacer"`.
+    starter_code: |
+      def comparer(reel, ancien, nouveau, segments, tolerance=0.05):
+          return {"gain": 0.0, "victoires": 0.0, "regressions": [], "decision": "garder"}
+
+
+      R = [20, 30, 25, 40, 10, 12]
+      A = [24, 25, 30, 33, 12, 11]
+      N = [21, 29, 26, 38, 15, 12]
+      print(comparer(R, A, N, ["Gare", "Gare", "Plage", "Plage", "Parc", "Parc"]))
+    hints:
+      - "Calculez d'abord les deux listes d'erreurs."
+      - "Comparez des moyennes par segment, avec les mêmes indices."
+      - "L'ordre des décisions compte : d'abord le gain, ensuite les régressions."
+    solution: |
+      def comparer(reel, ancien, nouveau, segments, tolerance=0.05):
+          ea = [abs(r - p) for r, p in zip(reel, ancien)]
+          en = [abs(r - p) for r, p in zip(reel, nouveau)]
+          gain = 1 - sum(en) / sum(ea)
+          tranches = [n < a for a, n in zip(ea, en) if a != n]
+          regressions = []
+          for s in sorted(set(segments)):
+              i = [j for j, x in enumerate(segments) if x == s]
+              if sum(en[j] for j in i) > (1 + tolerance) * sum(ea[j] for j in i):
+                  regressions.append(s)
+          decision = "garder" if gain < tolerance else "examiner" if regressions else "remplacer"
+          return {"gain": round(gain, 3), "victoires": round(sum(tranches) / len(tranches), 2) if tranches else 0.0, "regressions": regressions, "decision": decision}
+
+
+      R = [20, 30, 25, 40, 10, 12]
+      A = [24, 25, 30, 33, 12, 11]
+      N = [21, 29, 26, 38, 15, 12]
+      print(comparer(R, A, N, ["Gare", "Gare", "Plage", "Plage", "Parc", "Parc"]))
+    explanations:
+      1: "Les mêmes cas pour les deux modèles."
+      2: "Les erreurs de l'ancien."
+      3: "Celles du nouveau."
+      4: "Baisse relative de l'erreur."
+      5: "Les duels qui ont un vainqueur."
+      6: "Les segments sacrifiés."
+      7: "Chaque segment."
+      8: "Ses lignes."
+      9: "Nettement pire (même nombre de lignes, les sommes suffisent)."
+      10: "À signaler."
+      11: "Un gain moyen ne suffit pas."
+      12: "Le dossier de décision."
+      15: "Les vraies valeurs."
+      16: "Le modèle en service."
+      17: "Le candidat."
+      18: "Bien meilleur en moyenne, pire au Parc."
+    check: |
+      s = ["Gare", "Gare", "Plage", "Plage", "Parc", "Parc"]
+      assert comparer(R, A, N, s) == {"gain": 0.583, "victoires": 0.83, "regressions": ["Parc"], "decision": "examiner"}
+      assert comparer(R, A, A, s) == {"gain": 0.0, "victoires": 0.0, "regressions": [], "decision": "garder"}
+      assert comparer(R, A, R, s)["decision"] == "remplacer"
+
+
+quizzes:
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: "Comment découper les données d'une prévision quotidienne ?"
+        choices:
+          - text: "Dans le temps : la fin de la période sert de test."
+            correct: true
+          - text: "Au hasard, ligne par ligne."
+          - text: "Une agence pour l'entraînement, une autre pour le test."
+          - text: "On ne découpe pas."
+        explanation: "Un tirage au hasard montrerait l'avenir au modèle."
+        review: theorie
+      - type: single
+        prompt: "À quoi sert la période de validation ?"
+        choices:
+          - text: "À choisir le modèle et ses réglages."
+            correct: true
+          - text: "À afficher le résultat final."
+          - text: "À remplacer l'entraînement."
+          - text: "À stocker les erreurs."
+        explanation: "Le test, lui, ne sert qu'une fois, à la fin."
+        review: theorie
+      - type: single
+        prompt: "Que doit faire l'assistant quand aucun passage ne correspond ?"
+        choices:
+          - text: "Dire qu'il ne trouve pas l'information."
+            correct: true
+          - text: "Inventer une réponse prudente."
+          - text: "Répondre avec le passage le moins mauvais."
+          - text: "Répéter la question."
+        explanation: "Un refus clair vaut mieux qu'une réponse fausse."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi l'index contient-il le titre avec chaque phrase ?"
+        choices:
+          - text: "Une phrase isolée ne dit pas toujours de quoi elle parle."
+            correct: true
+          - text: "Pour allonger l'index."
+          - text: "Pour cacher la source."
+          - text: "Parce que TF-IDF l'exige."
+        explanation: "« Elle est libérée sous 48 heures » ne contient pas le mot caution."
+        review: code
+      - type: single
+        prompt: "Pourquoi préparer exactement le nombre prévu est-il une mauvaise idée ?"
+        choices:
+          - text: "Près d'une fois sur deux, la demande dépasse la prévision."
+            correct: true
+          - text: "La prévision est toujours trop haute."
+          - text: "Les vélos coûtent trop cher."
+          - text: "Le modèle ne prévoit que les semaines."
+        explanation: "Il faut une marge, réglée selon le coût des deux erreurs."
+        review: demo
+      - type: single
+        prompt: "Pourquoi « cassé » ne trouve-t-il pas la procédure « dommage » ?"
+        choices:
+          - text: "La recherche par mots ne connaît pas les synonymes."
+            correct: true
+          - text: "La question est trop courte."
+          - text: "La procédure est périmée."
+          - text: "Le mot est mal orthographié."
+        explanation: "Une recherche par le sens rapprocherait les deux mots."
+        review: explications
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: "Quelle référence convient au modèle de demande ?"
+        choices:
+          - text: "Le même jour, la semaine précédente."
+            correct: true
+          - text: "Une prévision de zéro."
+          - text: "Le meilleur modèle publié sur Internet."
+          - text: "Aucune."
+        explanation: "Simple, gratuite et déjà assez bonne."
+        review: theorie
+      - type: single
+        prompt: "Un modèle simple fait aussi bien qu'un modèle complexe. Lequel garder ?"
+        choices:
+          - text: "Le simple, plus facile à expliquer et à maintenir."
+            correct: true
+          - text: "Le complexe, plus impressionnant."
+          - text: "Les deux en alternance."
+          - text: "Aucun."
+        explanation: "La complexité doit se justifier par un gain mesuré."
+        review: theorie
+      - type: single
+        prompt: "Qu'affiche ce programme ?"
+        code: |
+          stock, demande = 24, 27
+          refuses, inutiles = max(demande - stock, 0), max(stock - demande, 0)
+          print(18 * refuses + 3 * inutiles)
+        choices:
+          - text: "54"
+            correct: true
+          - text: "9"
+          - text: "63"
+          - text: "0"
+        explanation: "Trois locations refusées à 18 euros."
+        review: explications
+      - type: single
+        prompt: "Pourquoi mesurer la recherche séparément de la rédaction ?"
+        choices:
+          - text: "Si le bon passage manque, aucune rédaction ne peut réussir."
+            correct: true
+          - text: "La rédaction est toujours parfaite."
+          - text: "La recherche coûte plus cher."
+          - text: "C'est une obligation légale."
+        explanation: "On sait alors quelle étape corriger."
+        review: theorie
+      - type: single
+        prompt: "Où appliquer les droits d'accès aux documents ?"
+        choices:
+          - text: "Dans la recherche, avant le classement."
+            correct: true
+          - text: "Dans la consigne donnée au modèle."
+          - text: "Dans la couleur de l'interface."
+          - text: "Après l'affichage."
+        explanation: "Un document interdit ne doit jamais atteindre le modèle."
+        review: theorie
+      - type: single
+        prompt: "Que faire si la réponse rédigée contient un nombre absent des extraits ?"
+        choices:
+          - text: "Afficher la citation exacte à la place."
+            correct: true
+          - text: "L'afficher quand même."
+          - text: "Arrondir le nombre."
+          - text: "Supprimer la source."
+        explanation: "Le nombre est probablement inventé."
+        review: theorie
+      - type: single
+        prompt: "Que se passe-t-il quand le seuil de l'assistant est trop haut ?"
+        choices:
+          - text: "Il refuse des questions auxquelles il saurait répondre."
+            correct: true
+          - text: "Il répond à tout."
+          - text: "Il devient plus rapide."
+          - text: "Il oublie les documents."
+        explanation: "Le seuil arbitre entre refus abusifs et réponses hors sujet."
+        review: demo
+      - type: single
+        prompt: "Dans le TP, quelle marge minimise le coût sur la validation ?"
+        choices:
+          - text: "2 vélos"
+            correct: true
+          - text: "0 vélo"
+          - text: "6 vélos"
+          - text: "8 vélos"
+        explanation: "Au-delà, les vélos inutilisés coûtent plus que les ruptures évitées."
+        review: tp
+      - type: single
+        prompt: "Quand fixer les seuils de la porte de qualité ?"
+        choices:
+          - text: "Avant de voir les résultats."
+            correct: true
+          - text: "Après, pour que cela passe."
+          - text: "Le jour de la soutenance."
+          - text: "Jamais."
+        explanation: "Sinon, on ajuste le seuil au résultat."
+        review: theorie
+      - type: single
+        prompt: "Un assistant réussit 11 questions sur 12. Que faut-il annoncer ?"
+        choices:
+          - text: "Le taux avec le nombre de cas, car la mesure est grossière."
+            correct: true
+          - text: "Une fiabilité de 92 %, sans autre précision."
+          - text: "Une fiabilité totale."
+          - text: "Rien."
+        explanation: "Une seule erreur pèse ici plus de huit points."
+        review: explications
+      - type: multiple
+        prompt: "Quels sont de bons replis ?"
+        choices:
+          - text: "La moyenne des sept derniers jours si une variable manque."
+            correct: true
+          - text: "La citation exacte si le modèle de langage est injoignable."
+            correct: true
+          - text: "Une prévision au hasard."
+          - text: "Une page d'erreur sans explication."
+        explanation: "Un repli reste utile et se signale à l'utilisateur."
+        review: theorie
+      - type: truefalse
+        prompt: "Un modèle meilleur en moyenne peut être refusé s'il se dégrade nettement dans une agence."
+        choices:
+          - text: "Vrai"
+            correct: true
+          - text: "Faux"
+        explanation: "La moyenne peut cacher un segment sacrifié."
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m12-c03-tp-modele-et-marge
+    kind: tp
+    title: Le modèle et la marge de sécurité de Pédalia
+    expected: "Modèle retenu : Poisson, marge de 2 vélos, coût de 41.1 à 15.9 € par agence et par jour"
+    estimated_hours: 1
+    context: |
+      Le responsable logistique ne veut pas une prévision : il veut savoir **combien de vélos préparer**. Une location refusée coûte 18 €, un vélo immobilisé pour rien 3 €. Le bloc ci-dessous fournit les modèles, trois périodes distinctes et la fonction de coût.
+
+      ```python-run
+      # Pédalia, étape 3 : le modèle de demande et l'assistant documentaire.
+      import math
+      import random
+      import re
+      from datetime import date, timedelta
+
+      import numpy as np
+      import pandas as pd
+      from sklearn.ensemble import HistGradientBoostingRegressor
+      from sklearn.feature_extraction.text import TfidfVectorizer
+      from sklearn.linear_model import PoissonRegressor
+      from sklearn.pipeline import make_pipeline
+      from sklearn.preprocessing import StandardScaler
+
+      AGENCES = {1: ("Gare", "centre", 1.5), 2: ("Mairie", "centre", 1.1), 3: ("Plage", "littoral", 1.3), 4: ("Campus", "nord", 1.0), 5: ("Parc", "nord", 0.8)}
+      DEBUT = date(2026, 3, 2)
+
+
+      def table_demande(jours=168, graine=7):
+          """La table du chapitre 2 : une ligne par agence et par jour, avec des variables connues au moment de prévoir."""
+          r, lignes = random.Random(graine), []
+          for i in range(jours):
+              jour, temperature, pluie = DEBUT + timedelta(days=i), 11 + 9 * math.sin(i / 40) + r.gauss(0, 2.5), max(0.0, r.gauss(-1.5, 4))
+              for a, (nom, zone, taille) in AGENCES.items():
+                  mu = 14 * taille * (1.6 if jour.weekday() >= 5 else 1) * (1 + 0.035 * (temperature - 12)) * (0.6 if pluie > 2 else 1)
+                  mu *= 1.3 if zone == "littoral" and jour.weekday() >= 5 else 1
+                  lignes.append({"agence_id": a, "nom": nom, "littoral": int(zone == "littoral"), "jour": jour.isoformat(), "jour_semaine": jour.weekday(),
+                                 "week_end": int(jour.weekday() >= 5), "temperature": round(temperature, 1), "pluie": int(pluie > 2), "locations": max(0, round(r.gauss(mu, 1.6)))})
+          d = pd.DataFrame(lignes).sort_values(["agence_id", "jour"])
+          g = d.groupby("agence_id").locations
+          d["il_y_a_7_jours"] = g.shift(7)
+          d["moyenne_7j"] = g.transform(lambda s: s.shift(1).rolling(7).mean())
+          d["moyenne_28j"] = g.transform(lambda s: s.shift(1).rolling(28).mean())
+          return d.dropna().sort_values(["jour", "agence_id"]).reset_index(drop=True)
+
+
+      VARIABLES = ["littoral", "week_end", "jour_semaine", "temperature", "pluie", "il_y_a_7_jours", "moyenne_7j", "moyenne_28j"]
+
+
+      def couper(d, jours_test=28):                                              # le test est la fin de la période, jamais un tirage au hasard
+          limite = sorted(d.jour.unique())[-jours_test]
+          return d[d.jour < limite], d[d.jour >= limite]
+
+
+      def mae(reel, prevu):
+          return float(np.abs(np.asarray(reel, float) - np.asarray(prevu, float)).mean())
+
+
+      MODELES = {
+          "Poisson": lambda: make_pipeline(StandardScaler(), PoissonRegressor(alpha=0.01, max_iter=500)),
+          "Arbres boostés": lambda: HistGradientBoostingRegressor(loss="poisson", max_iter=120, learning_rate=0.06, max_leaf_nodes=8, random_state=0),
+      }
+
+      # ---------------------------------------------------------------------------- l'assistant documentaire
+      PROCEDURES = {
+          "retard": "Retour en retard. Un vélo rendu avec plus de 30 minutes de retard est facturé 5 euros par heure entamée. Le responsable d'agence peut annuler ces frais une fois par an et par client.",
+          "caution": "Caution. Une caution de 200 euros est bloquée sur la carte au départ. Elle est libérée sous 48 heures après le retour du vélo.",
+          "dommage": "Vélo endommagé. Photographiez le vélo devant le client, remplissez la fiche dommage et retirez le vélo de la flotte. Une roue voilée est facturée 45 euros.",
+          "vol": "Vol de vélo. Le client fournit un dépôt de plainte sous 48 heures. Sans plainte, la caution est encaissée en totalité.",
+          "transfert": "Transfert entre agences. Un transfert se demande avant 16 heures pour le lendemain. Le camion transporte 12 vélos au maximum. Toute demande est validée par l'équipe logistique.",
+          "enfant": "Location pour un enfant. Le casque est obligatoire avant 12 ans et prêté gratuitement. Un adulte signe le contrat.",
+      }
+      VIDES = "le la les un une des du de d l et ou en au aux a est sont se sa son ce cette par pour avec sans sur sous que qui quel quelle quels quelles combien comment je il elle on nous vous ne pas plus y si mon ma mes faut dois peut".split()
+
+
+      def racines(texte):
+          mots = re.findall(r"[a-zà-ÿœ]+|\d+", texte.lower())
+          return [re.sub(r"(ements?|ées?|és?|ers?|es|s|e)$", "", m) if len(m) > 4 else m for m in mots if m not in VIDES]
+
+
+      class Assistant:
+          """Cherche les phrases utiles, répond en citant sa source, et refuse quand rien ne correspond."""
+
+          def __init__(self, documents, seuil=0.25):
+              self.seuil = seuil
+              self.passages = [(cle, t.split(". ")[0], p.strip().rstrip(".") + ".") for cle, t in documents.items() for p in t.split(". ")[1:]]
+              self.vecteurs = TfidfVectorizer(analyzer=racines, sublinear_tf=True)
+              self.index = self.vecteurs.fit_transform([f"{titre} {titre} {phrase}" for _, titre, phrase in self.passages])
+
+          def chercher(self, question, k=3):
+              scores = (self.index @ self.vecteurs.transform([question]).T).toarray().ravel()
+              return [(float(scores[i]), *self.passages[i]) for i in np.argsort(-scores, kind="stable")[:k]]
+
+          def repondre(self, question):
+              trouves = [p for p in self.chercher(question) if p[0] >= self.seuil]
+              if not trouves:
+                  return {"reponse": "Je ne trouve pas cette information dans les procédures.", "source": None}
+              return {"reponse": trouves[0][3], "source": trouves[0][1]}
+
+
+      # ---------------------------------------------------------------------------- apprendre, régler, juger : trois périodes distinctes
+      donnees = table_demande()
+      reste, test = couper(donnees)
+      train, validation = couper(reste)
+      PERTE, INUTILE = 18, 3                                                     # euros : une location refusée, un vélo immobilisé pour rien
+
+
+      def cout(reel, stock):
+          reel, stock = np.asarray(reel, float), np.asarray(stock, float)
+          return float((PERTE * np.maximum(reel - stock, 0) + INUTILE * np.maximum(stock - reel, 0)).mean())
+
+      print(len(train), "lignes pour apprendre,", len(validation), "pour régler,", len(test), "pour juger")
+      ```
+    objectives:
+      - Choisir un modèle sur une période de validation
+      - Régler une décision avec un coût métier
+      - Juger une seule fois sur la période de test
+    steps:
+      - title: Le choix du modèle
+        instructions: |
+          Entraînez chaque modèle de `MODELES` sur `train` et comparez leur erreur sur `validation`.
+      - title: La marge
+        instructions: |
+          Le stock préparé vaut la prévision plus une marge, arrondi au vélo supérieur. Cherchez la marge entière, de 0 à 8, qui coûte le moins sur la validation.
+      - title: Le jugement
+        instructions: |
+          Réentraînez sur tout le passé, puis comparez sur `test` votre règle à la méthode actuelle : préparer autant que la semaine passée.
+    deliverables:
+      - Le modèle et la marge retenus, avec leurs mesures
+      - Deux phrases pour le responsable logistique
+    criteria:
+      - {label: Choix du modèle, points: 25}
+      - {label: Réglage de la marge, points: 30}
+      - {label: Jugement final, points: 25}
+      - {label: Explication au métier, points: 20}
+    solution: |
+      **Résultat attendu** : le modèle de Poisson avec deux vélos de marge ; sur le test, le coût passe de 41,1 à 15,9 € par agence et par jour, et les ruptures de 41 % à 21 %.
+
+      ```python
+      # 1. choisir le modèle sur la validation
+      scores = {}
+      for nom, fabrique in MODELES.items():
+          m = fabrique().fit(train[VARIABLES], train.locations)
+          scores[nom] = mae(validation.locations, m.predict(validation[VARIABLES]))
+      choisi = min(scores, key=scores.get)
+      print("validation :", {k: round(v, 2) for k, v in scores.items()}, "→", choisi)
+
+      # 2. régler la marge sur la validation, avec le coût du métier
+      m = MODELES[choisi]().fit(train[VARIABLES], train.locations)
+      prevu = m.predict(validation[VARIABLES])
+      couts = {marge: cout(validation.locations, np.ceil(prevu + marge)) for marge in range(0, 9)}
+      marge = min(couts, key=couts.get)
+      print("coût selon la marge :", {k: round(v, 1) for k, v in couts.items()})
+
+      # 3. réentraîner sur tout le passé, juger une seule fois sur le test
+      final = MODELES[choisi]().fit(reste[VARIABLES], reste.locations)
+      stock = np.ceil(final.predict(test[VARIABLES]) + marge)
+      avant, apres = cout(test.locations, test.il_y_a_7_jours), cout(test.locations, stock)
+      print(f"ruptures : {(test.locations > test.il_y_a_7_jours).mean():.0%} → {(test.locations > stock).mean():.0%}")
+      print(f"Modèle retenu : {choisi}, marge de {marge} vélos, coût de {avant:.1f} à {apres:.1f} € par agence et par jour")
+      ```
+
+      **Explications**
+
+      - Les marges de deux et trois vélos coûtent presque pareil. Avec trois, il y aurait moins de ruptures : un bon sujet de discussion avec le métier.
+      - Le coût sur le test (15,9 €) dépasse celui de la validation (13,4 €) : l'été est plus chargé, et le modèle prévoit un peu bas. C'est l'estimation honnête à annoncer.
+      - Les 18 € et 3 € sont des hypothèses. Refaites le calcul avec les chiffres du client : la marge optimale en dépend directement.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m12-c03-projet-briques-ia
+    kind: projet
+    title: Les deux briques IA, leurs replis et leur porte de qualité
+    expected: "Projet validé : 8 tests réussis sur 8"
+    estimated_hours: 5
+    context: |
+      Un modèle dans un carnet n'est pas une brique de projet. Il faut gérer une variable manquante, un fournisseur en panne, une réponse inventée, et décider si la version est publiable. Le bloc ci-dessous fournit les données, des questions de test et trois rédacteurs simulés : fidèle, menteur et en panne.
+
+      ```python-run
+      # Pédalia, étape 3 : le modèle de demande et l'assistant documentaire.
+      import math
+      import random
+      import re
+      from datetime import date, timedelta
+
+      import numpy as np
+      import pandas as pd
+      from sklearn.ensemble import HistGradientBoostingRegressor
+      from sklearn.feature_extraction.text import TfidfVectorizer
+      from sklearn.linear_model import PoissonRegressor
+      from sklearn.pipeline import make_pipeline
+      from sklearn.preprocessing import StandardScaler
+
+      AGENCES = {1: ("Gare", "centre", 1.5), 2: ("Mairie", "centre", 1.1), 3: ("Plage", "littoral", 1.3), 4: ("Campus", "nord", 1.0), 5: ("Parc", "nord", 0.8)}
+      DEBUT = date(2026, 3, 2)
+
+
+      def table_demande(jours=168, graine=7):
+          """La table du chapitre 2 : une ligne par agence et par jour, avec des variables connues au moment de prévoir."""
+          r, lignes = random.Random(graine), []
+          for i in range(jours):
+              jour, temperature, pluie = DEBUT + timedelta(days=i), 11 + 9 * math.sin(i / 40) + r.gauss(0, 2.5), max(0.0, r.gauss(-1.5, 4))
+              for a, (nom, zone, taille) in AGENCES.items():
+                  mu = 14 * taille * (1.6 if jour.weekday() >= 5 else 1) * (1 + 0.035 * (temperature - 12)) * (0.6 if pluie > 2 else 1)
+                  mu *= 1.3 if zone == "littoral" and jour.weekday() >= 5 else 1
+                  lignes.append({"agence_id": a, "nom": nom, "littoral": int(zone == "littoral"), "jour": jour.isoformat(), "jour_semaine": jour.weekday(),
+                                 "week_end": int(jour.weekday() >= 5), "temperature": round(temperature, 1), "pluie": int(pluie > 2), "locations": max(0, round(r.gauss(mu, 1.6)))})
+          d = pd.DataFrame(lignes).sort_values(["agence_id", "jour"])
+          g = d.groupby("agence_id").locations
+          d["il_y_a_7_jours"] = g.shift(7)
+          d["moyenne_7j"] = g.transform(lambda s: s.shift(1).rolling(7).mean())
+          d["moyenne_28j"] = g.transform(lambda s: s.shift(1).rolling(28).mean())
+          return d.dropna().sort_values(["jour", "agence_id"]).reset_index(drop=True)
+
+
+      VARIABLES = ["littoral", "week_end", "jour_semaine", "temperature", "pluie", "il_y_a_7_jours", "moyenne_7j", "moyenne_28j"]
+
+
+      def couper(d, jours_test=28):                                              # le test est la fin de la période, jamais un tirage au hasard
+          limite = sorted(d.jour.unique())[-jours_test]
+          return d[d.jour < limite], d[d.jour >= limite]
+
+
+      def mae(reel, prevu):
+          return float(np.abs(np.asarray(reel, float) - np.asarray(prevu, float)).mean())
+
+
+      MODELES = {
+          "Poisson": lambda: make_pipeline(StandardScaler(), PoissonRegressor(alpha=0.01, max_iter=500)),
+          "Arbres boostés": lambda: HistGradientBoostingRegressor(loss="poisson", max_iter=120, learning_rate=0.06, max_leaf_nodes=8, random_state=0),
+      }
+
+      # ---------------------------------------------------------------------------- l'assistant documentaire
+      PROCEDURES = {
+          "retard": "Retour en retard. Un vélo rendu avec plus de 30 minutes de retard est facturé 5 euros par heure entamée. Le responsable d'agence peut annuler ces frais une fois par an et par client.",
+          "caution": "Caution. Une caution de 200 euros est bloquée sur la carte au départ. Elle est libérée sous 48 heures après le retour du vélo.",
+          "dommage": "Vélo endommagé. Photographiez le vélo devant le client, remplissez la fiche dommage et retirez le vélo de la flotte. Une roue voilée est facturée 45 euros.",
+          "vol": "Vol de vélo. Le client fournit un dépôt de plainte sous 48 heures. Sans plainte, la caution est encaissée en totalité.",
+          "transfert": "Transfert entre agences. Un transfert se demande avant 16 heures pour le lendemain. Le camion transporte 12 vélos au maximum. Toute demande est validée par l'équipe logistique.",
+          "enfant": "Location pour un enfant. Le casque est obligatoire avant 12 ans et prêté gratuitement. Un adulte signe le contrat.",
+      }
+      VIDES = "le la les un une des du de d l et ou en au aux a est sont se sa son ce cette par pour avec sans sur sous que qui quel quelle quels quelles combien comment je il elle on nous vous ne pas plus y si mon ma mes faut dois peut".split()
+
+
+      def racines(texte):
+          mots = re.findall(r"[a-zà-ÿœ]+|\d+", texte.lower())
+          return [re.sub(r"(ements?|ées?|és?|ers?|es|s|e)$", "", m) if len(m) > 4 else m for m in mots if m not in VIDES]
+
+
+      class Assistant:
+          """Cherche les phrases utiles, répond en citant sa source, et refuse quand rien ne correspond."""
+
+          def __init__(self, documents, seuil=0.25):
+              self.seuil = seuil
+              self.passages = [(cle, t.split(". ")[0], p.strip().rstrip(".") + ".") for cle, t in documents.items() for p in t.split(". ")[1:]]
+              self.vecteurs = TfidfVectorizer(analyzer=racines, sublinear_tf=True)
+              self.index = self.vecteurs.fit_transform([f"{titre} {titre} {phrase}" for _, titre, phrase in self.passages])
+
+          def chercher(self, question, k=3):
+              scores = (self.index @ self.vecteurs.transform([question]).T).toarray().ravel()
+              return [(float(scores[i]), *self.passages[i]) for i in np.argsort(-scores, kind="stable")[:k]]
+
+          def repondre(self, question):
+              trouves = [p for p in self.chercher(question) if p[0] >= self.seuil]
+              if not trouves:
+                  return {"reponse": "Je ne trouve pas cette information dans les procédures.", "source": None}
+              return {"reponse": trouves[0][3], "source": trouves[0][1]}
+
+
+      # ---------------------------------------------------------------------------- données, jeu de questions et faux modèle de langage
+      donnees = table_demande()
+      train, test = couper(donnees)
+      QUESTIONS = [("Combien coûte un retour en retard ?", "retard"), ("Quel est le montant de la caution ?", "caution"), ("Combien facturer une roue voilée ?", "dommage"),
+                   ("Jusqu'à quelle heure demander un transfert ?", "transfert"), ("Le casque est-il obligatoire pour un enfant ?", "enfant"),
+                   ("Quel est le salaire du directeur ?", None), ("Vendez-vous des trottinettes ?", None)]
+
+
+      def redacteur_fidele(question, passages):                                  # joue le rôle d'un modèle de langage qui reformule
+          return f"D'après la procédure : {passages[0][3]}"
+
+      def redacteur_menteur(question, passages):
+          return "Les frais sont de 90 euros, sans exception."
+
+      def redacteur_en_panne(question, passages):
+          raise TimeoutError("fournisseur injoignable")
+
+      print(len(train), "lignes d'entraînement,", len(QUESTIONS), "questions de test")
+      ```
+
+      **Fonctionnalités attendues** :
+
+      1. `Previsionniste` : prévision, repli sur la moyenne récente si une variable manque, alerte si une valeur sort de la plage connue, refus s'il n'y a aucune donnée ;
+      2. `AssistantRedige` : rédaction à partir des passages, contrôle des nombres, retour à la citation en cas d'invention ou de panne, aucun appel si rien n'est trouvé ;
+      3. `evaluer` : les mesures des deux briques ;
+      4. `publiable` : une décision et ses raisons ;
+      5. huit tests.
+    objectives:
+      - Rendre les briques IA robustes
+      - Contrôler ce que rédige un modèle de langage
+      - Automatiser la décision de publication
+    deliverables:
+      - Les deux classes, l'évaluation et les tests
+      - Les briques de votre propre projet, avec un jeu d'au moins vingt questions
+      - Un tableau des mesures de chaque version
+    criteria:
+      - {label: Prévision et replis, points: 30}
+      - {label: Assistant et vérification, points: 30}
+      - {label: Évaluation et porte de qualité, points: 20}
+      - {label: Tests, points: 20}
+    solution: |
+      **Résultats de référence** : erreur de 2,21 contre 4,59 pour la référence, toutes les questions du petit jeu réussies, version publiable ; les huit tests passent.
+
+      ```python
+      class Previsionniste:
+          """Prévoit la demande ; se replie sur la moyenne récente si une variable manque."""
+
+          def __init__(self, modele, variables):
+              self.modele, self.variables, self.bornes = modele, variables, None
+
+          def apprendre(self, table):
+              self.modele.fit(table[self.variables], table.locations)
+              self.bornes = {v: (table[v].min(), table[v].max()) for v in self.variables}
+              return self
+
+          def prevoir(self, ligne):
+              manquantes = [v for v in self.variables if ligne.get(v) is None or ligne[v] != ligne[v]]
+              if manquantes:
+                  repli = ligne.get("moyenne_7j")
+                  if repli is None or repli != repli:
+                      raise ValueError("aucune donnée récente pour cette agence")
+                  return {"prevision": round(float(repli), 1), "methode": "repli", "alertes": [f"manque : {v}" for v in manquantes]}
+              x = pd.DataFrame([{v: ligne[v] for v in self.variables}])
+              hors = [f"hors plage : {v}" for v in self.variables if not self.bornes[v][0] <= ligne[v] <= self.bornes[v][1]]
+              return {"prevision": round(float(self.modele.predict(x)[0]), 1), "methode": "modele", "alertes": hors}
+
+
+      class AssistantRedige(Assistant):
+          """Fait rédiger la réponse, vérifie les nombres, et revient à la citation exacte au moindre doute."""
+
+          def repondre_redige(self, question, rediger):
+              base = self.repondre(question)
+              if base["source"] is None:
+                  return {**base, "mode": "refus"}                               # rien trouvé : on n'appelle même pas le modèle
+              passages = [p for p in self.chercher(question) if p[0] >= self.seuil]
+              try:
+                  texte = rediger(question, passages)
+              except Exception:
+                  return {**base, "mode": "citation"}
+              permis = set(re.findall(r"\d+", " ".join(p[3] for p in passages)))
+              if set(re.findall(r"\d+", texte)) - permis:
+                  return {**base, "mode": "citation"}                            # un nombre absent des sources
+              return {"reponse": texte, "source": base["source"], "mode": "redige"}
+
+
+      def evaluer(previsionniste, assistant, test, questions):
+          prevu = [previsionniste.prevoir(l)["prevision"] for l in test.to_dict("records")]
+          trouve = [assistant.repondre(q)["source"] == s for q, s in questions]
+          return {"mae": round(mae(test.locations, prevu), 2), "mae_reference": round(mae(test.locations, test.il_y_a_7_jours), 2), "assistant": round(sum(trouve) / len(trouve), 2)}
+
+
+      def publiable(mesures, gain_min=0.20, assistant_min=0.85):
+          raisons = []
+          if mesures["mae"] > (1 - gain_min) * mesures["mae_reference"]:
+              raisons.append(f"prévision : moins de {gain_min:.0%} de gain sur la référence")
+          if mesures["assistant"] < assistant_min:
+              raisons.append(f"assistant : {mesures['assistant']:.0%} de bonnes sources")
+          return not raisons, raisons
+
+
+      P = Previsionniste(MODELES["Poisson"](), VARIABLES).apprendre(train)
+      A = AssistantRedige(PROCEDURES)
+      LIGNE = test.iloc[0].to_dict()
+
+
+      def test_prevision():
+          r = P.prevoir(LIGNE)
+          assert r["methode"] == "modele" and r["alertes"] == [] and r["prevision"] > 0
+
+      def test_repli():
+          r = P.prevoir({**LIGNE, "temperature": None})
+          assert r == {"prevision": round(LIGNE["moyenne_7j"], 1), "methode": "repli", "alertes": ["manque : temperature"]}
+
+      def test_sans_donnee():
+          try:
+              P.prevoir({**LIGNE, "moyenne_7j": float("nan")})
+          except ValueError:
+              return
+          raise AssertionError("il fallait refuser")
+
+      def test_hors_plage():
+          assert P.prevoir({**LIGNE, "temperature": 45.0})["alertes"] == ["hors plage : temperature"]
+
+      def test_redaction():
+          r = A.repondre_redige("Combien coûte un retour en retard ?", redacteur_fidele)
+          assert r["mode"] == "redige" and r["source"] == "retard" and "5 euros" in r["reponse"]
+
+      def test_invention_et_panne():
+          for redacteur in (redacteur_menteur, redacteur_en_panne):
+              r = A.repondre_redige("Combien coûte un retour en retard ?", redacteur)
+              assert r["mode"] == "citation" and "90" not in r["reponse"]
+
+      def test_refus_sans_appel():
+          appels = []
+          r = A.repondre_redige("Quel est le salaire du directeur ?", lambda q, p: appels.append(q) or "x")
+          assert r["mode"] == "refus" and appels == []
+
+      def test_porte():
+          m = evaluer(P, A, test, QUESTIONS)
+          assert publiable(m)[0] and not publiable({**m, "mae": m["mae_reference"]})[0] and len(publiable({"mae": 5, "mae_reference": 5, "assistant": 0.5})[1]) == 2
+
+
+      TESTS = [test_prevision, test_repli, test_sans_donnee, test_hors_plage, test_redaction, test_invention_et_panne, test_refus_sans_appel, test_porte]
+      reussis = 0
+      for t in TESTS:
+          try:
+              t()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {t.__name__} : {e!r}")
+      mesures = evaluer(P, A, test, QUESTIONS)
+      print(mesures, "→ publiable :", publiable(mesures)[0])
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - Le contrôle des nombres attrape une invention fréquente, pas toutes : une phrase fausse **sans** nombre passerait. Complétez par une relecture d'échantillons.
+      - Chaque réponse indique son mode (`modele`, `repli`, `citation`, `refus`). Affichez-le et comptez-le : trop de replis signalent une panne silencieuse.
+      - Sept questions ne prouvent presque rien. Avec vos collègues, rassemblez-en une cinquantaine, formulées comme de vrais utilisateurs les poseraient.

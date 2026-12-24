@@ -1,0 +1,1423 @@
+# Module 11, chapitre 3 : MLflow, suivi des expériences et versioning des modèles
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le suivi des expériences, le registre de modèles, les alias et la promotion vers la production.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-run
+    title: Un run minimal
+    difficulty: facile
+    objective: Reproduire les règles d'un run MLflow.
+    statement: |
+      Complétez la classe `Run` : `log_param(cle, valeur)` stocke la valeur **en texte** et lève `ValueError(f"paramètre {cle} déjà fixé")` si le paramètre existe avec une autre valeur (la même valeur est acceptée) ; `log_metric(cle, valeur, step=0)` ajoute `(step, valeur)` à `self.historique[cle]` et met `self.metriques[cle]` à la dernière valeur ; utilisé avec `with`, le run passe de `"RUNNING"` à `"FINISHED"`, ou à `"FAILED"` si une exception sort du bloc (l'exception n'est pas avalée).
+    starter_code: |
+      class Run:
+          def __init__(self):
+              self.params, self.metriques, self.historique, self.statut = {}, {}, {}, "RUNNING"
+
+          def log_param(self, cle, valeur):
+              self.params[cle] = valeur
+
+          def log_metric(self, cle, valeur, step=0):
+              self.metriques[cle] = valeur
+
+          def __enter__(self):
+              return self
+
+          def __exit__(self, type_erreur, erreur, trace):
+              return True
+
+
+      with Run() as run:
+          run.log_param("alpha", 0.5)
+          run.log_param("alpha", 0.5)
+          for epoque, perte in enumerate([0.9, 0.6, 0.5]):
+              run.log_metric("perte", perte, step=epoque)
+      print(run.params, run.metriques, run.historique, run.statut)
+    hints:
+      - "`str(valeur)` pour le texte."
+      - "`self.historique.setdefault(cle, []).append(...)`."
+      - "`__exit__` renvoie `False` pour laisser passer l'exception."
+    solution: |
+      class Run:
+          def __init__(self):
+              self.params, self.metriques, self.historique, self.statut = {}, {}, {}, "RUNNING"
+
+          def log_param(self, cle, valeur):
+              if cle in self.params and self.params[cle] != str(valeur):
+                  raise ValueError(f"paramètre {cle} déjà fixé")
+              self.params[cle] = str(valeur)
+
+          def log_metric(self, cle, valeur, step=0):
+              self.historique.setdefault(cle, []).append((step, valeur))
+              self.metriques[cle] = valeur
+
+          def __enter__(self):
+              return self
+
+          def __exit__(self, type_erreur, erreur, trace):
+              self.statut = "FAILED" if type_erreur else "FINISHED"
+              return False
+
+
+      with Run() as run:
+          run.log_param("alpha", 0.5)
+          run.log_param("alpha", 0.5)
+          for epoque, perte in enumerate([0.9, 0.6, 0.5]):
+              run.log_metric("perte", perte, step=epoque)
+      print(run.params, run.metriques, run.historique, run.statut)
+    explanations:
+      1: "Un run d'expérience."
+      2: "Le constructeur."
+      3: "Paramètres, métriques, historique et statut."
+      5: "Enregistrer un paramètre."
+      6: "Déjà fixé avec une autre valeur."
+      7: "Refus - un run décrit un seul entraînement."
+      8: "Stocké en texte, comme MLflow."
+      10: "Enregistrer une métrique."
+      11: "Ajoutée à son historique."
+      12: "La dernière valeur fait foi."
+      14: "Entrée dans le bloc with."
+      15: "Le run lui-même."
+      17: "Sortie du bloc with."
+      18: "Échec si une exception est sortie du bloc."
+      19: "L'exception continue son chemin."
+      22: "Un run utilisé avec with."
+      23: "Un paramètre."
+      24: "Le même, avec la même valeur - accepté."
+      25: "Trois époques."
+      26: "La perte à chaque époque."
+      27: "Affiche les paramètres en texte, la dernière perte 0.5, l'historique et FINISHED."
+    check: |
+      assert run.params == {"alpha": "0.5"} and run.metriques == {"perte": 0.5} and run.statut == "FINISHED"
+      assert run.historique == {"perte": [(0, 0.9), (1, 0.6), (2, 0.5)]}
+      r2 = Run()
+      try:
+          with r2:
+              r2.log_param("alpha", 1)
+              r2.log_param("alpha", 2)
+          assert False, "l'exception doit sortir du bloc"
+      except ValueError as e:
+          assert str(e) == "paramètre alpha déjà fixé"
+      assert r2.statut == "FAILED" and r2.params == {"alpha": "1"}
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-meilleur
+    title: Le meilleur run
+    difficulty: facile
+    objective: Sélectionner un run selon une métrique et son sens.
+    statement: |
+      Les runs sont des dictionnaires `{"run_id", "statut", "metriques": {...}}`. Écrivez `meilleur(runs, metrique, sens="min")` qui renvoie le `run_id` du meilleur run **terminé** (`statut == "FINISHED"`) possédant la métrique ; `sens` vaut `"min"` (une erreur) ou `"max"` (un score). À égalité, le premier de la liste l'emporte. Renvoyez `None` si aucun run ne convient.
+    starter_code: |
+      def meilleur(runs, metrique, sens="min"):
+          return runs[0]["run_id"]
+
+
+      RUNS = [{"run_id": "a1", "statut": "FINISHED", "metriques": {"mae": 4.2, "r2": 0.90}},
+              {"run_id": "b2", "statut": "FAILED", "metriques": {"mae": 1.0}},
+              {"run_id": "c3", "statut": "FINISHED", "metriques": {"mae": 3.6, "r2": 0.94}},
+              {"run_id": "d4", "statut": "FINISHED", "metriques": {"r2": 0.95}},
+              {"run_id": "e5", "statut": "FINISHED", "metriques": {"mae": 3.6, "r2": 0.93}}]
+      print(meilleur(RUNS, "mae"), meilleur(RUNS, "r2", "max"))
+    hints:
+      - "Filtrez d'abord les candidats."
+      - "Pour `max`, triez sur l'opposé de la valeur."
+      - "`min` renvoie le premier en cas d'égalité."
+    solution: |
+      def meilleur(runs, metrique, sens="min"):
+          candidats = [r for r in runs if r["statut"] == "FINISHED" and metrique in r["metriques"]]
+          if not candidats:
+              return None
+          signe = 1 if sens == "min" else -1
+          return min(candidats, key=lambda r: signe * r["metriques"][metrique])["run_id"]
+
+
+      RUNS = [{"run_id": "a1", "statut": "FINISHED", "metriques": {"mae": 4.2, "r2": 0.90}},
+              {"run_id": "b2", "statut": "FAILED", "metriques": {"mae": 1.0}},
+              {"run_id": "c3", "statut": "FINISHED", "metriques": {"mae": 3.6, "r2": 0.94}},
+              {"run_id": "d4", "statut": "FINISHED", "metriques": {"r2": 0.95}},
+              {"run_id": "e5", "statut": "FINISHED", "metriques": {"mae": 3.6, "r2": 0.93}}]
+      print(meilleur(RUNS, "mae"), meilleur(RUNS, "r2", "max"))
+    explanations:
+      1: "La fonction reçoit les runs, la métrique et le sens."
+      2: "Les runs terminés qui ont la métrique."
+      3: "Aucun."
+      4: "Rien à proposer."
+      5: "Le signe selon le sens."
+      6: "Le meilleur - le premier en cas d'égalité."
+      9: "Cinq runs, dont un échoué et un sans MAE."
+      10: "Le run échoué."
+      11: "Le meilleur en MAE."
+      12: "Sans MAE."
+      13: "À égalité de MAE avec c3, mais plus loin dans la liste."
+      14: "Affiche c3 d4 - le run échoué est ignoré malgré sa MAE de 1.0."
+    check: |
+      assert meilleur(RUNS, "mae") == "c3" and meilleur(RUNS, "r2", "max") == "d4"
+      assert meilleur(RUNS, "rmse") is None and meilleur([], "mae") is None
+      assert meilleur(RUNS[:2], "mae", "max") == "a1"
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-filtre
+    title: Le filtre de search_runs
+    difficulty: facile
+    objective: Interpréter une chaîne de filtre comme celle de MLflow.
+    statement: |
+      Les lignes sont des dictionnaires à clés `"metrics.x"`, `"params.x"`, `"tags.x"`. Écrivez `filtrer(lignes, filtre)` qui renvoie les lignes satisfaisant toutes les conditions séparées par `and` (casse quelconque). Une condition s'écrit `cle operateur valeur` avec les opérateurs `=`, `!=`, `<`, `>`, `<=`, `>=` ; la valeur peut être entre guillemets simples. Les métriques se comparent en nombres, les paramètres et étiquettes en texte. Une ligne qui n'a pas la clé ne satisfait pas la condition. Un filtre vide garde tout. Levez `ValueError(f"condition invalide : {condition}")` pour une condition mal formée.
+    starter_code: |
+      import re
+
+
+      def filtrer(lignes, filtre):
+          return lignes
+
+
+      L = [{"metrics.r2": 0.94, "params.modele": "gbm", "tags.donnees": "nov"}, {"metrics.r2": 0.91, "params.modele": "gbm"},
+           {"metrics.r2": 0.95, "params.modele": "foret", "tags.donnees": "nov"}, {"params.modele": "gbm"}]
+      print(filtrer(L, "metrics.r2 > 0.92 AND params.modele = 'gbm'"))
+    hints:
+      - "`re.split(r\"\\s+and\\s+\", filtre, flags=re.I)`."
+      - "`re.fullmatch(r\"\\s*([\\w.]+)\\s*(<=|>=|!=|=|<|>)\\s*'?([^']*)'?\\s*\", condition)` : les opérateurs à deux caractères d'abord."
+      - "Un dictionnaire d'opérateurs : `{\"=\": a == b, ...}[op]`."
+    solution: |
+      import re
+
+
+      def filtrer(lignes, filtre):
+          conditions = []
+          for condition in re.split(r"\s+and\s+", filtre.strip(), flags=re.I):
+              if not condition:
+                  continue
+              m = re.fullmatch(r"\s*([\w.]+)\s*(<=|>=|!=|=|<|>)\s*'?([^']*)'?\s*", condition)
+              if not m:
+                  raise ValueError(f"condition invalide : {condition}")
+              conditions.append(m.groups())
+
+          def satisfait(ligne, cle, op, valeur):
+              if cle not in ligne:
+                  return False
+              a, b = ligne[cle], valeur
+              if cle.startswith("metrics."):
+                  a, b = float(a), float(b)
+              return {"=": a == b, "!=": a != b, "<": a < b, ">": a > b, "<=": a <= b, ">=": a >= b}[op]
+
+          return [l for l in lignes if all(satisfait(l, *c) for c in conditions)]
+
+
+      L = [{"metrics.r2": 0.94, "params.modele": "gbm", "tags.donnees": "nov"}, {"metrics.r2": 0.91, "params.modele": "gbm"},
+           {"metrics.r2": 0.95, "params.modele": "foret", "tags.donnees": "nov"}, {"params.modele": "gbm"}]
+      print(filtrer(L, "metrics.r2 > 0.92 AND params.modele = 'gbm'"))
+    explanations:
+      1: "Les expressions régulières."
+      4: "La fonction reçoit les lignes et le filtre."
+      5: "Les conditions analysées."
+      6: "Chaque condition séparée par and."
+      7: "Filtre vide."
+      8: "Rien à analyser."
+      9: "Clé, opérateur et valeur, guillemets facultatifs."
+      10: "Mal formée."
+      11: "Erreur explicite."
+      12: "Condition retenue."
+      14: "Une ligne satisfait-elle une condition ?"
+      15: "Clé absente."
+      16: "Non."
+      17: "Les deux valeurs."
+      18: "Une métrique."
+      19: "Comparée en nombre."
+      20: "L'opérateur appliqué."
+      22: "Les lignes qui satisfont toutes les conditions."
+      25: "Quatre lignes."
+      26: "Suite des lignes."
+      27: "Affiche seulement la première ligne."
+    check: |
+      assert filtrer(L, "metrics.r2 > 0.92 AND params.modele = 'gbm'") == [L[0]]
+      assert filtrer(L, "") == L and filtrer(L, "tags.donnees = 'nov'") == [L[0], L[2]]
+      assert filtrer(L, "metrics.r2 >= 0.94 and params.modele != gbm") == [L[2]] and len(filtrer(L, "metrics.r2 <= 0.94")) == 2
+      try:
+          filtrer(L, "metrics.r2 ~ 3"); assert False
+      except ValueError as e:
+          assert str(e) == "condition invalide : metrics.r2 ~ 3"
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-historique
+    title: Lire l'historique d'une métrique
+    difficulty: intermediaire
+    objective: Exploiter les courbes d'apprentissage enregistrées.
+    statement: |
+      L'historique est une liste de `(step, valeur)` d'une métrique à minimiser, pas forcément triée par step. Écrivez `analyser(historique, patience=2, tolerance=0.01)` qui renvoie un dictionnaire : `"derniere"` (la valeur au plus grand step), `"meilleure"` et `"step_meilleur"` (premier step atteignant le minimum), `"surapprentissage"` (vrai si la dernière valeur dépasse la meilleure de plus de `tolerance` en relatif), `"arret"` : le step où un arrêt anticipé aurait stoppé l'entraînement, c'est-à-dire le premier step (dans l'ordre des steps) après `patience` évaluations consécutives sans amélioration du meilleur, ou `None`.
+    starter_code: |
+      def analyser(historique, patience=2, tolerance=0.01):
+          return {"derniere": historique[-1][1]}
+
+
+      H = [(300, 3.62), (50, 4.70), (100, 3.71), (150, 3.55), (200, 3.54), (250, 3.58)]
+      print(analyser(H))
+    hints:
+      - "Triez d'abord : `sorted(historique)`."
+      - "Pour l'arrêt, comptez les évaluations sans amélioration et remettez le compteur à zéro à chaque nouveau minimum."
+      - "Relatif : `derniere > meilleure * (1 + tolerance)`."
+    solution: |
+      def analyser(historique, patience=2, tolerance=0.01):
+          points = sorted(historique)
+          meilleure, step_meilleur, sans_progres, arret = float("inf"), None, 0, None
+          for step, valeur in points:
+              if valeur < meilleure:
+                  meilleure, step_meilleur, sans_progres = valeur, step, 0
+              else:
+                  sans_progres += 1
+                  if sans_progres == patience and arret is None:
+                      arret = step
+          derniere = points[-1][1]
+          return {"derniere": derniere, "meilleure": meilleure, "step_meilleur": step_meilleur,
+                  "surapprentissage": derniere > meilleure * (1 + tolerance), "arret": arret}
+
+
+      H = [(300, 3.62), (50, 4.70), (100, 3.71), (150, 3.55), (200, 3.54), (250, 3.58)]
+      print(analyser(H))
+    explanations:
+      1: "La fonction reçoit l'historique, la patience et la tolérance."
+      2: "Les points dans l'ordre des steps."
+      3: "Meilleure valeur, son step, compteur sans progrès et step d'arrêt."
+      4: "Chaque point."
+      5: "Nouveau minimum."
+      6: "Retenu, compteur remis à zéro."
+      7: "Pas d'amélioration."
+      8: "Une évaluation de plus sans progrès."
+      9: "Patience épuisée pour la première fois."
+      10: "L'arrêt anticipé aurait eu lieu ici."
+      11: "La valeur au dernier step."
+      12: "Le bilan."
+      13: "Surapprentissage si la fin dépasse nettement le meilleur."
+      16: "Un historique dans le désordre."
+      17: "Affiche la dernière 3.62, la meilleure 3.54 au step 200, un surapprentissage et un arrêt au step 300."
+    check: |
+      r = analyser(H)
+      assert r == {"derniere": 3.62, "meilleure": 3.54, "step_meilleur": 200, "surapprentissage": True, "arret": 300}
+      r2 = analyser([(1, 5.0), (2, 4.0), (3, 4.0), (4, 3.0)], patience=1)
+      assert r2 == {"derniere": 3.0, "meilleure": 3.0, "step_meilleur": 4, "surapprentissage": False, "arret": 3}
+      assert analyser([(0, 1.0), (1, 1.005)])["surapprentissage"] is False and analyser([(0, 2.0)])["arret"] is None
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-registre
+    title: Un registre de modèles
+    difficulty: intermediaire
+    objective: Gérer versions et alias, et résoudre les adresses models:/.
+    statement: |
+      Complétez `Registre` : `enregistrer(nom, run_id)` crée la version suivante (1, 2, …) et la renvoie ; `alias(nom, alias, version)` pose un alias (`ValueError(f"version {version} inconnue")` si la version n'existe pas) ; `resoudre(uri)` accepte `models:/<nom>/<version>` et `models:/<nom>@<alias>` et renvoie le `run_id` correspondant, ou lève `KeyError` avec le message `modèle <nom> inconnu`, `version <v> inconnue` ou `alias <a> inconnu` ; `historique(nom)` renvoie la liste des `(alias, version)` posés successivement, dans l'ordre.
+    starter_code: |
+      import re
+
+
+      class Registre:
+          def __init__(self):
+              self.modeles = {}
+
+          def enregistrer(self, nom, run_id):
+              return 1
+
+          def alias(self, nom, alias, version):
+              pass
+
+          def resoudre(self, uri):
+              return None
+
+          def historique(self, nom):
+              return []
+
+
+      reg = Registre()
+      for run in ["r-a", "r-b", "r-c"]:
+          reg.enregistrer("churn", run)
+      reg.alias("churn", "champion", 2)
+      reg.alias("churn", "challenger", 3)
+      reg.alias("churn", "champion", 3)
+      print(reg.resoudre("models:/churn@champion"), reg.resoudre("models:/churn/1"), reg.historique("churn"))
+    hints:
+      - "Par modèle : `{\"versions\": [run_ids], \"alias\": {}, \"journal\": []}`."
+      - "`re.fullmatch(r\"models:/([\\w-]+)(?:/(\\d+)|@(\\w+))\", uri)`."
+      - "La version `v` est à l'indice `v - 1`."
+    solution: |
+      import re
+
+
+      class Registre:
+          def __init__(self):
+              self.modeles = {}
+
+          def enregistrer(self, nom, run_id):
+              m = self.modeles.setdefault(nom, {"versions": [], "alias": {}, "journal": []})
+              m["versions"].append(run_id)
+              return len(m["versions"])
+
+          def alias(self, nom, alias, version):
+              m = self.modeles[nom]
+              if not 1 <= version <= len(m["versions"]):
+                  raise ValueError(f"version {version} inconnue")
+              m["alias"][alias] = version
+              m["journal"].append((alias, version))
+
+          def resoudre(self, uri):
+              nom, version, alias = re.fullmatch(r"models:/([\w-]+)(?:/(\d+)|@(\w+))", uri).groups()
+              if nom not in self.modeles:
+                  raise KeyError(f"modèle {nom} inconnu")
+              m = self.modeles[nom]
+              if alias is not None:
+                  if alias not in m["alias"]:
+                      raise KeyError(f"alias {alias} inconnu")
+                  version = m["alias"][alias]
+              version = int(version)
+              if not 1 <= version <= len(m["versions"]):
+                  raise KeyError(f"version {version} inconnue")
+              return m["versions"][version - 1]
+
+          def historique(self, nom):
+              return list(self.modeles[nom]["journal"])
+
+
+      reg = Registre()
+      for run in ["r-a", "r-b", "r-c"]:
+          reg.enregistrer("churn", run)
+      reg.alias("churn", "champion", 2)
+      reg.alias("churn", "challenger", 3)
+      reg.alias("churn", "champion", 3)
+      print(reg.resoudre("models:/churn@champion"), reg.resoudre("models:/churn/1"), reg.historique("churn"))
+    explanations:
+      1: "Les expressions régulières."
+      4: "Le registre."
+      5: "Le constructeur."
+      6: "Les modèles enregistrés."
+      8: "Enregistrer une nouvelle version."
+      9: "Le modèle, créé au besoin."
+      10: "Le run de cette version."
+      11: "Son numéro."
+      13: "Poser un alias."
+      14: "Le modèle."
+      15: "Version inexistante."
+      16: "Erreur."
+      17: "L'alias pointe vers la version."
+      18: "Le changement est journalisé."
+      20: "Résoudre une adresse."
+      21: "Le nom, et la version ou l'alias."
+      22: "Modèle inconnu."
+      23: "Erreur."
+      24: "Le modèle."
+      25: "Une adresse par alias."
+      26: "Alias inconnu."
+      27: "Erreur."
+      28: "La version désignée."
+      29: "Le numéro en entier."
+      30: "Version inexistante."
+      31: "Erreur."
+      32: "Le run de la version."
+      34: "L'historique des alias."
+      35: "Une copie du journal."
+      38: "Un registre."
+      39: "Trois runs."
+      40: "Trois versions."
+      41: "La version 2 devient champion."
+      42: "La version 3 est candidate."
+      43: "Puis elle est promue."
+      44: "Affiche r-c r-a et les trois poses d'alias."
+    check: |
+      assert reg.resoudre("models:/churn@champion") == "r-c" and reg.resoudre("models:/churn/1") == "r-a"
+      assert reg.historique("churn") == [("champion", 2), ("challenger", 3), ("champion", 3)]
+      assert reg.enregistrer("churn", "r-d") == 4 and reg.enregistrer("autre", "x") == 1
+      for uri, msg in [("models:/inconnu/1", "modèle inconnu inconnu"), ("models:/churn/9", "version 9 inconnue"), ("models:/churn@staging", "alias staging inconnu")]:
+          try:
+              reg.resoudre(uri); assert False
+          except KeyError as e:
+              assert e.args[0] == msg, e.args[0]
+      try:
+          reg.alias("churn", "champion", 7); assert False
+      except ValueError as e:
+          assert str(e) == "version 7 inconnue" and reg.resoudre("models:/churn@champion") == "r-c"
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-promotion
+    title: Une promotion avec garde-fous
+    difficulty: intermediaire
+    objective: Décider une promotion sur l'ensemble et par segment.
+    statement: |
+      Écrivez `promouvoir(y, pred_champion, pred_challenger, segments, marge=0.02, degradation_max=0.05)` : `y` et les prédictions sont des tableaux numpy, `segments` un tableau de libellés de même longueur. Calculez la MAE globale de chaque modèle et la MAE par segment (segments triés). Renvoyez `(decision, motifs)` : `decision` vaut `"promu"` si le challenger améliore la MAE globale d'au moins `marge` (relatif) **et** ne dégrade aucun segment de plus de `degradation_max` (relatif), sinon `"refusé"`. `motifs` liste, dans cet ordre, `"gain global insuffisant (x.x %)"` le cas échéant, puis `"segment <s> dégradé de x.x %"` pour chaque segment fautif ; pour une promotion, `motifs == [f"gain global {g:.1%}"]` (le `%` suit le nombre sans espace, comme le produit `:.1%`).
+    starter_code: |
+      import numpy as np
+
+
+      def promouvoir(y, pred_champion, pred_challenger, segments, marge=0.02, degradation_max=0.05):
+          return "promu", []
+
+
+      rng = np.random.default_rng(0)
+      seg = np.array(["web"] * 300 + ["mobile"] * 100)
+      y = rng.normal(60, 10, 400)
+      champion = y + rng.normal(0, 4, 400)
+      challenger = y + np.where(seg == "web", rng.normal(0, 3, 400), rng.normal(0, 5.0, 400))
+      print(promouvoir(y, champion, challenger, seg))
+    hints:
+      - "`mae = lambda a, b: float(np.mean(np.abs(a - b)))`."
+      - "Gain relatif : `1 - mae_challenger / mae_champion` ; dégradation : `mae_ch_seg / mae_cp_seg - 1`."
+      - "Un masque par segment : `segments == s`."
+    solution: |
+      import numpy as np
+
+
+      def promouvoir(y, pred_champion, pred_challenger, segments, marge=0.02, degradation_max=0.05):
+          mae = lambda a, b: float(np.mean(np.abs(a - b)))
+          gain = 1 - mae(y, pred_challenger) / mae(y, pred_champion)
+          motifs = [] if gain >= marge else [f"gain global insuffisant ({gain:.1%})"]
+          for s in sorted(set(segments)):
+              masque = segments == s
+              degradation = mae(y[masque], pred_challenger[masque]) / mae(y[masque], pred_champion[masque]) - 1
+              if degradation > degradation_max:
+                  motifs.append(f"segment {s} dégradé de {degradation:.1%}")
+          if motifs:
+              return "refusé", motifs
+          return "promu", [f"gain global {gain:.1%}"]
+
+
+      rng = np.random.default_rng(0)
+      seg = np.array(["web"] * 300 + ["mobile"] * 100)
+      y = rng.normal(60, 10, 400)
+      champion = y + rng.normal(0, 4, 400)
+      challenger = y + np.where(seg == "web", rng.normal(0, 3, 400), rng.normal(0, 5.0, 400))
+      print(promouvoir(y, champion, challenger, seg))
+    explanations:
+      1: "Les calculs numériques."
+      4: "La fonction reçoit les vraies valeurs, les deux prédictions et les segments."
+      5: "L'erreur absolue moyenne."
+      6: "Le gain global relatif du challenger."
+      7: "Gain insuffisant - premier motif."
+      8: "Chaque segment, dans l'ordre."
+      9: "Ses lignes."
+      10: "La dégradation relative sur ce segment."
+      11: "Au-delà du seuil."
+      12: "Motif de refus."
+      13: "Au moins un motif."
+      14: "Refus motivé."
+      15: "Promotion, avec le gain."
+      18: "Un générateur reproductible."
+      19: "300 clients web, 100 mobiles."
+      20: "Les vraies valeurs."
+      21: "Le champion se trompe de 4 en moyenne."
+      22: "Le challenger est meilleur sur le web mais pire sur mobile."
+      23: "Refusé - le gain global masque une dégradation sur mobile."
+    check: |
+      d, m = promouvoir(y, champion, challenger, seg)
+      assert d == "refusé" and len(m) == 1 and m[0].startswith("segment mobile dégradé de ")
+      d2, m2 = promouvoir(y, champion, y + rng.normal(0, 2, 400), seg)
+      assert d2 == "promu" and m2[0].startswith("gain global ") and m2[0].endswith("%")
+      d3, m3 = promouvoir(y, champion, champion + 0.0, seg)
+      assert d3 == "refusé" and m3 == ["gain global insuffisant (0.0%)"]
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-comparer
+    title: Comparer deux runs
+    difficulty: avance
+    objective: Expliquer ce qui distingue deux entraînements.
+    statement: |
+      Un run est un dictionnaire `{"params": {...}, "metriques": {...}, "tags": {...}}` (paramètres en texte). Écrivez `comparer(a, b)` qui renvoie un dictionnaire : `"params"` : pour chaque paramètre différent ou présent d'un seul côté, `cle: (valeur_a, valeur_b)` avec `None` pour l'absent, clés triées ; `"metriques"` : pour chaque métrique commune, `cle: round(b - a, 4)`, clés triées ; `"alertes"` : la liste, dans cet ordre, de `"données différentes"` si l'étiquette `donnees_sha` diffère (ou manque d'un côté), `"code différent"` pour `git_commit`, et `"graine absente"` si l'un des deux runs n'a pas de paramètre `random_state`.
+    starter_code: |
+      def comparer(a, b):
+          return {"params": {}, "metriques": {}, "alertes": []}
+
+
+      A = {"params": {"n_estimators": "150", "learning_rate": "0.1", "random_state": "0"}, "metriques": {"mae": 3.583, "r2": 0.938},
+           "tags": {"git_commit": "3f9c2e1", "donnees_sha": "aa11"}}
+      B = {"params": {"n_estimators": "300", "learning_rate": "0.05", "subsample": "0.8"}, "metriques": {"mae": 3.556, "r2": 0.939, "temps": 2.1},
+           "tags": {"git_commit": "3f9c2e1", "donnees_sha": "bb22"}}
+      print(comparer(A, B))
+    hints:
+      - "L'union des clés : `sorted(set(a[\"params\"]) | set(b[\"params\"]))`."
+      - "`.get(cle)` renvoie `None` pour l'absent."
+      - "L'intersection des métriques : `set(...) & set(...)`."
+    solution: |
+      def comparer(a, b):
+          params = {}
+          for cle in sorted(set(a["params"]) | set(b["params"])):
+              va, vb = a["params"].get(cle), b["params"].get(cle)
+              if va != vb:
+                  params[cle] = (va, vb)
+          communes = sorted(set(a["metriques"]) & set(b["metriques"]))
+          metriques = {cle: round(b["metriques"][cle] - a["metriques"][cle], 4) for cle in communes}
+          alertes = []
+          for etiquette, message in [("donnees_sha", "données différentes"), ("git_commit", "code différent")]:
+              ta, tb = a["tags"].get(etiquette), b["tags"].get(etiquette)
+              if ta is None or tb is None or ta != tb:
+                  alertes.append(message)
+          if "random_state" not in a["params"] or "random_state" not in b["params"]:
+              alertes.append("graine absente")
+          return {"params": params, "metriques": metriques, "alertes": alertes}
+
+
+      A = {"params": {"n_estimators": "150", "learning_rate": "0.1", "random_state": "0"}, "metriques": {"mae": 3.583, "r2": 0.938},
+           "tags": {"git_commit": "3f9c2e1", "donnees_sha": "aa11"}}
+      B = {"params": {"n_estimators": "300", "learning_rate": "0.05", "subsample": "0.8"}, "metriques": {"mae": 3.556, "r2": 0.939, "temps": 2.1},
+           "tags": {"git_commit": "3f9c2e1", "donnees_sha": "bb22"}}
+      print(comparer(A, B))
+    explanations:
+      1: "La fonction reçoit deux runs."
+      2: "Les paramètres qui diffèrent."
+      3: "Tous les paramètres des deux runs, triés."
+      4: "Leurs valeurs, None si absent."
+      5: "Différents."
+      6: "Retenus."
+      7: "Les métriques communes."
+      8: "L'écart de chacune."
+      9: "Les alertes."
+      10: "Les deux étiquettes de lignage."
+      11: "Leurs valeurs."
+      12: "Absente d'un côté, ou différente."
+      13: "Alerte."
+      14: "Une graine manque."
+      15: "Alerte - le résultat n'est pas reproductible."
+      16: "La comparaison."
+      19: "Deux runs."
+      20: "Suite du premier run."
+      21: "Le second run."
+      22: "Suite du second run."
+      23: "Affiche les quatre paramètres différents, les écarts de mae et r2, et les alertes données différentes et graine absente."
+    check: |
+      r = comparer(A, B)
+      assert r["params"] == {"learning_rate": ("0.1", "0.05"), "n_estimators": ("150", "300"), "random_state": ("0", None), "subsample": (None, "0.8")}
+      assert r["metriques"] == {"mae": -0.027, "r2": 0.001} and r["alertes"] == ["données différentes", "graine absente"]
+      assert comparer(A, A) == {"params": {}, "metriques": {"mae": 0.0, "r2": 0.0}, "alertes": []}
+      assert comparer(A, {"params": {"random_state": "0"}, "metriques": {}, "tags": {}})["alertes"] == ["données différentes", "code différent"]
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-retention
+    title: Une politique de rétention des runs
+    difficulty: avance
+    objective: Faire le ménage dans les expériences sans perdre ce qui compte.
+    statement: |
+      Les runs sont des dictionnaires `{"run_id", "experience", "statut", "jours", "mae"}` (`jours` : âge en jours, `mae` éventuellement `None`). `versions` est l'ensemble des `run_id` enregistrés dans le registre. Écrivez `a_supprimer(runs, versions, garder=2, age_max=30)` qui renvoie la liste triée des `run_id` à supprimer. On **conserve** toujours : les runs du registre ; les `garder` meilleurs runs terminés (MAE la plus faible, `None` exclus) de chaque expérience ; les runs de moins de `age_max` jours. Parmi les autres, on supprime tout. Écrivez aussi `bilan(runs, supprimes)` qui renvoie `{experience: (conservés, supprimés)}` trié par expérience.
+    starter_code: |
+      def a_supprimer(runs, versions, garder=2, age_max=30):
+          return []
+
+
+      def bilan(runs, supprimes):
+          return {}
+
+
+      RUNS = [{"run_id": "a", "experience": "churn", "statut": "FINISHED", "jours": 90, "mae": 0.30},
+              {"run_id": "b", "experience": "churn", "statut": "FINISHED", "jours": 80, "mae": 0.25},
+              {"run_id": "c", "experience": "churn", "statut": "FINISHED", "jours": 70, "mae": 0.40},
+              {"run_id": "d", "experience": "churn", "statut": "FAILED", "jours": 60, "mae": None},
+              {"run_id": "e", "experience": "churn", "statut": "FINISHED", "jours": 5, "mae": 0.50},
+              {"run_id": "f", "experience": "churn", "statut": "FINISHED", "jours": 100, "mae": 0.45},
+              {"run_id": "g", "experience": "panier", "statut": "FINISHED", "jours": 40, "mae": 3.6},
+              {"run_id": "h", "experience": "panier", "statut": "RUNNING", "jours": 45, "mae": 1.0}]
+      s = a_supprimer(RUNS, versions={"f"})
+      print(s, bilan(RUNS, s))
+    hints:
+      - "Construisez l'ensemble `conserves`, puis prenez le reste."
+      - "Groupez par expérience avec un dictionnaire de listes."
+      - "`sorted(candidats, key=lambda r: r[\"mae\"])[:garder]`."
+    solution: |
+      def a_supprimer(runs, versions, garder=2, age_max=30):
+          conserves = {r["run_id"] for r in runs if r["run_id"] in versions or r["jours"] < age_max}
+          par_experience = {}
+          for r in runs:
+              if r["statut"] == "FINISHED" and r["mae"] is not None:
+                  par_experience.setdefault(r["experience"], []).append(r)
+          for candidats in par_experience.values():
+              conserves |= {r["run_id"] for r in sorted(candidats, key=lambda r: r["mae"])[:garder]}
+          return sorted(r["run_id"] for r in runs if r["run_id"] not in conserves)
+
+
+      def bilan(runs, supprimes):
+          resultat = {}
+          for r in runs:
+              gardes, partis = resultat.get(r["experience"], (0, 0))
+              resultat[r["experience"]] = (gardes, partis + 1) if r["run_id"] in supprimes else (gardes + 1, partis)
+          return dict(sorted(resultat.items()))
+
+
+      RUNS = [{"run_id": "a", "experience": "churn", "statut": "FINISHED", "jours": 90, "mae": 0.30},
+              {"run_id": "b", "experience": "churn", "statut": "FINISHED", "jours": 80, "mae": 0.25},
+              {"run_id": "c", "experience": "churn", "statut": "FINISHED", "jours": 70, "mae": 0.40},
+              {"run_id": "d", "experience": "churn", "statut": "FAILED", "jours": 60, "mae": None},
+              {"run_id": "e", "experience": "churn", "statut": "FINISHED", "jours": 5, "mae": 0.50},
+              {"run_id": "f", "experience": "churn", "statut": "FINISHED", "jours": 100, "mae": 0.45},
+              {"run_id": "g", "experience": "panier", "statut": "FINISHED", "jours": 40, "mae": 3.6},
+              {"run_id": "h", "experience": "panier", "statut": "RUNNING", "jours": 45, "mae": 1.0}]
+      s = a_supprimer(RUNS, versions={"f"})
+      print(s, bilan(RUNS, s))
+    explanations:
+      1: "La fonction reçoit les runs, les versions du registre et les seuils."
+      2: "Conservés d'office - au registre ou récents."
+      3: "Les candidats par expérience."
+      4: "Chaque run."
+      5: "Terminé, avec une MAE."
+      6: "Rangé dans son expérience."
+      7: "Chaque expérience."
+      8: "Ses meilleurs runs sont conservés."
+      9: "Tout le reste est supprimé."
+      12: "Le bilan par expérience."
+      13: "Les compteurs."
+      14: "Chaque run."
+      15: "Les compteurs de son expérience."
+      16: "Un de plus, supprimé ou conservé."
+      17: "Trié par expérience."
+      20: "Huit runs."
+      21: "Suite des runs."
+      22: "Suite des runs."
+      23: "Suite des runs."
+      24: "Suite des runs."
+      25: "Suite des runs."
+      26: "Suite des runs."
+      27: "Suite des runs."
+      28: "Le run f est au registre."
+      29: "Affiche ['c', 'd', 'h'] {'churn': (4, 2), 'panier': (1, 1)}."
+    check: |
+      s = a_supprimer(RUNS, versions={"f"})
+      assert s == ["c", "d", "h"] and bilan(RUNS, s) == {"churn": (4, 2), "panier": (1, 1)}
+      assert a_supprimer(RUNS, set(), garder=1) == ["a", "c", "d", "f", "h"]
+      assert a_supprimer(RUNS, set(), garder=0, age_max=1000) == [] and bilan([], []) == {}
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Qu'est-ce qu'un run dans MLflow ?
+        choices:
+          - text: Un entraînement enregistré avec ses paramètres, métriques, étiquettes et artefacts.
+            correct: true
+          - text: Un serveur de prédiction.
+          - text: Une version du registre.
+          - text: Un pipeline de données.
+        explanation: Un run décrit une exécution, typiquement un entraînement.
+        review: theorie
+      - type: single
+        prompt: Que se passe-t-il si l'on enregistre deux fois le même paramètre avec des valeurs différentes dans un run ?
+        choices:
+          - text: MLflow refuse ; un autre réglage demande un autre run.
+            correct: true
+          - text: La nouvelle valeur remplace l'ancienne.
+          - text: Les deux valeurs sont gardées.
+          - text: Le run est supprimé.
+        explanation: Les paramètres sont immuables.
+        review: code
+      - type: single
+        prompt: Que contient la colonne metrics.mae renvoyée par search_runs pour une métrique enregistrée à plusieurs steps ?
+        choices:
+          - text: La dernière valeur enregistrée.
+            correct: true
+          - text: La meilleure valeur.
+          - text: La moyenne.
+          - text: La première valeur.
+        explanation: L'historique complet reste disponible à part.
+        review: explications
+      - type: single
+        prompt: À quoi sert l'alias champion ?
+        choices:
+          - text: À désigner la version servie, par une adresse stable models:/nom@champion.
+            correct: true
+          - text: À marquer le run le plus rapide.
+          - text: À supprimer les autres versions.
+          - text: À chiffrer le modèle.
+        explanation: Promouvoir ou revenir en arrière = déplacer l'alias.
+        review: theorie
+      - type: single
+        prompt: Dans la démonstration, pourquoi la version 4 n'est-elle pas promue ?
+        choices:
+          - text: Son gain sur le champion est inférieur à la marge de 2 %.
+            correct: true
+          - text: Elle est moins bonne que le champion.
+          - text: Sa signature est incompatible.
+          - text: Elle a échoué.
+        explanation: 3,55 contre 3,59, soit environ 1 %.
+        review: demo
+      - type: single
+        prompt: Qu'est-ce qui a empêché de reproduire le modèle dans la démonstration 2 ?
+        choices:
+          - text: Une seule cellule des données avait changé, ce que l'empreinte a détecté.
+            correct: true
+          - text: La graine était absente.
+          - text: Le commit avait changé.
+          - text: Le registre était vide.
+        explanation: L'empreinte des données est enregistrée dans les étiquettes du run.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelles sont les deux briques principales de MLflow vues dans ce chapitre ?
+        choices:
+          - text: Le suivi des expériences et le registre de modèles.
+            correct: true
+          - text: Le stockage des données et l'orchestration.
+          - text: L'étiquetage et l'annotation.
+          - text: Le calcul distribué et le streaming.
+        explanation: Tracking et model registry.
+        review: theorie
+      - type: single
+        prompt: Sous quelle forme MLflow stocke-t-il les paramètres ?
+        choices:
+          - text: En texte.
+            correct: true
+          - text: En nombres flottants.
+          - text: En JSON typé.
+          - text: En binaire.
+        explanation: Il faut les reconvertir pour réentraîner.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          historique = [(1, 0.50), (2, 0.42), (3, 0.40), (4, 0.43)]
+          print(historique[-1][1], min(v for _, v in historique))
+        choices:
+          - text: 0.43 0.4
+            correct: true
+          - text: 0.4 0.4
+          - text: 0.43 0.43
+          - text: 0.5 0.4
+        explanation: Dernière valeur et meilleure valeur diffèrent.
+        review: explications
+      - type: single
+        prompt: Quel filtre sélectionne les runs de gradient boosting avec un R² supérieur à 0,9 ?
+        choices:
+          - text: "metrics.r2 > 0.9 and params.modele = 'gbm'"
+            correct: true
+          - text: "r2 > 0.9 and modele = gbm"
+          - text: "metrics.r2 > 0.9 or params.modele = 'gbm'"
+          - text: "params.r2 > 0.9 and metrics.modele = 'gbm'"
+        explanation: Les clés sont préfixées par metrics., params. ou tags.
+        review: code
+      - type: single
+        prompt: Que crée mlflow.register_model ?
+        choices:
+          - text: Une nouvelle version immuable d'un modèle nommé, reliée au run d'origine.
+            correct: true
+          - text: Un nouveau run.
+          - text: Un conteneur Docker.
+          - text: Un alias champion.
+        explanation: Les numéros de version s'incrémentent.
+        review: theorie
+      - type: single
+        prompt: Comment revenir à la version précédente d'un modèle en production avec les alias ?
+        choices:
+          - text: Déplacer l'alias champion vers la version précédente.
+            correct: true
+          - text: Supprimer la version actuelle et réentraîner.
+          - text: Redéployer l'application avec un autre code.
+          - text: Modifier le run d'origine.
+        explanation: Aucune modification de code ni redéploiement.
+        review: demo
+      - type: single
+        prompt: Pourquoi exiger une marge minimale avant de promouvoir un challenger ?
+        choices:
+          - text: Un petit gain peut être du bruit, et changer de modèle comporte un risque.
+            correct: true
+          - text: Pour économiser de l'espace disque.
+          - text: Parce que MLflow l'impose.
+          - text: Pour accélérer les prédictions.
+        explanation: On ne change que pour un bénéfice significatif.
+        review: theorie
+      - type: single
+        prompt: Pourquoi vérifier les segments (web, mobile…) en plus du score global ?
+        choices:
+          - text: Un gain global peut masquer une dégradation sur un groupe important.
+            correct: true
+          - text: Parce que le score global est toujours faux.
+          - text: Pour réduire la taille du modèle.
+          - text: Ce n'est pas utile.
+        explanation: C'est un garde-fou de la politique de promotion.
+        review: theorie
+      - type: multiple
+        prompt: Que faut-il enregistrer pour rendre un modèle reproductible ?
+        choices:
+          - text: Le commit Git du code.
+            correct: true
+          - text: Une empreinte ou une version des données.
+            correct: true
+          - text: La graine aléatoire.
+            correct: true
+          - text: Le nom de l'ordinateur.
+        explanation: Plus l'environnement (versions des bibliothèques), que MLflow enregistre avec le modèle.
+        review: theorie
+      - type: single
+        prompt: Dans le TP, quel modèle obtient la meilleure AUC ?
+        choices:
+          - text: La régression logistique.
+            correct: true
+          - text: La forêt aléatoire.
+          - text: Le gradient boosting le plus profond.
+          - text: Tous ont la même AUC.
+        explanation: Le signal est surtout linéaire ; le modèle le plus complexe n'est pas toujours le meilleur.
+        review: tp
+      - type: single
+        prompt: Où un serveur MLflow d'équipe stocke-t-il habituellement les artefacts ?
+        choices:
+          - text: Dans un stockage d'objets (S3, Azure Blob, GCS).
+            correct: true
+          - text: Dans les variables d'environnement.
+          - text: Dans le dépôt Git.
+          - text: Dans le navigateur.
+        explanation: Les métadonnées vont dans une base, par exemple PostgreSQL.
+        review: theorie
+      - type: truefalse
+        prompt: MLflow versionne automatiquement les jeux de données utilisés pour l'entraînement.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: On enregistre leur empreinte ou leur version (DVC, Delta, lakeFS) dans les étiquettes.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m11-c03-tp-campagne-experiences
+    kind: tp
+    title: Une campagne d'expériences suivie de bout en bout
+    expected: "Campagne : 11 runs, meilleure AUC 0.774 (logistique), version 1 promue champion"
+    estimated_hours: 1
+    context: |
+      Une entreprise d'abonnements veut prévoir les résiliations. Vous allez lancer une campagne d'expériences (trois familles de modèles, plusieurs réglages), tout enregistrer, comparer les runs, puis enregistrer le meilleur modèle et le promouvoir. Le bloc ci-dessous fournit le MLflow miniature et les données.
+
+      ```python-run
+      # Un MLflow miniature : suivi des expériences, recherche des runs, registre de modèles avec alias.
+      # Les appels imitent l'API de mlflow (start_run, log_param, log_metric, search_runs, register_model, alias),
+      # avec un stockage en mémoire au lieu d'un serveur de suivi.
+      import re
+      import copy
+      import hashlib
+      import pickle
+      import numpy as np
+      import pandas as pd
+
+
+      class Run:
+          def __init__(self, run_id, experience, nom):
+              self.info = {"run_id": run_id, "experience": experience, "nom": nom, "statut": "RUNNING"}
+              self.params, self.metriques, self.historique, self.tags, self.artefacts = {}, {}, {}, {}, {}
+
+
+      class MiniMLflow:
+          def __init__(self):
+              self.experiences, self.runs, self.actif, self.compteur = {}, {}, None, 0
+              self.modeles = {}                                                  # registre : nom → versions et alias
+
+          # -------------------------------------------------------------- suivi
+          def set_experiment(self, nom):
+              self.experiences.setdefault(nom, [])
+              self.experience_courante = nom
+
+          def start_run(self, run_name=None, tags=None):
+              self.compteur += 1
+              run_id = hashlib.sha1(f"{self.experience_courante}-{self.compteur}".encode()).hexdigest()[:8]
+              run = Run(run_id, self.experience_courante, run_name or f"run-{self.compteur}")
+              run.tags.update(tags or {})
+              self.runs[run_id], self.actif = run, run
+              self.experiences[self.experience_courante].append(run_id)
+              return self
+
+          def __enter__(self):
+              return self.actif
+
+          def __exit__(self, type_erreur, erreur, trace):
+              self.actif.info["statut"] = "FAILED" if type_erreur else "FINISHED"
+              self.actif = None
+              return False                                                       # l'erreur n'est pas avalée
+
+          def log_param(self, cle, valeur):
+              if cle in self.actif.params and self.actif.params[cle] != str(valeur):
+                  raise ValueError(f"paramètre {cle} déjà enregistré avec une autre valeur")   # un paramètre est immuable
+              self.actif.params[cle] = str(valeur)                               # MLflow stocke les paramètres en texte
+
+          def log_params(self, params):
+              for cle, valeur in params.items():
+                  self.log_param(cle, valeur)
+
+          def log_metric(self, cle, valeur, step=0):
+              self.actif.historique.setdefault(cle, []).append((step, float(valeur)))
+              self.actif.metriques[cle] = float(valeur)                          # la dernière valeur fait foi
+
+          def set_tag(self, cle, valeur):
+              self.actif.tags[cle] = str(valeur)
+
+          def log_model(self, modele, nom="modele", signature=None):
+              self.actif.artefacts[nom] = {"octets": pickle.dumps(modele), "signature": signature}
+
+          def log_text(self, texte, nom):
+              self.actif.artefacts[nom] = {"texte": texte}
+
+          # -------------------------------------------------------------- recherche
+          def search_runs(self, experience, filtre="", order_by=None):
+              lignes = []
+              for run_id in self.experiences[experience]:
+                  r = self.runs[run_id]
+                  ligne = {"run_id": run_id, "nom": r.info["nom"], "statut": r.info["statut"]}
+                  ligne.update({f"params.{k}": v for k, v in r.params.items()})
+                  ligne.update({f"metrics.{k}": v for k, v in r.metriques.items()})
+                  ligne.update({f"tags.{k}": v for k, v in r.tags.items()})
+                  if all(self._condition(ligne, c) for c in re.split(r"\s+and\s+", filtre, flags=re.I) if c.strip()):
+                      lignes.append(ligne)
+              df = pd.DataFrame(lignes, columns=None if lignes else ["run_id", "nom", "statut"])
+              if order_by and len(df):
+                  colonne, _, sens = order_by.partition(" ")
+                  df = df.sort_values(colonne, ascending=sens.upper() != "DESC", na_position="last").reset_index(drop=True)
+              return df
+
+          @staticmethod
+          def _condition(ligne, condition):
+              m = re.fullmatch(r"\s*([\w.]+)\s*(<=|>=|!=|=|<|>)\s*(.+?)\s*", condition)
+              if not m:
+                  raise ValueError(f"filtre invalide : {condition}")
+              cle, op, valeur = m.groups()
+              if cle not in ligne:
+                  return False
+              a, b = ligne[cle], valeur.strip("'\"")
+              if cle.startswith("metrics."):
+                  a, b = float(a), float(b)
+              return {"=": a == b, "!=": a != b, "<": a < b, ">": a > b, "<=": a <= b, ">=": a >= b}[op]
+
+          # -------------------------------------------------------------- registre de modèles
+          def register_model(self, uri, nom):
+              run_id = re.fullmatch(r"runs:/(\w+)/(\w+)", uri).group(1)
+              entree = self.modeles.setdefault(nom, {"versions": [], "alias": {}})
+              version = len(entree["versions"]) + 1
+              entree["versions"].append({"version": version, "run_id": run_id, "artefact": uri.split("/")[-1], "tags": {}})
+              return version
+
+          def set_alias(self, nom, alias, version):
+              self.modeles[nom]["alias"][alias] = version
+
+          def delete_alias(self, nom, alias):
+              self.modeles[nom]["alias"].pop(alias, None)
+
+          def get_version(self, uri):
+              m = re.fullmatch(r"models:/([\w-]+)(?:/(\d+)|@(\w+))", uri)
+              nom, numero, alias = m.groups()
+              entree = self.modeles[nom]
+              version = int(numero) if numero else entree["alias"].get(alias)
+              if version is None:
+                  raise KeyError(f"alias inconnu : {alias}")
+              return entree["versions"][version - 1]
+
+          def load_model(self, uri):
+              v = self.get_version(uri)
+              return pickle.loads(self.runs[v["run_id"]].artefacts[v["artefact"]]["octets"])
+
+
+      mlflow = MiniMLflow()
+
+
+      # ---------------------------------------------------------------------------- les données : la résiliation d'abonnements
+      from sklearn.model_selection import train_test_split
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+      from sklearn.metrics import roc_auc_score, f1_score
+
+      rng = np.random.default_rng(113)
+      n = 2000
+      clients = pd.DataFrame({"anciennete": rng.integers(1, 72, n), "tickets": rng.poisson(1.5, n), "prix": rng.uniform(10, 80, n),
+                              "engagement": rng.integers(0, 2, n), "usage": rng.gamma(2, 10, n)})
+      score = -1.2 - 0.04 * clients.anciennete + 0.5 * clients.tickets + 0.02 * clients.prix - 1.0 * clients.engagement \
+              - 0.03 * clients.usage + 0.8 * (clients.tickets > 3) * (clients.engagement == 0)
+      resilie = (rng.uniform(size=n) < 1 / (1 + np.exp(-score))).astype(int)
+      X_tr, X_te, y_tr, y_te = train_test_split(clients, resilie, test_size=0.3, random_state=0, stratify=resilie)
+      DONNEES_SHA = hashlib.sha256(pd.util.hash_pandas_object(X_tr).values.tobytes()).hexdigest()[:12]
+      print(f"{n} clients, taux de résiliation {resilie.mean():.1%}, empreinte des données {DONNEES_SHA}")
+      ```
+    objectives:
+      - Enregistrer paramètres, métriques, étiquettes et modèles
+      - Comparer des runs par programme
+      - Enregistrer et promouvoir le meilleur modèle
+    steps:
+      - title: La grille
+        instructions: |
+          Définissez une grille : régression logistique (avec et sans `class_weight="balanced"`), forêt aléatoire (trois profondeurs), gradient boosting (plusieurs nombres d'arbres, taux d'apprentissage et profondeurs).
+      - title: Le suivi
+        instructions: |
+          Pour chaque réglage, ouvrez un run avec les étiquettes `git_commit` et `donnees_sha`, enregistrez les paramètres, l'AUC et le F1 sur le jeu de test, et le modèle avec sa signature.
+      - title: La comparaison et la promotion
+        instructions: |
+          Classez les runs terminés par AUC, affichez la meilleure AUC par famille, enregistrez le meilleur modèle dans le registre, posez l'alias `champion` et vérifiez que le modèle chargé par `models:/resiliation@champion` redonne la même AUC.
+    deliverables:
+      - Le code de la campagne
+      - Le tableau des cinq meilleurs runs et votre analyse
+    criteria:
+      - {label: Grille et suivi, points: 35}
+      - {label: Comparaison, points: 30}
+      - {label: Registre et vérification, points: 20}
+      - {label: Analyse, points: 15}
+    solution: |
+      **Résultat attendu** : onze runs ; la régression logistique obtient la meilleure AUC (0,774), devant le gradient boosting (0,761) et la forêt (0,757) ; elle devient la version 1, champion.
+
+      ```python
+      GRILLE = [("logistique", LogisticRegression, {"max_iter": 1000, "class_weight": cw}) for cw in (None, "balanced")] + \
+               [("foret", RandomForestClassifier, {"n_estimators": 200, "max_depth": d, "random_state": 0}) for d in (4, 8, None)] + \
+               [("gbm", GradientBoostingClassifier, {"n_estimators": e, "learning_rate": lr, "max_depth": 3, "random_state": 0})
+                for e in (100, 300) for lr in (0.03, 0.1)] + \
+               [("gbm", GradientBoostingClassifier, {"n_estimators": 200, "learning_rate": 0.05, "max_depth": d, "random_state": 0}) for d in (2, 5)]
+
+      mlflow.set_experiment("resiliation")
+      for nom, Classe, params in GRILLE:
+          with mlflow.start_run(run_name=nom, tags={"git_commit": "a41d07c", "donnees_sha": DONNEES_SHA}):
+              mlflow.log_params({"modele": nom, **params})
+              modele = Classe(**params).fit(X_tr, y_tr)
+              proba = modele.predict_proba(X_te)[:, 1]
+              mlflow.log_metric("auc", roc_auc_score(y_te, proba))
+              mlflow.log_metric("f1", f1_score(y_te, proba > 0.5))
+              mlflow.log_model(modele, "modele", signature={"entrees": list(X_tr.columns), "sortie": "proba_resiliation"})
+
+      runs = mlflow.search_runs("resiliation", "statut = 'FINISHED'", order_by="metrics.auc DESC")
+      print(runs[["nom", "params.class_weight", "params.max_depth", "params.n_estimators", "params.learning_rate", "metrics.auc", "metrics.f1"]]
+            .head(5).round(4).fillna("-").to_string(index=False))
+      par_famille = runs.groupby("nom")["metrics.auc"].max().sort_values(ascending=False).round(4)
+      print("meilleure AUC par famille :", par_famille.to_dict())
+
+      meilleur = runs.iloc[0]
+      version = mlflow.register_model(f"runs:/{meilleur['run_id']}/modele", "resiliation")
+      mlflow.set_alias("resiliation", "champion", version)
+      modele = mlflow.load_model("models:/resiliation@champion")
+      assert abs(roc_auc_score(y_te, modele.predict_proba(X_te)[:, 1]) - meilleur["metrics.auc"]) < 1e-12
+      print(f"Campagne : {len(runs)} runs, meilleure AUC {meilleur['metrics.auc']:.3f} ({meilleur['nom']}), version {version} promue champion")
+      ```
+
+      **Explications**
+
+      - Le modèle le plus simple gagne : le risque de résiliation dépend ici surtout linéairement des variables. Sans suivi systématique, on aurait facilement retenu le modèle le plus sophistiqué.
+      - `class_weight="balanced"` change peu l'AUC (qui ne dépend pas du seuil) mais améliore nettement le F1 au seuil 0,5 : la métrique de sélection doit correspondre à l'usage (classer les clients à contacter → AUC ; décider au seuil → F1 ou coût métier).
+      - L'AUC est mesurée ici sur le jeu de test qui sert aussi à choisir : pour une estimation honnête de la performance, gardez un jeu final jamais utilisé pour la sélection, ou utilisez la validation croisée.
+      - La vérification finale (`assert`) protège contre une erreur de sérialisation ou de version : le modèle servi est bien celui qui a été évalué.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m11-c03-projet-politique-promotion
+    kind: projet
+    title: Une politique de promotion de modèles testée
+    expected: "Projet validé : 8 tests réussis sur 8"
+    estimated_hours: 4
+    context: |
+      Votre équipe enregistre régulièrement de nouvelles versions du modèle de panier moyen. Vous allez écrire la politique qui décide, automatiquement et de façon traçable, si une version devient `champion`. Le bloc ci-dessous fournit le MLflow miniature, des données (avec un segment web et un segment mobile) et cinq versions candidates, dont certaines posent problème.
+
+      ```python-run
+      # Un MLflow miniature : suivi des expériences, recherche des runs, registre de modèles avec alias.
+      # Les appels imitent l'API de mlflow (start_run, log_param, log_metric, search_runs, register_model, alias),
+      # avec un stockage en mémoire au lieu d'un serveur de suivi.
+      import re
+      import copy
+      import hashlib
+      import pickle
+      import numpy as np
+      import pandas as pd
+
+
+      class Run:
+          def __init__(self, run_id, experience, nom):
+              self.info = {"run_id": run_id, "experience": experience, "nom": nom, "statut": "RUNNING"}
+              self.params, self.metriques, self.historique, self.tags, self.artefacts = {}, {}, {}, {}, {}
+
+
+      class MiniMLflow:
+          def __init__(self):
+              self.experiences, self.runs, self.actif, self.compteur = {}, {}, None, 0
+              self.modeles = {}                                                  # registre : nom → versions et alias
+
+          # -------------------------------------------------------------- suivi
+          def set_experiment(self, nom):
+              self.experiences.setdefault(nom, [])
+              self.experience_courante = nom
+
+          def start_run(self, run_name=None, tags=None):
+              self.compteur += 1
+              run_id = hashlib.sha1(f"{self.experience_courante}-{self.compteur}".encode()).hexdigest()[:8]
+              run = Run(run_id, self.experience_courante, run_name or f"run-{self.compteur}")
+              run.tags.update(tags or {})
+              self.runs[run_id], self.actif = run, run
+              self.experiences[self.experience_courante].append(run_id)
+              return self
+
+          def __enter__(self):
+              return self.actif
+
+          def __exit__(self, type_erreur, erreur, trace):
+              self.actif.info["statut"] = "FAILED" if type_erreur else "FINISHED"
+              self.actif = None
+              return False                                                       # l'erreur n'est pas avalée
+
+          def log_param(self, cle, valeur):
+              if cle in self.actif.params and self.actif.params[cle] != str(valeur):
+                  raise ValueError(f"paramètre {cle} déjà enregistré avec une autre valeur")   # un paramètre est immuable
+              self.actif.params[cle] = str(valeur)                               # MLflow stocke les paramètres en texte
+
+          def log_params(self, params):
+              for cle, valeur in params.items():
+                  self.log_param(cle, valeur)
+
+          def log_metric(self, cle, valeur, step=0):
+              self.actif.historique.setdefault(cle, []).append((step, float(valeur)))
+              self.actif.metriques[cle] = float(valeur)                          # la dernière valeur fait foi
+
+          def set_tag(self, cle, valeur):
+              self.actif.tags[cle] = str(valeur)
+
+          def log_model(self, modele, nom="modele", signature=None):
+              self.actif.artefacts[nom] = {"octets": pickle.dumps(modele), "signature": signature}
+
+          def log_text(self, texte, nom):
+              self.actif.artefacts[nom] = {"texte": texte}
+
+          # -------------------------------------------------------------- recherche
+          def search_runs(self, experience, filtre="", order_by=None):
+              lignes = []
+              for run_id in self.experiences[experience]:
+                  r = self.runs[run_id]
+                  ligne = {"run_id": run_id, "nom": r.info["nom"], "statut": r.info["statut"]}
+                  ligne.update({f"params.{k}": v for k, v in r.params.items()})
+                  ligne.update({f"metrics.{k}": v for k, v in r.metriques.items()})
+                  ligne.update({f"tags.{k}": v for k, v in r.tags.items()})
+                  if all(self._condition(ligne, c) for c in re.split(r"\s+and\s+", filtre, flags=re.I) if c.strip()):
+                      lignes.append(ligne)
+              df = pd.DataFrame(lignes, columns=None if lignes else ["run_id", "nom", "statut"])
+              if order_by and len(df):
+                  colonne, _, sens = order_by.partition(" ")
+                  df = df.sort_values(colonne, ascending=sens.upper() != "DESC", na_position="last").reset_index(drop=True)
+              return df
+
+          @staticmethod
+          def _condition(ligne, condition):
+              m = re.fullmatch(r"\s*([\w.]+)\s*(<=|>=|!=|=|<|>)\s*(.+?)\s*", condition)
+              if not m:
+                  raise ValueError(f"filtre invalide : {condition}")
+              cle, op, valeur = m.groups()
+              if cle not in ligne:
+                  return False
+              a, b = ligne[cle], valeur.strip("'\"")
+              if cle.startswith("metrics."):
+                  a, b = float(a), float(b)
+              return {"=": a == b, "!=": a != b, "<": a < b, ">": a > b, "<=": a <= b, ">=": a >= b}[op]
+
+          # -------------------------------------------------------------- registre de modèles
+          def register_model(self, uri, nom):
+              run_id = re.fullmatch(r"runs:/(\w+)/(\w+)", uri).group(1)
+              entree = self.modeles.setdefault(nom, {"versions": [], "alias": {}})
+              version = len(entree["versions"]) + 1
+              entree["versions"].append({"version": version, "run_id": run_id, "artefact": uri.split("/")[-1], "tags": {}})
+              return version
+
+          def set_alias(self, nom, alias, version):
+              self.modeles[nom]["alias"][alias] = version
+
+          def delete_alias(self, nom, alias):
+              self.modeles[nom]["alias"].pop(alias, None)
+
+          def get_version(self, uri):
+              m = re.fullmatch(r"models:/([\w-]+)(?:/(\d+)|@(\w+))", uri)
+              nom, numero, alias = m.groups()
+              entree = self.modeles[nom]
+              version = int(numero) if numero else entree["alias"].get(alias)
+              if version is None:
+                  raise KeyError(f"alias inconnu : {alias}")
+              return entree["versions"][version - 1]
+
+          def load_model(self, uri):
+              v = self.get_version(uri)
+              return pickle.loads(self.runs[v["run_id"]].artefacts[v["artefact"]]["octets"])
+
+
+      mlflow = MiniMLflow()
+
+
+      # ---------------------------------------------------------------------------- données et versions candidates
+      from sklearn.linear_model import Ridge
+      from sklearn.ensemble import GradientBoostingRegressor
+      from sklearn.metrics import mean_absolute_error
+
+      rng = np.random.default_rng(7)
+      def generer(n, part_mobile):
+          X = pd.DataFrame({"anciennete": rng.integers(1, 120, n), "visites": rng.poisson(6, n), "remise": rng.uniform(0, 0.3, n),
+                            "mobile": (rng.uniform(size=n) < part_mobile).astype(int)})
+          y = 40 + 0.006 * (X.anciennete - 60) ** 2 + 4 * X.visites - 200 * (X.remise - 0.15) ** 2 + 25 * (X.visites > 8) * X.mobile + rng.normal(0, 4, n)
+          return X, y
+
+      X_tr, y_tr = generer(1500, 0.3)
+      X_val, y_val = generer(600, 0.3)                                          # validation récente, jamais vue à l'entraînement
+      COLONNES = list(X_tr.columns)
+
+      mlflow.set_experiment("panier-promotion")
+      def entrainer(nom, modele, colonnes=COLONNES, poids=None):
+          with mlflow.start_run(run_name=nom) as run:
+              modele.fit(X_tr[colonnes], y_tr, sample_weight=poids)
+              mlflow.log_model(modele, "modele", signature={"entrees": colonnes})
+          return mlflow.register_model(f"runs:/{run.info['run_id']}/modele", "panier")
+
+      poids_web = np.where(X_tr.mobile == 1, 0.001, 1.0)                        # une erreur de pondération qui néglige presque le mobile
+      VERSIONS = {
+          "v1 ridge": entrainer("ridge", Ridge()),
+          "v2 gbm": entrainer("gbm", GradientBoostingRegressor(n_estimators=200, max_depth=3, random_state=0)),
+          "v3 gbm+": entrainer("gbm+", GradientBoostingRegressor(n_estimators=220, max_depth=3, random_state=0)),
+          "v4 sans remise": entrainer("sans-remise", GradientBoostingRegressor(random_state=0), colonnes=["anciennete", "visites", "mobile"]),
+          "v5 web": entrainer("web", GradientBoostingRegressor(n_estimators=300, max_depth=3, random_state=0), poids=poids_web),
+      }
+      print("versions enregistrées :", VERSIONS)
+      ```
+
+      **Fonctionnalités attendues** : une classe `Promoteur` :
+
+      1. refus si la signature du modèle ne correspond pas aux colonnes attendues (en nommant les colonnes manquantes) ;
+      2. premier champion si aucun n'existe ;
+      3. promotion seulement si le gain global de MAE atteint la marge (2 %) **et** qu'aucun segment n'est dégradé de plus de 5 % ;
+      4. alias `precedent` sur l'ancien champion, journal d'audit de chaque décision (version, décision, motifs, champion avant, auteur) ;
+      5. retour arrière vers la version précédente, journalisé ;
+      6. huit tests.
+    objectives:
+      - Formaliser une politique de promotion
+      - Combiner plusieurs garde-fous
+      - Tracer chaque décision
+    deliverables:
+      - Le code du promoteur et les tests
+      - Le journal des décisions sur les cinq versions
+    criteria:
+      - {label: Signature et premier champion, points: 15}
+      - {label: Gain global et segments, points: 30}
+      - {label: Alias et journal, points: 20}
+      - {label: Retour arrière, points: 10}
+      - {label: Tests, points: 25}
+    solution: |
+      **Résultats de référence** : v1 devient champion ; v2 (gradient boosting) est promue avec un gain de 52 % ; v3 est refusée (gain insuffisant) ; v4 est refusée (signature sans `remise`) ; v5, entraînée en négligeant le mobile, est refusée (segment mobile dégradé de 26 %) ; le retour arrière ramène v1 ; les huit tests passent.
+
+      ```python
+      class Promoteur:
+          """Politique de promotion : signature compatible, gain global minimal, aucun segment dégradé, journal d'audit."""
+
+          def __init__(self, nom, colonnes, marge=0.02, degradation_max=0.05):
+              self.nom, self.colonnes, self.marge, self.degradation_max = nom, colonnes, marge, degradation_max
+              self.journal = []
+
+          def _mae(self, modele, X, y):
+              return float(mean_absolute_error(y, modele.predict(X[self.colonnes])))
+
+          def evaluer(self, version, X, y):
+              v = mlflow.get_version(f"models:/{self.nom}/{version}")
+              signature = mlflow.runs[v["run_id"]].artefacts["modele"]["signature"]
+              if signature["entrees"] != self.colonnes:
+                  manquantes = sorted(set(self.colonnes) - set(signature["entrees"]))
+                  return "refusé", [f"signature incompatible (manque {', '.join(manquantes)})"]
+              challenger = mlflow.load_model(f"models:/{self.nom}/{version}")
+              try:
+                  champion = mlflow.load_model(f"models:/{self.nom}@champion")
+              except KeyError:
+                  return "promu", ["premier champion"]
+              mae_ch, mae_cp = self._mae(challenger, X, y), self._mae(champion, X, y)
+              gain = 1 - mae_ch / mae_cp
+              motifs = [] if gain >= self.marge else [f"gain global insuffisant ({gain:.1%})"]
+              for valeur, libelle in [(0, "web"), (1, "mobile")]:
+                  masque = X.mobile == valeur
+                  degradation = self._mae(challenger, X[masque], y[masque]) / self._mae(champion, X[masque], y[masque]) - 1
+                  if degradation > self.degradation_max:
+                      motifs.append(f"segment {libelle} dégradé de {degradation:.1%}")
+              return ("refusé", motifs) if motifs else ("promu", [f"gain global {gain:.1%}"])
+
+          def proposer(self, version, X, y, auteur="ci"):
+              decision, motifs = self.evaluer(version, X, y)
+              ancien = mlflow.modeles[self.nom]["alias"].get("champion")
+              if decision == "promu":
+                  if ancien is not None:
+                      mlflow.set_alias(self.nom, "precedent", ancien)
+                  mlflow.set_alias(self.nom, "champion", version)
+              self.journal.append({"version": version, "decision": decision, "motifs": motifs, "champion_avant": ancien, "auteur": auteur})
+              return decision, motifs
+
+          def revenir(self, auteur, raison):
+              precedent = mlflow.modeles[self.nom]["alias"].get("precedent")
+              if precedent is None:
+                  raise RuntimeError("aucune version précédente")
+              actuel = mlflow.modeles[self.nom]["alias"]["champion"]
+              mlflow.set_alias(self.nom, "champion", precedent)
+              mlflow.delete_alias(self.nom, "precedent")
+              self.journal.append({"version": precedent, "decision": "retour arrière", "motifs": [raison], "champion_avant": actuel, "auteur": auteur})
+              return precedent
+
+
+      promoteur = Promoteur("panier", COLONNES)
+      decisions = {nom: promoteur.proposer(v, X_val, y_val) for nom, v in VERSIONS.items()}
+      for nom, (decision, motifs) in decisions.items():
+          print(f"{nom:<15} {decision:<8} {'; '.join(motifs)}")
+      champion_final = mlflow.modeles["panier"]["alias"]["champion"]
+
+
+      def test_premier_champion():
+          assert decisions["v1 ridge"] == ("promu", ["premier champion"])
+
+
+      def test_promotion_gbm():
+          assert decisions["v2 gbm"][0] == "promu" and decisions["v2 gbm"][1][0].startswith("gain global ")
+
+
+      def test_gain_insuffisant():
+          d, m = decisions["v3 gbm+"]
+          assert d == "refusé" and m[0].startswith("gain global insuffisant")
+
+
+      def test_signature():
+          assert decisions["v4 sans remise"] == ("refusé", ["signature incompatible (manque remise)"])
+
+
+      def test_segment_degrade():
+          d, m = decisions["v5 web"]
+          assert d == "refusé" and any(x.startswith("segment mobile dégradé") for x in m)
+
+
+      def test_champion_final():
+          assert champion_final == VERSIONS["v2 gbm"] and mlflow.modeles["panier"]["alias"]["precedent"] == VERSIONS["v1 ridge"]
+
+
+      def test_journal():
+          assert [e["decision"] for e in promoteur.journal[:5]] == ["promu", "promu", "refusé", "refusé", "refusé"]
+          assert promoteur.journal[1]["champion_avant"] == 1 and all(e["auteur"] == "ci" for e in promoteur.journal[:5])
+
+
+      def test_retour_arriere():
+          version = promoteur.revenir("astreinte", "hausse des réclamations")
+          assert version == 1 and mlflow.get_version("models:/panier@champion")["version"] == 1
+          assert promoteur.journal[-1]["decision"] == "retour arrière" and promoteur.journal[-1]["champion_avant"] == 2
+          try:
+              promoteur.revenir("astreinte", "encore"); assert False
+          except RuntimeError:
+              pass
+
+
+      TESTS = [test_premier_champion, test_promotion_gbm, test_gain_insuffisant, test_signature, test_segment_degrade,
+               test_champion_final, test_journal, test_retour_arriere]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - Le jeu de validation doit être **récent** et **jamais vu** à l'entraînement par aucune des versions comparées ; sinon la comparaison favorise le modèle qui l'a déjà vu.
+      - Les segments à surveiller sont un choix métier (canal, région, nouveaux clients) : listez-les dans la configuration de la politique plutôt qu'en dur.
+      - Avec le vrai MLflow, la décision et ses motifs s'enregistrent aussi comme étiquettes de la version (`client.set_model_version_tag`), et la promotion s'exécute dans la CI/CD (chapitre 4) avec, pour un modèle critique, une validation humaine.

@@ -1,0 +1,1121 @@
+# Module 12, chapitre 2 : Data Engineering et modélisation
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le pipeline, l'entrepôt et la qualité des données du projet.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  - key: ex01-nettoyage
+    title: "Nettoyer un export"
+    difficulty: facile
+    objective: "Convertir et valider des lignes de texte."
+    statement: |
+      Écrivez `nettoyer(lignes)` : chaque ligne est un dictionnaire de textes `{"id", "agence", "duree"}`. Renvoyez `(valides, rejets)`. Une ligne valide devient `{"id": id sans espaces autour, "agence": int, "duree": int}`. Un rejet est `(id, raison)` avec, dans cet ordre de contrôle, `"agence invalide"` (non numérique) ou `"durée invalide"` (non numérique, nulle ou négative).
+    starter_code: |
+      def nettoyer(lignes):
+          return lignes, []
+
+
+      L = [{"id": " a1 ", "agence": "3", "duree": "45"}, {"id": "a2", "agence": "", "duree": "20"}, {"id": "a3", "agence": "1", "duree": "-5"}, {"id": "a4", "agence": "2", "duree": "n/a"}]
+      print(nettoyer(L))
+    hints:
+      - "`\"-5\".isdigit()` vaut `False` : il rejette déjà les négatifs."
+      - "N'oubliez pas le zéro."
+      - "Un rejet se conserve, il ne disparaît pas."
+    solution: |
+      def nettoyer(lignes):
+          valides, rejets = [], []
+          for l in lignes:
+              ident = l["id"].strip()
+              if not l["agence"].isdigit():
+                  rejets.append((ident, "agence invalide"))
+              elif not l["duree"].isdigit() or int(l["duree"]) == 0:
+                  rejets.append((ident, "durée invalide"))
+              else:
+                  valides.append({"id": ident, "agence": int(l["agence"]), "duree": int(l["duree"])})
+          return valides, rejets
+
+
+      L = [{"id": " a1 ", "agence": "3", "duree": "45"}, {"id": "a2", "agence": "", "duree": "20"}, {"id": "a3", "agence": "1", "duree": "-5"}, {"id": "a4", "agence": "2", "duree": "n/a"}]
+      print(nettoyer(L))
+    explanations:
+      1: "Les lignes de l'export."
+      2: "Les bonnes et les autres."
+      3: "Chaque ligne."
+      4: "L'identifiant sans espaces parasites."
+      5: "Pas un nombre."
+      6: "Rejet motivé."
+      7: "Négatif, texte ou zéro."
+      8: "Rejet motivé."
+      9: "Tout est correct."
+      10: "Les bons types."
+      11: "Rien n'est perdu en silence."
+      14: "Une ligne correcte sur quatre."
+      15: "Une valide, trois rejets expliqués."
+    check: |
+      assert nettoyer(L) == ([{"id": "a1", "agence": 3, "duree": 45}], [("a2", "agence invalide"), ("a3", "durée invalide"), ("a4", "durée invalide")])
+      assert nettoyer([{"id": "z", "agence": "1", "duree": "0"}]) == ([], [("z", "durée invalide")])
+
+  - key: ex02-bilan
+    title: "Rien ne se perd"
+    difficulty: facile
+    objective: "Vérifier la conservation des lignes entre deux étapes."
+    statement: |
+      `etapes` est une liste de `(nom, entrees, sorties, rejets)`. Écrivez `reconcilier(etapes)` qui renvoie la liste des anomalies, dans l'ordre : `"<nom> : <n> lignes perdues"` si les entrées dépassent sorties + rejets, `"<nom> : <n> lignes apparues"` dans le cas contraire ; et, entre deux étapes, `"<a> → <b> : <x> sorties, <y> entrées"` si les sorties de l'une diffèrent des entrées de la suivante. L'anomalie d'une étape précède celle de sa transition vers la suivante.
+    starter_code: |
+      def reconcilier(etapes):
+          return []
+
+
+      E = [("lecture", 1000, 1000, 0), ("nettoyage", 1000, 960, 35), ("jointure", 960, 1010, 0), ("chargement", 1000, 1000, 0)]
+      print(reconcilier(E))
+    hints:
+      - "L'écart d'une étape : `entrees - sorties - rejets`."
+      - "Une jointure qui fait apparaître des lignes a souvent une clé en double."
+      - "`i + 1 < len(etapes)` avant de regarder la suivante."
+    solution: |
+      def reconcilier(etapes):
+          anomalies = []
+          for i, (nom, entrees, sorties, rejets) in enumerate(etapes):
+              ecart = entrees - sorties - rejets
+              if ecart > 0:
+                  anomalies.append(f"{nom} : {ecart} lignes perdues")
+              elif ecart < 0:
+                  anomalies.append(f"{nom} : {-ecart} lignes apparues")
+              if i + 1 < len(etapes) and sorties != etapes[i + 1][1]:
+                  anomalies.append(f"{nom} → {etapes[i + 1][0]} : {sorties} sorties, {etapes[i + 1][1]} entrées")
+          return anomalies
+
+
+      E = [("lecture", 1000, 1000, 0), ("nettoyage", 1000, 960, 35), ("jointure", 960, 1010, 0), ("chargement", 1000, 1000, 0)]
+      print(reconcilier(E))
+    explanations:
+      1: "Les compteurs de chaque étape."
+      2: "Ce qui ne colle pas."
+      3: "Chaque étape."
+      4: "Ce qui manque ou dépasse."
+      5: "Des lignes ont disparu."
+      6: "Sans explication."
+      7: "Des lignes sont nées."
+      8: "Souvent une jointure sur une clé en double."
+      9: "L'étape suivante n'a pas tout reçu."
+      10: "Rupture entre deux étapes."
+      11: "Vide si tout est expliqué."
+      14: "Quatre étapes, trois problèmes."
+      15: "Pertes au nettoyage, doublons à la jointure, oubli au chargement."
+    check: |
+      assert reconcilier(E) == ["nettoyage : 5 lignes perdues", "jointure : 50 lignes apparues", "jointure → chargement : 1010 sorties, 1000 entrées"]
+      assert reconcilier([("a", 5, 4, 1)]) == [] and reconcilier([]) == []
+
+  - key: ex03-calendrier
+    title: "Une dimension date"
+    difficulty: facile
+    objective: "Générer un calendrier utile à l'analyse."
+    statement: |
+      Écrivez `calendrier(debut, fin, feries)` (dates incluses) qui renvoie une liste de dictionnaires `{"jour": "AAAA-MM-JJ", "semaine": numéro ISO, "week_end": bool, "ferie": bool, "veille_repos": bool}`. `veille_repos` est vrai si le **lendemain** est un week-end ou un jour férié.
+    starter_code: |
+      from datetime import date, timedelta
+
+
+      def calendrier(debut, fin, feries):
+          return []
+
+
+      for l in calendrier(date(2026, 4, 30), date(2026, 5, 3), {date(2026, 5, 1)}):
+          print(l)
+    hints:
+      - "Une petite fonction `repos(d)` sert deux fois."
+      - "`d.isocalendar().week` donne le numéro de semaine."
+      - "Le nombre de jours : `(fin - debut).days + 1`."
+    solution: |
+      from datetime import date, timedelta
+
+
+      def calendrier(debut, fin, feries):
+          repos = lambda d: d.weekday() >= 5 or d in feries
+          lignes = []
+          for i in range((fin - debut).days + 1):
+              d = debut + timedelta(days=i)
+              lignes.append({"jour": d.isoformat(), "semaine": d.isocalendar().week, "week_end": d.weekday() >= 5,
+                             "ferie": d in feries, "veille_repos": repos(d + timedelta(days=1))})
+          return lignes
+
+
+      for l in calendrier(date(2026, 4, 30), date(2026, 5, 3), {date(2026, 5, 1)}):
+          print(l)
+    explanations:
+      1: "Les dates et les décalages."
+      4: "Une ligne par jour."
+      5: "Samedi, dimanche ou férié."
+      6: "Le calendrier."
+      7: "Bornes incluses."
+      8: "Le jour courant."
+      9: "Les repères habituels."
+      10: "Le lendemain est-il chômé ?"
+      11: "La dimension complète."
+      14: "Le pont du 1er mai."
+      15: "Le 30 avril est une veille de repos, le 3 mai non."
+    check: |
+      c = calendrier(date(2026, 4, 30), date(2026, 5, 3), {date(2026, 5, 1)})
+      assert [l["veille_repos"] for l in c] == [True, True, True, False] and [l["week_end"] for l in c] == [False, False, True, True]
+      assert c[1] == {"jour": "2026-05-01", "semaine": 18, "week_end": False, "ferie": True, "veille_repos": True} and len(c) == 4
+
+  - key: ex04-anonymat
+    title: "Pseudonymiser sans perdre l'utile"
+    difficulty: intermediaire
+    objective: "Remplacer une donnée personnelle par un identifiant stable."
+    statement: |
+      Écrivez `pseudonymiser(lignes, sel)` : chaque ligne `{"email", "agence"}` devient `{"client", "agence"}`, où `client` est formé des 10 premiers caractères de `hmac.new(sel, email_normalise, sha256).hexdigest()` ; l'adresse est normalisée (sans espaces autour, en minuscules) ; `sel` est en `bytes`. Écrivez `fuite(lignes)` qui renvoie vrai si une valeur texte d'une ligne ressemble à une adresse (`x@y.z`).
+    starter_code: |
+      import hashlib
+      import hmac
+      import re
+
+
+      def pseudonymiser(lignes, sel):
+          return [{"client": l["email"], "agence": l["agence"]} for l in lignes]
+
+
+      def fuite(lignes):
+          return False
+
+
+      L = [{"email": "Lea@example.org ", "agence": 1}, {"email": "lea@example.org", "agence": 2}, {"email": "sam@example.org", "agence": 1}]
+      P = pseudonymiser(L, b"sel-secret")
+      print(P, fuite(P), fuite(L))
+    hints:
+      - "`hmac.new(sel, texte.encode(), hashlib.sha256)`"
+      - "Sans normalisation, une même personne aurait deux identifiants."
+      - "`re.search(r\"\\S+@\\S+\\.\\S+\", v)` sur les valeurs de type `str`."
+    solution: |
+      import hashlib
+      import hmac
+      import re
+
+
+      def pseudonymiser(lignes, sel):
+          def identifiant(email):
+              return hmac.new(sel, email.strip().lower().encode(), hashlib.sha256).hexdigest()[:10]
+          return [{"client": identifiant(l["email"]), "agence": l["agence"]} for l in lignes]
+
+
+      def fuite(lignes):
+          return any(isinstance(v, str) and re.search(r"\S+@\S+\.\S+", v) for l in lignes for v in l.values())
+
+
+      L = [{"email": "Lea@example.org ", "agence": 1}, {"email": "lea@example.org", "agence": 2}, {"email": "sam@example.org", "agence": 1}]
+      P = pseudonymiser(L, b"sel-secret")
+      print(P, fuite(P), fuite(L))
+    explanations:
+      1: "La fonction de hachage."
+      2: "Le hachage avec une clé."
+      3: "La recherche d'adresses."
+      6: "Les lignes et la clé secrète."
+      7: "Une adresse devient un code."
+      8: "Même personne, même code ; sans la clé, impossible à retrouver par essais."
+      9: "L'adresse ne sort pas."
+      12: "Un contrôle à garder dans les tests."
+      13: "Une seule adresse suffit."
+      16: "Deux écritures de la même adresse."
+      17: "La version sans adresse."
+      18: "Deux codes identiques puis un autre ; pas de fuite dans P."
+    check: |
+      assert P[0]["client"] == P[1]["client"] != P[2]["client"] and all(len(l["client"]) == 10 and set(l) == {"client", "agence"} for l in P)
+      assert not fuite(P) and fuite(L) and pseudonymiser(L, b"autre")[0] != P[0]
+      assert P[2]["client"] == hmac.new(b"sel-secret", b"sam@example.org", hashlib.sha256).hexdigest()[:10]
+
+  - key: ex05-trous
+    title: "Zéro n'est pas absent"
+    difficulty: intermediaire
+    objective: "Compléter une série sans masquer les pannes."
+    statement: |
+      `ventes` associe `(agence, jour)` à un nombre de locations ; `jours` est la liste ordonnée des jours ; `ouvertes` associe une agence à l'ensemble des jours où sa caisse **a répondu**. Écrivez `completer(ventes, agences, jours, ouvertes)` qui renvoie `{(agence, jour): valeur}` pour toutes les combinaisons : la valeur connue ; `0` si elle manque alors que la caisse a répondu ; `None` si la caisse n'a pas répondu. Écrivez `moyenne(serie, agence)`, la moyenne des valeurs connues (2 décimales), en ignorant les `None`, ou `None` s'il n'y en a aucune.
+    starter_code: |
+      def completer(ventes, agences, jours, ouvertes):
+          return {(a, j): ventes.get((a, j), 0) for a in agences for j in jours}
+
+
+      def moyenne(serie, agence):
+          v = [x for (a, _), x in serie.items() if a == agence]
+          return round(sum(v) / len(v), 2)
+
+
+      V = {("Gare", 1): 20, ("Gare", 2): 22, ("Parc", 1): 6}
+      S = completer(V, ["Gare", "Parc"], [1, 2, 3], {"Gare": {1, 2}, "Parc": {1, 2, 3}})
+      print(S, moyenne(S, "Gare"), moyenne(S, "Parc"))
+    hints:
+      - "Trois cas : connue, zéro réel, inconnue."
+      - "Une valeur connue l'emporte toujours."
+      - "Filtrez avec `x is not None`, pas avec `if x` : zéro compte."
+    solution: |
+      def completer(ventes, agences, jours, ouvertes):
+          serie = {}
+          for a in agences:
+              for j in jours:
+                  serie[a, j] = ventes.get((a, j), 0 if j in ouvertes[a] else None)
+          return serie
+
+
+      def moyenne(serie, agence):
+          v = [x for (a, _), x in serie.items() if a == agence and x is not None]
+          return round(sum(v) / len(v), 2) if v else None
+
+
+      V = {("Gare", 1): 20, ("Gare", 2): 22, ("Parc", 1): 6}
+      S = completer(V, ["Gare", "Parc"], [1, 2, 3], {"Gare": {1, 2}, "Parc": {1, 2, 3}})
+      print(S, moyenne(S, "Gare"), moyenne(S, "Parc"))
+    explanations:
+      1: "Les ventes et ce qu'on sait des caisses."
+      2: "Une valeur par agence et par jour."
+      3: "Chaque agence."
+      4: "Chaque jour."
+      5: "Connue, zéro réel, ou inconnue."
+      6: "Aucun trou implicite."
+      9: "La moyenne d'une agence."
+      10: "Zéro compte, l'inconnu non."
+      11: "Pas de moyenne sans donnée."
+      14: "Trois valeurs connues sur six."
+      15: "La caisse de la Gare était en panne le jour 3."
+      16: "21.0 pour la Gare et non 14 ; 2.0 pour le Parc."
+    check: |
+      assert S == {("Gare", 1): 20, ("Gare", 2): 22, ("Gare", 3): None, ("Parc", 1): 6, ("Parc", 2): 0, ("Parc", 3): 0}
+      assert moyenne(S, "Gare") == 21.0 and moyenne(S, "Parc") == 2.0
+      assert moyenne(completer({}, ["X"], [1], {"X": set()}), "X") is None
+
+  - key: ex06-fuite
+    title: "Des variables sans fuite du futur"
+    difficulty: intermediaire
+    objective: "Construire des variables connues au moment de prévoir."
+    statement: |
+      `serie` est la liste des locations quotidiennes d'une agence. On prévoit chaque **matin** : le jour `t` n'est pas encore connu. Écrivez `variables(serie, t)` qui renvoie `{"veille", "semaine", "moyenne_7"}` : valeur en `t-1`, en `t-7`, et moyenne des jours `t-7` à `t-1` (2 décimales), ou `None` si l'historique est trop court (`t < 7`). Écrivez `fuit(fonction, serie, t)` : vrai si le résultat change quand on modifie les valeurs à partir de `t` (jour `t` compris).
+    starter_code: |
+      def variables(serie, t):
+          return {"veille": serie[t - 1], "semaine": serie[t - 7], "moyenne_7": sum(serie[t - 6: t + 1]) / 7}
+
+
+      def fuit(fonction, serie, t):
+          return False
+
+
+      S = [10, 12, 11, 13, 20, 35, 30, 11, 12, 14, 12, 22]
+      print(variables(S, 9), fuit(variables, S, 9))
+    hints:
+      - "`serie[t - 7: t]` s'arrête à la veille."
+      - "Pour `fuit`, construisez une copie dont la fin est remplacée par des valeurs absurdes."
+      - "Comparez simplement les deux résultats."
+    solution: |
+      def variables(serie, t):
+          if t < 7:
+              return None
+          passe = serie[t - 7: t]
+          return {"veille": passe[-1], "semaine": passe[0], "moyenne_7": round(sum(passe) / 7, 2)}
+
+
+      def fuit(fonction, serie, t):
+          truquee = serie[:t] + [v + 1000 for v in serie[t:]]
+          return fonction(serie, t) != fonction(truquee, t)
+
+
+      S = [10, 12, 11, 13, 20, 35, 30, 11, 12, 14, 12, 22]
+      print(variables(S, 9), fuit(variables, S, 9))
+    explanations:
+      1: "Ce qu'on sait le matin du jour t."
+      2: "Moins d'une semaine d'historique."
+      3: "On n'invente rien."
+      4: "Sept jours, sans le jour t."
+      5: "Trois variables connues."
+      8: "Un test applicable à n'importe quelle variable."
+      9: "Même passé, futur absurde."
+      10: "Si le résultat change, il a regardé le futur."
+      13: "Douze jours."
+      14: "Les variables du dixième jour, sans fuite."
+    check: |
+      assert variables(S, 9) == {"veille": 12, "semaine": 11, "moyenne_7": 18.86} and variables(S, 6) is None and variables(S, 7)["semaine"] == 10
+      assert not fuit(variables, S, 9) and fuit(lambda s, t: sum(s[t - 6: t + 1]) / 7, S, 9) and not fuit(lambda s, t: s[t - 1], S, 9)
+
+  - key: ex07-historique
+    title: "Garder l'histoire d'une dimension"
+    difficulty: avance
+    objective: "Appliquer un changement lent de type 2."
+    statement: |
+      `historique` est une liste de `{"agence", "zone", "du", "au"}` ; la version en cours a `au` égal à `None`. Écrivez `appliquer(historique, agence, zone, jour)` qui renvoie un **nouvel** historique : rien ne change si la zone en cours est la même ; sinon, la version en cours se termine à `jour` (borne exclue) et une nouvelle commence à `jour`. Une agence inconnue obtient sa première version. Écrivez `zone_le(historique, agence, jour)` : la zone en vigueur ce jour-là (`du <= jour < au`), ou `None`. Les jours sont des textes `AAAA-MM-JJ`.
+    starter_code: |
+      def appliquer(historique, agence, zone, jour):
+          return [{"agence": agence, "zone": zone, "du": jour, "au": None}]
+
+
+      def zone_le(historique, agence, jour):
+          return historique[-1]["zone"]
+
+
+      H = appliquer([], "Campus", "nord", "2026-01-01")
+      H = appliquer(H, "Campus", "nord", "2026-02-01")
+      H = appliquer(H, "Campus", "centre", "2026-05-01")
+      print(H, zone_le(H, "Campus", "2026-03-15"), zone_le(H, "Campus", "2026-05-01"))
+    hints:
+      - "Les dates au format ISO se comparent comme des textes."
+      - "Copiez les dictionnaires : `dict(v)`."
+      - "Une version en cours a `au` à `None` : traitez-la à part dans la comparaison."
+    solution: |
+      def appliquer(historique, agence, zone, jour):
+          nouveau = [dict(v) for v in historique]
+          courante = next((v for v in nouveau if v["agence"] == agence and v["au"] is None), None)
+          if courante and courante["zone"] == zone:
+              return nouveau
+          if courante:
+              courante["au"] = jour
+          nouveau.append({"agence": agence, "zone": zone, "du": jour, "au": None})
+          return nouveau
+
+
+      def zone_le(historique, agence, jour):
+          for v in historique:
+              if v["agence"] == agence and v["du"] <= jour and (v["au"] is None or jour < v["au"]):
+                  return v["zone"]
+          return None
+
+
+      H = appliquer([], "Campus", "nord", "2026-01-01")
+      H = appliquer(H, "Campus", "nord", "2026-02-01")
+      H = appliquer(H, "Campus", "centre", "2026-05-01")
+      print(H, zone_le(H, "Campus", "2026-03-15"), zone_le(H, "Campus", "2026-05-01"))
+    explanations:
+      1: "Un changement observé un jour donné."
+      2: "L'original reste intact."
+      3: "La version en cours, s'il y en a une."
+      4: "Rien n'a changé."
+      5: "Pas de version inutile."
+      6: "La zone a changé."
+      7: "L'ancienne version se termine."
+      8: "La nouvelle commence."
+      9: "L'histoire complète."
+      12: "Remonter dans le temps."
+      13: "Chaque version."
+      14: "Début inclus, fin exclue."
+      15: "La zone de l'époque."
+      16: "L'agence n'existait pas encore."
+      19: "Première version."
+      20: "Aucun changement."
+      21: "Le découpage change."
+      22: "nord en mars, centre dès le 1er mai."
+    check: |
+      assert H == [{"agence": "Campus", "zone": "nord", "du": "2026-01-01", "au": "2026-05-01"}, {"agence": "Campus", "zone": "centre", "du": "2026-05-01", "au": None}]
+      assert zone_le(H, "Campus", "2026-04-30") == "nord" and zone_le(H, "Campus", "2026-05-01") == "centre" and zone_le(H, "Campus", "2025-12-31") is None
+      h2 = appliquer(H, "Gare", "centre", "2026-06-01")
+      assert len(h2) == 3 and len(H) == 2 and zone_le(h2, "Gare", "2026-07-01") == "centre"
+
+  - key: ex08-orchestration
+    title: "Quoi relancer ?"
+    difficulty: avance
+    objective: "Déterminer les étapes à rejouer après un changement."
+    statement: |
+      `etapes` associe une étape à `(dependances, version)`. `dernier` associe une étape à `(version, empreinte)` lors de sa dernière réussite. L'empreinte d'une étape vaut `version` suivie, entre parenthèses, des empreintes de ses dépendances triées par nom et séparées par des virgules, par exemple `"v2(v1())"`. Écrivez `empreinte(etapes, nom)` et `a_relancer(etapes, dernier)` : la liste des étapes dont l'empreinte a changé ou qui n'ont jamais réussi, **dépendances d'abord**, puis par nom.
+    starter_code: |
+      def empreinte(etapes, nom):
+          return etapes[nom][1]
+
+
+      def a_relancer(etapes, dernier):
+          return [n for n in etapes if n not in dernier]
+
+
+      E = {"brut": ([], "v1"), "faits": (["brut"], "v2"), "meteo": ([], "v1"), "demande": (["faits", "meteo"], "v1"), "rapport": (["demande"], "v1")}
+      AVANT = {n: (E[n][1], empreinte({**E, "faits": (["brut"], "v1")}, n)) for n in E}
+      print(a_relancer(E, AVANT))
+    hints:
+      - "`empreinte` est récursive : un changement remonte tout seul vers l'aval."
+      - "La profondeur d'une étape : 0 sans dépendance, sinon 1 + la plus grande profondeur de ses dépendances."
+      - "Triez par `(profondeur, nom)`."
+    solution: |
+      def empreinte(etapes, nom):
+          deps, version = etapes[nom]
+          return f"{version}({','.join(empreinte(etapes, d) for d in sorted(deps))})"
+
+
+      def a_relancer(etapes, dernier):
+          def profondeur(n):
+              return 1 + max((profondeur(d) for d in etapes[n][0]), default=-1)
+          perimees = [n for n in etapes if n not in dernier or dernier[n][1] != empreinte(etapes, n)]
+          return sorted(perimees, key=lambda n: (profondeur(n), n))
+
+
+      E = {"brut": ([], "v1"), "faits": (["brut"], "v2"), "meteo": ([], "v1"), "demande": (["faits", "meteo"], "v1"), "rapport": (["demande"], "v1")}
+      AVANT = {n: (E[n][1], empreinte({**E, "faits": (["brut"], "v1")}, n)) for n in E}
+      print(a_relancer(E, AVANT))
+    explanations:
+      1: "L'identité d'un résultat."
+      2: "Ses dépendances et son code."
+      3: "Le code et tout ce dont il dépend."
+      6: "Les étapes périmées."
+      7: "La place dans le graphe."
+      8: "Après toutes ses dépendances."
+      9: "Jamais réussies ou modifiées."
+      10: "Dépendances d'abord."
+      13: "Le code de « faits » vient de changer."
+      14: "L'état d'hier, avec l'ancienne version."
+      15: "faits et tout son aval ; ni brut ni météo."
+    check: |
+      assert empreinte(E, "demande") == "v1(v2(v1()),v1())"
+      ok = {n: (E[n][1], empreinte(E, n)) for n in E}
+      assert a_relancer(E, ok) == [] and a_relancer(E, {}) == ["brut", "meteo", "faits", "demande", "rapport"]
+      hier = {n: (E[n][1], empreinte({**E, "faits": (["brut"], "v1")}, n)) for n in E}
+      assert a_relancer(E, hier) == ["faits", "demande", "rapport"]
+
+
+quizzes:
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: "Que signifie qu'un chargement est idempotent ?"
+        choices:
+          - text: "Le relancer donne le même résultat que l'exécuter une seule fois."
+            correct: true
+          - text: "Il est très rapide."
+          - text: "Il ne peut jamais échouer."
+          - text: "Il ajoute toujours des lignes."
+        explanation: "On peut alors relancer sans crainte après une panne."
+        review: theorie
+      - type: single
+        prompt: "Quel est le grain de la table fait_location ?"
+        choices:
+          - text: "Une ligne par location."
+            correct: true
+          - text: "Une ligne par agence."
+          - text: "Une ligne par jour."
+          - text: "Une ligne par client."
+        explanation: "Le grain s'énonce en une phrase."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi conserver la couche brute ?"
+        choices:
+          - text: "Pour rejouer le nettoyage quand une règle change."
+            correct: true
+          - text: "Pour l'afficher aux clients."
+          - text: "Pour entraîner directement le modèle."
+          - text: "Pour doubler les données."
+        explanation: "Le brut est la preuve de ce qui a été reçu."
+        review: theorie
+      - type: single
+        prompt: "Quand l'adresse du client est-elle remplacée dans le pipeline ?"
+        choices:
+          - text: "Avant toute écriture dans l'entrepôt."
+            correct: true
+          - text: "Après l'entraînement."
+          - text: "À l'affichage."
+          - text: "Jamais."
+        explanation: "Même la couche brute ne contient aucune adresse."
+        review: code
+      - type: single
+        prompt: "Que reste-t-il après l'échec au milieu d'un chargement ?"
+        choices:
+          - text: "Les données d'avant, car la transaction est annulée."
+            correct: true
+          - text: "Une journée à moitié chargée."
+          - text: "Une table vide."
+          - text: "Des lignes en double."
+        explanation: "Les suppressions sont annulées elles aussi."
+        review: demo
+      - type: single
+        prompt: "Pourquoi le total augmente-t-il après la jointure de l'exemple ?"
+        choices:
+          - text: "Une agence figure deux fois dans la dimension."
+            correct: true
+          - text: "La base arrondit les nombres."
+          - text: "Les ventes sont négatives."
+          - text: "La jointure ajoute des zéros."
+        explanation: "Chaque vente de cette agence est comptée deux fois."
+        review: explications
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: "Que contient une table de dimension ?"
+        choices:
+          - text: "Des descriptions, comme la zone d'une agence."
+            correct: true
+          - text: "Les événements mesurés."
+          - text: "Le code du pipeline."
+          - text: "Les erreurs de chargement."
+        explanation: "Les événements sont dans la table de faits."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi partir d'une grille agences × jours pour la table d'entraînement ?"
+        choices:
+          - text: "Pour obtenir une ligne même quand il n'y a eu aucune location."
+            correct: true
+          - text: "Pour accélérer SQLite."
+          - text: "Pour supprimer les week-ends."
+          - text: "Pour masquer les pannes."
+        explanation: "Un GROUP BY ne crée pas de ligne pour une absence."
+        review: theorie
+      - type: single
+        prompt: "Quel cadre SQL évite la fuite du futur ?"
+        choices:
+          - text: "ROWS BETWEEN 7 PRECEDING AND 1 PRECEDING"
+            correct: true
+          - text: "ROWS BETWEEN 6 PRECEDING AND CURRENT ROW"
+          - text: "ROWS BETWEEN 3 PRECEDING AND 3 FOLLOWING"
+          - text: "ROWS UNBOUNDED FOLLOWING"
+        explanation: "Il s'arrête à la veille du jour à prévoir."
+        review: theorie
+      - type: single
+        prompt: "Qu'affiche ce programme ?"
+        code: |
+          lues, chargees, doublons, rejets = 100, 90, 4, 5
+          print(lues - chargees - doublons - rejets)
+        choices:
+          - text: "1"
+            correct: true
+          - text: "0"
+          - text: "10"
+          - text: "5"
+        explanation: "Une ligne a disparu sans explication : il faut chercher."
+        review: explications
+      - type: single
+        prompt: "Une caisse n'a pas répondu mardi. Que mettre dans la table ?"
+        choices:
+          - text: "Une valeur inconnue, pas zéro."
+            correct: true
+          - text: "Zéro."
+          - text: "La valeur du mercredi."
+          - text: "Rien, sans le signaler."
+        explanation: "Un faux zéro ferait croire au modèle que personne n'a loué."
+        review: theorie
+      - type: single
+        prompt: "Que doit provoquer l'échec d'un contrôle de qualité important ?"
+        choices:
+          - text: "Le blocage de la publication de la journée."
+            correct: true
+          - text: "Un message que personne ne lit."
+          - text: "La suppression de l'historique."
+          - text: "Un réentraînement immédiat."
+        explanation: "Un contrôle sans conséquence finit ignoré."
+        review: theorie
+      - type: single
+        prompt: "Hacher une adresse avec un sel secret, est-ce une anonymisation complète ?"
+        choices:
+          - text: "Non, c'est une pseudonymisation : la donnée reste personnelle."
+            correct: true
+          - text: "Oui, plus aucune règle ne s'applique."
+          - text: "Oui, si le sel est publié."
+          - text: "Non, l'adresse reste lisible."
+        explanation: "Une même personne reste reconnaissable d'une ligne à l'autre."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi le contrôle des rejets se déclenche-t-il le 19 mars ?"
+        choices:
+          - text: "Avec moins de lignes lues, les rejets habituels pèsent davantage."
+            correct: true
+          - text: "Il y a eu cent rejets."
+          - text: "La météo est absente."
+          - text: "La base est pleine."
+        explanation: "C'est une conséquence de l'agence muette."
+        review: demo
+      - type: single
+        prompt: "Dans le TP, combien de lignes contient la table pour 5 agences et 84 jours ?"
+        choices:
+          - text: "420"
+            correct: true
+          - text: "84"
+          - text: "385"
+          - text: "9214"
+        explanation: "Une ligne par agence et par jour."
+        review: tp
+      - type: single
+        prompt: "Quel risque présente la température mesurée comme variable d'entraînement ?"
+        choices:
+          - text: "En production, on n'aura qu'une prévision, moins précise."
+            correct: true
+          - text: "Elle est toujours négative."
+          - text: "Elle contient des données personnelles."
+          - text: "Elle empêche les jointures."
+        explanation: "Le modèle semblerait meilleur qu'il ne le sera vraiment."
+        review: theorie
+      - type: multiple
+        prompt: "Quels contrôles relèvent de la complétude ?"
+        choices:
+          - text: "Aucun jour ne manque."
+            correct: true
+          - text: "Aucune agence n'est muette."
+            correct: true
+          - text: "Les durées sont positives."
+          - text: "Le code est documenté."
+        explanation: "La durée positive relève de la validité."
+        review: theorie
+      - type: truefalse
+        prompt: "Un rejet peut être supprimé sans laisser de trace s'il est rare."
+        choices:
+          - text: "Vrai"
+          - text: "Faux"
+            correct: true
+        explanation: "Les rejets rares révèlent souvent un changement de format qui commence."
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m12-c02-tp-table-entrainement
+    kind: tp
+    title: La table d'entraînement de Pédalia
+    expected: "Table prête : 420 lignes, 9214 locations, 385 lignes utilisables, référence à battre 3.92 locations par jour"
+    estimated_hours: 1
+    context: |
+      L'entrepôt contient douze semaines de locations. Le modèle du chapitre 3 a besoin d'une ligne par agence et par jour, avec des variables connues au moment de prévoir. Le bloc ci-dessous fournit le pipeline et l'entrepôt rempli.
+
+      ```python-run
+      # Pédalia, étape 2 : les sources brutes, le pipeline et l'entrepôt (SQLite, pour tout exécuter dans la page).
+      import hashlib
+      import json
+      import math
+      import random
+      import sqlite3
+      from datetime import date, timedelta
+
+      AGENCES = {1: ("Gare", "centre", 1.5), 2: ("Mairie", "centre", 1.1), 3: ("Plage", "littoral", 1.3), 4: ("Campus", "nord", 1.0), 5: ("Parc", "nord", 0.8)}
+      DEBUT = date(2026, 3, 2)                                                   # un lundi
+
+
+      def meteo_du(jour):
+          r = random.Random(f"meteo{jour}")
+          i = (jour - DEBUT).days
+          return {"jour": jour.isoformat(), "temperature": round(11 + 9 * math.sin(i / 40) + r.gauss(0, 2.5), 1), "pluie_mm": round(max(0.0, r.gauss(-1.5, 4)), 1)}
+
+
+      def locations_du(jour, defauts=True):
+          """Les lignes brutes d'une journée, comme un export de caisse : du texte, des doublons et quelques erreurs."""
+          r, m, lignes = random.Random(f"loc{jour}"), meteo_du(jour), []
+          for agence, (_, zone, taille) in AGENCES.items():
+              attendu = 14 * taille * (1.6 if jour.weekday() >= 5 else 1.0) * (1 + 0.035 * (m["temperature"] - 12)) * (0.6 if m["pluie_mm"] > 2 else 1)
+              if zone == "littoral" and jour.weekday() >= 5:
+                  attendu *= 1.3
+              for n in range(max(1, round(r.gauss(attendu, 1.6)))):
+                  lignes.append({"id": f"{jour:%m%d}-{agence}-{n:03d}", "agence": str(agence), "jour": jour.isoformat(),
+                                 "duree_min": str(r.randint(20, 240)), "client": f"client{r.randint(1, 900)}@example.org"})
+          if defauts:
+              lignes += r.sample(lignes, 2)                                      # la caisse renvoie parfois deux fois la même ligne
+              lignes.append({"id": f"{jour:%m%d}-9-000", "agence": "9", "jour": jour.isoformat(), "duree_min": "60", "client": "client1@example.org"})
+              if r.random() < 0.3:
+                  lignes.append({**lignes[0], "id": lignes[0]["id"] + "x", "duree_min": "-15"})
+          return lignes
+
+
+      SCHEMA = """
+      CREATE TABLE IF NOT EXISTS brut_locations (jour TEXT, contenu TEXT);
+      CREATE TABLE IF NOT EXISTS dim_agence (agence_id INTEGER PRIMARY KEY, nom TEXT, zone TEXT);
+      CREATE TABLE IF NOT EXISTS dim_jour (jour TEXT PRIMARY KEY, jour_semaine INTEGER, week_end INTEGER, temperature REAL, pluie_mm REAL);
+      CREATE TABLE IF NOT EXISTS fait_location (location_id TEXT PRIMARY KEY, agence_id INTEGER REFERENCES dim_agence, jour TEXT REFERENCES dim_jour,
+                                                duree_min INTEGER, client_hash TEXT);
+      CREATE TABLE IF NOT EXISTS rejets (jour TEXT, raison TEXT, contenu TEXT);
+      CREATE TABLE IF NOT EXISTS executions (jour TEXT PRIMARY KEY, lues INTEGER, chargees INTEGER, doublons INTEGER, rejetees INTEGER);
+      """
+
+
+      def anonymiser(client, sel="sel-du-cours"):                                # un identifiant stable, sans l'adresse
+          return hashlib.sha256((sel + client).encode()).hexdigest()[:12]
+
+
+      def controler(ligne):
+          if int(ligne["agence"]) not in AGENCES:
+              return "agence inconnue"
+          if not ligne["duree_min"].lstrip("-").isdigit() or not 0 < int(ligne["duree_min"]) <= 1440:
+              return "durée impossible"
+          return None
+
+
+      def ouvrir():
+          con = sqlite3.connect(":memory:")
+          con.executescript(SCHEMA)
+          con.executemany("INSERT INTO dim_agence VALUES (?, ?, ?)", [(i, nom, zone) for i, (nom, zone, _) in AGENCES.items()])
+          return con
+
+
+      def charger_jour(con, jour, lignes, meteo):
+          """Charge une journée. Relancer la même journée donne exactement le même résultat (idempotence)."""
+          j = jour.isoformat()
+          with con:                                                              # tout ou rien : une erreur annule la journée entière
+              for table in ("brut_locations", "fait_location", "rejets", "executions", "dim_jour"):
+                  con.execute(f"DELETE FROM {table} WHERE jour = ?", (j,))
+              con.execute("INSERT INTO dim_jour VALUES (?, ?, ?, ?, ?)", (j, jour.weekday(), int(jour.weekday() >= 5), meteo["temperature"], meteo["pluie_mm"]))
+              vus, chargees, doublons, rejetees = set(), 0, 0, 0
+              for l in lignes:
+                  con.execute("INSERT INTO brut_locations VALUES (?, ?)", (j, json.dumps({**l, "client": anonymiser(l["client"])})))
+                  raison = controler(l)
+                  if raison:
+                      con.execute("INSERT INTO rejets VALUES (?, ?, ?)", (j, raison, l["id"]))
+                      rejetees += 1
+                  elif l["id"] in vus:
+                      doublons += 1
+                  else:
+                      vus.add(l["id"])
+                      con.execute("INSERT INTO fait_location VALUES (?, ?, ?, ?, ?)", (l["id"], int(l["agence"]), j, int(l["duree_min"]), anonymiser(l["client"])))
+                      chargees += 1
+              con.execute("INSERT INTO executions VALUES (?, ?, ?, ?, ?)", (j, len(lignes), chargees, doublons, rejetees))
+          return chargees
+
+
+      # ---------------------------------------------------------------------------- douze semaines chargées dans l'entrepôt
+      import pandas as pd
+
+      con = ouvrir()
+      for i in range(84):
+          jour = DEBUT + timedelta(days=i)
+          charger_jour(con, jour, locations_du(jour), meteo_du(jour))
+      print("entrepôt :", con.execute("SELECT COUNT(*) FROM fait_location").fetchone()[0], "locations sur", con.execute("SELECT COUNT(*) FROM dim_jour").fetchone()[0], "jours")
+      ```
+    objectives:
+      - Construire une table au bon grain en SQL
+      - Créer des variables temporelles sans fuite
+      - Mesurer la référence à battre
+    steps:
+      - title: La grille et les ventes
+        instructions: |
+          Croisez agences et jours, puis rattachez le nombre de locations. Une combinaison sans location vaut zéro.
+      - title: Les variables
+        instructions: |
+          Avec des fonctions de fenêtre, ajoutez la valeur d'il y a sept jours et la moyenne des sept jours précédents, jour courant exclu.
+      - title: Les contrôles et la référence
+        instructions: |
+          Vérifiez le grain, la conservation du total et l'absence de fuite. Calculez ensuite l'erreur moyenne de la prévision « comme il y a sept jours ».
+    deliverables:
+      - La requête et la table
+      - Les trois contrôles et la valeur de référence
+    criteria:
+      - {label: Grille et grain, points: 30}
+      - {label: Variables sans fuite, points: 30}
+      - {label: Contrôles, points: 25}
+      - {label: Référence, points: 15}
+    solution: |
+      **Résultat attendu** : 420 lignes, dont 385 utilisables (les sept premiers jours n'ont pas d'historique). Reprendre la valeur d'il y a sept jours se trompe de 3,92 locations par agence et par jour : c'est le chiffre à battre.
+
+      ```python
+      con.executescript("""
+      DROP TABLE IF EXISTS demande;
+      CREATE TABLE demande AS
+      WITH grille AS (                                       -- une ligne par agence et par jour, même sans aucune location
+          SELECT a.agence_id, a.nom, a.zone, j.* FROM dim_agence a CROSS JOIN dim_jour j
+      ), ventes AS (
+          SELECT agence_id, jour, COUNT(*) AS n FROM fait_location GROUP BY agence_id, jour
+      )
+      SELECT g.agence_id, g.nom, g.zone, g.jour, g.jour_semaine, g.week_end, g.temperature, g.pluie_mm,
+             COALESCE(v.n, 0) AS locations,
+             LAG(COALESCE(v.n, 0), 7) OVER par_agence AS il_y_a_7_jours,
+             AVG(COALESCE(v.n, 0)) OVER (PARTITION BY g.agence_id ORDER BY g.jour ROWS BETWEEN 7 PRECEDING AND 1 PRECEDING) AS moyenne_7j
+      FROM grille g LEFT JOIN ventes v USING (agence_id, jour)
+      WINDOW par_agence AS (PARTITION BY g.agence_id ORDER BY g.jour);
+      """)
+      demande = pd.read_sql("SELECT * FROM demande ORDER BY agence_id, jour", con)
+      print(demande[demande.nom == "Plage"].iloc[7:10][["jour", "locations", "il_y_a_7_jours", "moyenne_7j", "temperature"]].round(1).to_string(index=False))
+
+      # trois contrôles : le grain, la conservation du total et l'absence de fuite du futur
+      assert not demande.duplicated(["agence_id", "jour"]).any() and len(demande) == 5 * 84
+      assert demande.locations.sum() == con.execute("SELECT COUNT(*) FROM fait_location").fetchone()[0]
+      for _, g in demande.groupby("agence_id"):
+          assert abs(g.moyenne_7j.iloc[20] - g.locations.iloc[13:20].mean()) < 1e-9      # la moyenne s'arrête à la veille
+
+      utiles = demande.dropna()
+      erreur = (utiles.locations - utiles.il_y_a_7_jours).abs().mean()
+      print("effet de la pluie :", demande.groupby(demande.pluie_mm > 2).locations.mean().round(1).to_dict())
+      print(f"Table prête : {len(demande)} lignes, {demande.locations.sum()} locations, {len(utiles)} lignes utilisables, référence à battre {erreur:.2f} locations par jour")
+      ```
+
+      **Explications**
+
+      - `LAG(…, 7)` compte sept **lignes** : c'est juste uniquement parce que la grille ne saute aucun jour.
+      - La pluie divise la demande par deux : une variable à garder absolument.
+      - Les trois `assert` restent dans le pipeline. Le jour où quelqu'un modifie la requête, ils protègent le modèle.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m12-c02-projet-pipeline-incremental
+    kind: projet
+    title: Un pipeline incrémental avec quarantaine
+    expected: "Projet validé : 8 tests réussis sur 8"
+    estimated_hours: 4
+    context: |
+      Chaque nuit, le pipeline doit rattraper seul ce qui manque, survivre aux pannes de la caisse et ne jamais publier une journée douteuse. Le bloc ci-dessous fournit le chargement journalier et une source capricieuse : parfois en panne, parfois incomplète.
+
+      ```python-run
+      # Pédalia, étape 2 : les sources brutes, le pipeline et l'entrepôt (SQLite, pour tout exécuter dans la page).
+      import hashlib
+      import json
+      import math
+      import random
+      import sqlite3
+      from datetime import date, timedelta
+
+      AGENCES = {1: ("Gare", "centre", 1.5), 2: ("Mairie", "centre", 1.1), 3: ("Plage", "littoral", 1.3), 4: ("Campus", "nord", 1.0), 5: ("Parc", "nord", 0.8)}
+      DEBUT = date(2026, 3, 2)                                                   # un lundi
+
+
+      def meteo_du(jour):
+          r = random.Random(f"meteo{jour}")
+          i = (jour - DEBUT).days
+          return {"jour": jour.isoformat(), "temperature": round(11 + 9 * math.sin(i / 40) + r.gauss(0, 2.5), 1), "pluie_mm": round(max(0.0, r.gauss(-1.5, 4)), 1)}
+
+
+      def locations_du(jour, defauts=True):
+          """Les lignes brutes d'une journée, comme un export de caisse : du texte, des doublons et quelques erreurs."""
+          r, m, lignes = random.Random(f"loc{jour}"), meteo_du(jour), []
+          for agence, (_, zone, taille) in AGENCES.items():
+              attendu = 14 * taille * (1.6 if jour.weekday() >= 5 else 1.0) * (1 + 0.035 * (m["temperature"] - 12)) * (0.6 if m["pluie_mm"] > 2 else 1)
+              if zone == "littoral" and jour.weekday() >= 5:
+                  attendu *= 1.3
+              for n in range(max(1, round(r.gauss(attendu, 1.6)))):
+                  lignes.append({"id": f"{jour:%m%d}-{agence}-{n:03d}", "agence": str(agence), "jour": jour.isoformat(),
+                                 "duree_min": str(r.randint(20, 240)), "client": f"client{r.randint(1, 900)}@example.org"})
+          if defauts:
+              lignes += r.sample(lignes, 2)                                      # la caisse renvoie parfois deux fois la même ligne
+              lignes.append({"id": f"{jour:%m%d}-9-000", "agence": "9", "jour": jour.isoformat(), "duree_min": "60", "client": "client1@example.org"})
+              if r.random() < 0.3:
+                  lignes.append({**lignes[0], "id": lignes[0]["id"] + "x", "duree_min": "-15"})
+          return lignes
+
+
+      SCHEMA = """
+      CREATE TABLE IF NOT EXISTS brut_locations (jour TEXT, contenu TEXT);
+      CREATE TABLE IF NOT EXISTS dim_agence (agence_id INTEGER PRIMARY KEY, nom TEXT, zone TEXT);
+      CREATE TABLE IF NOT EXISTS dim_jour (jour TEXT PRIMARY KEY, jour_semaine INTEGER, week_end INTEGER, temperature REAL, pluie_mm REAL);
+      CREATE TABLE IF NOT EXISTS fait_location (location_id TEXT PRIMARY KEY, agence_id INTEGER REFERENCES dim_agence, jour TEXT REFERENCES dim_jour,
+                                                duree_min INTEGER, client_hash TEXT);
+      CREATE TABLE IF NOT EXISTS rejets (jour TEXT, raison TEXT, contenu TEXT);
+      CREATE TABLE IF NOT EXISTS executions (jour TEXT PRIMARY KEY, lues INTEGER, chargees INTEGER, doublons INTEGER, rejetees INTEGER);
+      """
+
+
+      def anonymiser(client, sel="sel-du-cours"):                                # un identifiant stable, sans l'adresse
+          return hashlib.sha256((sel + client).encode()).hexdigest()[:12]
+
+
+      def controler(ligne):
+          if int(ligne["agence"]) not in AGENCES:
+              return "agence inconnue"
+          if not ligne["duree_min"].lstrip("-").isdigit() or not 0 < int(ligne["duree_min"]) <= 1440:
+              return "durée impossible"
+          return None
+
+
+      def ouvrir():
+          con = sqlite3.connect(":memory:")
+          con.executescript(SCHEMA)
+          con.executemany("INSERT INTO dim_agence VALUES (?, ?, ?)", [(i, nom, zone) for i, (nom, zone, _) in AGENCES.items()])
+          return con
+
+
+      def charger_jour(con, jour, lignes, meteo):
+          """Charge une journée. Relancer la même journée donne exactement le même résultat (idempotence)."""
+          j = jour.isoformat()
+          with con:                                                              # tout ou rien : une erreur annule la journée entière
+              for table in ("brut_locations", "fait_location", "rejets", "executions", "dim_jour"):
+                  con.execute(f"DELETE FROM {table} WHERE jour = ?", (j,))
+              con.execute("INSERT INTO dim_jour VALUES (?, ?, ?, ?, ?)", (j, jour.weekday(), int(jour.weekday() >= 5), meteo["temperature"], meteo["pluie_mm"]))
+              vus, chargees, doublons, rejetees = set(), 0, 0, 0
+              for l in lignes:
+                  con.execute("INSERT INTO brut_locations VALUES (?, ?)", (j, json.dumps({**l, "client": anonymiser(l["client"])})))
+                  raison = controler(l)
+                  if raison:
+                      con.execute("INSERT INTO rejets VALUES (?, ?, ?)", (j, raison, l["id"]))
+                      rejetees += 1
+                  elif l["id"] in vus:
+                      doublons += 1
+                  else:
+                      vus.add(l["id"])
+                      con.execute("INSERT INTO fait_location VALUES (?, ?, ?, ?, ?)", (l["id"], int(l["agence"]), j, int(l["duree_min"]), anonymiser(l["client"])))
+                      chargees += 1
+              con.execute("INSERT INTO executions VALUES (?, ?, ?, ?, ?)", (j, len(lignes), chargees, doublons, rejetees))
+          return chargees
+
+
+      # ---------------------------------------------------------------------------- une source capricieuse
+      class Source:
+          """L'export de la caisse : parfois en panne, parfois incomplet, parfois corrigé après coup."""
+
+          def __init__(self):
+              self.pannes, self.incomplets, self.appels = {}, set(), 0
+
+          def lire(self, jour):
+              self.appels += 1
+              if self.pannes.get(jour, 0) > 0:
+                  self.pannes[jour] -= 1
+                  raise ConnectionError("caisse injoignable")
+              lignes = locations_du(jour)
+              return lignes[:len(lignes) // 3] if jour in self.incomplets else lignes
+
+      JOURS = [DEBUT + timedelta(days=i) for i in range(14)]
+      print("source prête,", len(JOURS), "jours à charger")
+      ```
+
+      **Fonctionnalités attendues** : une classe `Pipeline` :
+
+      1. réessayer en cas de panne passagère, et noter l'échec si elle dure ;
+      2. isoler chaque journée : un échec ne bloque pas les autres ;
+      3. mettre en quarantaine une journée avec trop de rejets, une agence muette ou un volume anormal ;
+      4. publier seulement les journées saines dans une table séparée ;
+      5. `rattraper(jours)` : ne traiter que ce qui n'est pas publié ;
+      6. huit tests, dont l'idempotence et l'absence d'adresse en clair.
+    objectives:
+      - Rendre un pipeline autonome et sûr
+      - Séparer chargement et publication
+      - Tester les cas de panne
+    deliverables:
+      - Le code du pipeline et ses tests
+      - Le pipeline de votre propre projet, avec au moins quatre contrôles
+    criteria:
+      - {label: Réessais et isolation, points: 25}
+      - {label: Quarantaine et publication, points: 30}
+      - {label: Rattrapage et idempotence, points: 20}
+      - {label: Tests, points: 25}
+    solution: |
+      **Résultats de référence** : sur quatorze jours, une panne durable est notée en échec, une journée incomplète part en quarantaine, douze jours sont publiés ; les huit tests passent.
+
+      ```python
+      class Pipeline:
+          """Charge les jours manquants, réessaie, contrôle, et ne publie que les journées saines."""
+
+          def __init__(self, con, source, essais=3, seuil_rejets=0.10, seuil_volume=0.5):
+              self.con, self.source, self.essais, self.seuil_rejets, self.seuil_volume = con, source, essais, seuil_rejets, seuil_volume
+              con.executescript("""CREATE TABLE IF NOT EXISTS etats (jour TEXT PRIMARY KEY, etat TEXT, detail TEXT);
+                                   CREATE TABLE IF NOT EXISTS publie (jour TEXT, agence_id INTEGER, locations INTEGER, PRIMARY KEY (jour, agence_id));""")
+
+          def etat(self, jour):
+              ligne = self.con.execute("SELECT etat, detail FROM etats WHERE jour = ?", (jour.isoformat(),)).fetchone()
+              return ligne or ("absent", "")
+
+          def _noter(self, jour, etat, detail=""):
+              with self.con:
+                  self.con.execute("INSERT OR REPLACE INTO etats VALUES (?, ?, ?)", (jour.isoformat(), etat, detail))
+              return etat
+
+          def _lire(self, jour):
+              for k in range(self.essais):
+                  try:
+                      return self.source.lire(jour)
+                  except ConnectionError:
+                      if k == self.essais - 1:
+                          raise
+
+          def _controler(self, jour):
+              j = jour.isoformat()
+              lues, chargees, _, rejetees = self.con.execute("SELECT lues, chargees, doublons, rejetees FROM executions WHERE jour = ?", (j,)).fetchone()
+              if rejetees > self.seuil_rejets * lues:
+                  return f"{rejetees} rejets sur {lues}"
+              muettes = self.con.execute("SELECT nom FROM dim_agence WHERE agence_id NOT IN (SELECT agence_id FROM fait_location WHERE jour = ?)", (j,)).fetchall()
+              if muettes:
+                  return "agences muettes : " + ", ".join(n for n, in muettes)
+              habitude = self.con.execute("SELECT AVG(n) FROM (SELECT SUM(locations) AS n FROM publie WHERE jour < ? GROUP BY jour)", (j,)).fetchone()[0]
+              if habitude and chargees < self.seuil_volume * habitude:
+                  return f"volume de {chargees} pour {habitude:.0f} habituellement"
+              return None
+
+          def executer(self, jour):
+              try:
+                  charger_jour(self.con, jour, self._lire(jour), meteo_du(jour))
+              except Exception as e:                                             # une journée en échec ne bloque pas les autres
+                  return self._noter(jour, "échec", str(e))
+              with self.con:                                                     # l'ancienne publication ne survit pas à un rechargement douteux
+                  self.con.execute("DELETE FROM publie WHERE jour = ?", (jour.isoformat(),))
+              probleme = self._controler(jour)
+              if probleme:
+                  return self._noter(jour, "en quarantaine", probleme)
+              with self.con:
+                  self.con.execute("INSERT INTO publie SELECT jour, agence_id, COUNT(*) FROM fait_location WHERE jour = ? GROUP BY jour, agence_id", (jour.isoformat(),))
+              return self._noter(jour, "publié")
+
+          def rattraper(self, jours):
+              """N'exécute que ce qui n'est pas encore publié ; renvoie l'état de chaque jour traité."""
+              return {j: self.executer(j) for j in jours if self.etat(j)[0] != "publié"}
+
+
+      def nouveau(**k):
+          s = Source()
+          return Pipeline(ouvrir(), s, **k), s
+
+      compter = lambda p, table: p.con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+
+
+      def test_nominal():
+          p, _ = nouveau()
+          assert set(p.rattraper(JOURS).values()) == {"publié"} and compter(p, "publie") == 14 * 5
+
+      def test_incremental():
+          p, s = nouveau()
+          p.rattraper(JOURS[:10])
+          avant = s.appels
+          assert len(p.rattraper(JOURS)) == 4 and s.appels == avant + 4
+
+      def test_reessai():
+          p, s = nouveau()
+          s.pannes[JOURS[0]] = 2
+          assert p.executer(JOURS[0]) == "publié" and s.appels == 3
+
+      def test_panne_durable_isolee():
+          p, s = nouveau()
+          s.pannes[JOURS[3]] = 99
+          r = p.rattraper(JOURS)
+          assert r[JOURS[3]] == "échec" and sum(e == "publié" for e in r.values()) == 13 and p.etat(JOURS[3])[1] == "caisse injoignable"
+
+      def test_quarantaine():
+          p, s = nouveau()
+          s.incomplets.add(JOURS[5])
+          assert p.rattraper(JOURS)[JOURS[5]] == "en quarantaine" and compter(p, "publie") == 13 * 5
+
+      def test_correction():
+          p, s = nouveau()
+          s.incomplets.add(JOURS[5]); p.rattraper(JOURS)
+          s.incomplets.clear()
+          assert p.rattraper(JOURS) == {JOURS[5]: "publié"} and compter(p, "publie") == 14 * 5
+
+      def test_idempotence():
+          p, _ = nouveau()
+          p.rattraper(JOURS)
+          avant = p.con.execute("SELECT * FROM publie ORDER BY jour, agence_id").fetchall()
+          for j in JOURS:
+              p.executer(j)
+          assert p.con.execute("SELECT * FROM publie ORDER BY jour, agence_id").fetchall() == avant
+
+      def test_aucune_adresse():
+          p, _ = nouveau()
+          p.rattraper(JOURS[:3])
+          assert not any("@" in ligne for ligne in p.con.iterdump())
+
+
+      TESTS = [test_nominal, test_incremental, test_reessai, test_panne_durable_isolee, test_quarantaine, test_correction, test_idempotence, test_aucune_adresse]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      p, s = nouveau()
+      s.pannes[JOURS[3]], s.incomplets = 99, {JOURS[8]}
+      p.rattraper(JOURS)
+      for j in JOURS:
+          if p.etat(j)[0] != "publié":
+              print(f"  {j} : {p.etat(j)[0]} ({p.etat(j)[1]})")
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - La table `publie` est la seule que lisent le modèle et l'interface. La quarantaine n'a donc aucun effet visible, sauf un jour manquant, honnête.
+      - Le contrôle de volume se compare aux journées **publiées** : une panne répétée ne finit pas par devenir « normale ».
+      - Un jour de grève ou de tempête sera aussi mis en quarantaine. Prévoyez une validation manuelle, avec le nom de la personne et la raison.

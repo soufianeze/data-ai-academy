@@ -1,0 +1,1336 @@
+# Module 11, chapitre 5 : Déploiement FastAPI et Cloud Computing
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le déploiement d'une API conteneurisée, les secrets, la mise à l'échelle et le déploiement progressif.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  - key: ex01-config
+    title: "Une configuration validée au démarrage"
+    difficulty: facile
+    objective: "Lire et valider des variables d'environnement."
+    statement: |
+      Écrivez `charger(env, schema)` : `schema` associe une clé à `(type, defaut)`, où `defaut` vaut `None` si la clé est obligatoire. Renvoyez le dictionnaire de configuration, valeurs converties dans leur type (`str`, `int`, `float` ou `bool` ; pour un booléen, `"1"`, `"true"` et `"oui"`, casse quelconque, valent `True`, le reste `False`). S'il y a des problèmes, levez `ValueError` avec **tous** les messages séparés par `"; "`, dans l'ordre du schéma : `"<CLE> manquante"` ou `"<CLE> invalide : <valeur>"`.
+    starter_code: |
+      def charger(env, schema):
+          return {cle: env.get(cle, defaut) for cle, (_, defaut) in schema.items()}
+
+
+      SCHEMA = {"MODELE_URI": (str, None), "WORKERS": (int, 2), "SEUIL": (float, 0.8), "DEBUG": (bool, False)}
+      print(charger({"MODELE_URI": "models:/panier@champion", "WORKERS": "4", "DEBUG": "True"}, SCHEMA))
+    hints:
+      - "Accumulez les erreurs dans une liste au lieu de lever la première."
+      - "`bool(\"false\")` vaut `True` : traitez les booléens à part."
+      - "`int(\"quatre\")` lève `ValueError`."
+    solution: |
+      def charger(env, schema):
+          config, erreurs = {}, []
+          for cle, (genre, defaut) in schema.items():
+              if cle not in env:
+                  if defaut is None:
+                      erreurs.append(f"{cle} manquante")
+                  config[cle] = defaut
+                  continue
+              try:
+                  config[cle] = env[cle].lower() in ("1", "true", "oui") if genre is bool else genre(env[cle])
+              except ValueError:
+                  erreurs.append(f"{cle} invalide : {env[cle]}")
+          if erreurs:
+              raise ValueError("; ".join(erreurs))
+          return config
+
+
+      SCHEMA = {"MODELE_URI": (str, None), "WORKERS": (int, 2), "SEUIL": (float, 0.8), "DEBUG": (bool, False)}
+      print(charger({"MODELE_URI": "models:/panier@champion", "WORKERS": "4", "DEBUG": "True"}, SCHEMA))
+    explanations:
+      1: "La fonction reçoit l'environnement et le schéma."
+      2: "La configuration et les problèmes."
+      3: "Chaque clé attendue."
+      4: "Absente de l'environnement."
+      5: "Et obligatoire."
+      6: "Problème noté."
+      7: "Sinon, la valeur par défaut."
+      8: "Clé suivante."
+      9: "La conversion peut échouer."
+      10: "Booléens à part, sinon conversion par le type."
+      11: "Texte non convertible."
+      12: "Problème noté."
+      13: "Au moins un problème."
+      14: "On refuse de démarrer en les donnant tous."
+      15: "La configuration validée."
+      18: "Quatre variables, une seule obligatoire."
+      19: "Affiche la configuration, WORKERS en entier et DEBUG en booléen."
+    check: |
+      assert charger({"MODELE_URI": "m", "WORKERS": "4", "DEBUG": "True"}, SCHEMA) == {"MODELE_URI": "m", "WORKERS": 4, "SEUIL": 0.8, "DEBUG": True}
+      assert charger({"MODELE_URI": "m", "DEBUG": "false"}, SCHEMA)["DEBUG"] is False
+      try:
+          charger({"WORKERS": "quatre", "SEUIL": "haut"}, SCHEMA)
+          assert False, "une erreur était attendue"
+      except ValueError as e:
+          assert str(e) == "MODELE_URI manquante; WORKERS invalide : quatre; SEUIL invalide : haut", str(e)
+
+  - key: ex02-instances
+    title: "Combien d'instances ?"
+    difficulty: facile
+    objective: "Dimensionner une mise à l'échelle horizontale."
+    statement: |
+      Écrivez `instances(rps, latence_s, concurrence, cible=0.7, mini=1, maxi=20)`. D'après la loi de Little, le nombre de requêtes en cours vaut `rps * latence_s`. Une instance traite `concurrence` requêtes simultanées et on vise un remplissage de `cible`. Renvoyez `(n, saturee)` : `n` est le nombre d'instances (arrondi vers le haut, borné entre `mini` et `maxi`) et `saturee` est vrai si les requêtes en cours dépassent la capacité totale `n * concurrence`.
+    starter_code: |
+      def instances(rps, latence_s, concurrence, cible=0.7, mini=1, maxi=20):
+          return mini, False
+
+
+      for rps in [0, 100, 800, 3000]:
+          print(rps, instances(rps, 0.2, 20))
+    hints:
+      - "Les requêtes en cours : `rps * latence_s`."
+      - "`math.ceil(en_cours / (concurrence * cible))`."
+      - "La saturation se vérifie après avoir borné `n`."
+    solution: |
+      import math
+
+
+      def instances(rps, latence_s, concurrence, cible=0.7, mini=1, maxi=20):
+          en_cours = rps * latence_s
+          voulues = math.ceil(en_cours / (concurrence * cible))
+          n = min(maxi, max(mini, voulues))
+          return n, en_cours > n * concurrence
+
+
+      for rps in [0, 100, 800, 3000]:
+          print(rps, instances(rps, 0.2, 20))
+    explanations:
+      1: "L'arrondi vers le haut."
+      4: "La charge, la durée d'une requête et les réglages."
+      5: "Loi de Little : requêtes présentes en même temps."
+      6: "Instances nécessaires avec la marge."
+      7: "Bornées par les réglages."
+      8: "Le nombre et la saturation éventuelle."
+      11: "Quatre niveaux de charge."
+      12: "Affiche 1, 2, 12 puis 20 instances, la dernière saturée."
+    check: |
+      assert instances(0, 0.2, 20) == (1, False) and instances(100, 0.2, 20) == (2, False)
+      assert instances(800, 0.2, 20) == (12, False) and instances(3000, 0.2, 20) == (20, True)
+      assert instances(0, 0.2, 20, mini=0) == (0, False) and instances(100, 0.2, 20, maxi=1) == (1, False)
+
+  - key: ex03-sondes
+    title: "Vivante ou prête ?"
+    difficulty: facile
+    objective: "Distinguer les sondes de vie et de disponibilité."
+    statement: |
+      Une instance est décrite par `{"processus": bool, "modele_charge": bool, "base_joignable": bool}`. Écrivez `sondes(instance)` qui renvoie `(vivante, prete)` : vivante si le processus répond ; prête si elle est vivante, que le modèle est chargé et que la base est joignable. Écrivez `action(instance)` : `"redémarrer"` si elle n'est pas vivante, `"retirer du trafic"` si elle est vivante mais pas prête, `"servir"` sinon.
+    starter_code: |
+      def sondes(instance):
+          return True, True
+
+
+      def action(instance):
+          return "servir"
+
+
+      PARC = {"a": {"processus": True, "modele_charge": True, "base_joignable": True},
+              "b": {"processus": True, "modele_charge": False, "base_joignable": True},
+              "c": {"processus": False, "modele_charge": True, "base_joignable": True},
+              "d": {"processus": True, "modele_charge": True, "base_joignable": False}}
+      print({nom: action(i) for nom, i in PARC.items()})
+    hints:
+      - "Une base injoignable ne se répare pas en redémarrant l'API."
+      - "`prete = vivante and ... and ...`"
+      - "`action` peut appeler `sondes`."
+    solution: |
+      def sondes(instance):
+          vivante = instance["processus"]
+          prete = vivante and instance["modele_charge"] and instance["base_joignable"]
+          return vivante, prete
+
+
+      def action(instance):
+          vivante, prete = sondes(instance)
+          if not vivante:
+              return "redémarrer"
+          return "servir" if prete else "retirer du trafic"
+
+
+      PARC = {"a": {"processus": True, "modele_charge": True, "base_joignable": True},
+              "b": {"processus": True, "modele_charge": False, "base_joignable": True},
+              "c": {"processus": False, "modele_charge": True, "base_joignable": True},
+              "d": {"processus": True, "modele_charge": True, "base_joignable": False}}
+      print({nom: action(i) for nom, i in PARC.items()})
+    explanations:
+      1: "Les deux sondes d'une instance."
+      2: "La sonde de vie ne regarde que le processus."
+      3: "La disponibilité regarde aussi les dépendances."
+      4: "Les deux réponses."
+      7: "Ce que fait la plateforme."
+      8: "On interroge les sondes."
+      9: "Processus bloqué ou mort."
+      10: "Un redémarrage peut le réparer."
+      11: "Vivante mais pas prête : on attend sans la tuer."
+      14: "Tout va bien."
+      15: "Le modèle se charge encore."
+      16: "Processus mort."
+      17: "Base en panne."
+      18: "Seule c est redémarrée ; b et d sont mises de côté."
+    check: |
+      assert {n: action(i) for n, i in PARC.items()} == {"a": "servir", "b": "retirer du trafic", "c": "redémarrer", "d": "retirer du trafic"}
+      assert sondes(PARC["c"]) == (False, False) and sondes(PARC["d"]) == (True, False) and sondes(PARC["a"]) == (True, True)
+
+  - key: ex04-coffre
+    title: "Un coffre de secrets"
+    difficulty: intermediaire
+    objective: "Gérer versions, droits et journal d'accès."
+    statement: |
+      Complétez `Coffre` : `ecrire(nom, valeur)` ajoute une version et renvoie son numéro (à partir de 1) ; `autoriser(identite, nom)` donne le droit de lecture ; `lire(identite, nom, version=None)` renvoie la dernière version, ou celle demandée, et lève `PermissionError` si l'identité n'a pas le droit ; `desactiver(nom, version)` rend une version illisible (`ValueError` à la lecture). Sans version précisée, `lire` prend la plus récente **active** (`ValueError` s'il n'y en a pas). Chaque tentative ajoute `(identite, nom, reussie)` au `journal`, qui ne contient jamais la valeur.
+    starter_code: |
+      class Coffre:
+          def __init__(self):
+              self.versions, self.droits, self.inactives, self.journal = {}, set(), set(), []
+
+          def ecrire(self, nom, valeur):
+              self.versions[nom] = [valeur]
+              return 1
+
+          def autoriser(self, identite, nom):
+              pass
+
+          def desactiver(self, nom, version):
+              pass
+
+          def lire(self, identite, nom, version=None):
+              return self.versions[nom][-1]
+
+
+      c = Coffre()
+      c.ecrire("db", "ancien"); c.ecrire("db", "nouveau")
+      c.autoriser("api", "db")
+      print(c.lire("api", "db"), c.lire("api", "db", 1), c.journal)
+    hints:
+      - "Un ensemble de couples `(identite, nom)` suffit pour les droits."
+      - "Journalisez l'échec **avant** de lever l'exception."
+      - "Cherchez la dernière version active en parcourant les numéros à l'envers."
+    solution: |
+      class Coffre:
+          def __init__(self):
+              self.versions, self.droits, self.inactives, self.journal = {}, set(), set(), []
+
+          def ecrire(self, nom, valeur):
+              self.versions.setdefault(nom, []).append(valeur)
+              return len(self.versions[nom])
+
+          def autoriser(self, identite, nom):
+              self.droits.add((identite, nom))
+
+          def desactiver(self, nom, version):
+              self.inactives.add((nom, version))
+
+          def lire(self, identite, nom, version=None):
+              if (identite, nom) not in self.droits:
+                  self.journal.append((identite, nom, False))
+                  raise PermissionError(f"{identite} ne peut pas lire {nom}")
+              actives = [v for v in range(1, len(self.versions.get(nom, [])) + 1) if (nom, v) not in self.inactives]
+              choix = version if version is not None else (actives[-1] if actives else None)
+              self.journal.append((identite, nom, choix in actives))
+              if choix not in actives:
+                  raise ValueError(f"{nom} : aucune version active")
+              return self.versions[nom][choix - 1]
+
+
+      c = Coffre()
+      c.ecrire("db", "ancien"); c.ecrire("db", "nouveau")
+      c.autoriser("api", "db")
+      print(c.lire("api", "db"), c.lire("api", "db", 1), c.journal)
+    explanations:
+      1: "Un coffre de secrets versionnés."
+      2: "Le constructeur."
+      3: "Versions, droits, versions désactivées et journal."
+      5: "Écrire une nouvelle version."
+      6: "Les anciennes restent."
+      7: "Son numéro."
+      9: "Donner un droit de lecture."
+      10: "Un secret à la fois : moindre privilège."
+      12: "Rendre une version illisible."
+      13: "Par exemple après une fuite."
+      15: "Lire un secret."
+      16: "Pas de droit."
+      17: "La tentative est tracée."
+      18: "Refus."
+      19: "Les versions lisibles."
+      20: "La version demandée ou la plus récente active."
+      21: "Tracée, sans la valeur."
+      22: "Désactivée ou inexistante."
+      23: "Refus."
+      24: "La valeur."
+      27: "Un coffre vide."
+      28: "Deux versions du même secret."
+      29: "L'API peut lire ce secret, et lui seul."
+      30: "Affiche nouveau, ancien et deux lectures réussies."
+    check: |
+      c = Coffre()
+      assert c.ecrire("db", "v1") == 1 and c.ecrire("db", "v2") == 2
+      c.autoriser("api", "db")
+      assert c.lire("api", "db") == "v2" and c.lire("api", "db", 1) == "v1"
+      for ident, avant, exc in [("batch", None, PermissionError), ("api", 2, ValueError)]:
+          if avant:
+              c.desactiver("db", avant)
+          try:
+              c.lire(ident, "db", avant)
+              assert False, "une exception était attendue"
+          except exc:
+              pass
+      assert c.lire("api", "db") == "v1"
+      assert c.journal == [("api", "db", True), ("api", "db", True), ("batch", "db", False), ("api", "db", False), ("api", "db", True)]
+
+  - key: ex05-trafic
+    title: "Répartir le trafic entre révisions"
+    difficulty: intermediaire
+    objective: "Router des requêtes de façon stable."
+    statement: |
+      Écrivez `router(cle, repartition)` : `repartition` associe une révision à son pourcentage (somme 100). Calculez un seau de 0 à 99 avec `int(hashlib.sha256(cle.encode()).hexdigest(), 16) % 100`, puis parcourez les révisions dans l'ordre du dictionnaire en cumulant les pourcentages : la clé va à la première révision dont le cumul est **strictement supérieur** au seau. Un même utilisateur voit donc toujours la même révision. Levez `ValueError("total <n> %")` si la somme n'est pas 100. Écrivez `parts(cles, repartition)` qui renvoie le nombre de clés envoyées à chaque révision, y compris celles à zéro.
+    starter_code: |
+      import hashlib
+
+
+      def router(cle, repartition):
+          return list(repartition)[0]
+
+
+      def parts(cles, repartition):
+          return {}
+
+
+      CLES = [f"client-{i}" for i in range(1000)]
+      print(parts(CLES, {"v2": 10, "v1": 90}))
+    hints:
+      - "Vérifiez d'abord la somme."
+      - "Un cumul qui grandit au fil des révisions."
+      - "Initialisez les compteurs à zéro pour toutes les révisions."
+    solution: |
+      import hashlib
+
+
+      def router(cle, repartition):
+          total = sum(repartition.values())
+          if total != 100:
+              raise ValueError(f"total {total} %")
+          seau = int(hashlib.sha256(cle.encode()).hexdigest(), 16) % 100
+          cumul = 0
+          for revision, part in repartition.items():
+              cumul += part
+              if seau < cumul:
+                  return revision
+
+
+      def parts(cles, repartition):
+          compte = {revision: 0 for revision in repartition}
+          for cle in cles:
+              compte[router(cle, repartition)] += 1
+          return compte
+
+
+      CLES = [f"client-{i}" for i in range(1000)]
+      print(parts(CLES, {"v2": 10, "v1": 90}))
+    explanations:
+      1: "Un hachage stable d'une exécution à l'autre."
+      4: "Choisir une révision pour une clé."
+      5: "La somme des parts."
+      6: "Répartition incohérente."
+      7: "Refus."
+      8: "Un nombre de 0 à 99, toujours le même pour cette clé."
+      9: "Les parts déjà parcourues."
+      10: "Dans l'ordre."
+      11: "La borne de cette révision."
+      12: "Le seau tombe dans sa plage."
+      13: "C'est elle."
+      16: "Compter les clés par révision."
+      17: "Toutes à zéro."
+      18: "Chaque clé."
+      19: "Une de plus pour sa révision."
+      20: "Les effectifs."
+      23: "Mille clients."
+      24: "Environ 100 clients sur v2."
+    check: |
+      p = parts(CLES, {"v2": 10, "v1": 90})
+      assert sum(p.values()) == 1000 and 70 <= p["v2"] <= 130
+      assert parts(CLES[:50], {"v2": 0, "v1": 100}) == {"v2": 0, "v1": 50}
+      dix = {c for c in CLES if router(c, {"v2": 10, "v1": 90}) == "v2"}
+      trente = {c for c in CLES if router(c, {"v2": 30, "v1": 70}) == "v2"}
+      assert dix < trente, "un client passé sur v2 doit y rester quand la part augmente"
+      try:
+          router("x", {"v1": 90})
+          assert False
+      except ValueError as e:
+          assert str(e) == "total 90 %"
+
+  - key: ex06-reessais
+    title: "Réessayer sans aggraver la panne"
+    difficulty: intermediaire
+    objective: "Écrire des réessais avec attente exponentielle."
+    statement: |
+      Écrivez `appeler(fonction, attendre, essais=4, base=0.5, plafond=4.0)`. Appelez `fonction()`, qui renvoie `(code, corps)`. Si le code est 429 ou supérieur ou égal à 500, réessayez après `attendre(delai)`, où le délai vaut `min(plafond, base * 2 ** k)` pour le k-ième échec (k à partir de 0). Les autres codes sont définitifs : renvoyez `(code, corps, nombre_d_appels)` aussitôt. Après `essais` appels, renvoyez la dernière réponse, sans attendre une dernière fois inutilement.
+    starter_code: |
+      def appeler(fonction, attendre, essais=4, base=0.5, plafond=4.0):
+          code, corps = fonction()
+          return code, corps, 1
+
+
+      reponses = iter([(503, ""), (429, ""), (200, "ok")])
+      delais = []
+      print(appeler(lambda: next(reponses), delais.append), delais)
+    hints:
+      - "Une erreur 400 ou 404 ne se corrige pas en réessayant."
+      - "N'attendez que s'il reste un essai."
+      - "`attendre` est passée en paramètre pour pouvoir tester sans dormir vraiment."
+    solution: |
+      def appeler(fonction, attendre, essais=4, base=0.5, plafond=4.0):
+          for k in range(essais):
+              code, corps = fonction()
+              temporaire = code == 429 or code >= 500
+              if not temporaire or k == essais - 1:
+                  return code, corps, k + 1
+              attendre(min(plafond, base * 2 ** k))
+
+
+      reponses = iter([(503, ""), (429, ""), (200, "ok")])
+      delais = []
+      print(appeler(lambda: next(reponses), delais.append), delais)
+    explanations:
+      1: "L'appel, la fonction d'attente et les réglages."
+      2: "Un nombre d'essais borné."
+      3: "Un appel."
+      4: "Surcharge ou panne : cela peut passer."
+      5: "Réponse définitive, ou dernier essai."
+      6: "On rend la réponse."
+      7: "Une attente qui double, plafonnée."
+      10: "Deux échecs temporaires puis un succès."
+      11: "Les attentes demandées."
+      12: "Affiche (200, 'ok', 3) [0.5, 1.0]."
+    check: |
+      def scenario(codes, **k):
+          it, d = iter(codes), []
+          return appeler(lambda: (next(it), "r"), d.append, **k), d
+      assert scenario([503, 429, 200]) == ((200, "r", 3), [0.5, 1.0])
+      assert scenario([404, 200]) == ((404, "r", 1), []) and scenario([200]) == ((200, "r", 1), [])
+      assert scenario([500] * 9) == ((500, "r", 4), [0.5, 1.0, 2.0])
+      assert scenario([500] * 9, essais=6) == ((500, "r", 6), [0.5, 1.0, 2.0, 4.0, 4.0])
+
+  - key: ex07-regulateur
+    title: "Un régulateur qui ne s'affole pas"
+    difficulty: avance
+    objective: "Ajouter une stabilisation à la mise à l'échelle."
+    statement: |
+      Une charge en dents de scie fait démarrer et arrêter des instances sans arrêt. Écrivez `reguler(charges, capacite, cible=0.7, mini=1, maxi=10, stabilisation=3)` : pour chaque pas, `voulues` est `ceil(charge / (capacite * cible))` borné entre `mini` et `maxi`. La **hausse** est immédiate. La **baisse** se fait au maximum des valeurs voulues sur les `stabilisation` derniers pas (pas courant compris). Renvoyez la liste du nombre d'instances à chaque pas. Écrivez `mouvements(suite)`, le nombre de changements entre pas consécutifs.
+    starter_code: |
+      import math
+
+
+      def reguler(charges, capacite, cible=0.7, mini=1, maxi=10, stabilisation=3):
+          return [mini for _ in charges]
+
+
+      def mouvements(suite):
+          return 0
+
+
+      C = [30, 200, 40, 210, 35, 190, 30, 30, 30, 30]
+      for s in (1, 3):
+          r = reguler(C, 50, stabilisation=s)
+          print(s, r, mouvements(r))
+    hints:
+      - "Gardez la liste des valeurs voulues depuis le début."
+      - "Le maximum des derniers pas suffit : il traite aussi la hausse, car le pas courant en fait partie."
+      - "`voulues[-stabilisation:]`"
+    solution: |
+      import math
+
+
+      def reguler(charges, capacite, cible=0.7, mini=1, maxi=10, stabilisation=3):
+          voulues, suite = [], []
+          for charge in charges:
+              voulues.append(min(maxi, max(mini, math.ceil(charge / (capacite * cible)))))
+              suite.append(max(voulues[-stabilisation:]))
+          return suite
+
+
+      def mouvements(suite):
+          return sum(a != b for a, b in zip(suite, suite[1:]))
+
+
+      C = [30, 200, 40, 210, 35, 190, 30, 30, 30, 30]
+      for s in (1, 3):
+          r = reguler(C, 50, stabilisation=s)
+          print(s, r, mouvements(r))
+    explanations:
+      1: "L'arrondi vers le haut."
+      4: "Les charges successives et les réglages."
+      5: "Les besoins bruts et les décisions."
+      6: "Chaque pas."
+      7: "Le besoin immédiat, borné."
+      8: "Le plus grand besoin récent : hausse immédiate, baisse retardée."
+      9: "Le nombre d'instances à chaque pas."
+      12: "L'agitation du parc."
+      13: "Les changements entre voisins."
+      16: "Une charge en dents de scie."
+      17: "Sans puis avec stabilisation."
+      18: "Les décisions."
+      19: "Six mouvements sans stabilisation, deux avec."
+    check: |
+      assert reguler(C, 50, stabilisation=1) == [1, 6, 2, 6, 1, 6, 1, 1, 1, 1]
+      assert reguler(C, 50) == [1, 6, 6, 6, 6, 6, 6, 6, 1, 1]
+      assert mouvements(reguler(C, 50, stabilisation=1)) == 6 and mouvements(reguler(C, 50)) == 2
+      assert reguler([10000, 0], 50, stabilisation=1, mini=0) == [10, 0] and mouvements([]) == 0
+
+  - key: ex08-disjoncteur
+    title: "Un disjoncteur devant une dépendance"
+    difficulty: avance
+    objective: "Protéger l'API quand un service aval est en panne."
+    statement: |
+      Complétez `Disjoncteur(seuil, repos)`. À l'état `"fermé"`, `appeler(fonction, t)` exécute `fonction()` et renvoie son résultat ; après `seuil` exceptions **consécutives**, il passe à `"ouvert"`. À l'état ouvert, il n'exécute rien et lève `RuntimeError("circuit ouvert")`, jusqu'à ce que `t` atteigne l'instant d'ouverture plus `repos`. Il exécute alors un appel d'essai : un succès le referme et remet le compteur à zéro ; un échec le rouvre à l'instant `t`. Les exceptions de `fonction` sont relancées.
+    starter_code: |
+      class Disjoncteur:
+          def __init__(self, seuil, repos):
+              self.seuil, self.repos, self.echecs, self.ouvert_a, self.etat = seuil, repos, 0, None, "fermé"
+
+          def appeler(self, fonction, t):
+              return fonction()
+
+
+      def panne():
+          raise ConnectionError("base injoignable")
+
+
+      d, journal = Disjoncteur(seuil=2, repos=10), []
+      for t, f in [(0, panne), (1, panne), (2, panne), (11, panne), (15, lambda: "ok"), (21, lambda: "ok"), (22, lambda: "ok")]:
+          try:
+              journal.append((t, d.appeler(f, t)))
+          except Exception as e:
+              journal.append((t, type(e).__name__))
+      print(journal, d.etat)
+    hints:
+      - "Traitez d'abord le cas ouvert : trop tôt, on refuse ; sinon on laisse passer un essai."
+      - "Un échec pendant l'essai rouvre tout de suite, sans attendre le seuil."
+      - "Un succès remet le compteur à zéro dans tous les cas."
+    solution: |
+      class Disjoncteur:
+          def __init__(self, seuil, repos):
+              self.seuil, self.repos, self.echecs, self.ouvert_a, self.etat = seuil, repos, 0, None, "fermé"
+
+          def appeler(self, fonction, t):
+              essai = self.etat == "ouvert"
+              if essai and t < self.ouvert_a + self.repos:
+                  raise RuntimeError("circuit ouvert")
+              try:
+                  resultat = fonction()
+              except Exception:
+                  self.echecs += 1
+                  if essai or self.echecs >= self.seuil:
+                      self.etat, self.ouvert_a = "ouvert", t
+                  raise
+              self.etat, self.echecs = "fermé", 0
+              return resultat
+
+
+      def panne():
+          raise ConnectionError("base injoignable")
+
+
+      d, journal = Disjoncteur(seuil=2, repos=10), []
+      for t, f in [(0, panne), (1, panne), (2, panne), (11, panne), (15, lambda: "ok"), (21, lambda: "ok"), (22, lambda: "ok")]:
+          try:
+              journal.append((t, d.appeler(f, t)))
+          except Exception as e:
+              journal.append((t, type(e).__name__))
+      print(journal, d.etat)
+    explanations:
+      1: "Un disjoncteur logiciel."
+      2: "Échecs tolérés et durée de repos."
+      3: "Au départ, le courant passe."
+      5: "Un appel à l'instant t."
+      6: "Le circuit est-il ouvert ?"
+      7: "Repos non terminé."
+      8: "Réponse immédiate, sans solliciter le service."
+      9: "L'appel peut échouer."
+      10: "On sollicite le service."
+      11: "Échec."
+      12: "Un de plus."
+      13: "Essai raté, ou seuil atteint."
+      14: "On ouvre à partir de maintenant."
+      15: "L'appelant voit l'erreur d'origine."
+      16: "Succès : retour à la normale."
+      17: "Le résultat."
+      20: "Un service en panne."
+      21: "Toujours la même erreur."
+      24: "Deux échecs tolérés, dix secondes de repos."
+      25: "Une panne puis un rétablissement."
+      26: "Chaque appel."
+      27: "Succès noté."
+      28: "Échec ou refus."
+      29: "Type d'erreur noté."
+      30: "Ouvert à t=1, essai raté à t=11, refermé à t=21."
+    check: |
+      assert journal == [(0, "ConnectionError"), (1, "ConnectionError"), (2, "RuntimeError"), (11, "ConnectionError"), (15, "RuntimeError"), (21, "ok"), (22, "ok")]
+      assert d.etat == "fermé" and d.echecs == 0
+      d2 = Disjoncteur(2, 5)
+      for t, f in [(0, panne), (1, lambda: 1), (2, panne)]:
+          try:
+              d2.appeler(f, t)
+          except ConnectionError:
+              pass
+      assert d2.etat == "fermé", "les échecs doivent être consécutifs"
+
+
+quizzes:
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: "Quelle famille de services est un bon point de départ pour une API conteneurisée ?"
+        choices:
+          - text: "Une plateforme de conteneurs gérée, comme Cloud Run ou Azure Container Apps."
+            correct: true
+          - text: "Une machine virtuelle administrée à la main."
+          - text: "Une fonction limitée à quelques secondes."
+          - text: "Un cluster Kubernetes installé soi-même."
+        explanation: "On fournit une image et sa configuration ; la plateforme gère le reste."
+        review: theorie
+      - type: single
+        prompt: "À quoi sert la sonde de disponibilité (readiness) ?"
+        choices:
+          - text: "À n'envoyer du trafic qu'à une instance prête à répondre."
+            correct: true
+          - text: "À mesurer la qualité du modèle."
+          - text: "À redémarrer la base de données."
+          - text: "À calculer la facture."
+        explanation: "La sonde de vie, elle, décide d'un redémarrage."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi charger_config rassemble-t-il toutes les erreurs avant de refuser ?"
+        choices:
+          - text: "Pour les corriger en une seule fois plutôt qu'un déploiement par erreur."
+            correct: true
+          - text: "Pour démarrer malgré tout."
+          - text: "Pour masquer les secrets."
+          - text: "Pour réduire la taille de l'image."
+        explanation: "Les deux fautes de frappe apparaissent dans le même message."
+        review: code
+      - type: single
+        prompt: "Que se passe-t-il quand une révision échoue à sa sonde dans la plateforme simulée ?"
+        choices:
+          - text: "Le trafic reste sur la révision précédente."
+            correct: true
+          - text: "Toutes les révisions s'arrêtent."
+          - text: "Elle reçoit 10 % du trafic."
+          - text: "L'image est supprimée."
+        explanation: "Une révision mal configurée ne touche aucun utilisateur."
+        review: code
+      - type: single
+        prompt: "Pourquoi dix instances fixes refusent-elles des requêtes au pic ?"
+        choices:
+          - text: "Le pic dépasse leur capacité totale de 500 requêtes par seconde."
+            correct: true
+          - text: "Elles démarrent à froid."
+          - text: "Leur coût est plafonné."
+          - text: "La nuit est trop calme."
+        explanation: "Elles sont pourtant sous-utilisées en moyenne sur la journée."
+        review: demo
+      - type: single
+        prompt: "Pourquoi la version 1.6.1 est-elle retirée alors qu'elle ne produit pas d'erreurs ?"
+        choices:
+          - text: "Sa latence dépasse nettement celle de la révision stable."
+            correct: true
+          - text: "Son image n'a pas d'étiquette."
+          - text: "Son secret est expiré."
+          - text: "Elle coûte trop cher."
+        explanation: "Le canari surveille les erreurs et la latence."
+        review: demo
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: "Que contient une révision ?"
+        choices:
+          - text: "Une image et sa configuration, immuables."
+            correct: true
+          - text: "Seulement le code source."
+          - text: "Les données de production."
+          - text: "Le journal des requêtes."
+        explanation: "Tout changement crée une nouvelle révision."
+        review: theorie
+      - type: single
+        prompt: "D'où vient la configuration d'une application « douze facteurs » ?"
+        choices:
+          - text: "De l'environnement."
+            correct: true
+          - text: "Du code source."
+          - text: "De l'image Docker."
+          - text: "D'un fichier propre à chaque développeur."
+        explanation: "La même image passe ainsi de la recette à la production."
+        review: theorie
+      - type: single
+        prompt: "Quel est l'intérêt d'une identité managée pour lire un coffre de secrets ?"
+        choices:
+          - text: "Aucune clé à stocker pour accéder aux clés."
+            correct: true
+          - text: "Les secrets deviennent publics."
+          - text: "Le coffre devient plus rapide."
+          - text: "Elle remplace la base de données."
+        explanation: "La plateforme authentifie l'application elle-même."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi une application mise à l'échelle horizontalement doit-elle être sans état ?"
+        choices:
+          - text: "Deux requêtes d'un même utilisateur peuvent arriver sur des instances différentes."
+            correct: true
+          - text: "Pour réduire la taille de l'image."
+          - text: "Parce que Python l'impose."
+          - text: "Pour éviter les sondes."
+        explanation: "Les sessions et fichiers vont dans un stockage partagé."
+        review: explications
+      - type: single
+        prompt: "Qu'affiche ce programme ?"
+        code: |
+          import math
+          rps, capacite, cible, maxi = 600, 50, 0.7, 15
+          print(min(maxi, math.ceil(rps / (capacite * cible))))
+        choices:
+          - text: "15"
+            correct: true
+          - text: "18"
+          - text: "12"
+          - text: "17"
+        explanation: "Il faudrait 18 instances, mais le maximum est de 15."
+        review: explications
+      - type: single
+        prompt: "Que risque-t-on avec un minimum de zéro instance ?"
+        choices:
+          - text: "Des démarrages à froid après une période sans trafic."
+            correct: true
+          - text: "Une facture fixe élevée."
+          - text: "La perte de l'image."
+          - text: "Un trafic réparti au hasard."
+        explanation: "Télécharger l'image et charger le modèle prend plusieurs secondes."
+        review: theorie
+      - type: single
+        prompt: "Sur quoi faut-il dimensionner le nombre maximal d'instances ?"
+        choices:
+          - text: "Sur le pic de trafic, en vérifiant ce que supporte la base de données."
+            correct: true
+          - text: "Sur la moyenne quotidienne."
+          - text: "Sur le trafic de nuit."
+          - text: "Sur le nombre de développeurs."
+        explanation: "Un maximum de six refuse près d'une requête sur cinq dans la démonstration."
+        review: demo
+      - type: single
+        prompt: "Dans le TP, que se passe-t-il quand la cible d'utilisation passe de 60 % à 80 % ?"
+        choices:
+          - text: "Le coût baisse mais les rejets augmentent."
+            correct: true
+          - text: "Le coût et les rejets baissent."
+          - text: "Rien ne change."
+          - text: "Les démarrages à froid disparaissent."
+        explanation: "Moins de marge signifie moins de temps pour absorber une montée de charge."
+        review: tp
+      - type: single
+        prompt: "Qu'est-ce qu'un déploiement canari ?"
+        choices:
+          - text: "Une exposition progressive du trafic à la nouvelle version, sous surveillance."
+            correct: true
+          - text: "Un déploiement la nuit seulement."
+          - text: "Une copie de la base de données."
+          - text: "Un test local avant la fusion."
+        explanation: "Un problème ne touche qu'une petite part des utilisateurs."
+        review: theorie
+      - type: single
+        prompt: "Comment faire tourner un mot de passe de base de données ?"
+        choices:
+          - text: "Écrire une nouvelle version dans le coffre et créer une révision."
+            correct: true
+          - text: "Reconstruire l'image avec le nouveau mot de passe."
+          - text: "Le modifier dans le code."
+          - text: "L'envoyer par courriel à l'équipe."
+        explanation: "Ni l'image ni le code ne changent."
+        review: theorie
+      - type: multiple
+        prompt: "Quels éléments préparent une API FastAPI au cloud ?"
+        choices:
+          - text: "Charger le modèle une seule fois au démarrage."
+            correct: true
+          - text: "Écouter sur 0.0.0.0 et le port attendu."
+            correct: true
+          - text: "Journaliser sur la sortie standard."
+            correct: true
+          - text: "Enregistrer les fichiers importants sur le disque local."
+        explanation: "Le disque local disparaît avec l'instance."
+        review: theorie
+      - type: truefalse
+        prompt: "Une base injoignable doit faire échouer la sonde de vie pour que l'API redémarre."
+        choices:
+          - text: "Vrai"
+          - text: "Faux"
+            correct: true
+        explanation: "Redémarrer l'API ne répare pas la base ; c'est la sonde de disponibilité qui doit échouer."
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m11-c05-tp-dimensionnement
+    kind: tp
+    title: Dimensionner l'API de prédiction
+    expected: "Réglage retenu : min 1, max 30, cible 60% — 9.14 €/jour (37 % de moins), rejets 0.01 % au lieu de 15.06 %"
+    estimated_hours: 1.25
+    context: |
+      L'API tourne aujourd'hui sur dix instances fixes : elle coûte cher et refuse des requêtes le samedi soir. Vous allez chercher le réglage de mise à l'échelle le moins cher qui respecte les objectifs de qualité. Le bloc ci-dessous fournit le simulateur, deux journées de trafic et les objectifs.
+
+      ```python-run
+      # Une plateforme de conteneurs miniature, inspirée de Cloud Run, Azure Container Apps ou App Runner :
+      # configuration par variables d'environnement, coffre de secrets, révisions, sondes de santé,
+      # répartition du trafic et mise à l'échelle automatique. Tout est simulé en mémoire.
+      import math
+      import re
+      import numpy as np
+
+
+      class ErreurConfiguration(Exception):
+          pass
+
+
+      class Coffre:
+          """Un coffre de secrets (Key Vault, Secret Manager) : des valeurs versionnées, lues par référence."""
+
+          def __init__(self):
+              self.secrets, self.lectures = {}, []
+
+          def ecrire(self, nom, valeur):
+              self.secrets.setdefault(nom, []).append(valeur)
+              return len(self.secrets[nom])
+
+          def lire(self, nom, version="latest"):
+              if nom not in self.secrets:
+                  raise ErreurConfiguration(f"secret {nom} introuvable")
+              self.lectures.append(nom)
+              return self.secrets[nom][-1 if version == "latest" else int(version) - 1]
+
+
+      SCHEMA = {                                                                 # ce que l'application attend de son environnement
+          "DATABASE_URL": {"type": str, "obligatoire": True, "secret": True},
+          "MODELE_URI": {"type": str, "obligatoire": True},
+          "LOG_LEVEL": {"type": str, "defaut": "info", "choix": ["debug", "info", "warning", "error"]},
+          "WORKERS": {"type": int, "defaut": 2},
+          "SEUIL_ALERTE": {"type": float, "defaut": 0.8},
+      }
+
+
+      def charger_config(env, coffre, schema=SCHEMA):
+          """Lit et valide la configuration au démarrage : l'application refuse de démarrer si quelque chose manque."""
+          config, erreurs = {}, []
+          for cle, regle in schema.items():
+              brut = env.get(cle)
+              if brut is not None and brut.startswith("secretref:"):            # une référence vers le coffre, pas la valeur
+                  try:
+                      brut = coffre.lire(brut.removeprefix("secretref:"))
+                  except ErreurConfiguration as e:
+                      erreurs.append(str(e))
+                      continue
+              elif brut is not None and regle.get("secret"):
+                  erreurs.append(f"{cle} doit être une référence au coffre (secretref:…), pas une valeur en clair")
+                  continue
+              if brut is None:
+                  if regle.get("obligatoire"):
+                      erreurs.append(f"{cle} manquant")
+                      continue
+                  brut = str(regle["defaut"])
+              try:
+                  valeur = regle["type"](brut)
+              except ValueError:
+                  erreurs.append(f"{cle} : {brut!r} n'est pas un {regle['type'].__name__}")
+                  continue
+              if "choix" in regle and valeur not in regle["choix"]:
+                  erreurs.append(f"{cle} : {valeur!r} hors de {regle['choix']}")
+                  continue
+              config[cle] = valeur
+          if erreurs:
+              raise ErreurConfiguration("; ".join(erreurs))
+          return config
+
+
+      def masquer_config(config, schema=SCHEMA):
+          return {k: ("***" if schema[k].get("secret") else v) for k, v in config.items()}
+
+
+      class Plateforme:
+          """Des révisions immuables (image + configuration), une sonde de disponibilité, un trafic réparti entre révisions."""
+
+          def __init__(self, coffre):
+              self.coffre, self.revisions, self.trafic, self.journal = coffre, [], {}, []
+
+          def deployer(self, image, env, part=100):
+              nom = f"api-{len(self.revisions) + 1:05d}"
+              revision = {"nom": nom, "image": image, "env": dict(env), "etat": "en démarrage"}
+              self.revisions.append(revision)
+              try:
+                  revision["config"] = charger_config(env, self.coffre)
+                  if ":latest" in image or ":" not in image:
+                      raise ErreurConfiguration("image sans étiquette immuable")
+                  revision["etat"] = "prête"                                      # la sonde /sante/pret répond 200
+              except ErreurConfiguration as e:
+                  revision["etat"] = "en échec"
+                  self.journal.append(f"{nom} : sonde de disponibilité en échec ({e}) ; trafic inchangé")
+                  return revision
+              if part == 100:
+                  self.trafic = {nom: 100}
+              else:
+                  self.trafic = {r: round(p * (100 - part) / 100) for r, p in self.trafic.items()}
+                  self.trafic[nom] = part
+              self.journal.append(f"{nom} prête ({image}) ; trafic {self.trafic}")
+              return revision
+
+          def basculer(self, repartition):
+              self.trafic = dict(repartition)
+              self.journal.append(f"trafic {self.trafic}")
+
+
+      def charge_journaliere(graine=115, pic=600):
+          """Requêtes par seconde, minute par minute, sur 24 h : nuit calme, pic en fin de matinée et en soirée."""
+          rng = np.random.default_rng(graine)
+          minutes = np.arange(1440)
+          heure = minutes / 60
+          profil = 0.03 + 0.55 * np.exp(-((heure - 11) / 2.2) ** 2) + 1.0 * np.exp(-((heure - 20.5) / 1.6) ** 2)
+          rps = pic * profil * rng.lognormal(0, 0.15, 1440)
+          rps[(heure < 6.5)] *= rng.uniform(0, 1, (heure < 6.5).sum()) < 0.25    # la nuit, des minutes sans aucune requête
+          return rps
+
+
+      def simuler_echelle(rps, min_inst, max_inst, capacite=50, cible=0.7, demarrage_min=1, prix_heure=0.06):
+          """Chaque minute, le régulateur vise `cible` d'utilisation ; une nouvelle instance met `demarrage_min` minute(s) à être prête."""
+          actives, en_route, cout, rejetees, froides, utilisations = min_inst, [], 0.0, 0.0, 0.0, []
+          for minute, charge in enumerate(rps):
+              actives += sum(1 for m in en_route if m == minute)                 # les instances démarrées sont prêtes
+              en_route = [m for m in en_route if m > minute]
+              voulues = min(max_inst, max(min_inst, math.ceil(charge / (capacite * cible))))
+              if voulues > actives + len(en_route):
+                  if actives == 0 and charge > 0:                                # démarrage à froid : ces requêtes attendent
+                      froides += charge * 60
+                  en_route += [minute + demarrage_min] * (voulues - actives - len(en_route))
+              elif voulues < actives:
+                  actives = voulues                                              # réduction immédiate (simplification)
+              servies = min(charge, actives * capacite)
+              rejetees += (charge - servies) * 60 if actives > 0 else 0
+              if actives:
+                  utilisations.append(servies / (actives * capacite))
+              cout += (actives + len(en_route)) * prix_heure / 60
+          total = rps.sum() * 60
+          return {"cout_jour": round(cout, 2), "rejet_%": round(float(100 * rejetees / total), 2), "froid_%": round(float(100 * froides / total), 3),
+                  "utilisation_%": round(100 * float(np.mean(utilisations)), 1)}
+
+
+      # ---------------------------------------------------------------------------- la semaine de l'API de prédiction
+      SEMAINE = {"mardi": charge_journaliere(graine=2, pic=600), "samedi": charge_journaliere(graine=6, pic=900)}
+      ACTUEL = {"min_inst": 10, "max_inst": 10}                                  # dix instances fixes, réglage d'aujourd'hui
+      OBJECTIFS = {"rejet_%": 0.10, "froid_%": 0.05}                             # au plus 0,10 % de rejets et 0,05 % de démarrages à froid
+      for jour, rps in SEMAINE.items():
+          print(f"{jour:<7} pic {rps.max():.0f} req/s, réglage actuel : {simuler_echelle(rps, **ACTUEL)}")
+      ```
+    objectives:
+      - Traduire des objectifs de service en contraintes mesurables
+      - Comparer des réglages de mise à l'échelle
+      - Argumenter un compromis entre coût et qualité
+    steps:
+      - title: L'évaluation d'un réglage
+        instructions: |
+          Écrivez `evaluer(reglage)` : coût moyen des deux jours, et **pire** des deux jours pour les rejets et les démarrages à froid. Une moyenne cacherait un samedi catastrophique.
+      - title: La recherche
+        instructions: |
+          Essayez toutes les combinaisons : minimum 0 à 3, maximum 10, 20, 30 et 40, cible de 40 % à 80 %. Gardez celles qui respectent les objectifs et classez-les par coût.
+      - title: La recommandation
+        instructions: |
+          Étudiez l'effet de la cible, choisissez un réglage et comparez-le au réglage actuel. Rédigez trois phrases pour la personne qui paie la facture.
+    deliverables:
+      - Le code de la recherche
+      - Le tableau des réglages valides et la recommandation
+    criteria:
+      - {label: Fonction d'évaluation, points: 30}
+      - {label: Recherche et filtrage, points: 30}
+      - {label: Analyse de la cible, points: 20}
+      - {label: Recommandation, points: 20}
+    solution: |
+      **Résultat attendu** : minimum 1, maximum 30, cible 60 %. Le coût passe de 14,40 à 9,14 € par jour au prix fictif du cours, et les rejets du pire jour de 15,06 % à 0,01 %.
+
+      ```python
+      def evaluer(reglage):                                                      # le pire des deux jours pour la qualité, la moyenne pour le coût
+          jours = [simuler_echelle(rps, **reglage) for rps in SEMAINE.values()]
+          return {"cout": round(sum(j["cout_jour"] for j in jours) / len(jours), 2),
+                  "rejet_%": max(j["rejet_%"] for j in jours), "froid_%": max(j["froid_%"] for j in jours)}
+
+
+      essais = []
+      for mini in (0, 1, 2, 3):
+          for maxi in (10, 20, 30, 40):
+              for cible in (0.4, 0.5, 0.6, 0.7, 0.8):
+                  reglage = {"min_inst": mini, "max_inst": maxi, "cible": cible}
+                  essais.append((reglage, evaluer(reglage)))
+      valides = [(r, e) for r, e in essais if all(e[k] <= seuil for k, seuil in OBJECTIFS.items())]
+      valides.sort(key=lambda x: (x[1]["cout"], x[0]["max_inst"], x[0]["min_inst"]))   # le moins cher, puis le plus petit plafond
+      print(f"{len(valides)} réglages valides sur {len(essais)}")
+      for r, e in valides[:4]:
+          print("  ", r, e)
+
+      print("effet de la cible (min 1, max 40) :")
+      for r, e in essais:
+          if r["min_inst"] == 1 and r["max_inst"] == 40:
+              print(f"   cible {r['cible']:.0%} : {e['cout']:>6} €/jour, rejets {e['rejet_%']} %")
+      choix, bilan = valides[0]
+      actuel = evaluer(ACTUEL)
+      economie = round(100 * (1 - bilan["cout"] / actuel["cout"]))
+      print(f"Réglage retenu : min {choix['min_inst']}, max {choix['max_inst']}, cible {choix['cible']:.0%} — {bilan['cout']} €/jour "
+            f"({economie} % de moins), rejets {bilan['rejet_%']} % au lieu de {actuel['rejet_%']} %")
+      ```
+
+      **Explications**
+
+      - À 70 % d'utilisation visée, le coût baisse encore, mais les rejets montent à 0,25 % : la marge ne suffit plus à absorber une montée pendant qu'une instance démarre.
+      - Un maximum de 20 plafonne la capacité à 1 000 requêtes par seconde, sous le pic du samedi (1 222).
+      - Le minimum de 1 supprime les démarrages à froid pour quelques centimes par jour.
+      - Avant d'appliquer ce réglage, vérifiez que la base de données supporte les connexions de 30 instances : c'est souvent elle, la vraie limite.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m11-c05-projet-orchestrateur
+    kind: projet
+    title: Un orchestrateur de déploiement avec garde-fous
+    expected: "Projet validé : 9 tests réussis sur 9"
+    estimated_hours: 4
+    context: |
+      Les déploiements de votre équipe se font à la main, et les incidents se découvrent par les clients. Vous allez écrire un orchestrateur qui déploie progressivement, surveille et revient en arrière seul. Le bloc ci-dessous fournit la plateforme simulée et cinq versions, dont deux défectueuses de façon différente.
+
+      ```python-run
+      # Une plateforme de conteneurs miniature, inspirée de Cloud Run, Azure Container Apps ou App Runner :
+      # configuration par variables d'environnement, coffre de secrets, révisions, sondes de santé,
+      # répartition du trafic et mise à l'échelle automatique. Tout est simulé en mémoire.
+      import math
+      import re
+      import numpy as np
+
+
+      class ErreurConfiguration(Exception):
+          pass
+
+
+      class Coffre:
+          """Un coffre de secrets (Key Vault, Secret Manager) : des valeurs versionnées, lues par référence."""
+
+          def __init__(self):
+              self.secrets, self.lectures = {}, []
+
+          def ecrire(self, nom, valeur):
+              self.secrets.setdefault(nom, []).append(valeur)
+              return len(self.secrets[nom])
+
+          def lire(self, nom, version="latest"):
+              if nom not in self.secrets:
+                  raise ErreurConfiguration(f"secret {nom} introuvable")
+              self.lectures.append(nom)
+              return self.secrets[nom][-1 if version == "latest" else int(version) - 1]
+
+
+      SCHEMA = {                                                                 # ce que l'application attend de son environnement
+          "DATABASE_URL": {"type": str, "obligatoire": True, "secret": True},
+          "MODELE_URI": {"type": str, "obligatoire": True},
+          "LOG_LEVEL": {"type": str, "defaut": "info", "choix": ["debug", "info", "warning", "error"]},
+          "WORKERS": {"type": int, "defaut": 2},
+          "SEUIL_ALERTE": {"type": float, "defaut": 0.8},
+      }
+
+
+      def charger_config(env, coffre, schema=SCHEMA):
+          """Lit et valide la configuration au démarrage : l'application refuse de démarrer si quelque chose manque."""
+          config, erreurs = {}, []
+          for cle, regle in schema.items():
+              brut = env.get(cle)
+              if brut is not None and brut.startswith("secretref:"):            # une référence vers le coffre, pas la valeur
+                  try:
+                      brut = coffre.lire(brut.removeprefix("secretref:"))
+                  except ErreurConfiguration as e:
+                      erreurs.append(str(e))
+                      continue
+              elif brut is not None and regle.get("secret"):
+                  erreurs.append(f"{cle} doit être une référence au coffre (secretref:…), pas une valeur en clair")
+                  continue
+              if brut is None:
+                  if regle.get("obligatoire"):
+                      erreurs.append(f"{cle} manquant")
+                      continue
+                  brut = str(regle["defaut"])
+              try:
+                  valeur = regle["type"](brut)
+              except ValueError:
+                  erreurs.append(f"{cle} : {brut!r} n'est pas un {regle['type'].__name__}")
+                  continue
+              if "choix" in regle and valeur not in regle["choix"]:
+                  erreurs.append(f"{cle} : {valeur!r} hors de {regle['choix']}")
+                  continue
+              config[cle] = valeur
+          if erreurs:
+              raise ErreurConfiguration("; ".join(erreurs))
+          return config
+
+
+      def masquer_config(config, schema=SCHEMA):
+          return {k: ("***" if schema[k].get("secret") else v) for k, v in config.items()}
+
+
+      class Plateforme:
+          """Des révisions immuables (image + configuration), une sonde de disponibilité, un trafic réparti entre révisions."""
+
+          def __init__(self, coffre):
+              self.coffre, self.revisions, self.trafic, self.journal = coffre, [], {}, []
+
+          def deployer(self, image, env, part=100):
+              nom = f"api-{len(self.revisions) + 1:05d}"
+              revision = {"nom": nom, "image": image, "env": dict(env), "etat": "en démarrage"}
+              self.revisions.append(revision)
+              try:
+                  revision["config"] = charger_config(env, self.coffre)
+                  if ":latest" in image or ":" not in image:
+                      raise ErreurConfiguration("image sans étiquette immuable")
+                  revision["etat"] = "prête"                                      # la sonde /sante/pret répond 200
+              except ErreurConfiguration as e:
+                  revision["etat"] = "en échec"
+                  self.journal.append(f"{nom} : sonde de disponibilité en échec ({e}) ; trafic inchangé")
+                  return revision
+              if part == 100:
+                  self.trafic = {nom: 100}
+              else:
+                  self.trafic = {r: round(p * (100 - part) / 100) for r, p in self.trafic.items()}
+                  self.trafic[nom] = part
+              self.journal.append(f"{nom} prête ({image}) ; trafic {self.trafic}")
+              return revision
+
+          def basculer(self, repartition):
+              self.trafic = dict(repartition)
+              self.journal.append(f"trafic {self.trafic}")
+
+
+      def charge_journaliere(graine=115, pic=600):
+          """Requêtes par seconde, minute par minute, sur 24 h : nuit calme, pic en fin de matinée et en soirée."""
+          rng = np.random.default_rng(graine)
+          minutes = np.arange(1440)
+          heure = minutes / 60
+          profil = 0.03 + 0.55 * np.exp(-((heure - 11) / 2.2) ** 2) + 1.0 * np.exp(-((heure - 20.5) / 1.6) ** 2)
+          rps = pic * profil * rng.lognormal(0, 0.15, 1440)
+          rps[(heure < 6.5)] *= rng.uniform(0, 1, (heure < 6.5).sum()) < 0.25    # la nuit, des minutes sans aucune requête
+          return rps
+
+
+      def simuler_echelle(rps, min_inst, max_inst, capacite=50, cible=0.7, demarrage_min=1, prix_heure=0.06):
+          """Chaque minute, le régulateur vise `cible` d'utilisation ; une nouvelle instance met `demarrage_min` minute(s) à être prête."""
+          actives, en_route, cout, rejetees, froides, utilisations = min_inst, [], 0.0, 0.0, 0.0, []
+          for minute, charge in enumerate(rps):
+              actives += sum(1 for m in en_route if m == minute)                 # les instances démarrées sont prêtes
+              en_route = [m for m in en_route if m > minute]
+              voulues = min(max_inst, max(min_inst, math.ceil(charge / (capacite * cible))))
+              if voulues > actives + len(en_route):
+                  if actives == 0 and charge > 0:                                # démarrage à froid : ces requêtes attendent
+                      froides += charge * 60
+                  en_route += [minute + demarrage_min] * (voulues - actives - len(en_route))
+              elif voulues < actives:
+                  actives = voulues                                              # réduction immédiate (simplification)
+              servies = min(charge, actives * capacite)
+              rejetees += (charge - servies) * 60 if actives > 0 else 0
+              if actives:
+                  utilisations.append(servies / (actives * capacite))
+              cout += (actives + len(en_route)) * prix_heure / 60
+          total = rps.sum() * 60
+          return {"cout_jour": round(cout, 2), "rejet_%": round(float(100 * rejetees / total), 2), "froid_%": round(float(100 * froides / total), 3),
+                  "utilisation_%": round(100 * float(np.mean(utilisations)), 1)}
+
+
+      # ---------------------------------------------------------------------------- des versions à déployer, avec leur comportement réel
+      def mesure(part, erreurs, p95):
+          """Ce que renvoie la supervision pendant une étape : le nombre de requêtes, le taux d'erreurs et le 95e centile."""
+          return {"requetes": part * 100, "erreurs": erreurs, "p95": p95}
+
+      COMPORTEMENTS = {
+          "1.5.0": lambda part: mesure(part, 0.002, 120),
+          "1.5.1": lambda part: mesure(part, 0.003, 118),
+          "1.6.0": lambda part: mesure(part, 0.040, 125),                        # des erreurs dès le début
+          "1.6.1": lambda part: mesure(part, 0.002, 118 if part < 50 else 240),  # lente seulement sous forte charge
+          "1.6.2": lambda part: mesure(part, 0.002, 121),
+      }
+      ENV = {"DATABASE_URL": "secretref:db-url", "MODELE_URI": "models:/panier@champion"}
+      IMAGE = "ghcr.io/equipe/prevision-api:"
+      coffre = Coffre()
+      coffre.ecrire("db-url", "postgresql://api:mot-de-passe-fictif@db.interne/ventes")
+      print("versions disponibles :", list(COMPORTEMENTS))
+      ```
+
+      **Fonctionnalités attendues** : une classe `Orchestrateur` :
+
+      1. premier déploiement à 100 %, puis canari par étapes (10, 50, 100 %) ;
+      2. comparaison à la version stable : erreurs (marge d'un point), 95ᵉ centile (facteur 1,2), nombre minimal de requêtes pour conclure ;
+      3. retour automatique au trafic d'avant en cas de problème ;
+      4. périodes de gel, avec une dérogation d'urgence tracée ;
+      5. idempotence : redéployer la version stable ne fait rien ;
+      6. retour arrière manuel vers la version précédente, une seule fois ;
+      7. journal d'audit (auteur, version, résultat, détail) et neuf tests.
+    objectives:
+      - Automatiser un déploiement progressif
+      - Décider à partir de mesures
+      - Tracer chaque décision
+    deliverables:
+      - Le code de l'orchestrateur et les tests
+      - Le journal d'audit des cinq versions, commenté
+    criteria:
+      - {label: Canari et verdict, points: 30}
+      - {label: Retours arrière, points: 20}
+      - {label: "Gel, idempotence et audit", points: 25}
+      - {label: Tests, points: 25}
+    solution: |
+      **Résultats de référence** : 1.5.0, 1.5.1 et 1.6.2 sont déployées ; 1.6.0 est annulée à 10 % (4 % d'erreurs) ; 1.6.1 est annulée à 50 % (95ᵉ centile à 240 ms) ; les neuf tests passent.
+
+      ```python
+      class Orchestrateur:
+          """Déploie progressivement, surveille, revient en arrière seul, respecte les gels et garde une trace de tout."""
+
+          def __init__(self, plateforme, superviser, etapes=(10, 50, 100), marge_erreurs=0.01, facteur_p95=1.2, requetes_min=500):
+              self.plateforme, self.superviser, self.etapes = plateforme, superviser, etapes
+              self.marge_erreurs, self.facteur_p95, self.requetes_min = marge_erreurs, facteur_p95, requetes_min
+              self.stable, self.precedente, self.gels, self.audit = None, None, [], []
+
+          def _noter(self, auteur, version, resultat, detail=""):
+              self.audit.append({"auteur": auteur, "version": version, "resultat": resultat, "detail": detail})
+              return resultat
+
+          def geler(self, debut, fin, raison):
+              self.gels.append((debut, fin, raison))
+
+          def _verdict(self, observe, reference):
+              if observe["requetes"] < self.requetes_min:
+                  return "trafic insuffisant pour conclure"
+              if observe["erreurs"] > reference["erreurs"] + self.marge_erreurs:
+                  return f"erreurs {observe['erreurs']:.1%}"
+              if observe["p95"] > reference["p95"] * self.facteur_p95:
+                  return f"p95 {observe['p95']} ms"
+              return None
+
+          def deployer(self, version, env, heure, auteur, urgence=False):
+              for debut, fin, raison in self.gels:
+                  if debut <= heure < fin and not urgence:
+                      return self._noter(auteur, version, "refusé", f"gel : {raison}")
+              if self.stable and self.stable[1] == version:
+                  return self._noter(auteur, version, "inchangé")                # relancer le même déploiement ne fait rien
+              avant = dict(self.plateforme.trafic)
+              revision = self.plateforme.deployer(IMAGE + version, env, part=self.etapes[0] if self.stable else 100)
+              if revision["etat"] != "prête":
+                  return self._noter(auteur, version, "échec", "sonde de disponibilité")
+              if self.stable:
+                  reference = self.superviser(self.stable[1], 100)
+                  for part in self.etapes:
+                      self.plateforme.basculer({self.stable[0]: 100 - part, revision["nom"]: part} if part < 100 else {revision["nom"]: 100})
+                      probleme = self._verdict(self.superviser(version, part), reference)
+                      if probleme:
+                          self.plateforme.basculer(avant)
+                          return self._noter(auteur, version, "annulé", f"{probleme} à {part} %")
+              self.precedente, self.stable = self.stable, (revision["nom"], version)
+              return self._noter(auteur, version, "déployé", "urgence" if urgence else "")
+
+          def revenir(self, auteur, raison):
+              if self.precedente is None:
+                  raise RuntimeError("aucune version précédente")
+              self.stable, self.precedente = self.precedente, None
+              self.plateforme.basculer({self.stable[0]: 100})
+              return self._noter(auteur, self.stable[1], "retour arrière", raison)
+
+
+      def nouvel(version="1.5.0", **options):                                    # chaque test part d'une plateforme neuve
+          o = Orchestrateur(Plateforme(coffre), lambda v, part: COMPORTEMENTS[v](part), **options)
+          o.deployer(version, ENV, heure=9, auteur="ci")
+          return o
+
+
+      def test_premier_deploiement():
+          o = nouvel()
+          assert o.stable == ("api-00001", "1.5.0") and o.plateforme.trafic == {"api-00001": 100}
+
+      def test_version_saine():
+          o = nouvel()
+          assert o.deployer("1.5.1", ENV, 10, "lea") == "déployé" and o.plateforme.trafic == {"api-00002": 100}
+
+      def test_erreurs():
+          o = nouvel()
+          assert o.deployer("1.6.0", ENV, 10, "lea") == "annulé" and o.audit[-1]["detail"] == "erreurs 4.0% à 10 %"
+          assert o.plateforme.trafic == {"api-00001": 100} and o.stable[1] == "1.5.0"
+
+      def test_lenteur_sous_charge():
+          o = nouvel()
+          assert o.deployer("1.6.1", ENV, 10, "lea") == "annulé" and o.audit[-1]["detail"] == "p95 240 ms à 50 %"
+
+      def test_configuration_invalide():
+          o = nouvel()
+          assert o.deployer("1.5.1", {"MODELE_URI": "m"}, 10, "lea") == "échec" and o.plateforme.trafic == {"api-00001": 100}
+
+      def test_gel_et_urgence():
+          o = nouvel()
+          o.geler(17, 24, "soirée de soldes")
+          assert o.deployer("1.5.1", ENV, 18, "lea") == "refusé" and len(o.plateforme.revisions) == 1
+          assert o.deployer("1.5.1", ENV, 18, "astreinte", urgence=True) == "déployé" and o.audit[-1]["detail"] == "urgence"
+
+      def test_idempotence():
+          o = nouvel()
+          assert o.deployer("1.5.0", ENV, 10, "ci") == "inchangé" and len(o.plateforme.revisions) == 1
+
+      def test_trafic_insuffisant():
+          o = nouvel(requetes_min=2000)
+          assert o.deployer("1.5.1", ENV, 10, "lea") == "annulé" and "insuffisant" in o.audit[-1]["detail"]
+
+      def test_retour_arriere_et_audit():
+          o = nouvel()
+          o.deployer("1.6.2", ENV, 10, "lea")
+          assert o.revenir("astreinte", "réclamations") == "retour arrière" and o.stable[1] == "1.5.0" and o.plateforme.trafic == {"api-00001": 100}
+          assert [e["resultat"] for e in o.audit] == ["déployé", "déployé", "retour arrière"]
+          try:
+              o.revenir("astreinte", "encore")
+          except RuntimeError:
+              return
+          raise AssertionError("un second retour arrière devait être refusé")
+
+
+      TESTS = [test_premier_deploiement, test_version_saine, test_erreurs, test_lenteur_sous_charge, test_configuration_invalide,
+               test_gel_et_urgence, test_idempotence, test_trafic_insuffisant, test_retour_arriere_et_audit]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      o = nouvel()
+      for version in ["1.5.1", "1.6.0", "1.6.1", "1.6.2"]:
+          o.deployer(version, ENV, 10, "ci")
+      for e in o.audit:
+          print(f"  {e['version']} : {e['resultat']:<10} {e['detail']}")
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - La version 1.6.1 n'est lente que sous forte charge : une seule étape à 10 % l'aurait laissée passer. D'où l'intérêt de plusieurs paliers.
+      - Sans nombre minimal de requêtes, une erreur sur vingt appels suffirait à annuler un bon déploiement, et zéro erreur sur vingt appels à en valider un mauvais.
+      - Un retour arrière du code ne défait pas une migration de base de données : gardez des migrations compatibles avec la version précédente.
