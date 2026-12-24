@@ -41,13 +41,20 @@
 | 11 | MLOps et Déploiement | Git et GitHub · Docker · MLflow et versioning · CI/CD · Déploiement cloud · Monitoring | Application IA complète en production |
 | 12 | Projet final et Portfolio | Cadrage · Data Engineering · ML, LLM et RAG · Agent, MCP et API · Interface et déploiement · Soutenance | Projet professionnel complet |
 
-Chaque chapitre est décrit dans `backend/content/curriculum.yaml` (titre, résumé, trois objectifs, durée). Les chapitres non rédigés sont publiés en brouillon : ils apparaissent dans le parcours avec leurs objectifs et deviennent accessibles dès leur publication.
+Chaque chapitre est décrit dans `backend/content/curriculum.yaml` (titre, résumé, trois objectifs, durée). Les 81 chapitres sont rédigés et publiés.
 
-## Volume cible par module
+## Volume livré
 
-- au moins **10 exercices** (8 rédigés pour le seul chapitre 1) ;
-- au moins **3 TP complets** (le gabarit en prévoit un par chapitre) ;
-- **1 projet majeur** (déjà décrit pour les 12 modules, avec livrables et grille d'évaluation).
+| Élément | Par chapitre | Total |
+|---|---|---|
+| Sections | 12 | 972 |
+| Exercices vérifiés automatiquement | 8 | 648 |
+| Questions de quiz | 18 | 1 458 |
+| TP corrigés | 1 | 81 |
+| Mini-projets corrigés | 1 | 81 |
+| Projets majeurs avec grille | un par module | 12 |
+
+Les leçons contiennent en outre 820 blocs de code exécutables dans le navigateur.
 
 ## Chapitre 1 du module 1 : contenu livré
 

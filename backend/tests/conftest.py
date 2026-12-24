@@ -1,15 +1,19 @@
 """Configuration des tests : base dédiée (SQLite par défaut, PostgreSQL via TEST_DATABASE_URL)."""
 
+import contextlib
 import os
+import shutil
+import sqlite3
 import tempfile
 from pathlib import Path
 
-_db_file = Path(tempfile.gettempdir()) / "academy_test.db"
+_dossier = Path(tempfile.mkdtemp(prefix="academy_test_"))  # un dossier par lancement : deux lancements simultanés ne se gênent pas
+_db_file, _modele = _dossier / "academy_test.db", _dossier / "modele.db"
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_db_file}")
 os.environ["BCRYPT_ROUNDS"] = "4"
 os.environ["ENVIRONMENT"] = "test"
 os.environ["DEMO_DATA"] = "false"
-os.environ["MEDIA_DIR"] = str(Path(tempfile.gettempdir()) / "academy_test_media")
+os.environ["MEDIA_DIR"] = str(_dossier / "media")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -27,8 +31,7 @@ from app.services.content_loader import load_all  # noqa: E402
 ADMIN = {"email": "admin@academy.example", "password": "Admin123!"}
 
 
-@pytest.fixture(autouse=True)
-def fresh_database():
+def _preparer_base() -> None:
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
@@ -36,8 +39,33 @@ def fresh_database():
         ensure_rules(db)
         ensure_admin(db)
         db.commit()
+
+
+def _copier(source: Path, cible: Path) -> None:
+    with contextlib.closing(sqlite3.connect(source)) as a, contextlib.closing(sqlite3.connect(cible)) as b:
+        a.backup(b)
+
+
+@pytest.fixture(autouse=True)
+def fresh_database():
+    """Chaque test part d'une base neuve. Avec SQLite, le programme complet n'est chargé
+    qu'une fois par lancement, puis recopié à l'identique avant chaque test."""
+    if engine.dialect.name != "sqlite":
+        _preparer_base()
+    else:
+        if not _modele.exists():
+            _preparer_base()
+            engine.dispose()
+            _copier(_db_file, _modele)
+        engine.dispose()
+        _copier(_modele, _db_file)
     login_limiter.hits.clear()
     yield
+
+
+def pytest_unconfigure(config):
+    engine.dispose()
+    shutil.rmtree(_dossier, ignore_errors=True)
 
 
 @pytest.fixture

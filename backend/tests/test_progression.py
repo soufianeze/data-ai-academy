@@ -72,9 +72,9 @@ def test_parcours_complet_echec_puis_reussite(learner, db):
     assert validated["state"]["validation_score"] == 91.7
     assert validated["state"]["validated_at"]
 
-    # Le chapitre suivant est débloqué (contenu en préparation dans la V1)
+    # Le chapitre suivant est débloqué et son contenu est accessible
     nxt = learner.get(f"/api/chapters/{second_id}").json()
-    assert nxt["state"]["status"] == "coming_soon"
+    assert nxt["state"]["status"] == "available" and nxt["access"] == "full"
 
     # Historique conservé
     quiz = learner.get(f"/api/quizzes/{quiz_id}").json()

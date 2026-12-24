@@ -62,6 +62,7 @@ modules:
           - Comprendre la portée des variables et documenter ses fonctions
           - Créer des classes, instancier des objets et utiliser l'héritage
         duration_minutes: 420
+        content: modules/m01/c02
       - slug: m01-c03-fichiers-exceptions
         title: Gestion des fichiers et des erreurs
         summary: >
@@ -72,6 +73,7 @@ modules:
           - Utiliser with et pathlib pour manipuler les fichiers en sécurité
           - Intercepter et lever des exceptions de façon pertinente
         duration_minutes: 300
+        content: modules/m01/c03
       - slug: m01-c04-numpy
         title: "NumPy : calcul numérique et tableaux"
         summary: >
@@ -82,6 +84,7 @@ modules:
           - Remplacer des boucles par des opérations vectorisées
           - Calculer des statistiques et filtrer avec des masques booléens
         duration_minutes: 360
+        content: modules/m01/c04
       - slug: m01-c05-pandas
         title: "pandas : manipuler des données tabulaires"
         summary: >
@@ -92,6 +95,7 @@ modules:
           - Agréger avec groupby et restructurer avec pivot_table
           - Combiner plusieurs tables avec merge et concat
         duration_minutes: 480
+        content: modules/m01/c05
       - slug: m01-c06-visualisation
         title: Visualisation avec Matplotlib et Seaborn
         summary: >
@@ -102,6 +106,7 @@ modules:
           - Explorer des distributions et des relations avec Seaborn
           - Choisir le graphique adapté à la question posée
         duration_minutes: 360
+        content: modules/m01/c06
       - slug: m01-c07-nettoyage-donnees
         title: Manipulation et nettoyage des données
         summary: >
@@ -112,6 +117,7 @@ modules:
           - Corriger types, doublons, valeurs manquantes et formats de dates
           - Documenter un pipeline de nettoyage reproductible
         duration_minutes: 420
+        content: modules/m01/c07
 
   # ---------------------------------------------------------------------------------- Semaine 2
   - slug: sql-data-engineering
@@ -158,6 +164,7 @@ modules:
           - Structurer une requête complexe avec des CTE
           - Utiliser CASE pour des calculs conditionnels
         duration_minutes: 360
+        content: modules/m02/c01
       - slug: m02-c02-jointures-sous-requetes
         title: Jointures et sous-requêtes
         summary: Combiner des tables avec INNER, LEFT, RIGHT et FULL JOIN, et écrire des sous-requêtes corrélées.
@@ -166,6 +173,7 @@ modules:
           - Écrire des sous-requêtes simples et corrélées
           - Éviter les doublons et les pertes de lignes lors des jointures
         duration_minutes: 300
+        content: modules/m02/c02
       - slug: m02-c03-window-functions
         title: Window Functions
         summary: Classements, cumuls, moyennes mobiles et comparaisons d'une période à l'autre avec OVER et PARTITION BY.
@@ -174,6 +182,7 @@ modules:
           - Calculer des cumuls et des moyennes mobiles
           - Comparer des périodes avec LAG et LEAD
         duration_minutes: 300
+        content: modules/m02/c03
       - slug: m02-c04-modelisation-relationnelle
         title: Modélisation relationnelle
         summary: Entités, relations, clés, normalisation, puis modèles dimensionnels en étoile et en flocon.
@@ -182,6 +191,7 @@ modules:
           - Appliquer les formes normales
           - Construire un schéma en étoile pour l'analyse
         duration_minutes: 300
+        content: modules/m02/c04
       - slug: m02-c05-etl-elt
         title: ETL et ELT
         summary: "Extraire, transformer et charger des données : architectures ETL et ELT, qualité et idempotence."
@@ -190,6 +200,7 @@ modules:
           - Écrire des transformations idempotentes
           - Mettre en place des contrôles de qualité des données
         duration_minutes: 360
+        content: modules/m02/c05
       - slug: m02-c06-data-warehouse
         title: Data Warehouse
         summary: Tables de faits et de dimensions, dimensions à évolution lente, partitionnement et performance.
@@ -198,6 +209,7 @@ modules:
           - Gérer les dimensions à évolution lente (SCD)
           - Optimiser les requêtes analytiques
         duration_minutes: 300
+        content: modules/m02/c06
       - slug: m02-c07-pipelines-airflow
         title: Data Pipelines et introduction à Apache Airflow
         summary: DAG, tâches, dépendances, planification, reprise sur erreur et supervision d'un pipeline.
@@ -206,6 +218,7 @@ modules:
           - Planifier et rejouer un pipeline
           - Superviser les exécutions et gérer les échecs
         duration_minutes: 480
+        content: modules/m02/c07
 
   # ---------------------------------------------------------------------------------- Semaine 3
   - slug: statistiques-mathematiques
@@ -248,6 +261,7 @@ modules:
           - Lire une distribution à l'aide des quantiles et des boîtes à moustaches
           - Repérer l'asymétrie et les valeurs extrêmes
         duration_minutes: 300
+        content: modules/m03/c01
       - slug: m03-c02-probabilites
         title: Probabilités
         summary: Événements, probabilités conditionnelles, indépendance et théorème de Bayes.
@@ -256,6 +270,7 @@ modules:
           - Appliquer le théorème de Bayes
           - Simuler des expériences aléatoires en Python
         duration_minutes: 300
+        content: modules/m03/c02
       - slug: m03-c03-distributions
         title: Lois de probabilité et distributions
         summary: Lois discrètes et continues, loi normale, théorème central limite et échantillonnage.
@@ -264,6 +279,7 @@ modules:
           - Comprendre le théorème central limite
           - Estimer une moyenne et son intervalle de confiance
         duration_minutes: 300
+        content: modules/m03/c03
       - slug: m03-c04-correlation-regression
         title: Corrélation et régression
         summary: Covariance, corrélation de Pearson et de Spearman, régression linéaire simple et multiple.
@@ -272,6 +288,7 @@ modules:
           - Ajuster et interpréter une régression linéaire
           - Distinguer corrélation et causalité
         duration_minutes: 300
+        content: modules/m03/c04
       - slug: m03-c05-tests-statistiques
         title: Tests statistiques
         summary: Hypothèses, p-valeur, tests de Student, du khi-deux et ANOVA, erreurs de type I et II.
@@ -280,6 +297,7 @@ modules:
           - Choisir le test adapté à la situation
           - Interpréter une p-valeur sans contresens
         duration_minutes: 360
+        content: modules/m03/c05
       - slug: m03-c06-algebre-lineaire
         title: Algèbre linéaire pour le Machine Learning
         summary: Vecteurs, matrices, produit matriciel, normes, valeurs propres et décomposition en valeurs singulières.
@@ -288,6 +306,7 @@ modules:
           - Interpréter produit scalaire et produit matriciel
           - Comprendre l'intuition des valeurs propres et de la SVD
         duration_minutes: 360
+        content: modules/m03/c06
       - slug: m03-c07-calcul-differentiel
         title: Calcul différentiel et optimisation
         summary: Dérivées, gradients, règle de la chaîne et descente de gradient.
@@ -296,6 +315,7 @@ modules:
           - Appliquer la règle de la chaîne
           - Implémenter une descente de gradient simple
         duration_minutes: 360
+        content: modules/m03/c07
 
   # ---------------------------------------------------------------------------------- Semaine 4
   - slug: data-analysis-visualization
@@ -340,6 +360,7 @@ modules:
           - Analyser les variables seules puis croisées
           - Formuler des hypothèses à partir de l'exploration
         duration_minutes: 360
+        content: modules/m04/c01
       - slug: m04-c02-valeurs-manquantes
         title: Traitement des valeurs manquantes
         summary: Mécanismes MCAR, MAR et MNAR, suppression, imputation simple et imputation par modèle.
@@ -348,6 +369,7 @@ modules:
           - Choisir une stratégie d'imputation adaptée
           - Mesurer l'impact de l'imputation sur l'analyse
         duration_minutes: 240
+        content: modules/m04/c02
       - slug: m04-c03-anomalies
         title: Détection des anomalies
         summary: Méthodes statistiques (z-score, IQR) et algorithmiques (Isolation Forest) pour repérer les valeurs atypiques.
@@ -356,6 +378,7 @@ modules:
           - Utiliser Isolation Forest sur des données multivariées
           - Décider de corriger, conserver ou exclure une anomalie
         duration_minutes: 300
+        content: modules/m04/c03
       - slug: m04-c04-feature-engineering
         title: Feature Engineering
         summary: Encodage, normalisation, variables temporelles, agrégations et création de variables métier.
@@ -364,6 +387,7 @@ modules:
           - Normaliser et transformer des variables numériques
           - Créer des variables métier pertinentes
         duration_minutes: 360
+        content: modules/m04/c04
       - slug: m04-c05-visualisation-avancee
         title: Visualisation avancée
         summary: Graphiques interactifs avec Plotly, petits multiples, cartes et principes de perception visuelle.
@@ -372,6 +396,7 @@ modules:
           - Appliquer les principes de perception visuelle
           - Éviter les graphiques trompeurs
         duration_minutes: 300
+        content: modules/m04/c05
       - slug: m04-c06-storytelling
         title: Storytelling avec les données
         summary: Construire un message, hiérarchiser l'information et adapter son discours à son public.
@@ -380,6 +405,7 @@ modules:
           - Hiérarchiser l'information visuelle
           - Présenter des résultats à un public non technique
         duration_minutes: 240
+        content: modules/m04/c06
       - slug: m04-c07-power-bi
         title: Introduction à Power BI
         summary: Power Query, modèle de données, premières mesures DAX et publication d'un rapport.
@@ -388,6 +414,7 @@ modules:
           - Construire un modèle en étoile et des mesures DAX simples
           - Concevoir et publier un rapport interactif
         duration_minutes: 420
+        content: modules/m04/c07
 
   # ---------------------------------------------------------------------------------- Semaine 5
   - slug: machine-learning
@@ -433,6 +460,7 @@ modules:
           - Découper correctement des données en entraînement et test
           - Reconnaître le sur-apprentissage
         duration_minutes: 300
+        content: modules/m05/c01
       - slug: m05-c02-regressions
         title: Régression linéaire et logistique
         summary: Les deux modèles de référence, leurs hypothèses, leur régularisation et leur interprétation.
@@ -441,6 +469,7 @@ modules:
           - Utiliser la régression logistique pour classer
           - Régulariser avec Ridge et Lasso
         duration_minutes: 300
+        content: modules/m05/c02
       - slug: m05-c03-arbres-random-forest
         title: Arbres de décision et Random Forest
         summary: Arbres de décision, critères de séparation, bagging et forêts aléatoires.
@@ -449,6 +478,7 @@ modules:
           - Utiliser une forêt aléatoire et ses hyperparamètres
           - Lire l'importance des variables
         duration_minutes: 300
+        content: modules/m05/c03
       - slug: m05-c04-xgboost
         title: Gradient Boosting et XGBoost
         summary: Le principe du boosting, XGBoost et ses réglages pour les données tabulaires.
@@ -457,6 +487,7 @@ modules:
           - Entraîner un modèle XGBoost avec arrêt anticipé
           - Comparer boosting et bagging
         duration_minutes: 300
+        content: modules/m05/c04
       - slug: m05-c05-kmeans
         title: "Apprentissage non supervisé : K-Means"
         summary: Partitionnement, choix du nombre de groupes, réduction de dimension et segmentation client.
@@ -465,6 +496,7 @@ modules:
           - Évaluer une segmentation
           - Visualiser des groupes après réduction de dimension
         duration_minutes: 240
+        content: modules/m05/c05
       - slug: m05-c06-feature-selection
         title: Feature Selection
         summary: Méthodes filtres, wrappers et embarquées pour garder les variables utiles.
@@ -473,6 +505,7 @@ modules:
           - Éviter les fuites de données lors de la sélection
           - Mesurer l'effet de la sélection sur la performance
         duration_minutes: 240
+        content: modules/m05/c06
       - slug: m05-c07-evaluation-validation
         title: Évaluation des modèles et validation croisée
         summary: Métriques de régression et de classification, matrices de confusion, courbes ROC et validation croisée.
@@ -481,6 +514,7 @@ modules:
           - Lire une matrice de confusion et une courbe ROC
           - Mettre en place une validation croisée stratifiée
         duration_minutes: 300
+        content: modules/m05/c07
       - slug: m05-c08-hyperparametres
         title: Optimisation des hyperparamètres
         summary: Recherche par grille, recherche aléatoire et optimisation bayésienne avec Optuna.
@@ -489,6 +523,7 @@ modules:
           - Utiliser Optuna pour une optimisation bayésienne
           - Éviter le sur-ajustement au jeu de validation
         duration_minutes: 240
+        content: modules/m05/c08
 
   # ---------------------------------------------------------------------------------- Semaine 6
   - slug: deep-learning
@@ -533,6 +568,7 @@ modules:
           - Choisir une fonction d'activation
           - Calculer une propagation avant à la main
         duration_minutes: 360
+        content: modules/m06/c01
       - slug: m06-c02-backpropagation
         title: Rétropropagation et descente de gradient
         summary: Fonctions de perte, gradients, rétropropagation, optimiseurs et régularisation.
@@ -541,6 +577,7 @@ modules:
           - Comparer SGD, Momentum et Adam
           - Régulariser avec dropout et early stopping
         duration_minutes: 360
+        content: modules/m06/c02
       - slug: m06-c03-tensorflow-pytorch
         title: TensorFlow et PyTorch
         summary: Tenseurs, modules, boucles d'entraînement et outils de suivi dans les deux frameworks majeurs.
@@ -549,6 +586,7 @@ modules:
           - Construire un modèle avec Keras
           - Suivre un entraînement et sauvegarder un modèle
         duration_minutes: 420
+        content: modules/m06/c03
       - slug: m06-c04-cnn
         title: Réseaux convolutifs (CNN)
         summary: Convolutions, pooling, architectures classiques et apprentissage par transfert pour l'image.
@@ -557,6 +595,7 @@ modules:
           - Entraîner un CNN de classification d'images
           - Utiliser un modèle pré-entraîné par transfert
         duration_minutes: 360
+        content: modules/m06/c04
       - slug: m06-c05-rnn-lstm
         title: Réseaux récurrents (RNN) et LSTM
         summary: Modéliser des séquences, mémoire à long terme et applications aux séries temporelles.
@@ -565,6 +604,7 @@ modules:
           - Utiliser un LSTM sur une série temporelle
           - Préparer des données séquentielles
         duration_minutes: 300
+        content: modules/m06/c05
       - slug: m06-c06-introduction-transformers
         title: Introduction aux Transformers
         summary: "Mécanisme d'attention, encodeur et décodeur : l'architecture à la base des LLM."
@@ -573,6 +613,7 @@ modules:
           - Décrire l'architecture encodeur-décodeur
           - Situer les Transformers par rapport aux RNN
         duration_minutes: 300
+        content: modules/m06/c06
 
   # ---------------------------------------------------------------------------------- Semaine 7
   - slug: nlp-llm
@@ -617,6 +658,7 @@ modules:
           - Représenter du texte avec TF-IDF
           - Entraîner un premier classifieur de texte
         duration_minutes: 300
+        content: modules/m07/c01
       - slug: m07-c02-tokenization
         title: Tokenization
         summary: Tokenization par mots, sous-mots (BPE, WordPiece) et impact sur les coûts et limites des LLM.
@@ -625,6 +667,7 @@ modules:
           - Compter et estimer des tokens
           - Comprendre l'impact sur la fenêtre de contexte
         duration_minutes: 240
+        content: modules/m07/c02
       - slug: m07-c03-embeddings-word2vec
         title: Embeddings et Word2Vec
         summary: Représentations vectorielles des mots et des phrases, similarité cosinus et Word2Vec.
@@ -633,6 +676,7 @@ modules:
           - Entraîner et explorer un modèle Word2Vec
           - Mesurer une similarité sémantique
         duration_minutes: 300
+        content: modules/m07/c03
       - slug: m07-c04-transformers-gpt
         title: Transformers et architecture GPT
         summary: Auto-attention, modèles encodeurs et décodeurs, pré-entraînement et génération de texte.
@@ -641,6 +685,7 @@ modules:
           - Comprendre la génération autorégressive
           - Régler température et paramètres d'échantillonnage
         duration_minutes: 300
+        content: modules/m07/c04
       - slug: m07-c05-hugging-face
         title: Hugging Face
         summary: Hub, pipelines, tokenizers et modèles pré-entraînés pour les tâches de NLP courantes.
@@ -649,6 +694,7 @@ modules:
           - Charger un modèle et son tokenizer
           - Choisir un modèle adapté sur le Hub
         duration_minutes: 300
+        content: modules/m07/c05
       - slug: m07-c06-api-llm-prompt-engineering
         title: API LLM et Prompt Engineering
         summary: Appeler un LLM par API, structurer ses prompts et maîtriser coûts, latence et fiabilité.
@@ -657,6 +703,7 @@ modules:
           - Appliquer les techniques de prompt engineering
           - Évaluer et itérer sur des prompts
         duration_minutes: 360
+        content: modules/m07/c06
       - slug: m07-c07-fine-tuning
         title: Fine-tuning de modèles de langage
         summary: "Quand et comment adapter un modèle : jeux de données, LoRA, évaluation et coûts."
@@ -665,6 +712,7 @@ modules:
           - Préparer un jeu de données d'entraînement
           - Réaliser un fine-tuning léger avec LoRA
         duration_minutes: 360
+        content: modules/m07/c07
 
   # ---------------------------------------------------------------------------------- Semaine 8
   - slug: generative-ai-rag
@@ -709,6 +757,7 @@ modules:
           - Identifier les limites et risques des LLM
           - Choisir un modèle selon les contraintes du projet
         duration_minutes: 240
+        content: modules/m08/c01
       - slug: m08-c02-architecture-rag
         title: Architecture RAG
         summary: Retrieval-Augmented Generation de bout en bout et ses variantes.
@@ -717,6 +766,7 @@ modules:
           - Comparer RAG et fine-tuning
           - Concevoir une architecture RAG pour un cas réel
         duration_minutes: 300
+        content: modules/m08/c02
       - slug: m08-c03-bases-vectorielles
         title: Embeddings et bases vectorielles (ChromaDB, FAISS)
         summary: Modèles d'embedding, index vectoriels, recherche approximative et métadonnées.
@@ -725,6 +775,7 @@ modules:
           - Indexer et interroger ChromaDB et FAISS
           - Filtrer avec des métadonnées
         duration_minutes: 300
+        content: modules/m08/c03
       - slug: m08-c04-chunking-ingestion
         title: Chunking et ingestion de documents
         summary: Extraction des PDF, stratégies de découpage, chevauchement et enrichissement des chunks.
@@ -733,6 +784,7 @@ modules:
           - Comparer plusieurs stratégies de chunking
           - Enrichir les chunks de métadonnées utiles
         duration_minutes: 300
+        content: modules/m08/c04
       - slug: m08-c05-retrieval-reranking
         title: Retrieval et reranking
         summary: Recherche sémantique, hybride et par mots-clés, puis reranking pour améliorer la précision.
@@ -741,6 +793,7 @@ modules:
           - Améliorer la précision avec un reranker
           - Régler le nombre de documents récupérés
         duration_minutes: 300
+        content: modules/m08/c05
       - slug: m08-c06-evaluation-rag
         title: Évaluation d'un système RAG
         summary: Jeux de questions de référence, métriques de pertinence et de fidélité, évaluation par LLM.
@@ -749,6 +802,7 @@ modules:
           - Mesurer pertinence et fidélité des réponses
           - Diagnostiquer les erreurs de recherche et de génération
         duration_minutes: 300
+        content: modules/m08/c06
       - slug: m08-c07-langchain-llamaindex
         title: LangChain et LlamaIndex
         summary: Construire et comparer des pipelines RAG avec les deux frameworks les plus utilisés.
@@ -757,6 +811,7 @@ modules:
           - Construire un index et un moteur de requêtes avec LlamaIndex
           - Choisir un framework selon le besoin
         duration_minutes: 360
+        content: modules/m08/c07
 
   # ---------------------------------------------------------------------------------- Semaine 9
   - slug: ai-engineering
@@ -801,6 +856,7 @@ modules:
           - Identifier les compromis coût, latence et qualité
           - Documenter une architecture
         duration_minutes: 240
+        content: modules/m09/c01
       - slug: m09-c02-api-rest-fastapi
         title: APIs REST et FastAPI
         summary: Principes REST, routes, validation Pydantic, dépendances, authentification et documentation.
@@ -809,6 +865,7 @@ modules:
           - Développer une API avec FastAPI et Pydantic
           - Tester une API automatiquement
         duration_minutes: 420
+        content: modules/m09/c02
       - slug: m09-c03-integration-llm-prompts
         title: Intégration des LLM et gestion des prompts
         summary: Clients d'API, gabarits de prompts versionnés, streaming et maîtrise des coûts.
@@ -817,6 +874,7 @@ modules:
           - Versionner et tester ses prompts
           - Gérer le streaming et les coûts
         duration_minutes: 300
+        content: modules/m09/c03
       - slug: m09-c04-structured-outputs
         title: Structured Outputs
         summary: Obtenir des réponses au format JSON validé par schéma et gérer les cas d'échec.
@@ -825,6 +883,7 @@ modules:
           - Obtenir et valider une sortie structurée
           - Gérer les réponses invalides
         duration_minutes: 240
+        content: modules/m09/c04
       - slug: m09-c05-function-tool-calling
         title: Function Calling et Tool Calling
         summary: Permettre au modèle d'appeler vos fonctions et services en toute sécurité.
@@ -833,6 +892,7 @@ modules:
           - Exécuter les appels d'outils et renvoyer les résultats
           - Sécuriser les actions déclenchées par un modèle
         duration_minutes: 300
+        content: modules/m09/c05
       - slug: m09-c06-erreurs-securite-monitoring
         title: Gestion des erreurs, sécurité et monitoring
         summary: Reprises, délais, injections de prompt, protection des données, journalisation et métriques.
@@ -841,6 +901,7 @@ modules:
           - Se protéger des injections de prompt
           - Superviser une application IA en production
         duration_minutes: 300
+        content: modules/m09/c06
 
   # ---------------------------------------------------------------------------------- Semaine 10
   - slug: agentic-ai-mcp
@@ -887,6 +948,7 @@ modules:
           - Décrire les patrons d'architecture courants
           - Identifier les risques propres aux agents
         duration_minutes: 240
+        content: modules/m10/c01
       - slug: m10-c02-outils-memoire
         title: Outils et mémoire
         summary: Donner des outils à un agent et lui permettre de se souvenir à court et long terme.
@@ -895,6 +957,7 @@ modules:
           - Mettre en place une mémoire de conversation et une mémoire longue
           - Limiter les actions de l'agent à son périmètre
         duration_minutes: 300
+        content: modules/m10/c02
       - slug: m10-c03-planification-raisonnement
         title: Planification et raisonnement
         summary: Décomposition de tâches, ReAct, réflexion et contrôle de la boucle d'agent.
@@ -903,6 +966,7 @@ modules:
           - Faire planifier une tâche en plusieurs étapes
           - Encadrer la boucle d'agent (limites, validation humaine)
         duration_minutes: 300
+        content: modules/m10/c03
       - slug: m10-c04-multi-agents
         title: Systèmes multi-agents avec LangGraph et CrewAI
         summary: Graphes d'états, rôles, délégation et coordination entre agents.
@@ -911,6 +975,7 @@ modules:
           - Organiser une équipe d'agents avec CrewAI
           - Choisir entre agent unique et système multi-agents
         duration_minutes: 360
+        content: modules/m10/c04
       - slug: m10-c05-model-context-protocol
         title: Model Context Protocol (MCP)
         summary: Le protocole standard pour connecter des modèles à des outils, des ressources et des données.
@@ -919,6 +984,7 @@ modules:
           - Distinguer outils, ressources et prompts MCP
           - Connecter un client à un serveur MCP existant
         duration_minutes: 240
+        content: modules/m10/c05
       - slug: m10-c06-creer-serveur-mcp
         title: Créer un serveur MCP
         summary: Développer, tester et sécuriser son propre serveur MCP en Python.
@@ -927,6 +993,7 @@ modules:
           - Déclarer des outils et des ressources
           - Tester et sécuriser le serveur
         duration_minutes: 360
+        content: modules/m10/c06
       - slug: m10-c07-agent-sql-server
         title: Connecter un agent IA à SQL Server et à des outils externes
         summary: Accès en lecture seule, découverte du schéma, génération de requêtes et outils métier.
@@ -935,6 +1002,7 @@ modules:
           - Générer et contrôler des requêtes SQL produites par l'agent
           - Combiner base de données et outils externes
         duration_minutes: 420
+        content: modules/m10/c07
 
   # ---------------------------------------------------------------------------------- Semaine 11
   - slug: mlops-deploiement
@@ -979,6 +1047,7 @@ modules:
           - Travailler en branches et en pull requests
           - Résoudre des conflits de fusion
         duration_minutes: 300
+        content: modules/m11/c01
       - slug: m11-c02-docker
         title: Docker
         summary: Images, conteneurs, Dockerfile, volumes, réseaux et docker compose.
@@ -987,6 +1056,7 @@ modules:
           - Orchestrer plusieurs services avec docker compose
           - Gérer volumes, réseaux et variables d'environnement
         duration_minutes: 360
+        content: modules/m11/c02
       - slug: m11-c03-mlflow-tracking
         title: MLflow, suivi des expériences et versioning des modèles
         summary: Tracer paramètres, métriques et artefacts, puis gérer le cycle de vie des modèles.
@@ -995,6 +1065,7 @@ modules:
           - Enregistrer et versionner des modèles
           - Promouvoir un modèle vers la production
         duration_minutes: 300
+        content: modules/m11/c03
       - slug: m11-c04-ci-cd
         title: CI/CD
         summary: "Intégration et déploiement continus avec GitHub Actions : tests, qualité et livraison."
@@ -1003,6 +1074,7 @@ modules:
           - Automatiser tests et contrôles de qualité
           - Automatiser la construction et la publication d'images
         duration_minutes: 300
+        content: modules/m11/c04
       - slug: m11-c05-deploiement-cloud
         title: Déploiement FastAPI et Cloud Computing
         summary: Services cloud, déploiement d'une API conteneurisée, secrets et mise à l'échelle.
@@ -1011,6 +1083,7 @@ modules:
           - Gérer les secrets et la configuration
           - Comprendre la mise à l'échelle
         duration_minutes: 360
+        content: modules/m11/c05
       - slug: m11-c06-monitoring-production
         title: Monitoring et mise en production
         summary: Journaux, métriques, alertes, dérive des données et des modèles.
@@ -1019,6 +1092,7 @@ modules:
           - Détecter la dérive des données et des modèles
           - Définir une procédure de mise en production
         duration_minutes: 300
+        content: modules/m11/c06
 
   # ---------------------------------------------------------------------------------- Semaine 12
   - slug: projet-final-portfolio
@@ -1066,6 +1140,7 @@ modules:
           - Concevoir l'architecture cible
           - Planifier les livrables de la semaine
         duration_minutes: 300
+        content: modules/m12/c01
       - slug: m12-c02-data-engineering-modelisation
         title: Data Engineering et modélisation
         summary: Mise en place des sources, du pipeline et du modèle de données du projet.
@@ -1074,6 +1149,7 @@ modules:
           - Modéliser les données pour l'analyse et l'IA
           - Contrôler la qualité des données
         duration_minutes: 360
+        content: modules/m12/c02
       - slug: m12-c03-ml-llm-rag
         title: Modèle ML et intégration LLM et RAG
         summary: Entraînement du modèle prédictif et assistant documentaire du projet.
@@ -1082,6 +1158,7 @@ modules:
           - Intégrer un assistant RAG
           - Mesurer la qualité des deux briques
         duration_minutes: 420
+        content: modules/m12/c03
       - slug: m12-c04-agent-mcp-api
         title: Agent, MCP et API
         summary: Agent connecté aux données via MCP et exposition des services par une API.
@@ -1090,6 +1167,7 @@ modules:
           - Exposer les services du projet via FastAPI
           - Sécuriser les accès
         duration_minutes: 420
+        content: modules/m12/c04
       - slug: m12-c05-interface-deploiement
         title: Interface web, déploiement et documentation
         summary: Interface utilisateur, conteneurisation, CI/CD, déploiement et documentation technique.
@@ -1098,6 +1176,7 @@ modules:
           - Déployer la solution complète
           - Rédiger la documentation technique
         duration_minutes: 420
+        content: modules/m12/c05
       - slug: m12-c06-soutenance-portfolio
         title: Soutenance, démonstration et portfolio
         summary: Préparer la présentation, la démonstration et la mise en valeur du projet dans un portfolio.
@@ -1106,3 +1185,4 @@ modules:
           - Préparer une démonstration fiable
           - Publier le projet dans un portfolio professionnel
         duration_minutes: 240
+        content: modules/m12/c06

@@ -57,7 +57,9 @@ exercises:
     dataset_name: fichier.csv
 ```
 
-Dans `check`, `_sortie_` contient l'affichage produit et `_code_` le code soumis. Les tests de `backend/tests/test_content.py` vérifient automatiquement que la solution passe les tests, que le code de départ ne les passe pas et que chaque ligne de la solution est expliquée.
+Dans `check`, `_sortie_` contient l'affichage produit et `_code_` le code soumis. Les tests de `backend/tests/contenu/` vérifient automatiquement que la solution passe les tests, que le code de départ ne les passe pas et que chaque ligne de la solution est expliquée.
+
+Les blocs `python-run` s'exécutent dans Pyodide : bibliothèque standard, NumPy, pandas, SciPy, scikit-learn, Matplotlib et SQLite, sans accès réseau. Chaque bloc est autonome. Le code qui exige un serveur, un GPU ou une clé se présente dans un bloc simple (`python`, `bash`, `yaml`), et sa version exécutable est une simulation annoncée dans la note technique du chapitre.
 
 ### Quiz
 

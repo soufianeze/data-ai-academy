@@ -2,20 +2,21 @@
 
 Plateforme web de bootcamp intensif (12 semaines, 12 modules) en Data Science, Machine Learning, Deep Learning et AI Engineering, entièrement en français, avec progression verrouillée chapitre par chapitre.
 
-**Version 1** : plateforme fonctionnelle de bout en bout, programme complet des 12 modules (81 chapitres décrits, 12 projets majeurs), chapitre 1 du module 1 entièrement rédigé, et espace administrateur.
+**Version 2** : les **81 chapitres** des 12 modules sont rédigés au format complet, avec 12 projets majeurs et un espace administrateur. L'accès est **gratuit** : la plateforme ne contient ni paiement, ni offre, ni abonnement.
 
 ![Tableau de bord apprenant](docs/captures/tableau-de-bord.png)
 
 Autres captures : [accueil](docs/captures/accueil.png), [chapitre](docs/captures/chapitre.png), [mobile](docs/captures/mobile-chapitre.png), [administration en mode sombre](docs/captures/administration-sombre.png).
 
-## Ce que fait la V1
+## Ce que fait la plateforme
 
 | Domaine | Fonctionnalités |
 |---|---|
 | Comptes | Inscription, connexion, déconnexion, rôles apprenant et administrateur, cookie de session httpOnly, limitation des tentatives de connexion |
 | Parcours | 12 modules, barre latérale en « rail » de progression, cadenas, coches, barres de progression, score et date de validation |
 | Déblocage | Premier chapitre ouvert à l'inscription ; les suivants s'ouvrent quand toutes les sections sont terminées **et** l'évaluation finale réussie (80 % par défaut) ; nouvelles tentatives illimitées par défaut ; historique conservé |
-| Chapitre 1 complet | 12 sections : objectifs, théorie, explications, 4 vidéos francophones vérifiées + 1 emplacement pour vidéo originale, code commenté ligne par ligne, démonstrations exécutables, 8 exercices progressifs, quiz formatif (6 questions), TP, correction ligne par ligne, mini-projet, évaluation finale (12 questions) |
+| 81 chapitres complets | Chacun en 12 sections : objectifs, théorie, explications, vidéos, code commenté, démonstrations exécutables, 8 exercices progressifs, quiz formatif (6 questions), TP, correction ligne par ligne, mini-projet, évaluation finale (12 questions). Au total : 648 exercices, 1 458 questions, 81 TP et 81 mini-projets |
+| Vidéos | 4 vidéos francophones vérifiées (chapitre 1) ; **un emplacement réservé par chapitre**, à remplir depuis l'administration |
 | Pratique | Éditeur Python dans le navigateur (Pyodide dans un Web Worker), tests automatiques, indices progressifs, 7 jeux de données téléchargeables |
 | Tableau de bord | Progression globale, modules terminés, chapitres validés, temps de formation, série de jours, prochain chapitre, derniers résultats, graphiques d'activité et de scores, badges, projets, certificat |
 | Administration | Statistiques et exports CSV, règles de validation (seuil, tentatives, délai, affichage des corrections, déblocage séquentiel), seuil par chapitre, déblocage manuel, gestion des modules, chapitres, leçons, vidéos (YouTube ou fichier importé), exercices, quiz, TP et projets, correction des rendus, journal d'administration |
@@ -87,8 +88,10 @@ Les données de démonstration se désactivent avec `DEMO_DATA=false`. En produc
 ## Tests
 
 ```bash
-# Backend : 48 tests (authentification, déblocage, règles admin, contenus, certificat, déploiement)
+# Backend : 1 748 tests (36 pour l'application, 1 712 pour les contenus)
 cd backend && pytest
+pytest --ignore=tests/contenu            # l'application seule, environ une minute
+pytest tests/contenu -k m05-c03          # un seul chapitre
 # Les mêmes tests sur PostgreSQL :
 TEST_DATABASE_URL=postgresql+psycopg://academy:academy@localhost:5432/academy_test pytest
 
