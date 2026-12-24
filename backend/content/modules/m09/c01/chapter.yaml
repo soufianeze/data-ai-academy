@@ -1,0 +1,879 @@
+# Module 9, chapitre 1 : Architecture des applications IA
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les composants d'une application IA, le flux d'une requête et les compromis coût, latence et qualité.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-budget-latence
+    title: Un budget de latence
+    difficulty: facile
+    objective: Vérifier qu'une chaîne d'étapes tient dans un budget.
+    statement: |
+      Écrivez `verifier_budget(etapes, budget_ms)` : `etapes` est un dictionnaire `nom → latence en ms`. Renvoyez un tuple `(total, marge, etape_la_plus_lente)`, où la marge est `budget_ms - total` (négative si le budget est dépassé).
+    starter_code: |
+      def verifier_budget(etapes, budget_ms):
+          return 0, budget_ms, None
+
+
+      print(verifier_budget({"auth": 60, "recherche": 30, "llm": 900}, 2000))
+    hints:
+      - "`sum(etapes.values())` donne le total."
+      - "`max(etapes, key=etapes.get)` donne le nom de l'étape la plus lente."
+      - "La marge est une simple différence."
+    solution: |
+      def verifier_budget(etapes, budget_ms):
+          total = sum(etapes.values())
+          return total, budget_ms - total, max(etapes, key=etapes.get)
+
+
+      print(verifier_budget({"auth": 60, "recherche": 30, "llm": 900}, 2000))
+    explanations:
+      1: "La fonction reçoit les étapes et le budget."
+      2: "La latence totale."
+      3: "Le total, la marge et l'étape la plus lente."
+      6: "Affiche (990, 1010, 'llm')."
+    check: |
+      assert verifier_budget({"auth": 60, "recherche": 30, "llm": 900}, 2000) == (990, 1010, "llm")
+      assert verifier_budget({"a": 1500, "b": 700}, 2000) == (2200, -200, "a")
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-cout-requete
+    title: Le coût d'une requête
+    difficulty: facile
+    objective: Chiffrer un appel à un LLM facturé au jeton.
+    statement: |
+      Écrivez `cout_requete(jetons_entree, jetons_sortie, prix_entree, prix_sortie)` où les prix sont en euros **par million** de jetons. Renvoyez le coût en euros, arrondi à 6 décimales.
+    starter_code: |
+      def cout_requete(jetons_entree, jetons_sortie, prix_entree, prix_sortie):
+          return round(jetons_entree * prix_entree + jetons_sortie * prix_sortie, 6)
+
+
+      print(cout_requete(3640, 350, 3.0, 15.0))
+    hints:
+      - "Divisez par un million."
+      - "Entrée et sortie ont des prix différents."
+      - "`round(x, 6)` à la fin."
+    solution: |
+      def cout_requete(jetons_entree, jetons_sortie, prix_entree, prix_sortie):
+          return round((jetons_entree * prix_entree + jetons_sortie * prix_sortie) / 1_000_000, 6)
+
+
+      print(cout_requete(3640, 350, 3.0, 15.0))
+    explanations:
+      1: "La fonction reçoit les jetons et les prix par million."
+      2: "Le coût de l'entrée plus celui de la sortie, ramené au jeton."
+      5: "Affiche 0.01617."
+    check: |
+      assert cout_requete(3640, 350, 3.0, 15.0) == 0.01617
+      assert cout_requete(1_000_000, 0, 2.5, 10) == 2.5
+      assert cout_requete(0, 0, 3, 15) == 0
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-cache
+    title: L'effet d'un cache sur le coût
+    difficulty: facile
+    objective: Estimer l'économie apportée par un cache.
+    statement: |
+      Écrivez `cout_mensuel(requetes_par_jour, cout_requete, taux_cache, jours=30)` qui renvoie le coût mensuel en euros (arrondi à 2 décimales), sachant qu'une requête servie par le cache ne coûte rien. Le taux de cache est entre 0 et 1 ; levez une `ValueError` sinon.
+    starter_code: |
+      def cout_mensuel(requetes_par_jour, cout_requete, taux_cache, jours=30):
+          return round(requetes_par_jour * cout_requete * jours * taux_cache, 2)
+
+
+      print(cout_mensuel(8000, 0.01617, 0.3))
+    hints:
+      - "Seule la fraction `1 - taux_cache` des requêtes est payée."
+      - "Vérifiez `0 <= taux_cache <= 1` avant le calcul."
+      - "Arrondissez le résultat final."
+    solution: |
+      def cout_mensuel(requetes_par_jour, cout_requete, taux_cache, jours=30):
+          if not 0 <= taux_cache <= 1:
+              raise ValueError("Le taux de cache doit être entre 0 et 1.")
+          return round(requetes_par_jour * jours * (1 - taux_cache) * cout_requete, 2)
+
+
+      print(cout_mensuel(8000, 0.01617, 0.3))
+    explanations:
+      1: "La fonction reçoit le volume, le coût unitaire et le taux de cache."
+      2: "Un taux hors de l'intervalle."
+      3: "Est refusé."
+      4: "Seules les requêtes hors cache sont payées."
+      7: "Affiche 2716.56."
+    check: |
+      assert cout_mensuel(8000, 0.01617, 0.3) == 2716.56
+      assert cout_mensuel(100, 0.01, 0) == 30.0 and cout_mensuel(100, 0.01, 1) == 0
+      try:
+          cout_mensuel(100, 0.01, 1.2)
+          assert False, "ValueError attendue"
+      except ValueError:
+          pass
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-little
+    title: Dimensionner avec la loi de Little
+    difficulty: intermediaire
+    objective: Calculer le nombre de places de traitement nécessaires.
+    statement: |
+      Écrivez `places_necessaires(debit, duree_moyenne, charge_cible=0.7)` : `debit` en requêtes par seconde, `duree_moyenne` en secondes. Selon la loi de Little, le nombre moyen de requêtes en cours est `debit × duree_moyenne`. Renvoyez le nombre entier de places (travailleurs, quotas de requêtes simultanées) pour que la charge ne dépasse pas `charge_cible`, c'est-à-dire l'arrondi **supérieur** de `debit × duree_moyenne / charge_cible`.
+    starter_code: |
+      def places_necessaires(debit, duree_moyenne, charge_cible=0.7):
+          return round(debit * duree_moyenne)
+
+
+      print(places_necessaires(3, 2.0), places_necessaires(3, 2.0, 0.9))
+    hints:
+      - "`math.ceil` arrondit au supérieur."
+      - "Divisez le nombre moyen en cours par la charge cible."
+      - "Attention aux erreurs d'arrondi des flottants : 6 / 0.6 peut donner 10.000000000000002 ; arrondissez d'abord à 9 décimales."
+    solution: |
+      import math
+
+
+      def places_necessaires(debit, duree_moyenne, charge_cible=0.7):
+          en_cours = debit * duree_moyenne
+          return math.ceil(round(en_cours / charge_cible, 9))
+
+
+      print(places_necessaires(3, 2.0), places_necessaires(3, 2.0, 0.9))
+    explanations:
+      1: "Le module mathématique."
+      4: "La fonction reçoit le débit, la durée et la charge cible."
+      5: "La loi de Little - le nombre moyen de requêtes en cours."
+      6: "Arrondi supérieur, après avoir neutralisé les erreurs de flottants."
+      9: "Affiche 9 7."
+    check: |
+      assert places_necessaires(3, 2.0) == 9 and places_necessaires(3, 2.0, 0.9) == 7
+      assert places_necessaires(6, 1.0, 0.6) == 10
+      assert places_necessaires(0.5, 4, 1.0) == 2
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-mode-traitement
+    title: Synchrone, asynchrone ou par lots
+    difficulty: intermediaire
+    objective: Choisir un mode de traitement à partir de mesures.
+    statement: |
+      Écrivez `choisir_mode(durees, limite_s=30, interactif=True)` : `durees` est une liste de durées de traitement mesurées (en secondes). Renvoyez `"lots"` si le traitement n'est pas interactif ; sinon `"synchrone"` si le 95ᵉ percentile (`numpy.percentile(durees, 95)`) est inférieur ou égal à la moitié de la limite (pour garder une marge), et `"asynchrone"` dans le cas contraire.
+    starter_code: |
+      import numpy as np
+
+
+      def choisir_mode(durees, limite_s=30, interactif=True):
+          return "synchrone"
+
+
+      print(choisir_mode([2, 3, 2.5, 4, 3]), choisir_mode([10, 20, 25, 40]), choisir_mode([1, 2], interactif=False))
+    hints:
+      - "Commencez par le cas non interactif."
+      - "`np.percentile(durees, 95)` renvoie le p95."
+      - "Comparez-le à `limite_s / 2`."
+    solution: |
+      import numpy as np
+
+
+      def choisir_mode(durees, limite_s=30, interactif=True):
+          if not interactif:
+              return "lots"
+          return "synchrone" if np.percentile(durees, 95) <= limite_s / 2 else "asynchrone"
+
+
+      print(choisir_mode([2, 3, 2.5, 4, 3]), choisir_mode([10, 20, 25, 40]), choisir_mode([1, 2], interactif=False))
+    explanations:
+      1: "NumPy pour le percentile."
+      4: "La fonction reçoit les durées mesurées."
+      5: "Un traitement non interactif."
+      6: "Se fait par lots."
+      7: "Synchrone seulement avec une marge suffisante sur le p95."
+      10: "Affiche synchrone asynchrone lots."
+    check: |
+      assert choisir_mode([2, 3, 2.5, 4, 3]) == "synchrone"
+      assert choisir_mode([10, 20, 25, 40]) == "asynchrone"
+      assert choisir_mode([1, 2], interactif=False) == "lots"
+      assert choisir_mode([14] * 99 + [16], limite_s=30) == "synchrone" and choisir_mode([16] * 100) == "asynchrone"
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-routage
+    title: Choisir un seuil de routage
+    difficulty: intermediaire
+    objective: Trouver le meilleur compromis entre exactitude et budget.
+    statement: |
+      Pour chaque question d'un jeu de validation, on connaît la difficulté estimée et le succès du petit et du grand modèle. Écrivez `meilleur_seuil(estimations, succes_petit, succes_grand, seuils, cout_petit, cout_grand, budget)` : pour chaque seuil, les questions d'estimation **≥ seuil** vont au grand modèle. Parmi les seuils dont le coût moyen par question est ≤ `budget`, renvoyez `(seuil, exactitude)` avec la meilleure exactitude (en cas d'égalité, le coût le plus faible). Renvoyez `None` si aucun seuil ne respecte le budget.
+    starter_code: |
+      import numpy as np
+
+
+      def meilleur_seuil(estimations, succes_petit, succes_grand, seuils, cout_petit, cout_grand, budget):
+          return (seuils[0], 0.0)
+
+
+      est = np.array([0.1, 0.2, 0.5, 0.7, 0.9])
+      petit = np.array([1, 1, 0, 0, 0])
+      grand = np.array([1, 1, 1, 1, 0])
+      print(meilleur_seuil(est, petit, grand, [1.0, 0.6, 0.4, 0.0], 1, 10, 7))
+    hints:
+      - "`grand = estimations >= seuil` donne le masque des questions routées."
+      - "`np.where(grand, succes_grand, succes_petit).mean()` donne l'exactitude."
+      - "Gardez les candidats `(exactitude, -cout, seuil)` et prenez le maximum."
+    solution: |
+      import numpy as np
+
+
+      def meilleur_seuil(estimations, succes_petit, succes_grand, seuils, cout_petit, cout_grand, budget):
+          candidats = []
+          for seuil in seuils:
+              grand = estimations >= seuil
+              cout = np.where(grand, cout_grand, cout_petit).mean()
+              if cout <= budget:
+                  exactitude = float(np.where(grand, succes_grand, succes_petit).mean())
+                  candidats.append((exactitude, -cout, seuil))
+          if not candidats:
+              return None
+          exactitude, _, seuil = max(candidats)
+          return seuil, exactitude
+
+
+      est = np.array([0.1, 0.2, 0.5, 0.7, 0.9])
+      petit = np.array([1, 1, 0, 0, 0])
+      grand = np.array([1, 1, 1, 1, 0])
+      print(meilleur_seuil(est, petit, grand, [1.0, 0.6, 0.4, 0.0], 1, 10, 7))
+    explanations:
+      1: "NumPy pour les masques."
+      4: "La fonction reçoit les données de validation, les seuils, les coûts et le budget."
+      5: "Les seuils qui respectent le budget."
+      6: "Pour chaque seuil."
+      7: "Les questions routées vers le grand modèle."
+      8: "Le coût moyen par question."
+      9: "Seulement dans le budget."
+      10: "L'exactitude obtenue avec ce routage."
+      11: "Le candidat, avec le coût négatif pour départager."
+      12: "Aucun seuil possible."
+      13: "Pas de solution."
+      14: "La meilleure exactitude, puis le coût le plus faible."
+      15: "Le seuil et son exactitude."
+      18: "Cinq questions de validation."
+      19: "Les succès du petit modèle."
+      20: "Ceux du grand."
+      21: "Affiche (0.4, 0.8) - le seuil 0.0 donnerait aussi 0.8 mais coûte 10."
+    check: |
+      est = np.array([0.1, 0.2, 0.5, 0.7, 0.9]); p = np.array([1, 1, 0, 0, 0]); g = np.array([1, 1, 1, 1, 0])
+      assert meilleur_seuil(est, p, g, [1.0, 0.6, 0.4, 0.0], 1, 10, 7) == (0.4, 0.8)
+      assert meilleur_seuil(est, p, g, [1.0, 0.6, 0.4, 0.0], 1, 10, 5) == (0.6, 0.6)
+      assert meilleur_seuil(est, p, g, [0.0], 1, 10, 5) is None
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-adr
+    title: Contrôler un ADR
+    difficulty: avance
+    objective: Vérifier qu'une décision d'architecture est correctement documentée.
+    statement: |
+      Un ADR est un dictionnaire. Écrivez `controler_adr(adr)` qui renvoie la liste des problèmes (liste vide si tout va bien), dans cet ordre :
+
+      1. pour chaque champ obligatoire absent ou vide, parmi `titre`, `date`, `statut`, `contexte`, `options`, `decision`, `consequences` : `"champ manquant : <champ>"` ;
+      2. si le statut est présent mais n'est pas `propose`, `accepte`, `remplace` ou `rejete` : `"statut inconnu"` ;
+      3. si `options` contient moins de 2 options : `"au moins deux options"` ;
+      4. si le statut est `remplace` sans champ `remplace_par` : `"remplacement non référencé"`.
+    starter_code: |
+      def controler_adr(adr):
+          return []
+
+
+      adr = {"titre": "Modèle de génération", "date": "2026-11-03", "statut": "remplace", "contexte": "...",
+             "options": ["grand modèle"], "decision": "petit modèle", "consequences": ""}
+      print(controler_adr(adr))
+    hints:
+      - "Parcourez la liste des champs obligatoires dans l'ordre et testez `not adr.get(champ)`."
+      - "Ne testez le statut que s'il est présent."
+      - "`len(adr.get(\"options\") or [])` gère l'absence du champ."
+    solution: |
+      OBLIGATOIRES = ["titre", "date", "statut", "contexte", "options", "decision", "consequences"]
+      STATUTS = {"propose", "accepte", "remplace", "rejete"}
+
+
+      def controler_adr(adr):
+          problemes = [f"champ manquant : {champ}" for champ in OBLIGATOIRES if not adr.get(champ)]
+          statut = adr.get("statut")
+          if statut and statut not in STATUTS:
+              problemes.append("statut inconnu")
+          if len(adr.get("options") or []) < 2:
+              problemes.append("au moins deux options")
+          if statut == "remplace" and not adr.get("remplace_par"):
+              problemes.append("remplacement non référencé")
+          return problemes
+
+
+      adr = {"titre": "Modèle de génération", "date": "2026-11-03", "statut": "remplace", "contexte": "...",
+             "options": ["grand modèle"], "decision": "petit modèle", "consequences": ""}
+      print(controler_adr(adr))
+    explanations:
+      1: "Les champs obligatoires, dans l'ordre du contrôle."
+      2: "Les statuts autorisés."
+      5: "La fonction reçoit l'ADR."
+      6: "Un problème par champ absent ou vide."
+      7: "Le statut, s'il existe."
+      8: "Présent mais inconnu."
+      9: "Est signalé."
+      10: "Une décision suppose plusieurs options comparées."
+      11: "Sinon, c'est signalé."
+      12: "Un ADR remplacé doit pointer vers son successeur."
+      13: "Sinon, c'est signalé."
+      14: "La liste des problèmes."
+      17: "Un ADR incomplet."
+      18: "La suite de l'ADR."
+      19: "Affiche trois problèmes."
+    check: |
+      a = {"titre": "M", "date": "2026-11-03", "statut": "remplace", "contexte": "c", "options": ["g"], "decision": "p", "consequences": ""}
+      assert controler_adr(a) == ["champ manquant : consequences", "au moins deux options", "remplacement non référencé"]
+      b = {"titre": "M", "date": "d", "statut": "valide", "contexte": "c", "options": ["a", "b"], "decision": "a", "consequences": "+"}
+      assert controler_adr(b) == ["statut inconnu"]
+      b["statut"] = "accepte"
+      assert controler_adr(b) == []
+      assert controler_adr({})[:2] == ["champ manquant : titre", "champ manquant : date"] and controler_adr({})[-1] == "au moins deux options"
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-chemin-critique
+    title: Le chemin critique d'une requête
+    difficulty: avance
+    objective: Calculer la latence d'un flux dont certaines étapes s'exécutent en parallèle.
+    statement: |
+      Les étapes d'une requête forment un graphe : `etapes` associe à chaque nom un tuple `(latence_ms, [dépendances])`. Une étape commence quand **toutes** ses dépendances sont terminées ; les étapes indépendantes s'exécutent en parallèle. Écrivez `chemin_critique(etapes)` qui renvoie `(latence_totale, chemin)` : la date de fin de l'étape qui finit le plus tard, et la liste des étapes du chemin le plus long, de la première à la dernière. Les étapes sont données dans un ordre où chaque dépendance apparaît avant l'étape qui en dépend.
+    starter_code: |
+      def chemin_critique(etapes):
+          return sum(l for l, _ in etapes.values()), list(etapes)
+
+
+      etapes = {
+          "auth": (60, []),
+          "embedding": (40, ["auth"]),
+          "historique": (120, ["auth"]),
+          "recherche": (30, ["embedding"]),
+          "reranking": (180, ["recherche"]),
+          "prompt": (5, ["reranking", "historique"]),
+          "llm": (900, ["prompt"]),
+      }
+      print(chemin_critique(etapes))
+    hints:
+      - "Calculez la date de fin de chaque étape : sa latence plus la plus grande date de fin de ses dépendances (0 s'il n'y en a pas)."
+      - "Mémorisez pour chaque étape la dépendance qui finit le plus tard : c'est son prédécesseur sur le chemin critique."
+      - "Partez de l'étape qui finit le plus tard et remontez les prédécesseurs, puis inversez la liste."
+    solution: |
+      def chemin_critique(etapes):
+          fin, precedent = {}, {}
+          for nom, (latence, dependances) in etapes.items():
+              avant = max(dependances, key=fin.get) if dependances else None
+              fin[nom] = latence + (fin[avant] if avant else 0)
+              precedent[nom] = avant
+          derniere = max(fin, key=fin.get)
+          chemin = []
+          while derniere:
+              chemin.append(derniere)
+              derniere = precedent[derniere]
+          return fin[chemin[0]], chemin[::-1]
+
+
+      etapes = {
+          "auth": (60, []),
+          "embedding": (40, ["auth"]),
+          "historique": (120, ["auth"]),
+          "recherche": (30, ["embedding"]),
+          "reranking": (180, ["recherche"]),
+          "prompt": (5, ["reranking", "historique"]),
+          "llm": (900, ["prompt"]),
+      }
+      print(chemin_critique(etapes))
+    explanations:
+      1: "La fonction reçoit le graphe des étapes."
+      2: "La date de fin et le prédécesseur critique de chaque étape."
+      3: "Dans l'ordre fourni, les dépendances sont déjà calculées."
+      4: "La dépendance qui finit le plus tard."
+      5: "L'étape commence quand elle est terminée."
+      6: "Le prédécesseur sur le chemin critique."
+      7: "L'étape qui termine la requête."
+      8: "Le chemin, reconstruit à l'envers."
+      9: "Tant qu'il reste une étape."
+      10: "Elle rejoint le chemin."
+      11: "On remonte à son prédécesseur."
+      12: "La latence totale et le chemin dans l'ordre."
+      15: "Le graphe des étapes."
+      16: "L'authentification d'abord."
+      17: "Puis l'embedding."
+      18: "Et, en parallèle, le chargement de l'historique."
+      19: "La recherche suit l'embedding."
+      20: "Puis le reranking."
+      21: "Le prompt attend le reranking et l'historique."
+      22: "Le LLM attend le prompt."
+      23: "Fin du graphe."
+      24: "Affiche (1215, ['auth', 'embedding', 'recherche', 'reranking', 'prompt', 'llm'])."
+    check: |
+      e = {"auth": (60, []), "embedding": (40, ["auth"]), "historique": (120, ["auth"]), "recherche": (30, ["embedding"]),
+           "reranking": (180, ["recherche"]), "prompt": (5, ["reranking", "historique"]), "llm": (900, ["prompt"])}
+      assert chemin_critique(e) == (1215, ["auth", "embedding", "recherche", "reranking", "prompt", "llm"])
+      e["historique"] = (400, ["auth"])
+      assert chemin_critique(e) == (1365, ["auth", "historique", "prompt", "llm"])
+      assert chemin_critique({"a": (5, []), "b": (7, [])}) == (7, ["b"])
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quel composant est le point d'entrée unique qui gère authentification, validation et quotas ?
+        choices:
+          - text: L'API.
+            correct: true
+          - text: Le fournisseur de LLM.
+          - text: La base vectorielle.
+          - text: La file de tâches.
+        explanation: L'interface n'appelle jamais directement le modèle.
+        review: theorie
+      - type: single
+        prompt: Sur quelle mesure dimensionne-t-on un budget de latence ?
+        choices:
+          - text: Un percentile élevé, par exemple le 95e.
+            correct: true
+          - text: La moyenne.
+          - text: La latence minimale.
+          - text: La médiane seule.
+        explanation: Les latences ont une longue traîne.
+        review: explications
+      - type: single
+        prompt: Dans l'exemple de coût, quel poste pèse le plus dans le coût d'une requête ?
+        choices:
+          - text: Les passages du RAG envoyés au modèle.
+            correct: true
+          - text: La question de l'utilisateur.
+          - text: Le prompt système.
+          - text: L'authentification.
+        explanation: 3 000 jetons de passages sur 3 640 en entrée, soit 56 % du coût.
+        review: explications
+      - type: single
+        prompt: Dans le simulateur, pourquoi le cache améliore-t-il peu le 95e percentile ?
+        choices:
+          - text: Les requêtes lentes sont justement celles qui ne sont pas en cache.
+            correct: true
+          - text: Le cache est lent.
+          - text: Le cache augmente les erreurs.
+          - text: Le cache ne sert que la nuit.
+        explanation: Il agit surtout sur la médiane et le coût.
+        review: code
+      - type: single
+        prompt: Que se passe-t-il quand la charge d'un service approche 100 % de sa capacité ?
+        choices:
+          - text: Le temps d'attente explose.
+            correct: true
+          - text: La latence reste stable.
+          - text: Le coût baisse.
+          - text: Les requêtes sont plus rapides.
+        explanation: À 95 % de charge, l'attente au p95 atteint 17 s dans la démonstration.
+        review: demo
+      - type: single
+        prompt: Un traitement dont 36 % des exécutions dépassent le délai d'expiration HTTP doit être...
+        choices:
+          - text: Asynchrone - une tâche, un identifiant renvoyé, une notification.
+            correct: true
+          - text: Synchrone avec un délai plus court.
+          - text: Supprimé.
+          - text: Exécuté deux fois.
+        explanation: L'API répond 202 et un travailleur traite la tâche.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: multiple
+        prompt: Quels composants trouve-t-on dans une application IA en production ?
+        choices:
+          - text: Une API avec authentification.
+            correct: true
+          - text: Un cache.
+            correct: true
+          - text: L'observabilité.
+            correct: true
+          - text: Un accès direct de l'interface aux clés du fournisseur.
+        explanation: Les clés restent côté serveur.
+        review: theorie
+      - type: single
+        prompt: Quelle étape est en général la plus longue et la plus chère du flux d'un assistant RAG ?
+        choices:
+          - text: L'appel au LLM.
+            correct: true
+          - text: La validation de la requête.
+          - text: La construction du prompt.
+          - text: La journalisation.
+        explanation: Le reranking vient souvent en second.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          etapes = {"auth": 50, "recherche": 150, "llm": 1200}
+          print(2000 - sum(etapes.values()))
+        choices:
+          - text: "600"
+            correct: true
+          - text: "1400"
+          - text: "800"
+          - text: "-600"
+        explanation: 2000 - 1400 = 600 ms de marge.
+        review: explications
+      - type: single
+        prompt: Quel mode convient pour classer 100 000 tickets chaque nuit ?
+        choices:
+          - text: Le traitement par lots.
+            correct: true
+          - text: Le synchrone avec streaming.
+          - text: Le chat.
+          - text: Aucun.
+        explanation: Les API par lots coûtent souvent moins cher.
+        review: theorie
+      - type: single
+        prompt: Selon la loi de Little, combien de requêtes sont en cours en moyenne pour 5 requêtes par seconde durant 2 secondes ?
+        choices:
+          - text: "10"
+            correct: true
+          - text: "2,5"
+          - text: "7"
+          - text: "0,4"
+        explanation: Débit multiplié par durée.
+        review: demo
+      - type: single
+        prompt: Quelle charge vise-t-on en général au pic ?
+        choices:
+          - text: 60 à 70 % de la capacité.
+            correct: true
+          - text: 100 %.
+          - text: 95 %.
+          - text: 10 %.
+        explanation: Au-delà, l'attente croît très vite.
+        review: demo
+      - type: single
+        prompt: Qu'apporte le routage entre un petit et un grand modèle ?
+        choices:
+          - text: Une partie du gain d'exactitude du grand modèle pour une partie de son surcoût.
+            correct: true
+          - text: L'exactitude du grand modèle au prix du petit.
+          - text: Une latence nulle.
+          - text: Rien.
+        explanation: Son efficacité dépend du classifieur de difficulté.
+        review: demo
+      - type: single
+        prompt: Que décrit le niveau « Conteneurs » du modèle C4 ?
+        choices:
+          - text: Les applications, bases et services qui composent le système.
+            correct: true
+          - text: Les classes du code.
+          - text: Les utilisateurs uniquement.
+          - text: Les conteneurs Docker exclusivement.
+        explanation: Un conteneur C4 est une unité déployable, pas forcément Docker.
+        review: theorie
+      - type: single
+        prompt: Que contient un ADR ?
+        choices:
+          - text: Le contexte, les options, la décision et ses conséquences, daté.
+            correct: true
+          - text: Le code source.
+          - text: Le manuel utilisateur.
+          - text: La liste des bogues.
+        explanation: Une page par décision.
+        review: explications
+      - type: single
+        prompt: Que fait-on quand une décision documentée dans un ADR change ?
+        choices:
+          - text: On écrit un nouvel ADR qui remplace l'ancien, marqué « remplacé ».
+            correct: true
+          - text: On réécrit l'ancien ADR.
+          - text: On le supprime.
+          - text: Rien.
+        explanation: L'historique des décisions reste lisible.
+        review: theorie
+      - type: single
+        prompt: Dans le simulateur, quelle architecture offre le meilleur coût mensuel ?
+        choices:
+          - text: Cache et routage, autour de 800 € par mois.
+            correct: true
+          - text: Le grand modèle seul.
+          - text: Le grand modèle avec cache.
+          - text: Elles coûtent toutes le même prix.
+        explanation: 797 € contre 2 822 € et 3 989 €.
+        review: code
+      - type: truefalse
+        prompt: Une exigence non fonctionnelle doit être chiffrée et vérifiable.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Par exemple « premier jeton en moins de 2 s au p95 ».
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m09-c01-tp-dimensionnement
+    kind: tp
+    title: Dimensionner le service de génération d'un assistant
+    expected: "Configuration retenue : modèle grand, k=3"
+    estimated_hours: 1
+    context: |
+      Un assistant interne reçoit environ 10 000 questions par jour, avec un pic à 1 100 par heure. Deux modèles sont possibles, avec 3 ou 6 passages de contexte, avec ou sans cache (25 % des questions se répètent). Chaque place de traitement simultané (instance, quota) coûte 45 € par mois. Les exigences : la réponse complète en moins de 9 s pour 95 % des questions au pic, et un budget de 3 000 € par mois. Vous devez trouver la configuration la plus exacte qui respecte les deux exigences.
+
+      ```python-run
+      import itertools
+      import math
+      import numpy as np
+
+      profil_horaire = np.array([2, 1, 1, 1, 1, 2, 5, 18, 42, 55, 48, 40, 30, 38, 50, 52, 45, 35, 20, 10, 6, 4, 3, 2]) * 20  # requêtes par heure
+      MODELES = {"petit": {"mediane_s": 1.1, "dispersion": 0.4, "cout_mjetons": (0.6, 2.4), "exactitude": {3: 0.74, 6: 0.77}},
+                 "grand": {"mediane_s": 3.0, "dispersion": 0.45, "cout_mjetons": (3.0, 15.0), "exactitude": {3: 0.83, 6: 0.86}}}
+      JETONS_PASSAGE, JETONS_FIXES, JETONS_SORTIE = 500, 700, 350
+      COUT_TRAVAILLEUR_MOIS = 45.0        # euros par place de traitement simultané (instance, quota)
+      EXIGENCES = {"p95_s": 9.0, "budget_mois": 3000}
+      print(f"{profil_horaire.sum()} requêtes par jour, pic à {profil_horaire.max()} par heure")
+      ```
+    objectives:
+      - Chiffrer le coût mensuel d'une configuration
+      - Dimensionner les places de traitement avec la loi de Little
+      - Mesurer la latence au pic par simulation, file d'attente comprise
+    steps:
+      - title: Le coût par requête et par mois
+        instructions: |
+          Calculez le coût d'une requête pour chaque modèle et chaque nombre de passages (700 jetons fixes plus 500 par passage en entrée, 350 en sortie), puis le coût mensuel : appels hors cache sur 30 jours, plus le coût des places.
+      - title: Le nombre de places
+        instructions: |
+          Au pic, avec la loi de Little et une charge cible de 70 %, calculez le nombre de places nécessaires. La durée moyenne d'une loi log-normale vaut `mediane × exp(dispersion² / 2)` ; chaque passage ajoute 4 % de durée.
+      - title: La latence au pic
+        instructions: |
+          Simulez 20 000 requêtes au débit du pic (les requêtes en cache répondent en 50 ms) avec le nombre de places calculé, et mesurez le p95 du temps total (attente comprise).
+      - title: Le choix
+        instructions: |
+          Tabulez les huit configurations et retenez la plus exacte parmi celles qui respectent les deux exigences (à exactitude égale, la moins chère).
+    deliverables:
+      - Le tableau des huit configurations
+      - La configuration retenue et sa justification
+    criteria:
+      - {label: Calcul des coûts, points: 25}
+      - {label: Dimensionnement, points: 25}
+      - {label: Simulation de la latence, points: 25}
+      - {label: Choix et justification, points: 25}
+    solution: |
+      **Résultat attendu** : les quatre configurations du petit modèle respectent les exigences, mais plafonnent à 77 % d'exactitude. Le grand modèle avec 3 passages et le cache tient juste dans les deux exigences (p95 de 7,9 s, 2 815 € par mois) pour 83 % d'exactitude. Sans cache, il dépasse le budget (3 723 €) et la latence (10 s) ; avec 6 passages, il dépasse aussi les deux.
+
+      ```python
+      def cout_requete(modele, k):
+          pe, ps = MODELES[modele]["cout_mjetons"]
+          return ((JETONS_FIXES + k * JETONS_PASSAGE) * pe + JETONS_SORTIE * ps) / 1e6
+
+
+      def places(debit_s, duree_s, charge=0.7):
+          return math.ceil(round(debit_s * duree_s / charge, 9))
+
+
+      def p95_au_pic(modele, k, taux_cache, travailleurs, n=20_000, graine=0):
+          rng = np.random.default_rng(graine)
+          m = MODELES[modele]
+          debit = profil_horaire.max() / 3600 * (1 - taux_cache)               # seules les requêtes hors cache vont au modèle
+          duree = m["mediane_s"] * (1 + 0.04 * k) * np.exp(rng.normal(0, m["dispersion"], n))
+          arrivees = np.cumsum(rng.exponential(1 / debit, n))
+          libres, totales = np.zeros(travailleurs), np.empty(n)
+          for i, (t, d) in enumerate(zip(arrivees, duree)):
+              j = libres.argmin()
+              debut = max(t, libres[j])
+              libres[j] = debut + d
+              totales[i] = libres[j] - t
+          en_cache = rng.random(n) < taux_cache
+          return float(np.percentile(np.where(en_cache, 0.05, totales), 95))
+
+
+      lignes = []
+      for modele, k, taux_cache in itertools.product(MODELES, [3, 6], [0.0, 0.25]):
+          m = MODELES[modele]
+          duree_moy = m["mediane_s"] * (1 + 0.04 * k) * math.exp(m["dispersion"] ** 2 / 2)
+          n_places = places(profil_horaire.max() / 3600 * (1 - taux_cache), duree_moy)
+          cout = profil_horaire.sum() * 30 * (1 - taux_cache) * cout_requete(modele, k) + n_places * COUT_TRAVAILLEUR_MOIS
+          p95 = p95_au_pic(modele, k, taux_cache, n_places)
+          ok = p95 <= EXIGENCES["p95_s"] and cout <= EXIGENCES["budget_mois"]
+          lignes.append((modele, k, taux_cache, n_places, p95, cout, m["exactitude"][k], ok))
+          print(f"{modele:<6} k={k} cache {taux_cache:>4.0%} : {n_places:>2} places, p95 {p95:4.1f} s, {cout:7.0f} €/mois, "
+                f"exactitude {m['exactitude'][k]:.0%} {'✓' if ok else '✗'}")
+      retenue = max((l for l in lignes if l[-1]), key=lambda l: (l[6], -l[5]))
+      print(f"Configuration retenue : modèle {retenue[0]}, k={retenue[1]}, cache {retenue[2]:.0%}, {retenue[3]} places, "
+            f"p95 {retenue[4]:.1f} s, {retenue[5]:.0f} € par mois, exactitude {retenue[6]:.0%}")
+      ```
+
+      **Explications**
+
+      - Le **cache** joue ici deux rôles : il réduit le coût (25 % d'appels en moins) et la charge des places, donc l'attente au pic. C'est ce qui rend le grand modèle possible.
+      - Le grand modèle sans cache échoue sur la latence avec seulement 2 places : à 70 % de charge, l'attente au p95 s'ajoute à une durée déjà longue. Une place de plus (45 € par mois) corrigerait la latence, mais pas le budget.
+      - Passer de 3 à 6 passages coûte cher (le prix de l'entrée double presque) pour 3 points d'exactitude : c'est souvent le premier réglage à revoir.
+      - La configuration retenue est **à la limite** des deux exigences : avant de la valider, mesurez-la en préproduction et prévoyez une alerte sur le coût et la latence (chapitre 6).
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m09-c01-projet-dossier-architecture
+    kind: projet
+    title: Le dossier d'architecture d'un assistant métier
+    expected: "Dossier d'architecture complet : aucun problème détecté"
+    estimated_hours: 3
+    context: |
+      Une mutuelle veut un assistant pour ses conseillers. Le besoin, les volumes, les coûts unitaires et les latences des composants sont décrits ci-dessous. Vous rédigez le dossier d'architecture qui sera présenté au comité technique, sous une forme **vérifiable** : des structures de données que votre programme contrôle et transforme en document.
+
+      ```python-run
+      import math
+      import numpy as np
+
+      BESOIN = {
+          "produit": "Assistant des conseillers d'une mutuelle",
+          "utilisateurs": "350 conseillers, 9 h - 18 h, pic de 900 questions par heure",
+          "fonctions": ["répondre aux questions sur les garanties à partir des 2 400 pages de contrats",
+                        "résumer l'historique d'un adhérent avant un appel", "rédiger un brouillon de courrier"],
+          "contraintes": ["les données d'adhérents (santé) ne quittent pas l'Union européenne",
+                          "budget de fonctionnement de 4 000 € par mois", "premier jeton en moins de 2 s pour 95 % des questions",
+                          "toute réponse sur une garantie cite le contrat et l'article"],
+      }
+      VOLUMES = {"questions_jour": 6500, "resumes_jour": 1800, "courriers_jour": 400}
+      COUTS = {"question": 0.0095, "resume": 0.021, "courrier": 0.012}               # euros par appel, modèle hébergé en UE (fictif)
+      FIXES = {"base PostgreSQL + pgvector": 380, "API et travailleurs (3 instances)": 420, "observabilité": 150, "stockage": 40}
+      LATENCES_PREMIER_JETON = {"auth": (40, 0.2), "embedding": (35, 0.3), "recherche": (25, 0.4), "reranking": (160, 0.3), "llm": (700, 0.35)}
+      for cle, valeur in BESOIN.items():
+          print(f"{cle} : {valeur}")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Les **conteneurs** (niveau 2 du modèle C4) : nom, technologie, rôle.
+      2. Les **flux de données** entre conteneurs, en marquant les données personnelles et les flux vers l'extérieur ; chaque flux sensible vers l'extérieur porte une mesure de protection.
+      3. Les **exigences non fonctionnelles** chiffrées, chacune avec sa méthode de vérification.
+      4. Au moins trois **ADR** complets (contexte, au moins deux options, décision, conséquences).
+      5. L'**estimation** de la latence au p95 (par simulation) et du coût mensuel (22 jours ouvrés), comparées aux exigences.
+      6. Le **registre des risques** trié par criticité (probabilité × impact, de 1 à 5 chacun), avec une mesure par risque.
+      7. Des **contrôles automatiques** de cohérence, et l'impression du dossier en Markdown.
+
+      **Bonus** : produisez le schéma de conteneurs en Mermaid ou PlantUML à partir des mêmes structures.
+    objectives:
+      - Décrire les composants et les flux d'une application IA
+      - Chiffrer et vérifier les exigences de latence et de coût
+      - Documenter les décisions et les risques
+    deliverables:
+      - Le programme qui produit et contrôle le dossier
+      - Le dossier d'architecture en Markdown
+    criteria:
+      - {label: Conteneurs et flux de données, points: 25}
+      - {label: Exigences chiffrées et estimations, points: 25}
+      - {label: ADR, points: 20}
+      - {label: Risques, points: 15}
+      - {label: Contrôles de cohérence, points: 15}
+    solution: |
+      **Résultats de référence** : le premier jeton est estimé à 1 520 ms au p95 (cible 2 000 ms) et le coût mensuel à 3 286 €, dont 2 296 € d'appels au modèle (cible 4 000 €). Le seul flux de données personnelles vers l'extérieur (l'historique envoyé au modèle pour les résumés) porte une mesure de protection. Les risques les plus critiques sont la réponse fausse sur une garantie (15) et la panne du fournisseur (12).
+
+      ```python
+      CONTENEURS = [
+          {"nom": "Interface conseiller", "techno": "Next.js", "role": "chat, résumé, brouillons, retours"},
+          {"nom": "API", "techno": "FastAPI", "role": "authentification SSO, validation, quotas, journalisation"},
+          {"nom": "Orchestrateur", "techno": "Python", "role": "RAG, prompts versionnés, routage, vérification des citations"},
+          {"nom": "Travailleurs", "techno": "Python + file de tâches", "role": "ingestion des contrats, résumés longs"},
+          {"nom": "Base", "techno": "PostgreSQL + pgvector", "role": "chunks, vecteurs, conversations, retours"},
+          {"nom": "LLM", "techno": "modèle hébergé en UE", "role": "génération et résumés"},
+      ]
+      FLUX = [
+          {"de": "Interface conseiller", "vers": "API", "donnees": "question, identifiant adhérent", "personnelles": True, "externe": False},
+          {"de": "Orchestrateur", "vers": "LLM", "donnees": "extraits de contrats, question", "personnelles": False, "externe": True},
+          {"de": "Travailleurs", "vers": "LLM", "donnees": "historique de l'adhérent", "personnelles": True, "externe": True,
+           "mesure": "hébergement UE, pas de conservation par le fournisseur, pseudonymisation des noms"},
+          {"de": "API", "vers": "Base", "donnees": "conversations", "personnelles": True, "externe": False},
+      ]
+      EXIGENCES = [
+          {"nom": "premier jeton (questions)", "cible": "≤ 2 000 ms au p95", "verification": "simulation puis mesure en préproduction"},
+          {"nom": "coût mensuel", "cible": "≤ 4 000 €", "verification": "estimation puis suivi des coûts par fonction"},
+          {"nom": "citations", "cible": "100 % des réponses sur une garantie citent contrat et article", "verification": "contrôle automatique"},
+          {"nom": "exactitude", "cible": "≥ 85 % sur le jeu d'évaluation de 200 questions", "verification": "évaluation avant chaque version"},
+          {"nom": "résidence des données", "cible": "100 % des traitements en UE", "verification": "revue des contrats fournisseurs"},
+      ]
+      ADRS = [
+          {"titre": "ADR-001 Modèle hébergé en UE", "date": "2026-12-01", "statut": "accepte", "contexte": "données de santé",
+           "options": ["API hors UE", "fournisseur en UE", "auto-hébergé"], "decision": "fournisseur en UE",
+           "consequences": "coût plus élevé, dépendance à un fournisseur"},
+          {"titre": "ADR-002 pgvector plutôt qu'une base vectorielle dédiée", "date": "2026-12-01", "statut": "accepte",
+           "contexte": "50 000 chunks, une seule équipe", "options": ["pgvector", "base dédiée"], "decision": "pgvector",
+           "consequences": "une seule base à opérer ; à revoir au-delà de quelques millions de vecteurs"},
+          {"titre": "ADR-003 Résumés en asynchrone", "date": "2026-12-02", "statut": "accepte", "contexte": "historiques longs",
+           "options": ["synchrone", "asynchrone avec préparation avant l'appel"], "decision": "asynchrone",
+           "consequences": "le résumé est prêt quand l'appel commence ; une file de tâches à superviser"},
+      ]
+      RISQUES = [("Panne du fournisseur LLM", 3, 4, "délais, reprises, mode dégradé : recherche seule avec extraits"),
+                 ("Réponse fausse sur une garantie", 3, 5, "citations obligatoires, évaluation, retours des conseillers"),
+                 ("Fuite de données d'adhérents", 1, 5, "pseudonymisation, journaux sans données de santé, accès SSO"),
+                 ("Dérive des coûts", 2, 3, "quotas par conseiller, alertes budgétaires"),
+                 ("Injection de prompt via un document", 2, 4, "documents internes contrôlés, consignes séparées des données")]
+
+
+      def p95_premier_jeton(n=20_000, graine=0):
+          rng = np.random.default_rng(graine)
+          total = sum(m * np.exp(rng.normal(0, d, n)) for m, d in LATENCES_PREMIER_JETON.values())
+          return float(np.percentile(total, 95))
+
+
+      def cout_mensuel():
+          variable = 22 * (VOLUMES["questions_jour"] * COUTS["question"] + VOLUMES["resumes_jour"] * COUTS["resume"]
+                           + VOLUMES["courriers_jour"] * COUTS["courrier"])                # 22 jours ouvrés
+          return variable + sum(FIXES.values()), variable
+
+
+      def controler(adr):
+          manquants = [c for c in ["titre", "date", "statut", "contexte", "options", "decision", "consequences"] if not adr.get(c)]
+          return manquants + (["au moins deux options"] if len(adr.get("options", [])) < 2 else [])
+
+
+      problemes = []
+      noms = {c["nom"] for c in CONTENEURS}
+      problemes += [f"flux vers un conteneur inconnu : {f['vers']}" for f in FLUX if f["de"] not in noms or f["vers"] not in noms]
+      problemes += [f"flux sensible sans mesure : {f['de']} → {f['vers']}" for f in FLUX if f["personnelles"] and f["externe"] and not f.get("mesure")]
+      problemes += [f"exigence non vérifiable : {e['nom']}" for e in EXIGENCES if not e.get("verification")]
+      problemes += [f"{a['titre']} : {p}" for a in ADRS for p in controler(a)]
+      p95 = p95_premier_jeton()
+      total, variable = cout_mensuel()
+      if p95 > 2000:
+          problemes.append(f"latence hors exigence : {p95:.0f} ms")
+      if total > 4000:
+          problemes.append(f"budget dépassé : {total:.0f} €")
+
+      print("## Conteneurs")
+      for c in CONTENEURS:
+          print(f"- {c['nom']} ({c['techno']}) : {c['role']}")
+      print("\n## Flux de données personnelles vers l'extérieur")
+      for f in FLUX:
+          if f["personnelles"] and f["externe"]:
+              print(f"- {f['de']} → {f['vers']} : {f['donnees']} ; mesure : {f['mesure']}")
+      print("\n## Exigences chiffrées")
+      print(f"- Premier jeton au p95 estimé : {p95:.0f} ms (cible 2 000 ms)")
+      print(f"- Coût mensuel estimé : {total:.0f} € dont {variable:.0f} € d'appels au modèle (cible 4 000 €)")
+      print("\n## Risques (criticité = probabilité × impact)")
+      for nom, p, i, mesure in sorted(RISQUES, key=lambda r: -r[1] * r[2]):
+          print(f"- {p * i:>2} {nom} : {mesure}")
+      print(f"\n{len(CONTENEURS)} conteneurs, {len(FLUX)} flux, {len(EXIGENCES)} exigences, {len(ADRS)} ADR, {len(RISQUES)} risques")
+      print("Dossier d'architecture complet : aucun problème détecté" if not problemes else f"Problèmes : {problemes}")
+      ```
+
+      **Points d'attention**
+
+      - Les structures de données **sont** la documentation : le dossier imprimé et les contrôles viennent de la même source, ils ne peuvent pas diverger.
+      - Le contrôle des flux sensibles est le plus important pour une mutuelle (données de santé) : un nouveau flux sans mesure fait échouer le dossier.
+      - Les estimations ne valent que ce que valent leurs hypothèses : notez-les (latences, volumes, jours ouvrés) et remplacez-les par des mesures dès la préproduction.
+      - La marge budgétaire (environ 700 €) est faible si l'usage croît : la mesure « quotas et alertes » du risque de dérive des coûts n'est pas optionnelle.

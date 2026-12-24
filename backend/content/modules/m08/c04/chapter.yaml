@@ -1,0 +1,927 @@
+# Module 8, chapitre 4 : Chunking et ingestion de documents
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur l'extraction de texte des PDF, le nettoyage, les stratégies de chunking et l'enrichissement des chunks.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-cesures
+    title: Recoller les césures
+    difficulty: facile
+    objective: Nettoyer un texte extrait de PDF.
+    statement: |
+      Écrivez `recoller(texte)` qui supprime les césures de fin de ligne : un tiret suivi d'un retour à la ligne, **entre deux lettres**, disparaît avec le retour à la ligne (« ges-\ntion » devient « gestion »). Un tiret qui n'est pas en fin de ligne (« porte-parole ») est conservé.
+    starter_code: |
+      def recoller(texte):
+          return texte.replace("\n", " ")
+
+
+      print(recoller("L'outil de ges-\ntion des temps et le porte-parole."))
+    hints:
+      - "Utilisez le module `re`."
+      - "Le motif `(\\w)-\\n(\\w)` capture la lettre avant et après la césure."
+      - "Remplacez par `\\1\\2`."
+    solution: |
+      import re
+
+
+      def recoller(texte):
+          return re.sub(r"(\w)-\n(\w)", r"\1\2", texte)
+
+
+      print(recoller("L'outil de ges-\ntion des temps et le porte-parole."))
+    explanations:
+      1: "Le module des expressions régulières."
+      4: "La fonction reçoit le texte extrait."
+      5: "Une lettre, un tiret, un retour à la ligne, une lettre - on garde les deux lettres."
+      8: "Affiche « L'outil de gestion des temps et le porte-parole. »."
+    check: |
+      assert recoller("L'outil de ges-\ntion des temps et le porte-parole.") == "L'outil de gestion des temps et le porte-parole."
+      assert recoller("dépo-\nsées\net envoyées") == "déposées\net envoyées"
+      assert recoller("- liste\n- à puces") == "- liste\n- à puces"
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-entetes
+    title: Détecter les en-têtes et pieds de page
+    difficulty: facile
+    objective: Repérer les lignes répétées d'une page à l'autre.
+    statement: |
+      Écrivez `lignes_repetees(pages, seuil)` : `pages` est une liste de textes. Pour chaque page, prenez l'ensemble de ses lignes, sans espaces aux extrémités et avec chaque suite de chiffres remplacée par `#`. Renvoyez l'ensemble des lignes (sous cette forme) présentes dans au moins `seuil` × nombre de pages. Ignorez les lignes vides.
+    starter_code: |
+      def lignes_repetees(pages, seuil):
+          return set(pages[0].splitlines())
+
+
+      pages = ["ACME\nArticle 1\nTexte un.\nPage 1", "ACME\nArticle 2\nTexte deux.\nPage 2", "ACME\nTexte trois.\nPage 3"]
+      print(lignes_repetees(pages, 0.6))
+    hints:
+      - "`re.sub(r\"\\d+\", \"#\", ligne.strip())` masque les chiffres."
+      - "Un `Counter` compte dans combien de pages chaque ligne apparaît (ensemble par page)."
+      - "Gardez celles dont le compte atteint `seuil * len(pages)`."
+    solution: |
+      import re
+      from collections import Counter
+
+
+      def lignes_repetees(pages, seuil):
+          compte = Counter()
+          for page in pages:
+              compte.update({re.sub(r"\d+", "#", l.strip()) for l in page.splitlines() if l.strip()})
+          return {l for l, n in compte.items() if n >= seuil * len(pages)}
+
+
+      pages = ["ACME\nArticle 1\nTexte un.\nPage 1", "ACME\nArticle 2\nTexte deux.\nPage 2", "ACME\nTexte trois.\nPage 3"]
+      print(lignes_repetees(pages, 0.6))
+    explanations:
+      1: "Les expressions régulières."
+      2: "Un compteur."
+      5: "La fonction reçoit les pages et la part minimale de pages."
+      6: "Le nombre de pages où chaque ligne apparaît."
+      7: "Pour chaque page."
+      8: "Ses lignes non vides, chiffres masqués, comptées une fois par page."
+      9: "Les lignes assez fréquentes."
+      12: "Trois pages avec un en-tête et un pied de page."
+      13: "Affiche {'ACME', 'Page #', 'Article #'} - « Article # » apparaît sur deux pages sur trois."
+    check: |
+      p = ["ACME\nArticle 1\nTexte un.\nPage 1", "ACME\nArticle 2\nTexte deux.\nPage 2", "ACME\nTexte trois.\nPage 3"]
+      assert lignes_repetees(p, 0.6) == {"ACME", "Page #", "Article #"}
+      assert lignes_repetees(p, 1.0) == {"ACME", "Page #"} and lignes_repetees(["a\n\n", "a\n"], 1.0) == {"a"}
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-taille-fixe
+    title: Taille fixe et chevauchement
+    difficulty: facile
+    objective: Implémenter le découpage le plus simple.
+    statement: |
+      Écrivez `decouper(texte, taille, chevauchement=0)` qui renvoie les morceaux `texte[i:i + taille]` pour `i` allant de 0 à la fin du texte par pas de `taille - chevauchement`. Levez une `ValueError` si le chevauchement n'est pas strictement inférieur à la taille, ou s'il est négatif.
+    starter_code: |
+      def decouper(texte, taille, chevauchement=0):
+          return [texte[i:i + taille] for i in range(0, len(texte), taille)]
+
+
+      print(decouper("abcdefghij", 4, 1))
+    hints:
+      - "Validez les paramètres avant tout calcul."
+      - "Le pas vaut `taille - chevauchement`."
+      - "`range(0, len(texte), pas)`."
+    solution: |
+      def decouper(texte, taille, chevauchement=0):
+          if not 0 <= chevauchement < taille:
+              raise ValueError("Le chevauchement doit être positif et inférieur à la taille.")
+          pas = taille - chevauchement
+          return [texte[i:i + taille] for i in range(0, len(texte), pas)]
+
+
+      print(decouper("abcdefghij", 4, 1))
+    explanations:
+      1: "La fonction reçoit le texte, la taille des morceaux et le chevauchement."
+      2: "Des paramètres incohérents."
+      3: "Sont refusés."
+      4: "L'avancée d'un morceau au suivant."
+      5: "Les morceaux successifs."
+      8: "Affiche ['abcd', 'defg', 'ghij', 'j']."
+    check: |
+      assert decouper("abcdefghij", 4, 1) == ["abcd", "defg", "ghij", "j"]
+      assert decouper("abcdefghij", 5) == ["abcde", "fghij"] and decouper("", 3) == []
+      for args in [(4, 4), (4, 5), (4, -1)]:
+          try:
+              decouper("abc", *args)
+              assert False, "Paramètres incohérents : ValueError attendue."
+          except ValueError:
+              pass
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-par-phrases
+    title: Regrouper des phrases
+    difficulty: intermediaire
+    objective: Découper sans couper les phrases.
+    statement: |
+      Écrivez `regrouper(phrases, taille_max)` : parcourez les phrases dans l'ordre et ajoutez-les au chunk courant (séparées par une espace) tant que sa longueur reste **inférieure ou égale** à `taille_max` ; sinon, fermez le chunk et commencez-en un nouveau avec la phrase. Une phrase plus longue que `taille_max` forme un chunk à elle seule.
+    starter_code: |
+      def regrouper(phrases, taille_max):
+          return phrases
+
+
+      phrases = ["Phrase un.", "Phrase deux.", "Une phrase bien plus longue que les autres.", "Fin."]
+      print(regrouper(phrases, 25))
+    hints:
+      - "Gardez un chunk courant (chaîne vide au départ)."
+      - "Le candidat est `courant + \" \" + phrase` si courant n'est pas vide, sinon `phrase`."
+      - "N'oubliez pas d'ajouter le dernier chunk à la fin."
+    solution: |
+      def regrouper(phrases, taille_max):
+          chunks, courant = [], ""
+          for phrase in phrases:
+              candidat = f"{courant} {phrase}" if courant else phrase
+              if len(candidat) <= taille_max or not courant:
+                  courant = candidat
+              else:
+                  chunks.append(courant)
+                  courant = phrase
+          if courant:
+              chunks.append(courant)
+          return chunks
+
+
+      phrases = ["Phrase un.", "Phrase deux.", "Une phrase bien plus longue que les autres.", "Fin."]
+      print(regrouper(phrases, 25))
+    explanations:
+      1: "La fonction reçoit les phrases et la taille maximale d'un chunk."
+      2: "Les chunks terminés et le chunk en cours."
+      3: "Pour chaque phrase."
+      4: "Le chunk courant si on lui ajoute la phrase."
+      5: "S'il tient, ou si le chunk est vide (phrase trop longue seule)."
+      6: "On l'accepte."
+      7: "Sinon."
+      8: "Le chunk courant est terminé."
+      9: "Un nouveau chunk commence avec la phrase."
+      10: "S'il reste un chunk en cours."
+      11: "Il est ajouté."
+      12: "Renvoie les chunks."
+      15: "Quatre phrases de longueurs variées."
+      16: "Affiche ['Phrase un. Phrase deux.', 'Une phrase bien plus longue que les autres.', 'Fin.']."
+    check: |
+      p = ["Phrase un.", "Phrase deux.", "Une phrase bien plus longue que les autres.", "Fin."]
+      assert regrouper(p, 25) == ["Phrase un. Phrase deux.", "Une phrase bien plus longue que les autres.", "Fin."]
+      assert regrouper(p, 23) == ["Phrase un. Phrase deux.", "Une phrase bien plus longue que les autres.", "Fin."]
+      assert regrouper(p, 22) == ["Phrase un.", "Phrase deux.", "Une phrase bien plus longue que les autres.", "Fin."]
+      assert regrouper([], 10) == [] and regrouper(["a.", "b."], 100) == ["a. b."]
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-sections
+    title: Découper selon les titres
+    difficulty: intermediaire
+    objective: Exploiter la structure d'un document Markdown.
+    statement: |
+      Écrivez `sections(texte)` qui renvoie la liste des couples `(chemin, contenu)` d'un document Markdown : un titre est une ligne qui commence par un ou plusieurs `#` suivis d'une espace. Le chemin est la suite des titres en cours, du niveau 1 au niveau du dernier titre, joints par `" > "` ; un titre de niveau n efface les titres de niveau ≥ n. Le contenu est le texte entre deux titres, sans espaces aux extrémités ; les sections au contenu vide ne sont pas renvoyées.
+    starter_code: |
+      def sections(texte):
+          return [("", texte.strip())]
+
+
+      doc = "# Guide\nIntro.\n## Congés\nUn mois avant.\n## Frais\n### Hôtel\n120 euros.\n"
+      print(sections(doc))
+    hints:
+      - "Gardez un dictionnaire `niveau → titre` pour le chemin courant."
+      - "À chaque titre, enregistrez d'abord la section précédente si son contenu n'est pas vide."
+      - "Pensez à enregistrer la dernière section après la boucle."
+    solution: |
+      import re
+
+
+      def sections(texte):
+          chemin, contenu, resultat = {}, [], []
+
+          def enregistrer():
+              corps = "\n".join(contenu).strip()
+              if corps:
+                  resultat.append((" > ".join(chemin[n] for n in sorted(chemin)), corps))
+
+          for ligne in texte.splitlines():
+              titre = re.match(r"^(#+) (.*)", ligne)
+              if titre:
+                  enregistrer()
+                  niveau = len(titre.group(1))
+                  chemin = {n: t for n, t in chemin.items() if n < niveau}
+                  chemin[niveau] = titre.group(2).strip()
+                  contenu = []
+              else:
+                  contenu.append(ligne)
+          enregistrer()
+          return resultat
+
+
+      doc = "# Guide\nIntro.\n## Congés\nUn mois avant.\n## Frais\n### Hôtel\n120 euros.\n"
+      print(sections(doc))
+    explanations:
+      1: "Les expressions régulières."
+      4: "La fonction reçoit le document Markdown."
+      5: "Le chemin courant, les lignes de la section en cours, le résultat."
+      7: "Une fonction interne qui enregistre la section en cours."
+      8: "Son contenu nettoyé."
+      9: "S'il n'est pas vide."
+      10: "Le chemin joint et le contenu sont ajoutés."
+      12: "Pour chaque ligne."
+      13: "Est-ce un titre ?"
+      14: "Si oui."
+      15: "La section précédente est enregistrée."
+      16: "Le niveau est le nombre de dièses."
+      17: "Les titres de niveau égal ou inférieur sont oubliés."
+      18: "Le nouveau titre rejoint le chemin."
+      19: "Une nouvelle section commence."
+      20: "Sinon."
+      21: "La ligne appartient à la section en cours."
+      22: "La dernière section est enregistrée."
+      23: "Renvoie les sections."
+      26: "Un petit guide sur trois niveaux."
+      27: "Affiche trois sections - Guide, Guide > Congés, Guide > Frais > Hôtel."
+    check: |
+      doc = "# Guide\nIntro.\n## Congés\nUn mois avant.\n## Frais\n### Hôtel\n120 euros.\n"
+      assert sections(doc) == [("Guide", "Intro."), ("Guide > Congés", "Un mois avant."), ("Guide > Frais > Hôtel", "120 euros.")]
+      assert sections("Sans titre.\n# A\n## B\nb\n# C\nc") == [("", "Sans titre."), ("A > B", "b"), ("C", "c")]
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-enrichir
+    title: Enrichir les chunks
+    difficulty: intermediaire
+    objective: Ajouter identifiant, contexte et empreinte à chaque chunk.
+    statement: |
+      Écrivez `enrichir(morceaux, source, chemin)` qui renvoie, pour chaque morceau (dans l'ordre), un dictionnaire avec : `id` = `f"{source}#{i}"` (i à partir de 0), `texte_indexe` = le chemin, un retour à la ligne, puis le morceau, et `meta` = `{"source": source, "chemin": chemin, "position": i, "empreinte": ...}` où l'empreinte est les 12 premiers caractères du SHA-256 hexadécimal du **morceau** (encodé en UTF-8).
+    starter_code: |
+      import hashlib
+
+
+      def enrichir(morceaux, source, chemin):
+          return [{"id": source, "texte_indexe": m, "meta": {}} for m in morceaux]
+
+
+      for c in enrichir(["Deux jours par semaine.", "2,50 euros par jour."], "accord.pdf", "Accord > Article 5"):
+          print(c)
+    hints:
+      - "`enumerate(morceaux)` donne la position."
+      - "`hashlib.sha256(m.encode(\"utf-8\")).hexdigest()[:12]`."
+      - "Construisez une liste de dictionnaires."
+    solution: |
+      import hashlib
+
+
+      def enrichir(morceaux, source, chemin):
+          return [{"id": f"{source}#{i}",
+                   "texte_indexe": f"{chemin}\n{m}",
+                   "meta": {"source": source, "chemin": chemin, "position": i,
+                            "empreinte": hashlib.sha256(m.encode("utf-8")).hexdigest()[:12]}}
+                  for i, m in enumerate(morceaux)]
+
+
+      for c in enrichir(["Deux jours par semaine.", "2,50 euros par jour."], "accord.pdf", "Accord > Article 5"):
+          print(c)
+    explanations:
+      1: "Les fonctions de hachage."
+      4: "La fonction reçoit les morceaux, la source et le chemin de section."
+      5: "Un identifiant stable fait de la source et de la position."
+      6: "Le texte à vectoriser commence par le chemin de section."
+      7: "Les métadonnées pour filtrer et citer."
+      8: "L'empreinte du contenu, pour détecter les modifications."
+      9: "Pour chaque morceau et sa position."
+      12: "Enrichit deux morceaux."
+      13: "Affiche chaque chunk enrichi."
+    check: |
+      import hashlib
+      r = enrichir(["Deux jours par semaine.", "2,50 euros par jour."], "accord.pdf", "Accord > Article 5")
+      assert [c["id"] for c in r] == ["accord.pdf#0", "accord.pdf#1"] and r[1]["texte_indexe"] == "Accord > Article 5\n2,50 euros par jour."
+      assert r[0]["meta"] == {"source": "accord.pdf", "chemin": "Accord > Article 5", "position": 0,
+                              "empreinte": hashlib.sha256("Deux jours par semaine.".encode("utf-8")).hexdigest()[:12]}
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-plan-ingestion
+    title: Le plan d'ingestion incrémentale
+    difficulty: avance
+    objective: Décider quels documents ajouter, réindexer ou retirer.
+    statement: |
+      Écrivez `planifier(index, sources)` : `index` associe à chaque document déjà indexé son empreinte, `sources` associe à chaque document actuel son **contenu**. L'empreinte d'un contenu est son SHA-256 hexadécimal complet (UTF-8). Renvoyez un dictionnaire avec quatre listes triées : `"ajouter"` (nouveaux), `"reindexer"` (empreinte différente), `"retirer"` (absents des sources), `"inchanges"`.
+    starter_code: |
+      import hashlib
+
+
+      def planifier(index, sources):
+          return {"ajouter": sorted(sources), "reindexer": [], "retirer": [], "inchanges": []}
+
+
+      def h(t):
+          return hashlib.sha256(t.encode("utf-8")).hexdigest()
+
+
+      print(planifier({"a.pdf": h("v1"), "b.pdf": h("x"), "c.pdf": h("y")}, {"a.pdf": "v2", "b.pdf": "x", "d.pdf": "z"}))
+    hints:
+      - "Calculez d'abord l'empreinte de chaque source."
+      - "Les opérations d'ensembles sur les clés donnent nouveaux et retirés."
+      - "Parmi les documents communs, comparez les empreintes."
+    solution: |
+      import hashlib
+
+
+      def planifier(index, sources):
+          empreintes = {d: hashlib.sha256(c.encode("utf-8")).hexdigest() for d, c in sources.items()}
+          communs = set(index) & set(empreintes)
+          return {"ajouter": sorted(set(empreintes) - set(index)),
+                  "reindexer": sorted(d for d in communs if empreintes[d] != index[d]),
+                  "retirer": sorted(set(index) - set(empreintes)),
+                  "inchanges": sorted(d for d in communs if empreintes[d] == index[d])}
+
+
+      def h(t):
+          return hashlib.sha256(t.encode("utf-8")).hexdigest()
+
+
+      print(planifier({"a.pdf": h("v1"), "b.pdf": h("x"), "c.pdf": h("y")}, {"a.pdf": "v2", "b.pdf": "x", "d.pdf": "z"}))
+    explanations:
+      1: "Les fonctions de hachage."
+      4: "La fonction reçoit l'état de l'index et les sources actuelles."
+      5: "L'empreinte de chaque source."
+      6: "Les documents présents des deux côtés."
+      7: "Les nouveaux documents."
+      8: "Les documents dont le contenu a changé."
+      9: "Les documents disparus, à retirer de l'index."
+      10: "Les documents inchangés."
+      13: "Une petite fonction d'empreinte pour l'exemple."
+      14: "Le SHA-256 hexadécimal."
+      17: "Affiche ajouter d.pdf, réindexer a.pdf, retirer c.pdf, inchangé b.pdf."
+    check: |
+      import hashlib
+      h_ = lambda t: hashlib.sha256(t.encode("utf-8")).hexdigest()
+      r = planifier({"a.pdf": h_("v1"), "b.pdf": h_("x"), "c.pdf": h_("y")}, {"a.pdf": "v2", "b.pdf": "x", "d.pdf": "z"})
+      assert r == {"ajouter": ["d.pdf"], "reindexer": ["a.pdf"], "retirer": ["c.pdf"], "inchanges": ["b.pdf"]}
+      assert planifier({}, {}) == {"ajouter": [], "reindexer": [], "retirer": [], "inchanges": []}
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-tableau
+    title: Des lignes de tableau autonomes
+    difficulty: avance
+    objective: Rendre un tableau extrait de PDF compréhensible chunk par chunk.
+    statement: |
+      Un extracteur renvoie un tableau sous forme de liste de lignes (la première est l'en-tête). Écrivez `tableau_en_phrases(tableau, titre)` qui renvoie une phrase par ligne de données : `f"{titre} : {col1} = {val1} ; {col2} = {val2}"`, etc. Les cellules `None` ou vides (après suppression des espaces) sont omises ; une ligne dont toutes les cellules sont vides est ignorée. Les en-têtes et valeurs sont débarrassés des espaces aux extrémités et des retours à la ligne internes (remplacés par une espace).
+    starter_code: |
+      def tableau_en_phrases(tableau, titre):
+          return [" ".join(str(c) for c in ligne) for ligne in tableau]
+
+
+      tableau = [["Catégorie", "Hôtel\nParis", "Hôtel région"], ["Cadre", "120 €", "90 €"], ["Non-cadre", "100 €", None], [None, " ", ""]]
+      for phrase in tableau_en_phrases(tableau, "Barème des frais 2026"):
+          print(phrase)
+    hints:
+      - "Une fonction `propre(c)` qui renvoie `\"\"` pour `None`, sinon `\" \".join(str(c).split())`."
+      - "Associez l'en-tête et la ligne avec `zip`."
+      - "Gardez les couples dont la valeur n'est pas vide, et ignorez la ligne si aucun ne reste."
+    solution: |
+      def propre(cellule):
+          return "" if cellule is None else " ".join(str(cellule).split())
+
+
+      def tableau_en_phrases(tableau, titre):
+          entete, *lignes = tableau
+          phrases = []
+          for ligne in lignes:
+              couples = [f"{propre(e)} = {propre(v)}" for e, v in zip(entete, ligne) if propre(v)]
+              if couples:
+                  phrases.append(f"{titre} : " + " ; ".join(couples))
+          return phrases
+
+
+      tableau = [["Catégorie", "Hôtel\nParis", "Hôtel région"], ["Cadre", "120 €", "90 €"], ["Non-cadre", "100 €", None], [None, " ", ""]]
+      for phrase in tableau_en_phrases(tableau, "Barème des frais 2026"):
+          print(phrase)
+    explanations:
+      1: "Une fonction de nettoyage d'une cellule."
+      2: "Vide si None, sinon les espaces et retours à la ligne normalisés."
+      5: "La fonction reçoit le tableau extrait et son titre."
+      6: "L'en-tête et les lignes de données."
+      7: "Les phrases produites."
+      8: "Pour chaque ligne."
+      9: "Les couples colonne-valeur non vides."
+      10: "S'il en reste."
+      11: "Une phrase autonome, préfixée par le titre du tableau."
+      12: "Renvoie les phrases."
+      15: "Un tableau avec un en-tête coupé, une cellule manquante et une ligne vide."
+      16: "Pour chaque phrase."
+      17: "Affiche deux phrases autonomes."
+    check: |
+      t = [["Catégorie", "Hôtel\nParis", "Hôtel région"], ["Cadre", "120 €", "90 €"], ["Non-cadre", "100 €", None], [None, " ", ""]]
+      assert tableau_en_phrases(t, "Barème") == ["Barème : Catégorie = Cadre ; Hôtel Paris = 120 € ; Hôtel région = 90 €",
+                                                 "Barème : Catégorie = Non-cadre ; Hôtel Paris = 100 €"]
+      assert tableau_en_phrases([["A"]], "T") == [] and tableau_en_phrases([[" A ", "B"], [1, " 2\n3 "]], "T") == ["T : A = 1 ; B = 2 3"]
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Pourquoi l'extraction de texte d'un PDF est-elle difficile ?
+        choices:
+          - text: Un PDF décrit l'affichage des caractères sur la page, pas la structure du texte.
+            correct: true
+          - text: Les PDF sont toujours chiffrés.
+          - text: Les PDF ne contiennent que des images.
+          - text: Le texte est compressé de façon irréversible.
+        explanation: Colonnes, tableaux et en-têtes en découlent.
+        review: theorie
+      - type: single
+        prompt: Que faire d'un PDF scanné sans couche texte ?
+        choices:
+          - text: Le passer en OCR.
+            correct: true
+          - text: L'ignorer.
+          - text: Le découper à taille fixe.
+          - text: L'indexer tel quel.
+        explanation: Tesseract ou un service d'OCR, à 300 dpi et dans la langue du document.
+        review: theorie
+      - type: single
+        prompt: Comment repérer les en-têtes et pieds de page ?
+        choices:
+          - text: Ce sont les lignes répétées sur la plupart des pages, une fois les chiffres masqués.
+            correct: true
+          - text: Ce sont les lignes les plus longues.
+          - text: Ce sont les lignes en majuscules.
+          - text: On ne peut pas les repérer automatiquement.
+        explanation: Masquer les chiffres rend identiques « Page 1 » et « Page 2 ».
+        review: explications
+      - type: single
+        prompt: Dans les explications, pourquoi ajouter le titre de section au chunk ?
+        choices:
+          - text: Pour qu'un chunk qui ne nomme pas son sujet reste retrouvable.
+            correct: true
+          - text: Pour réduire le nombre de jetons.
+          - text: Pour trier les chunks.
+          - text: Pour chiffrer le contenu.
+        explanation: « Ce délai est porté à 60 jours » ne dit pas de quel délai il s'agit.
+        review: explications
+      - type: single
+        prompt: Dans quel ordre le découpeur récursif essaie-t-il les séparateurs ?
+        choices:
+          - text: Paragraphe, ligne, phrase, puis mot.
+            correct: true
+          - text: Mot, phrase, ligne, paragraphe.
+          - text: Au hasard.
+          - text: Seulement les phrases.
+        explanation: Il ne descend que pour les morceaux encore trop longs.
+        review: code
+      - type: single
+        prompt: Dans la démonstration 1, quel effet a le chevauchement sur le découpage à 150 caractères ?
+        choices:
+          - text: La réussite passe de 41 % à 56 %, avec 50 % de chunks en plus.
+            correct: true
+          - text: Aucun effet.
+          - text: La réussite atteint 100 %.
+          - text: Le nombre de chunks diminue.
+        explanation: Respecter les phrases reste plus efficace.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quel outil extrait des tableaux d'un PDF natif ?
+        choices:
+          - text: pdfplumber.
+            correct: true
+          - text: Tesseract.
+          - text: FAISS.
+          - text: ChromaDB.
+        explanation: Tesseract sert à l'OCR des scans.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          texte = "abcdefgh"
+          print([texte[i:i + 4] for i in range(0, len(texte), 3)])
+        choices:
+          - text: "['abcd', 'defg', 'gh']"
+            correct: true
+          - text: "['abcd', 'efgh']"
+          - text: "['abc', 'def', 'gh']"
+          - text: "['abcd', 'defg', 'ghij']"
+        explanation: Taille 4, pas de 3, donc un caractère de chevauchement.
+        review: explications
+      - type: single
+        prompt: Quelle taille de chunk est courante en pratique ?
+        choices:
+          - text: Entre 200 et 800 jetons.
+            correct: true
+          - text: Un seul jeton.
+          - text: 20 000 jetons.
+          - text: Toujours le document entier.
+        explanation: Le bon réglage se mesure sur un jeu de questions.
+        review: theorie
+      - type: single
+        prompt: Quel est le défaut des très grands chunks ?
+        choices:
+          - text: Leur embedding mélange plusieurs sujets et ils coûtent cher en jetons.
+            correct: true
+          - text: Ils coupent les phrases.
+          - text: Ils sont impossibles à indexer.
+          - text: Ils perdent les métadonnées.
+        explanation: Les petits chunks, eux, coupent souvent l'information.
+        review: demo
+      - type: single
+        prompt: Que contient le chemin de section d'un chunk ?
+        choices:
+          - text: La suite des titres qui le contiennent, par exemple « Règlement > Titre II > Article 6 ».
+            correct: true
+          - text: Le chemin du fichier sur le disque.
+          - text: La liste des chunks voisins.
+          - text: Son empreinte.
+        explanation: On le place en tête du texte vectorisé et en métadonnée.
+        review: code
+      - type: single
+        prompt: À quoi sert l'empreinte (hachage) d'un document ou d'un chunk ?
+        choices:
+          - text: À détecter qu'il a changé depuis la dernière ingestion.
+            correct: true
+          - text: À chiffrer son contenu.
+          - text: À le compresser.
+          - text: À calculer son embedding.
+        explanation: Elle permet une ingestion incrémentale.
+        review: theorie
+      - type: single
+        prompt: Un document a été supprimé de la source. Que faire dans l'index ?
+        choices:
+          - text: Supprimer tous ses chunks.
+            correct: true
+          - text: Rien, il sera ignoré.
+          - text: Le réindexer.
+          - text: Baisser son score.
+        explanation: Sinon l'assistant continue de le citer.
+        review: demo
+      - type: single
+        prompt: Un document a été modifié. Quelle est la bonne séquence ?
+        choices:
+          - text: Supprimer ses anciens chunks, puis ajouter les nouveaux.
+            correct: true
+          - text: Ajouter les nouveaux chunks à côté des anciens.
+          - text: Ne rien faire tant que le modèle n'a pas changé.
+          - text: Réindexer tout le corpus.
+        explanation: Sinon l'ancienne et la nouvelle version cohabitent.
+        review: theorie
+      - type: single
+        prompt: Pourquoi transformer chaque ligne d'un tableau en phrase autonome ?
+        choices:
+          - text: Pour qu'une ligne isolée dans un chunk reste compréhensible.
+            correct: true
+          - text: Pour réduire la taille du tableau.
+          - text: Pour trier les colonnes.
+          - text: Parce que les tableaux sont interdits dans un index.
+        explanation: Exemple - « Catégorie = Cadre ; Plafond = 120 € ».
+        review: explications
+      - type: single
+        prompt: Dans la démonstration 1, quelles stratégies obtiennent 100 % ?
+        choices:
+          - text: Le découpage par phrase et par rubrique entière.
+            correct: true
+          - text: Les découpages à taille fixe.
+          - text: Seulement le découpage avec chevauchement.
+          - text: Aucune.
+        explanation: Les unités de sens complètes l'emportent.
+        review: demo
+      - type: multiple
+        prompt: Quelles opérations font partie du nettoyage d'un texte extrait ?
+        choices:
+          - text: Retirer les en-têtes et pieds de page répétés.
+            correct: true
+          - text: Recoller les mots coupés en fin de ligne.
+            correct: true
+          - text: Normaliser les espaces et l'Unicode.
+            correct: true
+          - text: Supprimer les numéros de page d'origine des métadonnées.
+        explanation: La page d'origine est au contraire conservée pour citer.
+        review: theorie
+      - type: truefalse
+        prompt: Le chevauchement entre chunks augmente la taille de l'index.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Une partie du texte est stockée deux fois.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m08-c04-tp-strategies-chunking
+    kind: tp
+    title: Comparer des stratégies de chunking sur un manuel de procédures
+    expected: "Stratégie retenue"
+    estimated_hours: 1.25
+    context: |
+      Un manuel de 24 procédures internes doit alimenter un assistant RAG. Chaque procédure compte deux paragraphes, et plusieurs phrases ne nomment pas la procédure dont elles parlent (« Ce délai… », « Les pièces justificatives… »). Vous comparez cinq stratégies de découpage sur 96 questions dont la phrase-réponse est connue (manuel et questions générés ci-dessous).
+
+      ```python-run
+      import re
+      import numpy as np
+      from sklearn.feature_extraction.text import TfidfVectorizer
+
+      rng = np.random.default_rng(84)
+      procedures = ["remboursement des frais de transport", "déclaration d'un accident du travail", "demande de congé sans solde",
+                    "prêt de matériel informatique", "réservation d'une salle", "accueil d'un stagiaire", "départ à la retraite",
+                    "changement d'adresse", "demande d'acompte sur salaire", "inscription à une formation", "déclaration d'un sinistre automobile",
+                    "commande de fournitures", "création d'un compte informatique", "fermeture d'un compte informatique", "demande de badge visiteur",
+                    "remboursement d'un abonnement vélo", "mise en place du télétravail", "visite médicale de reprise", "dépôt d'une note de frais",
+                    "demande de mobilité interne", "organisation d'un séminaire", "achat d'un logiciel", "archivage des contrats", "envoi d'un courrier recommandé"]
+      services = ["paie", "achats", "informatique", "ressources humaines", "services généraux", "juridique", "comptabilité"]
+      documents, questions = [], []
+      for p in procedures:
+          s, n, m, t = rng.choice(services), int(rng.integers(2, 20)), int(rng.choice([1, 2, 3, 6])), int(rng.integers(1000, 9999))
+          p1 = [f"La procédure de {p} est gérée par le service {s}.", f"La demande est déposée dans le portail interne au moins {n} jours à l'avance.",
+                f"Le formulaire doit être validé par le responsable hiérarchique."]
+          p2 = [f"Ce délai peut être réduit en cas d'urgence motivée.", f"Les pièces justificatives sont conservées {m} an(s) par le service.",
+                f"Pour toute question, le correspondant est joignable au poste {t}."]
+          documents.append((p, p1, p2))
+          questions += [(f"Quel service gère la procédure de {p} ?", p1[0]), (f"Combien de jours à l'avance pour la procédure de {p} ?", p1[1]),
+                        (f"Combien de temps sont conservés les justificatifs pour la procédure de {p} ?", p2[1]),
+                        (f"Quel poste appeler pour la procédure de {p} ?", p2[2])]
+      markdown = "# Manuel des procédures\n\n" + "\n\n".join(f"## Procédure : {p}\n{' '.join(a)}\n\n{' '.join(b)}" for p, a, b in documents)
+      print(f"{len(markdown):,} caractères, {len(questions)} questions")
+      print(markdown[:400])
+      ```
+    objectives:
+      - Implémenter plusieurs stratégies de découpage
+      - Mesurer leur effet sur la recherche
+      - Choisir une stratégie et la justifier
+    steps:
+      - title: Taille fixe
+        instructions: |
+          Découpez le manuel en morceaux de 300 caractères, sans puis avec 60 caractères de chevauchement.
+      - title: Par paragraphes
+        instructions: |
+          Découpez selon les lignes vides (un chunk par paragraphe, titres compris).
+      - title: Par sections enrichies
+        instructions: |
+          Un chunk par paragraphe, précédé du chemin de section (« Manuel des procédures > Procédure : … ») ; puis un chunk par section entière (les deux paragraphes), précédé du même chemin.
+      - title: L'évaluation
+        instructions: |
+          Pour chaque stratégie, indexez les chunks avec TF-IDF et mesurez la part des questions dont le premier chunk retrouvé contient la phrase-réponse entière. Analysez les questions qui échouent.
+    deliverables:
+      - Le tableau comparatif des stratégies
+      - La stratégie retenue et l'analyse des échecs
+    criteria:
+      - {label: Implémentation des stratégies, points: 35}
+      - {label: Évaluation, points: 30}
+      - {label: Analyse des échecs, points: 20}
+      - {label: Choix justifié, points: 15}
+    solution: |
+      **Résultat attendu** : la taille fixe réussit 31 % des questions (41 % avec chevauchement), le découpage par paragraphes 50 %, avec ou sans chemin de section, et la section entière précédée de son chemin 100 %.
+
+      ```python
+      def taille_fixe(t, taille, chevauchement=0):
+          return [t[i:i + taille] for i in range(0, len(t), taille - chevauchement)]
+
+
+      def paragraphes(t):
+          return [p.strip() for p in t.split("\n\n") if p.strip()]
+
+
+      def sections_enrichies(t):
+          chunks, titre = [], ""
+          for bloc in paragraphes(t):
+              lignes = bloc.splitlines()
+              if lignes[0].startswith("## "):
+                  titre = lignes[0][3:]
+                  bloc = "\n".join(lignes[1:])
+              elif lignes[0].startswith("# "):
+                  continue
+              chunks.append(f"Manuel des procédures > {titre}\n{bloc}")
+          return chunks
+
+
+      def evaluer(chunks):
+          v = TfidfVectorizer(sublinear_tf=True).fit(chunks)
+          scores = (v.transform(chunks) @ v.transform([q for q, _ in questions]).T).toarray()
+          meilleurs = scores.argmax(axis=0)
+          succes = [reponse in chunks[i] for i, (_, reponse) in zip(meilleurs, questions)]
+          return float(np.mean(succes)), [q for (q, _), ok in zip(questions, succes) if not ok]
+
+
+      def sections_entieres(t):
+          return [f"Manuel des procédures > {bloc.strip()}" for bloc in t.split("## ")[1:]]
+
+
+      strategies = {"taille fixe 300": taille_fixe(markdown, 300), "taille fixe 300 + chevauchement 60": taille_fixe(markdown, 300, 60),
+                    "paragraphes": paragraphes(markdown), "paragraphes + chemin de section": sections_enrichies(markdown),
+                    "sections entières + chemin": sections_entieres(markdown)}
+      resultats = {}
+      for nom, chunks in strategies.items():
+          resultats[nom] = evaluer(chunks)
+          print(f"{nom:<36} : {len(chunks):>3} chunks, réussite {resultats[nom][0]:.0%}")
+      echecs = resultats["paragraphes"][1]
+      print(f"Échecs du découpage par paragraphes : {len(echecs)}, par exemple « {echecs[0]} »")
+      retenue = max(resultats, key=lambda n: resultats[n][0])
+      print(f"Stratégie retenue : {retenue} ({resultats[retenue][0]:.0%} de réussite)")
+      ```
+
+      **Explications**
+
+      - Les découpages à taille fixe coupent des phrases : une partie des réponses n'est entière dans aucun chunk retrouvé. Le chevauchement en récupère une partie.
+      - Le découpage par paragraphes ne coupe plus rien, mais les phrases du second paragraphe (« Les pièces justificatives sont conservées… ») ne disent pas de quelle procédure elles parlent : la recherche ne peut pas les relier à la question.
+      - Ajouter le **chemin de section** au second paragraphe ne suffit pas ici : le premier paragraphe de la même procédure contient aussi « la procédure de … » et l'emporte, alors qu'il ne contient pas la réponse. Les 48 échecs sont tous des questions sur le second paragraphe.
+      - Les procédures sont courtes (environ 450 caractères) : la **section entière**, précédée de son chemin, forme une unité de sens complète, et toutes les réponses sont retrouvées. Pour des sections longues, on combinerait sections, redécoupage récursif et chemin de section.
+      - La mesure porte sur la recherche seule ; il faudrait vérifier ensuite que la longueur des chunks retenus convient au budget de jetons.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m08-c04-projet-ingestion-incrementale
+    kind: projet
+    title: Un pipeline d'ingestion incrémental
+    expected: "Index à jour"
+    estimated_hours: 3
+    context: |
+      Le service documentaire d'une mutuelle publie ses guides en PDF et les met à jour plusieurs fois par mois. Vous écrivez le pipeline qui transforme le texte extrait des pages en chunks enrichis, les indexe, puis applique une mise à jour sans tout réindexer : un guide modifié, un guide ajouté, un guide supprimé. Les textes ci-dessous imitent la sortie d'un extracteur de PDF, avec ses défauts.
+
+      ```python-run
+      import hashlib
+      import re
+      from collections import Counter
+
+      ENTETE, PIED = "Mutuelle Horizon - Documentation adhérents", "Document public - page {n}"
+
+
+      def pdf(*pages):
+          return [f"{ENTETE}\n{texte}\n{PIED.format(n=i)}" for i, texte in enumerate(pages, start=1)]
+
+
+      sources_v1 = {
+          "guide-remboursements.pdf": pdf("## Consultations\nLes consultations chez un généraliste sont rem-\nboursées à 100 % de la base\nde remboursement.",
+                                          "## Optique\nLes lunettes sont prises en charge à hauteur de 150 euros\npar période de deux ans."),
+          "guide-adhesion.pdf": pdf("## Pièces à fournir\nL'adhésion demande une pièce d'identité et un relevé d'iden-\ntité bancaire.",
+                                    "## Délai\nLa couverture débute le premier jour du mois suivant\nla réception du dossier complet."),
+          "note-tiers-payant.pdf": pdf("## Tiers payant\nLa carte de tiers payant 2025 est valable jusqu'au 31 décembre 2025."),
+      }
+      sources_v2 = dict(sources_v1)
+      sources_v2["guide-remboursements.pdf"] = pdf("## Consultations\nLes consultations chez un généraliste sont rem-\nboursées à 100 % de la base\nde remboursement.",
+                                                   "## Optique\nLes lunettes sont prises en charge à hauteur de 200 euros\npar période de deux ans.")
+      sources_v2["guide-teleconsultation.pdf"] = pdf("## Téléconsultation\nLa téléconsultation est accessible 7 jours sur 7,\nsans avance de frais.")
+      del sources_v2["note-tiers-payant.pdf"]
+      print({d: len(p) for d, p in sources_v2.items()})
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. **Nettoyage** de chaque document : en-têtes et pieds de page détectés automatiquement (lignes répétées, chiffres masqués), césures recollées, lignes d'une même phrase réunies, page d'origine conservée.
+      2. **Découpage** selon les titres `##`, chaque chunk enrichi : identifiant stable, chemin « document > section », page, empreinte du contenu.
+      3. Un **index** (une recherche TF-IDF suffit) qui accepte l'ajout et la suppression de tous les chunks d'un document.
+      4. Le **plan d'ingestion** entre la version 1 et la version 2 (empreinte de chaque document) et son application.
+      5. Les **vérifications** : la question sur l'optique cite 200 euros après la mise à jour ; plus aucun chunk ne vient de la note supprimée ; seuls les documents nouveaux ou modifiés ont été retraités.
+      6. Un **journal** d'ingestion : date, documents traités par catégorie, nombre de chunks.
+      7. En local, l'extraction réelle de PDF avec PyMuPDF et l'index dans ChromaDB (`upsert` et `delete` avec un filtre sur la source).
+    objectives:
+      - Nettoyer un texte extrait de PDF
+      - Découper et enrichir des chunks
+      - Mettre à jour un index de façon incrémentale
+    deliverables:
+      - Le code du pipeline
+      - Le journal des deux ingestions
+      - Les vérifications après mise à jour
+    criteria:
+      - {label: Nettoyage, points: 20}
+      - {label: Découpage et enrichissement, points: 25}
+      - {label: Ingestion incrémentale, points: 30}
+      - {label: Vérifications et journal, points: 25}
+    solution: |
+      **Résultats de référence** : la seconde ingestion retraite deux documents sur quatre, en retire un, et laisse l'autre intact ; la question sur l'optique renvoie désormais le plafond de 200 euros.
+
+      ```python
+      from sklearn.feature_extraction.text import TfidfVectorizer
+
+
+      def nettoyer(pages):
+          repetees = Counter()
+          for p in pages:
+              repetees.update({re.sub(r"\d+", "#", l.strip()) for l in p.splitlines()})
+          a_retirer = {l for l, n in repetees.items() if n >= 0.6 * len(pages) and len(pages) > 1}
+          a_retirer |= {re.sub(r"\d+", "#", ENTETE), re.sub(r"\d+", "#", PIED.format(n=0))}   # un document d'une page
+          resultat = []
+          for numero, page in enumerate(pages, start=1):
+              lignes = []
+              for l in page.splitlines():
+                  if re.sub(r"\d+", "#", l.strip()) in a_retirer:
+                      continue
+                  if lignes and lignes[-1].endswith("-") and not l.startswith("##"):
+                      lignes[-1] = lignes[-1][:-1] + l.strip()
+                  elif lignes and not l.startswith("##") and not lignes[-1].startswith("##") and not lignes[-1].endswith("."):
+                      lignes[-1] += " " + l.strip()
+                  else:
+                      lignes.append(l.strip())
+              resultat.append((numero, lignes))
+          return resultat
+
+
+      def chunker(document, pages):
+          chunks = []
+          for numero, lignes in nettoyer(pages):
+              section = None
+              for l in lignes:
+                  if l.startswith("## "):
+                      section = l[3:]
+                  elif section:
+                      chunks.append({"id": f"{document}#{len(chunks)}", "texte": f"{document} > {section}\n{l}",
+                                     "meta": {"source": document, "section": section, "page": numero,
+                                              "empreinte": hashlib.sha256(l.encode()).hexdigest()[:12]}})
+          return chunks
+
+
+      class Index:
+          def __init__(self):
+              self.chunks = []
+
+          def ajouter(self, chunks):
+              self.chunks += chunks
+
+          def retirer(self, document):
+              self.chunks = [c for c in self.chunks if c["meta"]["source"] != document]
+
+          def chercher(self, question):
+              textes = [c["texte"] for c in self.chunks]
+              v = TfidfVectorizer().fit(textes)
+              scores = (v.transform(textes) @ v.transform([question]).T).toarray().ravel()
+              return self.chunks[int(scores.argmax())]
+
+
+      def empreinte(pages):
+          return hashlib.sha256("\n".join(pages).encode()).hexdigest()
+
+
+      def ingerer(index, etat, sources, journal):
+          nouvelles = {d: empreinte(p) for d, p in sources.items()}
+          plan = {"ajouter": sorted(set(nouvelles) - set(etat)), "retirer": sorted(set(etat) - set(nouvelles)),
+                  "reindexer": sorted(d for d in set(etat) & set(nouvelles) if etat[d] != nouvelles[d])}
+          plan["inchanges"] = sorted(set(etat) & set(nouvelles) - set(plan["reindexer"]))
+          for d in plan["retirer"] + plan["reindexer"]:
+              index.retirer(d)
+          traites = 0
+          for d in plan["ajouter"] + plan["reindexer"]:
+              chunks = chunker(d, sources[d])
+              index.ajouter(chunks)
+              traites += len(chunks)
+          journal.append({"date": "2026-12-21", **{k: len(v) for k, v in plan.items()}, "chunks_traites": traites, "chunks_index": len(index.chunks)})
+          return nouvelles, plan
+
+
+      index, journal = Index(), []
+      etat, _ = ingerer(index, {}, sources_v1, journal)
+      print("Avant :", index.chercher("Quelle prise en charge pour les lunettes ?")["texte"])
+      etat, plan = ingerer(index, etat, sources_v2, journal)
+      print("Plan :", plan)
+      reponse = index.chercher("Quelle prise en charge pour les lunettes ?")
+      print("Après :", reponse["texte"], "| page", reponse["meta"]["page"])
+      assert "200 euros" in reponse["texte"]
+      assert not any(c["meta"]["source"] == "note-tiers-payant.pdf" for c in index.chunks)
+      assert index.chercher("Quels documents fournir pour adhérer ?")["meta"]["source"] == "guide-adhesion.pdf"
+      for ligne in journal:
+          print("Journal :", ligne)
+      print(f"Index à jour : {len(index.chunks)} chunks issus de {len({c['meta']['source'] for c in index.chunks})} documents")
+      ```
+
+      **Points d'attention**
+
+      - Le nettoyage traite le cas d'un document d'**une seule page**, où la détection par répétition ne fonctionne pas : les motifs d'en-tête connus de l'éditeur sont ajoutés à la liste.
+      - Les chunks d'un document modifié sont **supprimés avant** l'ajout des nouveaux : sans cela, 150 et 200 euros coexisteraient dans l'index.
+      - La suppression de la note sur le tiers payant est indispensable : elle annonçait une carte valable jusqu'à fin 2025.
+      - Le journal rend l'ingestion **auditable** ; en production, on y ajoute les erreurs d'extraction et les pages passées en OCR.

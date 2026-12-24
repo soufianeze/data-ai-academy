@@ -1,0 +1,916 @@
+# Module 8, chapitre 5 : Retrieval et reranking
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur BM25, la recherche hybride, la fusion RRF et le reranking par cross-encoder.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-idf
+    title: L'IDF de BM25
+    difficulty: facile
+    objective: Calculer le poids d'un terme selon sa rareté.
+    statement: |
+      Écrivez `idf(n, nt)` qui renvoie l'IDF de BM25 d'un terme présent dans `nt` documents parmi `n` : `ln(1 + (n - nt + 0.5) / (nt + 0.5))`, arrondi à 3 décimales.
+    starter_code: |
+      import math
+
+
+      def idf(n, nt):
+          return round(math.log(n / nt), 3)
+
+
+      print(idf(1000, 1), idf(1000, 500), idf(1000, 1000))
+    hints:
+      - "`math.log` est le logarithme népérien."
+      - "Respectez les 0,5 au numérateur et au dénominateur."
+      - "Arrondissez avec `round(..., 3)`."
+    solution: |
+      import math
+
+
+      def idf(n, nt):
+          return round(math.log(1 + (n - nt + 0.5) / (nt + 0.5)), 3)
+
+
+      print(idf(1000, 1), idf(1000, 500), idf(1000, 1000))
+    explanations:
+      1: "Le module mathématique."
+      4: "La fonction reçoit le nombre de documents et le nombre de documents contenant le terme."
+      5: "La formule de BM25, toujours positive grâce au « 1 + »."
+      8: "Affiche 6.503 0.693 0.0 - un terme rare pèse lourd, un terme partout ne pèse presque rien."
+    check: |
+      assert (idf(1000, 1), idf(1000, 500), idf(1000, 1000)) == (6.503, 0.693, 0.0)
+      assert idf(10, 2) == round(__import__("math").log(1 + 8.5 / 2.5), 3)
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-terme
+    title: La contribution d'un terme
+    difficulty: facile
+    objective: Comprendre la saturation et la normalisation par la longueur.
+    statement: |
+      Écrivez `contribution(f, longueur, moyenne, idf, k1=1.5, b=0.75)` qui renvoie la contribution BM25 d'un terme présent `f` fois dans un document de `longueur` mots, quand la longueur moyenne est `moyenne` : `idf * f * (k1 + 1) / (f + k1 * (1 - b + b * longueur / moyenne))`. Renvoyez 0.0 si `f` vaut 0. Arrondissez à 3 décimales.
+    starter_code: |
+      def contribution(f, longueur, moyenne, idf, k1=1.5, b=0.75):
+          return round(idf * f, 3)
+
+
+      print([contribution(f, 20, 20, 1.0) for f in [0, 1, 2, 10]], contribution(1, 80, 20, 1.0))
+    hints:
+      - "Traitez d'abord le cas `f == 0`."
+      - "Le dénominateur contient la normalisation par la longueur."
+      - "Arrondissez le résultat."
+    solution: |
+      def contribution(f, longueur, moyenne, idf, k1=1.5, b=0.75):
+          if f == 0:
+              return 0.0
+          norme = k1 * (1 - b + b * longueur / moyenne)
+          return round(idf * f * (k1 + 1) / (f + norme), 3)
+
+
+      print([contribution(f, 20, 20, 1.0) for f in [0, 1, 2, 10]], contribution(1, 80, 20, 1.0))
+    explanations:
+      1: "La fonction reçoit les occurrences, la longueur du document, la longueur moyenne, l'IDF et les paramètres."
+      2: "Un terme absent."
+      3: "Ne contribue pas."
+      4: "Le terme de normalisation par la longueur."
+      5: "La contribution, qui sature quand f augmente."
+      8: "Affiche [0.0, 1.0, 1.429, 2.174] 0.426."
+    check: |
+      assert [contribution(f, 20, 20, 1.0) for f in [0, 1, 2, 10]] == [0.0, 1.0, 1.429, 2.174]
+      assert contribution(1, 80, 20, 1.0) == 0.426 and contribution(3, 20, 20, 2.0, k1=1.2, b=0.0) == round(2 * 3 * 2.2 / 4.2, 3)
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-rrf
+    title: La fusion RRF
+    difficulty: facile
+    objective: Fusionner des classements par leurs rangs.
+    statement: |
+      Écrivez `rrf(listes, k=60)` : chaque liste est un classement de documents (du meilleur au moins bon). Chaque document reçoit la somme de `1 / (k + rang)` sur les listes où il apparaît (rang à partir de 1). Renvoyez les documents triés par score décroissant ; à égalité, par ordre de première apparition (en parcourant les listes dans l'ordre).
+    starter_code: |
+      def rrf(listes, k=60):
+          return listes[0]
+
+
+      print(rrf([["a", "b", "c"], ["c", "a", "d"]]))
+    hints:
+      - "Un dictionnaire conserve l'ordre d'insertion : il donne l'ordre de première apparition."
+      - "`enumerate(liste, start=1)` donne le rang."
+      - "`sorted` est stable : triez les clés par score décroissant."
+    solution: |
+      def rrf(listes, k=60):
+          scores = {}
+          for liste in listes:
+              for rang, doc in enumerate(liste, start=1):
+                  scores[doc] = scores.get(doc, 0.0) + 1 / (k + rang)
+          return sorted(scores, key=lambda d: -scores[d])
+
+
+      print(rrf([["a", "b", "c"], ["c", "a", "d"]]))
+    explanations:
+      1: "La fonction reçoit les classements et la constante k."
+      2: "Le score de chaque document, dans l'ordre de première apparition."
+      3: "Pour chaque classement."
+      4: "Pour chaque document et son rang."
+      5: "On ajoute 1 / (k + rang)."
+      6: "Les documents par score décroissant ; le tri stable préserve l'ordre d'apparition à égalité."
+      9: "Affiche ['a', 'c', 'b', 'd']."
+    check: |
+      assert rrf([["a", "b", "c"], ["c", "a", "d"]]) == ["a", "c", "b", "d"]
+      assert rrf([["x", "y"], ["y", "x"]]) == ["x", "y"], "À égalité, l'ordre de première apparition."
+      assert rrf([["a"], ["b", "a"]], k=0) == ["a", "b"] and rrf([]) == []
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-fusion-ponderee
+    title: La fusion pondérée
+    difficulty: intermediaire
+    objective: Combiner des scores d'échelles différentes.
+    statement: |
+      Écrivez `fusion_ponderee(s_lexical, s_semantique, alpha)` : les deux arguments sont des tableaux NumPy de scores pour les mêmes documents. Normalisez chacun en min-max (un tableau constant devient un tableau de zéros), combinez `alpha * sémantique + (1 - alpha) * lexical`, et renvoyez la liste des indices des documents par score décroissant (tri stable).
+    starter_code: |
+      import numpy as np
+
+
+      def fusion_ponderee(s_lexical, s_semantique, alpha):
+          return np.argsort(-(alpha * s_semantique + (1 - alpha) * s_lexical)).tolist()
+
+
+      print(fusion_ponderee(np.array([12.0, 3.0, 0.0]), np.array([0.30, 0.45, 0.40]), 0.5))
+    hints:
+      - "Écrivez une fonction `minmax(s)` qui gère le cas `s.max() == s.min()`."
+      - "Combinez les scores normalisés."
+      - "`np.argsort(-score, kind=\"stable\").tolist()`."
+    solution: |
+      import numpy as np
+
+
+      def minmax(s):
+          etendue = s.max() - s.min()
+          return np.zeros_like(s, dtype=float) if etendue == 0 else (s - s.min()) / etendue
+
+
+      def fusion_ponderee(s_lexical, s_semantique, alpha):
+          score = alpha * minmax(s_semantique) + (1 - alpha) * minmax(s_lexical)
+          return np.argsort(-score, kind="stable").tolist()
+
+
+      print(fusion_ponderee(np.array([12.0, 3.0, 0.0]), np.array([0.30, 0.45, 0.40]), 0.5))
+    explanations:
+      1: "NumPy."
+      4: "La normalisation min-max."
+      5: "L'étendue des scores."
+      6: "Zéros si les scores sont tous égaux, sinon ramenés entre 0 et 1."
+      9: "La fonction reçoit les deux séries de scores et le poids du sémantique."
+      10: "La combinaison des scores normalisés."
+      11: "Les indices du meilleur au moins bon."
+      14: "Affiche [1, 0, 2]."
+    check: |
+      import numpy as np
+      assert fusion_ponderee(np.array([12.0, 3.0, 0.0]), np.array([0.30, 0.45, 0.40]), 0.5) == [1, 0, 2]
+      assert fusion_ponderee(np.array([12.0, 3.0, 0.0]), np.array([0.30, 0.45, 0.40]), 0.0) == [0, 1, 2]
+      assert fusion_ponderee(np.array([1.0, 1.0]), np.array([0.2, 0.9]), 0.5) == [1, 0]
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-bm25
+    title: Un BM25 complet
+    difficulty: intermediaire
+    objective: Calculer les scores BM25 d'une question sur un corpus.
+    statement: |
+      Écrivez `bm25(documents, question, k1=1.5, b=0.75)` : `documents` est une liste de listes de mots, `question` une liste de mots. Renvoyez la liste des scores BM25 de chaque document, arrondis à 3 décimales, avec l'IDF `ln(1 + (N - nt + 0.5) / (nt + 0.5))`. Un mot répété dans la question compte une seule fois.
+    starter_code: |
+      def bm25(documents, question, k1=1.5, b=0.75):
+          return [float(sum(m in d for m in question)) for d in documents]
+
+
+      docs = [["badge", "perdu", "accueil"], ["badge", "parking", "erreur", "e042", "lecteur"], ["mot", "passe"]]
+      print(bm25(docs, ["badge", "perdu"]))
+    hints:
+      - "Comptez les mots de chaque document avec `Counter` et calculez la longueur moyenne."
+      - "`nt` est le nombre de documents qui contiennent le mot."
+      - "Parcourez `set(question)` pour ne compter chaque mot qu'une fois."
+    solution: |
+      import math
+      from collections import Counter
+
+
+      def bm25(documents, question, k1=1.5, b=0.75):
+          comptes = [Counter(d) for d in documents]
+          n, moyenne = len(documents), sum(len(d) for d in documents) / len(documents)
+          scores = []
+          for d, c in zip(documents, comptes):
+              total = 0.0
+              for mot in set(question):
+                  if c[mot]:
+                      nt = sum(mot in autre for autre in comptes)
+                      idf = math.log(1 + (n - nt + 0.5) / (nt + 0.5))
+                      total += idf * c[mot] * (k1 + 1) / (c[mot] + k1 * (1 - b + b * len(d) / moyenne))
+              scores.append(round(total, 3))
+          return scores
+
+
+      docs = [["badge", "perdu", "accueil"], ["badge", "parking", "erreur", "e042", "lecteur"], ["mot", "passe"]]
+      print(bm25(docs, ["badge", "perdu"]))
+    explanations:
+      1: "Le module mathématique."
+      2: "Un compteur de mots."
+      5: "La fonction reçoit les documents découpés en mots et la question."
+      6: "Les occurrences de chaque mot, par document."
+      7: "Le nombre de documents et leur longueur moyenne."
+      8: "Les scores."
+      9: "Pour chaque document."
+      10: "Son score."
+      11: "Pour chaque mot distinct de la question."
+      12: "S'il est présent dans le document."
+      13: "Le nombre de documents qui le contiennent."
+      14: "Son IDF."
+      15: "Sa contribution, avec saturation et normalisation par la longueur."
+      16: "Le score arrondi."
+      17: "Renvoie les scores."
+      20: "Trois petits documents."
+      21: "Affiche [1.519, 0.384, 0.0] - le document qui contient « perdu » l'emporte."
+    check: |
+      d = [["badge", "perdu", "accueil"], ["badge", "parking", "erreur", "e042", "lecteur"], ["mot", "passe"]]
+      s = bm25(d, ["badge", "perdu"])
+      assert s[0] > s[1] > s[2] == 0.0 and abs(s[0] - 1.519) < 0.002 and abs(s[1] - 0.384) < 0.002
+      assert bm25(d, ["badge", "badge", "perdu"]) == s, "Un mot répété dans la question compte une fois."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-reclasser
+    title: Reclasser les candidats
+    difficulty: intermediaire
+    objective: Appliquer un reranker à une liste de candidats.
+    statement: |
+      Écrivez `reclasser(question, candidats, scorer, k)` : `scorer(question, passage)` renvoie un score de pertinence. Renvoyez les `k` meilleurs candidats sous forme de couples `(passage, score)` par score décroissant ; à égalité, l'ordre d'origine des candidats est conservé. Le reranker ne doit être appelé **qu'une fois** par candidat.
+    starter_code: |
+      def reclasser(question, candidats, scorer, k):
+          return [(c, scorer(question, c)) for c in candidats[:k]]
+
+
+      def recouvrement(q, p):
+          return len(set(q.split()) & set(p.split()))
+
+
+      print(reclasser("badge perdu accueil", ["erreur badge parking", "badge perdu signalé accueil", "mot de passe"], recouvrement, 2))
+    hints:
+      - "Calculez d'abord les scores dans une liste de couples."
+      - "`sorted(..., key=lambda x: -x[1])` est stable."
+      - "Gardez les `k` premiers."
+    solution: |
+      def reclasser(question, candidats, scorer, k):
+          notes = [(c, scorer(question, c)) for c in candidats]
+          return sorted(notes, key=lambda x: -x[1])[:k]
+
+
+      def recouvrement(q, p):
+          return len(set(q.split()) & set(p.split()))
+
+
+      print(reclasser("badge perdu accueil", ["erreur badge parking", "badge perdu signalé accueil", "mot de passe"], recouvrement, 2))
+    explanations:
+      1: "La fonction reçoit la question, les candidats, le reranker et k."
+      2: "Un score par candidat, calculé une seule fois."
+      3: "Le tri stable par score décroissant, limité à k."
+      6: "Un reranker très simple pour l'exemple."
+      7: "Le nombre de mots communs."
+      10: "Affiche [('badge perdu signalé accueil', 3), ('erreur badge parking', 1)]."
+    check: |
+      appels = []
+      def espion(q, p):
+          appels.append(p)
+          return len(set(q.split()) & set(p.split()))
+      r = reclasser("badge perdu accueil", ["erreur badge parking", "badge perdu signalé accueil", "mot de passe"], espion, 2)
+      assert r == [("badge perdu signalé accueil", 3), ("erreur badge parking", 1)] and len(appels) == 3
+      assert reclasser("a", ["x", "y"], lambda q, p: 0, 5) == [("x", 0), ("y", 0)]
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-ndcg
+    title: Le nDCG
+    difficulty: avance
+    objective: Évaluer un classement avec des pertinences graduées.
+    statement: |
+      Écrivez `ndcg(pertinences, jugements, k)` : `pertinences` donne la pertinence des résultats renvoyés, dans l'ordre ; `jugements` celle de **tous** les documents pertinents du corpus. DCG@k = somme sur les k premiers rangs i (à partir de 1) de `pertinence / log2(i + 1)` ; l'IDCG est le DCG des jugements triés par ordre décroissant. Renvoyez DCG / IDCG arrondi à 3 décimales (0.0 si l'IDCG est nul).
+    starter_code: |
+      def ndcg(pertinences, jugements, k):
+          return round(sum(pertinences[:k]) / max(1, sum(jugements)), 3)
+
+
+      print(ndcg([1, 0, 2, 1, 0], [2, 1, 1], 5), ndcg([1, 1, 0], [2, 1, 1], 5))
+    hints:
+      - "Écrivez une fonction interne `dcg(liste)` qui parcourt `enumerate(liste[:k], start=1)`."
+      - "`math.log2(i + 1)`."
+      - "IDCG = `dcg(sorted(jugements, reverse=True))`."
+    solution: |
+      import math
+
+
+      def ndcg(pertinences, jugements, k):
+          def dcg(liste):
+              return sum(p / math.log2(i + 1) for i, p in enumerate(liste[:k], start=1))
+
+          ideal = dcg(sorted(jugements, reverse=True))
+          return round(dcg(pertinences) / ideal, 3) if ideal else 0.0
+
+
+      print(ndcg([1, 0, 2, 1, 0], [2, 1, 1], 5), ndcg([1, 1, 0], [2, 1, 1], 5))
+    explanations:
+      1: "Le module mathématique."
+      4: "La fonction reçoit les pertinences renvoyées, les jugements du corpus et k."
+      5: "Le gain cumulé actualisé d'une liste."
+      6: "Chaque pertinence est divisée par le logarithme de son rang plus un."
+      8: "Le meilleur DCG possible."
+      9: "Le rapport, ou 0 sans document pertinent."
+      12: "Affiche 0.776 0.521."
+    check: |
+      assert ndcg([1, 0, 2, 1, 0], [2, 1, 1], 5) == 0.776 and ndcg([1, 1, 0], [2, 1, 1], 5) == 0.521
+      assert ndcg([2, 1, 1], [2, 1, 1], 3) == 1.0 and ndcg([0, 0], [], 2) == 0.0 and ndcg([2, 0, 0], [2, 2], 1) == 1.0
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-nb-candidats
+    title: Combien de candidats ?
+    difficulty: avance
+    objective: Régler le nombre de candidats du reranker sous contrainte de latence.
+    statement: |
+      Écrivez `choisir_candidats(rangs, options, budget_ms, ms_par_candidat, taux_reranker)` : `rangs` donne, pour chaque question, le rang du bon passage dans la liste hybride. Pour chaque nombre de candidats `n` de `options` dont la latence `n * ms_par_candidat` ne dépasse pas le budget, le rappel final estimé est `taux_reranker × part des questions dont le rang est ≤ n`. Renvoyez `(n, rappel)` du meilleur rappel (arrondi à 3 décimales) ; à égalité, le plus petit `n`. Renvoyez `None` si aucune option ne respecte le budget.
+    starter_code: |
+      def choisir_candidats(rangs, options, budget_ms, ms_par_candidat, taux_reranker):
+          n = max(options)
+          return n, round(taux_reranker * sum(r <= n for r in rangs) / len(rangs), 3)
+
+
+      rangs = [1, 3, 8, 15, 2, 40, 1, 6, 22, 4]
+      print(choisir_candidats(rangs, [5, 10, 20, 50], 300, 12, 0.95))
+    hints:
+      - "Filtrez les options qui respectent le budget, triées par ordre croissant."
+      - "Calculez le rappel de chacune."
+      - "Ne remplacez la meilleure que si le rappel est strictement supérieur."
+    solution: |
+      def choisir_candidats(rangs, options, budget_ms, ms_par_candidat, taux_reranker):
+          meilleur = None
+          for n in sorted(options):
+              if n * ms_par_candidat > budget_ms:
+                  continue
+              rappel = round(taux_reranker * sum(r <= n for r in rangs) / len(rangs), 3)
+              if meilleur is None or rappel > meilleur[1]:
+                  meilleur = (n, rappel)
+          return meilleur
+
+
+      rangs = [1, 3, 8, 15, 2, 40, 1, 6, 22, 4]
+      print(choisir_candidats(rangs, [5, 10, 20, 50], 300, 12, 0.95))
+    explanations:
+      1: "La fonction reçoit les rangs, les options, le budget et les caractéristiques du reranker."
+      2: "Le meilleur réglage trouvé."
+      3: "Les options par ordre croissant."
+      4: "Trop lente pour le budget."
+      5: "Elle est écartée."
+      6: "Le rappel final estimé."
+      7: "S'il est strictement meilleur."
+      8: "Ce réglage devient la référence."
+      9: "Renvoie le réglage retenu."
+      12: "Le rang du bon passage pour dix questions."
+      13: "Affiche (20, 0.76) - 50 candidats dépasseraient le budget."
+    check: |
+      r = [1, 3, 8, 15, 2, 40, 1, 6, 22, 4]
+      assert choisir_candidats(r, [5, 10, 20, 50], 300, 12, 0.95) == (20, 0.76)
+      assert choisir_candidats(r, [50, 5, 10, 20], 1000, 12, 1.0) == (50, 1.0)
+      assert choisir_candidats([1, 2], [5, 10], 1000, 1, 1.0) == (5, 1.0) and choisir_candidats(r, [50], 100, 12, 1.0) is None
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Sur quel type de question BM25 est-il particulièrement fort ?
+        choices:
+          - text: Les identifiants et termes exacts, comme un code d'erreur.
+            correct: true
+          - text: Les reformulations avec des synonymes.
+          - text: Les questions dans une autre langue.
+          - text: Les questions très longues.
+        explanation: Un terme rare est très discriminant.
+        review: theorie
+      - type: single
+        prompt: Que règle le paramètre b de BM25 ?
+        choices:
+          - text: La normalisation par la longueur du document.
+            correct: true
+          - text: La saturation des occurrences.
+          - text: Le nombre de résultats.
+          - text: La langue.
+        explanation: k1 règle la saturation.
+        review: theorie
+      - type: single
+        prompt: Pourquoi RRF ne demande-t-il pas de calibrer les scores ?
+        choices:
+          - text: Il n'utilise que les rangs des documents dans chaque liste.
+            correct: true
+          - text: Il normalise les scores en min-max.
+          - text: Il n'utilise que la recherche sémantique.
+          - text: Il entraîne un modèle de fusion.
+        explanation: Les échelles de BM25 et du cosinus n'ont alors aucune importance.
+        review: explications
+      - type: single
+        prompt: Pourquoi un cross-encoder est-il plus précis qu'un bi-encoder ?
+        choices:
+          - text: Il lit la question et le passage ensemble.
+            correct: true
+          - text: Il utilise des vecteurs plus grands.
+          - text: Il encode les passages à l'avance.
+          - text: Il ignore les mots rares.
+        explanation: C'est aussi pourquoi il est trop lent pour tout le corpus.
+        review: theorie
+      - type: single
+        prompt: Dans le code commenté, quelle méthode réussit le mieux les formulations familières ?
+        choices:
+          - text: La recherche sémantique (MRR 0,85 sur ces questions).
+            correct: true
+          - text: BM25.
+          - text: Aucune.
+          - text: Elles réussissent toutes autant.
+        explanation: BM25 n'obtient que 0,21 sur ces questions.
+        review: code
+      - type: single
+        prompt: Dans la démonstration 1, pourquoi le rappel final plafonne-t-il à 5 candidats ?
+        choices:
+          - text: Le reranker ne peut pas remonter un passage qui ne lui est pas transmis.
+            correct: true
+          - text: Le reranker est trop lent.
+          - text: Le LLM refuse plus de 5 passages.
+          - text: La recherche hybride est désactivée.
+        explanation: Avec 5 candidats, seuls 62 % des bons passages sont transmis.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle est la principale faiblesse de BM25 ?
+        choices:
+          - text: Il ignore les synonymes et les reformulations.
+            correct: true
+          - text: Il est très lent.
+          - text: Il ne gère pas les codes.
+          - text: Il demande un GPU.
+        explanation: « voiture » et « véhicule » n'ont aucun mot commun.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          scores = {}
+          for liste in [["a", "b"], ["b", "c"]]:
+              for rang, d in enumerate(liste, start=1):
+                  scores[d] = scores.get(d, 0) + 1 / (60 + rang)
+          print(max(scores, key=scores.get))
+        choices:
+          - text: "b"
+            correct: true
+          - text: "a"
+          - text: "c"
+          - text: Une erreur.
+        explanation: « b » apparaît dans les deux listes.
+        review: explications
+      - type: single
+        prompt: Que se passe-t-il quand un mot apparaît 50 fois dans un document, avec BM25 ?
+        choices:
+          - text: Sa contribution sature, à peine plus qu'avec 10 occurrences.
+            correct: true
+          - text: Sa contribution est multipliée par 50.
+          - text: Le document est exclu.
+          - text: Le score devient négatif.
+        explanation: La limite vaut k1 + 1 fois l'IDF.
+        review: explications
+      - type: single
+        prompt: Dans une fusion pondérée, pourquoi normaliser les scores ?
+        choices:
+          - text: BM25 et le cosinus ont des échelles très différentes.
+            correct: true
+          - text: Pour réduire la latence.
+          - text: Parce que RRF l'exige.
+          - text: Pour supprimer les doublons.
+        explanation: Sans normalisation, l'une des deux méthodes écrase l'autre.
+        review: demo
+      - type: single
+        prompt: Quelle architecture combine vitesse et précision ?
+        choices:
+          - text: Recherche hybride sur tout le corpus, puis reranker sur quelques dizaines de candidats.
+            correct: true
+          - text: Reranker sur tout le corpus.
+          - text: Recherche lexicale seule.
+          - text: Envoyer tout le corpus au LLM.
+        explanation: C'est l'entonnoir rappel puis précision.
+        review: theorie
+      - type: single
+        prompt: Dans le code commenté, que gagne le reranker par rapport à l'hybride RRF ?
+        choices:
+          - text: Le rappel@1 passe de 68 % à 99 %.
+            correct: true
+          - text: Rien.
+          - text: Il réduit le rappel.
+          - text: Il ne traite que les codes.
+        explanation: Il relit les 20 candidats avec la question.
+        review: code
+      - type: single
+        prompt: Que mesure le MRR ?
+        choices:
+          - text: La moyenne de l'inverse du rang du premier bon passage.
+            correct: true
+          - text: La part des questions sans réponse.
+          - text: Le temps moyen de réponse.
+          - text: Le nombre moyen de passages renvoyés.
+        explanation: Un bon passage au rang 2 rapporte 0,5.
+        review: theorie
+      - type: single
+        prompt: Que vaut le nDCG d'un classement dans l'ordre idéal ?
+        choices:
+          - text: "1"
+            correct: true
+          - text: "0"
+          - text: Le nombre de documents pertinents.
+          - text: Il dépend de k uniquement.
+        explanation: Il est normalisé par le DCG idéal.
+        review: demo
+      - type: single
+        prompt: Le bon passage est souvent au-delà du 20e rang de la recherche hybride. Que faire en priorité ?
+        choices:
+          - text: Améliorer le rappel en amont, ou transmettre plus de candidats au reranker.
+            correct: true
+          - text: Changer de reranker.
+          - text: Fournir moins de passages au LLM.
+          - text: Baisser la température.
+        explanation: Le reranker ne voit pas ces passages.
+        review: demo
+      - type: single
+        prompt: Quel paramètre se règle sur un jeu d'évaluation dans une fusion pondérée ?
+        choices:
+          - text: Le poids α entre sémantique et mots-clés.
+            correct: true
+          - text: La constante 60 de RRF.
+          - text: La dimension des embeddings.
+          - text: Le nombre de documents du corpus.
+        explanation: Le bon α change avec le corpus et les modèles.
+        review: demo
+      - type: multiple
+        prompt: Qu'apporte la recherche hybride ?
+        choices:
+          - text: Les termes exacts grâce à BM25.
+            correct: true
+          - text: Les reformulations grâce aux embeddings.
+            correct: true
+          - text: Une meilleure robustesse que chaque méthode seule.
+            correct: true
+          - text: La suppression du besoin d'évaluer.
+        explanation: Tout réglage se vérifie sur un jeu d'évaluation.
+        review: theorie
+      - type: truefalse
+        prompt: Un LLM peut servir de reranker, au prix d'une latence plus élevée.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: On lui demande de noter la pertinence de chaque candidat.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m08-c05-tp-fusion-hybride
+    kind: tp
+    title: Régler la fusion d'une recherche hybride
+    expected: "Fusion retenue"
+    estimated_hours: 1.25
+    context: |
+      Le support informatique d'une collectivité dispose de 120 fiches et de 120 questions de test, réparties en un jeu de **réglage** et un jeu de **test**. Les questions mêlent des codes d'erreur et des formulations familières. Vous comparez BM25, la recherche « sémantique », RRF et la fusion pondérée, en réglant la fusion sur le jeu de réglage uniquement (données générées ci-dessous).
+
+      ```python-run
+      import math
+      import re
+      from collections import Counter
+      import numpy as np
+      from sklearn.feature_extraction.text import TfidfVectorizer
+
+      rng = np.random.default_rng(17)
+      SYNONYMES = {"voiture": "véhicule", "portable": "ordinateur", "pc": "ordinateur", "panne": "problème", "souci": "problème",
+                   "égaré": "perte", "perdu": "perte", "smartphone": "mobile", "téléphone": "mobile", "badge": "carte d'accès",
+                   "écran": "moniteur", "imprimer": "imprimante", "réseau": "wifi"}
+      objets = ["véhicule", "ordinateur", "imprimante", "moniteur", "mobile", "carte d'accès", "messagerie", "wifi", "vpn", "scanner",
+                "tablette", "casque", "clavier", "visioconférence", "logiciel de paie", "station d'accueil", "agenda partagé", "intranet",
+                "parapheur électronique", "coffre-fort numérique", "visiophone", "photocopieur", "serveur de fichiers", "lecteur de cartes"]
+      inverse = {}
+      for synonyme, concept in SYNONYMES.items():
+          inverse.setdefault(concept, []).append(synonyme)
+      passages, questions = [], []
+      for o in objets:
+          for code in rng.choice(range(100, 999), 3, replace=False):
+              passages.append(f"Erreur E{code} sur {o} : redémarrez puis contactez le support informatique.")
+              questions.append((f"que faire pour l'erreur E{code} ?", len(passages) - 1))
+          passages.append(f"Pour signaler un problème de {o}, ouvrez un ticket dans le portail du support.")
+          questions.append((f"j'ai une panne de {rng.choice(inverse.get(o, [o]))}", len(passages) - 1))
+          passages.append(f"La perte de {o} doit être déclarée sous 24 heures au service sécurité.")
+          questions.append((f"j'ai égaré mon {rng.choice(inverse.get(o, [o]))}", len(passages) - 1))
+      ordre = rng.permutation(len(questions))
+      reglage, test = [questions[i] for i in ordre[:60]], [questions[i] for i in ordre[60:]]
+      print(len(passages), "fiches ;", len(reglage), "questions de réglage ;", len(test), "questions de test")
+      ```
+    objectives:
+      - Implémenter BM25 et une recherche par concepts
+      - Comparer RRF et fusion pondérée
+      - Régler un paramètre sans fuite vers le jeu de test
+    steps:
+      - title: Les deux recherches
+        instructions: |
+          Implémentez BM25 (k1 = 1,5, b = 0,75) sur les mots, et une recherche « sémantique » : synonymes ramenés à leur concept, TF-IDF sur les mots alphabétiques seulement.
+      - title: Les fusions
+        instructions: |
+          Implémentez RRF (k = 60) et la fusion pondérée avec normalisation min-max.
+      - title: Le réglage
+        instructions: |
+          Sur le jeu de réglage, mesurez le MRR de la fusion pondérée pour α de 0 à 1 par pas de 0,1, et celui de RRF.
+      - title: Le test
+        instructions: |
+          Sur le jeu de test, comparez BM25, sémantique, RRF et la fusion pondérée au meilleur α. Retenez une fusion et justifiez.
+    deliverables:
+      - Le notebook avec les mesures de réglage et de test
+      - La fusion retenue et sa justification
+    criteria:
+      - {label: Les deux recherches, points: 25}
+      - {label: Les fusions, points: 25}
+      - {label: Réglage sans fuite, points: 25}
+      - {label: Conclusion, points: 25}
+    solution: |
+      **Résultat attendu** : sur le jeu de réglage, la fusion pondérée plafonne à un MRR de 0,812 pour α entre 0,3 et 0,7 ; le plus petit, α = 0,3, est retenu. Sur le test, elle atteint 0,792, contre 0,661 pour BM25 seul, 0,26 pour la recherche par concepts et 0,439 pour RRF.
+
+      ```python
+      VIDES = ["de", "la", "le", "les", "l", "d", "un", "une", "du", "à", "au", "sur", "pour", "que", "faire", "j", "ai", "mon",
+               "puis", "et", "dans", "doit", "être", "sous", "ouvrez", "contactez"]
+
+
+      def mots(t):
+          return re.findall(r"\w+", t.lower())
+
+
+      def normaliser(t):
+          t = t.lower()
+          for s, c in SYNONYMES.items():
+              t = re.sub(rf"\b{s}\b", c, t)
+          return t
+
+
+      docs = [Counter(mots(p)) for p in passages]
+      longueurs = np.array([sum(d.values()) for d in docs])
+      presence = Counter(t for d in docs for t in d)
+      idf = {t: math.log(1 + (len(docs) - c + 0.5) / (c + 0.5)) for t, c in presence.items()}
+
+
+      def bm25(q, k1=1.5, b=0.75):
+          s = np.zeros(len(docs))
+          for i, d in enumerate(docs):
+              for t in set(mots(q)):
+                  if t in d:
+                      s[i] += idf[t] * d[t] * (k1 + 1) / (d[t] + k1 * (1 - b + b * longueurs[i] / longueurs.mean()))
+          return s
+
+
+      vect = TfidfVectorizer(token_pattern=r"(?u)\b[^\W\d_]{2,}\b", stop_words=VIDES).fit([normaliser(p) for p in passages])
+      matrice = vect.transform([normaliser(p) for p in passages])
+
+
+      def semantique(q):
+          return (matrice @ vect.transform([normaliser(q)]).T).toarray().ravel()
+
+
+      def minmax(s):
+          e = s.max() - s.min()
+          return np.zeros_like(s) if e == 0 else (s - s.min()) / e
+
+
+      def rang_rrf(s1, s2, k=60):
+          score = np.zeros(len(passages))
+          for s in (s1, s2):
+              score[np.argsort(-s, kind="stable")] += 1 / (k + np.arange(1, len(passages) + 1))
+          return score
+
+
+      def mrr(jeu, methode):
+          total = 0.0
+          for q, bon in jeu:
+              ordre = np.argsort(-methode(q), kind="stable")
+              total += 1 / (int(np.where(ordre == bon)[0][0]) + 1)
+          return round(total / len(jeu), 3)
+
+
+      ponderee = lambda a: (lambda q: a * minmax(semantique(q)) + (1 - a) * minmax(bm25(q)))
+      reglages = {round(float(a), 1): mrr(reglage, ponderee(a)) for a in np.arange(0, 1.01, 0.1)}
+      print("MRR de réglage par α :", reglages)
+      alpha = max(reglages, key=reglages.get)
+      rrf_reglage = mrr(reglage, lambda q: rang_rrf(bm25(q), semantique(q)))
+      print(f"Meilleur α = {alpha} (MRR {reglages[alpha]}) ; RRF : {rrf_reglage}")
+
+      resultats = {"BM25": mrr(test, bm25), "sémantique": mrr(test, semantique),
+                   "RRF": mrr(test, lambda q: rang_rrf(bm25(q), semantique(q))), f"pondérée α = {alpha}": mrr(test, ponderee(alpha))}
+      print("MRR de test :", resultats)
+      retenue = max(resultats, key=resultats.get)
+      print(f"Fusion retenue : {retenue} (MRR de test {resultats[retenue]})")
+      ```
+
+      **Explications**
+
+      - α est choisi sur le **jeu de réglage** puis mesuré sur le **test** : choisir α sur le test donnerait un score optimiste, qu'on ne retrouverait pas en production.
+      - La recherche par concepts ignore les codes : pour une question « erreur E512 », elle classe presque au hasard les fiches d'erreur. **RRF** donne le même poids à ce classement sans information qu'à celui de BM25, et fait ici moins bien que BM25 seul.
+      - La **fusion pondérée** exploite l'écart des scores : quand BM25 trouve un code rare, son score normalisé domine ; quand la question est familière, c'est la recherche par concepts qui se détache. Réglée sur le bon jeu, elle l'emporte nettement.
+      - Le plateau de 0,3 à 0,7 sur le jeu de réglage est rassurant : la fusion n'est pas sensible à un réglage fin de α. Elle devra tout de même être réglée de nouveau si le corpus ou les modèles changent.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m08-c05-projet-faq-trois-etages
+    kind: projet
+    title: Un moteur de recherche de FAQ en trois étages
+    expected: "Configuration retenue :"
+    estimated_hours: 3
+    context: |
+      Une banque en ligne veut que son assistant retrouve la bonne fiche de FAQ parmi 150, que le client écrive un code de frais (« frais F27 ») ou une formulation libre (« j'ai paumé ma CB »). Le temps de réponse est contraint : le reranker coûte 8 ms par candidat et son budget est de 200 ms. Vous construisez le moteur en trois étages et choisissez le nombre de candidats (données générées ci-dessous).
+
+      ```python-run
+      import math
+      import re
+      from collections import Counter
+      import numpy as np
+      from sklearn.feature_extraction.text import TfidfVectorizer
+
+      rng = np.random.default_rng(150)
+      SYNONYMES = {"cb": "carte bancaire", "carte bleue": "carte bancaire", "paumé": "perte", "égaré": "perte", "perdu": "perte", "coûte": "tarifs", "virement": "transfert",
+                   "thunes": "argent", "sous": "argent", "appli": "application", "bloquée": "opposition", "volée": "vol",
+                   "chéquier": "chèques", "livret": "épargne", "découvert": "solde négatif", "prêt": "crédit", "emprunt": "crédit"}
+      sujets = ["carte bancaire", "chèques", "épargne", "crédit", "application", "transfert", "solde négatif", "argent liquide",
+                "assurance habitation", "assurance auto", "compte joint", "procuration", "relevé de compte", "code secret",
+                "plafond de paiement", "paiement sans contact", "prélèvement", "rib", "succession", "clôture du compte",
+                "domiciliation des revenus", "compte professionnel", "bourse", "assurance vie", "coffre-fort", "change de devises",
+                "paiement mobile", "chèque de banque", "dépôt d'espèces", "virement international"]
+      inverse = {}
+      for synonyme, concept in SYNONYMES.items():
+          inverse.setdefault(concept, []).append(synonyme)
+      fiches, questions = [], []
+      codes = rng.choice(range(10, 99), 2 * len(sujets), replace=False).reshape(len(sujets), 2)   # un code unique par fiche de frais
+      for s, codes_sujet in zip(sujets, codes):
+          for code in codes_sujet:
+              fiches.append(f"Frais F{code} ({s}) : ils sont prélevés le 5 du mois et détaillés sur le relevé.")
+              questions.append((f"c'est quoi les frais F{code} ?", len(fiches) - 1))
+          fiches.append(f"Comment fonctionne le service {s} ? Toutes les conditions sont dans l'espace client.")
+          questions.append((f"comment marche {rng.choice(inverse.get(s, [s]))} ?", len(fiches) - 1))
+          fiches.append(f"En cas de perte ou de vol lié à {s}, faites opposition depuis l'application.")
+          questions.append((f"j'ai paumé ma {rng.choice(inverse.get(s, [s]))}", len(fiches) - 1))
+          fiches.append(f"Les tarifs du service {s} figurent dans la brochure tarifaire de l'année.")
+          questions.append((f"combien coûte {rng.choice(inverse.get(s, [s]))} ?", len(fiches) - 1))
+      ordre = rng.permutation(len(questions))
+      developpement, test = [questions[i] for i in ordre[:75]], [questions[i] for i in ordre[75:]]
+      print(len(fiches), "fiches ;", len(developpement), "questions de développement ;", len(test), "de test")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Les deux recherches (BM25 et concepts) et la fusion RRF, chacune renvoyant les `n` meilleurs candidats.
+      2. Un reranker qui lit question et fiche ensemble : part des concepts de la question présents dans la fiche, bonus fort pour un code exact, légère pénalité de longueur.
+      3. L'évaluation de chaque étage : rappel@1, rappel@5, MRR, globalement et par type de question.
+      4. Le choix du nombre de candidats du reranker (5, 10, 20, 40, 80) sur le jeu de **développement**, sous le budget de 200 ms.
+      5. La mesure finale sur le jeu de **test** et l'analyse des échecs restants : à quel étage se perdent-ils ?
+      6. En local, le même pipeline avec `rank_bm25`, un modèle d'embeddings multilingue et un cross-encoder.
+    objectives:
+      - Construire un pipeline de recherche en trois étages
+      - Évaluer chaque étage séparément
+      - Régler le nombre de candidats sous contrainte de latence
+    deliverables:
+      - Le code du moteur et de son évaluation
+      - Le tableau des mesures par étage
+      - L'analyse des échecs
+    criteria:
+      - {label: Recherches et fusion, points: 25}
+      - {label: Reranker, points: 20}
+      - {label: Évaluation par étage et par type, points: 30}
+      - {label: Réglage et analyse des échecs, points: 25}
+    solution: |
+      **Résultats de référence** : sur le développement, 10 candidats donnent le meilleur MRR (0,973) en 80 ms ; 20 n'apportent rien de plus et 40 dépassent le budget. Sur le test, BM25 obtient un MRR de 1,000 sur les codes mais 0,478 sur les formulations libres, la recherche par concepts l'inverse ; RRF atteint 0,851 et le reranker 0,993, avec un seul échec.
+
+      ```python
+      VIDES = ["de", "la", "le", "les", "l", "d", "un", "une", "du", "à", "au", "sur", "c", "est", "quoi", "ils", "sont", "ma", "mon",
+               "j", "ai", "en", "ou", "cas", "toutes", "dans", "faites", "depuis", "figurent", "comment", "combien"]
+
+
+      def mots(t):
+          return re.findall(r"\w+", t.lower())
+
+
+      def normaliser(t):
+          t = t.lower()
+          for s, c in sorted(SYNONYMES.items(), key=lambda x: -len(x[0])):
+              t = re.sub(rf"\b{s}\b", c, t)
+          return t
+
+
+      docs = [Counter(mots(f)) for f in fiches]
+      longueurs = np.array([sum(d.values()) for d in docs])
+      presence = Counter(t for d in docs for t in d)
+      idf = {t: math.log(1 + (len(docs) - c + 0.5) / (c + 0.5)) for t, c in presence.items()}
+
+
+      def bm25(q, k1=1.5, b=0.75):
+          s = np.zeros(len(docs))
+          for i, d in enumerate(docs):
+              for t in set(mots(q)):
+                  if t in d:
+                      s[i] += idf[t] * d[t] * (k1 + 1) / (d[t] + k1 * (1 - b + b * longueurs[i] / longueurs.mean()))
+          return s
+
+
+      vect = TfidfVectorizer(token_pattern=r"(?u)\b[^\W\d_]{2,}\b", stop_words=VIDES).fit([normaliser(f) for f in fiches])
+      matrice = vect.transform([normaliser(f) for f in fiches])
+
+
+      def concepts(q):
+          return (matrice @ vect.transform([normaliser(q)]).T).toarray().ravel()
+
+
+      def rrf(listes, k=60):
+          s = {}
+          for liste in listes:
+              for r, d in enumerate(liste, start=1):
+                  s[d] = s.get(d, 0) + 1 / (k + r)
+          return sorted(s, key=lambda d: -s[d])
+
+
+      def reranker(q, fiche):
+          cq = {m for m in mots(normaliser(q)) if m not in VIDES}
+          cf = set(mots(normaliser(fiche)))
+          codes = set(re.findall(r"f\d+", q.lower()))
+          return len(cq & cf) / max(1, len(cq)) + 2 * len(codes & cf) - 0.01 * len(cf)
+
+
+      def pipeline(q, n):
+          lexical = np.argsort(-bm25(q), kind="stable")[:n].tolist()
+          sens = np.argsort(-concepts(q), kind="stable")[:n].tolist()
+          hybride = rrf([lexical, sens])[:n]
+          return {"BM25": lexical, "concepts": sens, "RRF": hybride,
+                  "RRF + reranker": sorted(hybride, key=lambda i: -reranker(q, fiches[i]))}
+
+
+      def mesurer(jeu, n):
+          rangs = {}
+          for q, bon in jeu:
+              for etage, liste in pipeline(q, n).items():
+                  rangs.setdefault(etage, []).append(liste.index(bon) + 1 if bon in liste else None)
+          return {e: (np.mean([r == 1 for r in rs]), np.mean([r is not None and r <= 5 for r in rs]),
+                      np.mean([1 / r if r else 0 for r in rs])) for e, rs in rangs.items()}
+
+
+      print("Réglage du nombre de candidats (développement) :")
+      choix = None
+      for n in [5, 10, 20, 40, 80]:
+          if n * 8 > 200:
+              print(f"  n = {n:>2} : {n * 8} ms, hors budget")
+              continue
+          r1, r5, m = mesurer(developpement, n)["RRF + reranker"]
+          print(f"  n = {n:>2} : {n * 8:>3} ms, rappel@1 {r1:.0%}, MRR {m:.3f}")
+          if choix is None or m > choix[1]:
+              choix = (n, m)
+      n = choix[0]
+
+      print(f"\nTest avec {n} candidats :")
+      for etage, (r1, r5, m) in mesurer(test, n).items():
+          codes = [x for x in test if "frais" in x[0]]
+          libres = [x for x in test if "frais" not in x[0]]
+          print(f"  {etage:<15} rappel@1 {r1:.0%} | rappel@5 {r5:.0%} | MRR {m:.3f} | MRR codes {mesurer(codes, n)[etage][2]:.3f}"
+                f" | MRR libres {mesurer(libres, n)[etage][2]:.3f}")
+
+      print("\nÉchecs restants sur le test :")
+      for q, bon in test:
+          etapes = pipeline(q, n)
+          if etapes["RRF + reranker"][0] != bon:
+              ou = "hors des candidats" if bon not in etapes["RRF"] else "mal reclassé par le reranker"
+              print(f"  « {q} » → {ou} ; renvoyé : {fiches[etapes['RRF + reranker'][0]][:60]}…")
+      print(f"Configuration retenue : BM25 + concepts, fusion RRF, {n} candidats ({n * 8} ms de reranking)")
+      ```
+
+      **Points d'attention**
+
+      - Les synonymes de plusieurs mots (« carte bleue ») doivent être remplacés **avant** les synonymes d'un mot : d'où le tri par longueur décroissante.
+      - Le nombre de candidats se règle sur le jeu de **développement**, le test ne sert qu'à la mesure finale.
+      - L'analyse des échecs distingue deux causes : le bon passage **absent des candidats** (agir sur la recherche ou augmenter n) ou **mal reclassé** (agir sur le reranker).
+      - Le seul échec du test, « comment marche clôture du compte ? », vient d'un synonyme manquant : rien ne relie « marche » à « fonctionne », et le reranker ne peut pas distinguer les trois fiches du même service. C'est l'échec typique d'un reranker fondé sur des mots ; un cross-encoder entraîné comprend ces reformulations.

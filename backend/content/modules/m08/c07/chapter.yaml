@@ -1,0 +1,1057 @@
+# Module 8, chapitre 7 : LangChain et LlamaIndex
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la construction d'une chaîne RAG avec LangChain, d'un moteur de requêtes avec LlamaIndex, et le choix d'un framework.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-composition
+    title: Composer avec l'opérateur |
+    difficulty: facile
+    objective: Reproduire le mécanisme de composition de LCEL.
+    statement: |
+      Complétez la classe `Etape` : `invoke(x)` applique la fonction, et `a | b` renvoie une nouvelle `Etape` qui applique `a` puis `b`. Si `b` n'est pas une `Etape` (une simple fonction), convertissez-la d'abord.
+    starter_code: |
+      class Etape:
+          def __init__(self, fonction):
+              self.fonction = fonction
+
+          def invoke(self, x):
+              return self.fonction(x)
+
+          def __or__(self, suivante):
+              return self
+
+
+      chaine = Etape(str.strip) | str.lower | (lambda t: t.split())
+      print(chaine.invoke("  Bonjour LE Monde "))
+    hints:
+      - "Dans `__or__`, convertissez `suivante` avec `Etape(suivante)` si nécessaire."
+      - "La nouvelle étape applique `self.invoke` puis `suivante.invoke`."
+      - "Une `lambda x: ...` suffit comme fonction de la nouvelle étape."
+    solution: |
+      class Etape:
+          def __init__(self, fonction):
+              self.fonction = fonction
+
+          def invoke(self, x):
+              return self.fonction(x)
+
+          def __or__(self, suivante):
+              suivante = suivante if isinstance(suivante, Etape) else Etape(suivante)
+              return Etape(lambda x: suivante.invoke(self.invoke(x)))
+
+
+      chaine = Etape(str.strip) | str.lower | (lambda t: t.split())
+      print(chaine.invoke("  Bonjour LE Monde "))
+    explanations:
+      1: "Une étape de chaîne."
+      2: "Elle est construite à partir d'une fonction."
+      3: "Qu'elle mémorise."
+      5: "Exécuter l'étape."
+      6: "Applique la fonction."
+      8: "L'opérateur | entre deux étapes."
+      9: "Une simple fonction est d'abord convertie en étape."
+      10: "La nouvelle étape exécute la première puis la seconde."
+      13: "Trois étapes composées."
+      14: "Affiche ['bonjour', 'le', 'monde']."
+    check: |
+      c = Etape(str.strip) | str.lower | (lambda t: t.split())
+      assert c.invoke("  Bonjour LE Monde ") == ["bonjour", "le", "monde"]
+      d = Etape(lambda x: x + 1) | Etape(lambda x: x * 10)
+      assert d.invoke(2) == 30 and isinstance(d, Etape)
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-gabarit
+    title: Un gabarit de prompt vérifié
+    difficulty: facile
+    objective: Remplir un gabarit et détecter les variables manquantes.
+    statement: |
+      Écrivez `remplir(gabarit, variables)` qui remplit un gabarit du type `"Contexte : {contexte}\nQuestion : {question}"`. Avant de remplir, trouvez les noms de variables avec `string.Formatter().parse(gabarit)` ; s'il en manque dans `variables`, levez une `ValueError` dont le message contient les noms manquants triés, séparés par une virgule et une espace.
+    starter_code: |
+      class ValeursParDefaut(dict):
+          def __missing__(self, cle):
+              return ""
+
+
+      def remplir(gabarit, variables):
+          return gabarit.format_map(ValeursParDefaut(variables))
+
+
+      print(remplir("Contexte : {contexte}\nQuestion : {question}", {"contexte": "Deux jours.", "question": "Combien ?"}))
+    hints:
+      - "`string.Formatter().parse(g)` renvoie des tuples dont le deuxième élément est le nom de la variable (ou None)."
+      - "Comparez cet ensemble aux clés de `variables`."
+      - "`\", \".join(sorted(manquantes))` pour le message."
+    solution: |
+      import string
+
+
+      def remplir(gabarit, variables):
+          noms = {nom for _, nom, _, _ in string.Formatter().parse(gabarit) if nom}
+          manquantes = noms - set(variables)
+          if manquantes:
+              raise ValueError("Variables manquantes : " + ", ".join(sorted(manquantes)))
+          return gabarit.format(**variables)
+
+
+      print(remplir("Contexte : {contexte}\nQuestion : {question}", {"contexte": "Deux jours.", "question": "Combien ?"}))
+    explanations:
+      1: "Le module qui sait analyser un gabarit."
+      4: "La fonction reçoit le gabarit et les valeurs."
+      5: "Les noms de variables présents dans le gabarit."
+      6: "Ceux qui n'ont pas de valeur."
+      7: "S'il en manque."
+      8: "Une erreur explicite plutôt qu'un KeyError obscur."
+      9: "Le gabarit rempli."
+      12: "Affiche le prompt sur deux lignes."
+    check: |
+      assert remplir("Contexte : {contexte}\nQuestion : {question}", {"contexte": "A", "question": "B"}) == "Contexte : A\nQuestion : B"
+      try:
+          remplir("{b} {a} {c}", {"c": 1})
+          assert False, "Une ValueError est attendue."
+      except ValueError as e:
+          assert "a, b" in str(e)
+      assert remplir("Sans variable.", {}) == "Sans variable."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-parallele
+    title: Les branches parallèles
+    difficulty: facile
+    objective: Préparer les entrées d'un prompt à partir d'une seule question.
+    statement: |
+      Écrivez `parallele(branches, entree)` : `branches` est un dictionnaire `nom → fonction`. Renvoyez un dictionnaire `nom → fonction(entree)`, dans l'ordre des branches. Une valeur qui n'est pas appelable est recopiée telle quelle (une constante).
+    starter_code: |
+      def parallele(branches, entree):
+          return {nom: entree for nom in branches}
+
+
+      branches = {"contexte": lambda q: ["Deux jours par semaine."], "question": lambda q: q, "langue": "fr"}
+      print(parallele(branches, "Combien de jours ?"))
+    hints:
+      - "`callable(f)` dit si une valeur est une fonction."
+      - "Une compréhension de dictionnaire suffit."
+      - "L'ordre d'un dictionnaire est celui d'insertion."
+    solution: |
+      def parallele(branches, entree):
+          return {nom: f(entree) if callable(f) else f for nom, f in branches.items()}
+
+
+      branches = {"contexte": lambda q: ["Deux jours par semaine."], "question": lambda q: q, "langue": "fr"}
+      print(parallele(branches, "Combien de jours ?"))
+    explanations:
+      1: "La fonction reçoit les branches et l'entrée commune."
+      2: "Chaque branche reçoit la même entrée ; une constante est recopiée."
+      5: "Trois branches, dont une constante."
+      6: "Affiche le dictionnaire prêt pour le gabarit de prompt."
+    check: |
+      b = {"contexte": lambda q: ["Deux jours par semaine."], "question": lambda q: q, "langue": "fr"}
+      assert parallele(b, "Combien de jours ?") == {"contexte": ["Deux jours par semaine."], "question": "Combien de jours ?", "langue": "fr"}
+      assert list(parallele({"z": len, "a": str.upper}, "ab")) == ["z", "a"]
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-formater
+    title: Formater les documents récupérés
+    difficulty: intermediaire
+    objective: Préparer le contexte avec ses sources.
+    statement: |
+      Les documents sont des dictionnaires `{"texte": ..., "meta": {...}}`. Écrivez `formater(documents)` qui renvoie un bloc où chaque document devient `"[i] (source, p. page) texte"` (i à partir de 1), séparés par une ligne vide. Si la métadonnée `page` manque, écrivez seulement `(source)`. Supprimez les doublons de texte (on garde la première occurrence) avant de numéroter.
+    starter_code: |
+      def formater(documents):
+          return "\n".join(d["texte"] for d in documents)
+
+
+      docs = [{"texte": "Deux jours par semaine.", "meta": {"source": "accord.pdf", "page": 2}},
+              {"texte": "Deux jours par semaine.", "meta": {"source": "accord.pdf", "page": 2}},
+              {"texte": "Repas plafonnés à 35 euros.", "meta": {"source": "frais.md"}}]
+      print(formater(docs))
+    hints:
+      - "Gardez un ensemble des textes déjà vus."
+      - "Construisez la source avec ou sans page selon `\"page\" in d[\"meta\"]`."
+      - "Joignez avec `\"\\n\\n\"`."
+    solution: |
+      def formater(documents):
+          vus, blocs = set(), []
+          for d in documents:
+              if d["texte"] in vus:
+                  continue
+              vus.add(d["texte"])
+              meta = d["meta"]
+              source = f"{meta['source']}, p. {meta['page']}" if "page" in meta else meta["source"]
+              blocs.append(f"[{len(blocs) + 1}] ({source}) {d['texte']}")
+          return "\n\n".join(blocs)
+
+
+      docs = [{"texte": "Deux jours par semaine.", "meta": {"source": "accord.pdf", "page": 2}},
+              {"texte": "Deux jours par semaine.", "meta": {"source": "accord.pdf", "page": 2}},
+              {"texte": "Repas plafonnés à 35 euros.", "meta": {"source": "frais.md"}}]
+      print(formater(docs))
+    explanations:
+      1: "La fonction reçoit les documents récupérés."
+      2: "Les textes déjà vus et les blocs produits."
+      3: "Pour chaque document."
+      4: "Un doublon."
+      5: "Est ignoré."
+      6: "Le texte est mémorisé."
+      7: "Ses métadonnées."
+      8: "La source, avec la page si elle est connue."
+      9: "Le bloc numéroté."
+      10: "Les blocs séparés par une ligne vide."
+      13: "Trois documents, dont un doublon."
+      14: "La suite de la liste."
+      15: "La fin de la liste."
+      16: "Affiche deux blocs numérotés 1 et 2."
+    check: |
+      d = [{"texte": "Deux jours par semaine.", "meta": {"source": "accord.pdf", "page": 2}},
+           {"texte": "Deux jours par semaine.", "meta": {"source": "accord.pdf", "page": 2}},
+           {"texte": "Repas plafonnés à 35 euros.", "meta": {"source": "frais.md"}}]
+      assert formater(d) == "[1] (accord.pdf, p. 2) Deux jours par semaine.\n\n[2] (frais.md) Repas plafonnés à 35 euros."
+      assert formater([]) == ""
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-cache
+    title: Un cache d'appels au modèle
+    difficulty: intermediaire
+    objective: Éviter de payer deux fois la même réponse.
+    statement: |
+      Complétez `ModeleEnCache` : il enveloppe une fonction `appeler(prompt, temperature)`. `invoke(prompt, temperature=0.0)` renvoie la réponse en cache si le **couple** (prompt, température) a déjà été vu, sinon appelle le modèle et mémorise la réponse. Les attributs `appels` et `hits` comptent les appels réels et les réponses servies par le cache. `vider()` efface le cache.
+    starter_code: |
+      class ModeleEnCache:
+          def __init__(self, appeler):
+              self.appeler, self.cache, self.appels, self.hits = appeler, {}, 0, 0
+
+          def invoke(self, prompt, temperature=0.0):
+              self.appels += 1
+              return self.appeler(prompt, temperature)
+
+          def vider(self):
+              pass
+
+
+      modele = ModeleEnCache(lambda p, t: f"réponse à {p} (T={t})")
+      for p, t in [("A", 0.0), ("A", 0.0), ("A", 0.7), ("B", 0.0), ("A", 0.0)]:
+          modele.invoke(p, t)
+      print(modele.appels, modele.hits)
+    hints:
+      - "La clé du cache est le tuple `(prompt, temperature)`."
+      - "Incrémentez `hits` quand la clé est présente, `appels` sinon."
+      - "`vider` remet `self.cache` à un dictionnaire vide."
+    solution: |
+      class ModeleEnCache:
+          def __init__(self, appeler):
+              self.appeler, self.cache, self.appels, self.hits = appeler, {}, 0, 0
+
+          def invoke(self, prompt, temperature=0.0):
+              cle = (prompt, temperature)
+              if cle in self.cache:
+                  self.hits += 1
+              else:
+                  self.appels += 1
+                  self.cache[cle] = self.appeler(prompt, temperature)
+              return self.cache[cle]
+
+          def vider(self):
+              self.cache = {}
+
+
+      modele = ModeleEnCache(lambda p, t: f"réponse à {p} (T={t})")
+      for p, t in [("A", 0.0), ("A", 0.0), ("A", 0.7), ("B", 0.0), ("A", 0.0)]:
+          modele.invoke(p, t)
+      print(modele.appels, modele.hits)
+    explanations:
+      1: "Un modèle enveloppé d'un cache."
+      2: "La fonction d'appel, le cache et les deux compteurs."
+      3: "La suite de l'initialisation, sur une ligne."
+      5: "Obtenir une réponse."
+      6: "La clé inclut tout ce qui influence la réponse."
+      7: "Déjà vue."
+      8: "Servie par le cache."
+      9: "Sinon."
+      10: "Un appel réel."
+      11: "Dont la réponse est mémorisée."
+      12: "Renvoie la réponse."
+      14: "Effacer le cache, par exemple après une mise à jour des documents."
+      15: "Un cache vide."
+      18: "Un modèle factice."
+      19: "Cinq requêtes, dont deux répétées."
+      20: "Chacune passe par le cache."
+      21: "Affiche 3 2."
+    check: |
+      appels = []
+      m = ModeleEnCache(lambda p, t: appels.append((p, t)) or f"{p}-{t}")
+      for p, t in [("A", 0.0), ("A", 0.0), ("A", 0.7), ("B", 0.0), ("A", 0.0)]:
+          assert m.invoke(p, t) == f"{p}-{t}"
+      assert (m.appels, m.hits) == (3, 2) and len(appels) == 3
+      m.vider(); m.invoke("A", 0.0)
+      assert m.appels == 4 and len(appels) == 4
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-tracer
+    title: Tracer les étapes
+    difficulty: intermediaire
+    objective: Journaliser chaque étape d'une chaîne, y compris ses erreurs.
+    statement: |
+      Écrivez `tracer(fonction, nom, journal)` qui renvoie une nouvelle fonction. À chaque appel, elle exécute `fonction(x)` et ajoute au `journal` (une liste) un dictionnaire `{"etape": nom, "statut": "ok" ou "erreur", "duree_ms": durée ≥ 0}`. En cas d'exception, le journal est complété **puis** l'exception est relancée.
+    starter_code: |
+      def tracer(fonction, nom, journal):
+          return fonction
+
+
+      journal = []
+      etape = tracer(lambda x: 10 / x, "division", journal)
+      print(etape(2))
+      try:
+          etape(0)
+      except ZeroDivisionError:
+          print("erreur relancée")
+      print([(j["etape"], j["statut"]) for j in journal])
+    hints:
+      - "Mesurez le temps avec `time.perf_counter()`."
+      - "Un bloc `try` / `except` / `finally` permet d'écrire le journal dans tous les cas."
+      - "Dans `except`, notez le statut puis `raise`."
+    solution: |
+      import time
+
+
+      def tracer(fonction, nom, journal):
+          def etape(x):
+              debut, statut = time.perf_counter(), "ok"
+              try:
+                  return fonction(x)
+              except Exception:
+                  statut = "erreur"
+                  raise
+              finally:
+                  journal.append({"etape": nom, "statut": statut, "duree_ms": (time.perf_counter() - debut) * 1000})
+          return etape
+
+
+      journal = []
+      etape = tracer(lambda x: 10 / x, "division", journal)
+      print(etape(2))
+      try:
+          etape(0)
+      except ZeroDivisionError:
+          print("erreur relancée")
+      print([(j["etape"], j["statut"]) for j in journal])
+    explanations:
+      1: "Le module de mesure du temps."
+      4: "La fonction reçoit l'étape à tracer, son nom et le journal."
+      5: "La nouvelle fonction, qui enveloppe l'étape."
+      6: "L'heure de début et le statut par défaut."
+      7: "On tente l'exécution."
+      8: "Le résultat est renvoyé normalement."
+      9: "En cas d'erreur."
+      10: "Le statut est noté."
+      11: "Et l'erreur est relancée, pas masquée."
+      12: "Dans tous les cas."
+      13: "Une ligne de journal avec la durée."
+      14: "Renvoie la fonction enveloppée."
+      17: "Le journal."
+      18: "Une étape tracée."
+      19: "Un appel réussi - affiche 5.0."
+      20: "Un appel qui échoue."
+      21: "Division par zéro."
+      22: "L'erreur arrive bien jusqu'ici."
+      23: "Le message."
+      24: "Affiche [('division', 'ok'), ('division', 'erreur')]."
+    check: |
+      j = []
+      e = tracer(lambda x: 10 / x, "division", j)
+      assert e(2) == 5.0
+      try:
+          e(0)
+          assert False, "L'exception doit être relancée."
+      except ZeroDivisionError:
+          pass
+      assert [(x["etape"], x["statut"]) for x in j] == [("division", "ok"), ("division", "erreur")] and all(x["duree_ms"] >= 0 for x in j)
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-refine
+    title: Les modes compact et refine
+    difficulty: avance
+    objective: Comparer deux modes de synthèse et leur nombre d'appels.
+    statement: |
+      `llm(prompt)` est une fonction qui renvoie une réponse. Écrivez `compact(question, passages, llm, taille_max)` : regroupez les passages, dans l'ordre, en paquets dont la longueur totale (somme des `len`) ne dépasse pas `taille_max` (un passage plus long forme un paquet seul), puis appelez `llm` une fois par paquet avec le prompt `f"Question : {question}\nRéponse actuelle : {reponse}\nExtraits : {' '.join(paquet)}"`, en partant d'une réponse vide. Écrivez `refine(question, passages, llm)` qui fait de même avec un passage par appel. Chaque fonction renvoie `(reponse, nombre_d_appels)`.
+    starter_code: |
+      def compact(question, passages, llm, taille_max):
+          return "", 0
+
+
+      def refine(question, passages, llm):
+          return "", 0
+
+
+      def llm(prompt):
+          actuelle = prompt.split("Réponse actuelle : ")[1].split("\n")[0]
+          return (actuelle + " " + prompt.split("Extraits : ")[1]).strip()
+
+
+      passages = ["Deux jours par semaine.", "Après la période d'essai.", "Allocation de 2,50 euros par jour."]
+      print(compact("Télétravail ?", passages, llm, 50), refine("Télétravail ?", passages, llm))
+    hints:
+      - "Écrivez une fonction commune `synthetiser(question, paquets, llm)` qui enchaîne les appels."
+      - "Pour `compact`, construisez les paquets en ajoutant les passages tant que la longueur reste dans la limite."
+      - "`refine` revient à des paquets d'un seul passage."
+    solution: |
+      def synthetiser(question, paquets, llm):
+          reponse = ""
+          for paquet in paquets:
+              reponse = llm(f"Question : {question}\nRéponse actuelle : {reponse}\nExtraits : {' '.join(paquet)}")
+          return reponse, len(paquets)
+
+
+      def compact(question, passages, llm, taille_max):
+          paquets, courant = [], []
+          for p in passages:
+              if courant and sum(map(len, courant)) + len(p) > taille_max:
+                  paquets.append(courant)
+                  courant = []
+              courant.append(p)
+          if courant:
+              paquets.append(courant)
+          return synthetiser(question, paquets, llm)
+
+
+      def refine(question, passages, llm):
+          return synthetiser(question, [[p] for p in passages], llm)
+
+
+      def llm(prompt):
+          actuelle = prompt.split("Réponse actuelle : ")[1].split("\n")[0]
+          return (actuelle + " " + prompt.split("Extraits : ")[1]).strip()
+
+
+      passages = ["Deux jours par semaine.", "Après la période d'essai.", "Allocation de 2,50 euros par jour."]
+      print(compact("Télétravail ?", passages, llm, 50), refine("Télétravail ?", passages, llm))
+    explanations:
+      1: "Enchaîne les appels au modèle, paquet par paquet."
+      2: "La réponse part de rien."
+      3: "Pour chaque paquet."
+      4: "Le modèle améliore la réponse actuelle avec les nouveaux extraits."
+      5: "La réponse finale et le nombre d'appels."
+      8: "Le mode compact."
+      9: "Les paquets terminés et le paquet en cours."
+      10: "Pour chaque passage."
+      11: "S'il ne tient plus dans le paquet en cours."
+      12: "Le paquet est terminé."
+      13: "Un nouveau commence."
+      14: "Le passage rejoint le paquet en cours."
+      15: "S'il reste un paquet."
+      16: "Il est ajouté."
+      17: "La synthèse."
+      20: "Le mode refine."
+      21: "Un passage par appel."
+      24: "Un modèle factice qui ajoute les extraits à la réponse actuelle."
+      25: "La réponse actuelle lue dans le prompt."
+      26: "Complétée des extraits."
+      29: "Trois passages."
+      30: "Même réponse, 2 appels en compact et 3 en refine."
+    check: |
+      def llm_test(prompt):
+          actuelle = prompt.split("Réponse actuelle : ")[1].split("\n")[0]
+          return (actuelle + " " + prompt.split("Extraits : ")[1]).strip()
+      p = ["Deux jours par semaine.", "Après la période d'essai.", "Allocation de 2,50 euros par jour."]
+      attendu = "Deux jours par semaine. Après la période d'essai. Allocation de 2,50 euros par jour."
+      assert compact("Q", p, llm_test, 50) == (attendu, 2) and refine("Q", p, llm_test) == (attendu, 3)
+      assert compact("Q", p, llm_test, 1000)[1] == 1 and compact("Q", p, llm_test, 5)[1] == 3
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-parseur-json
+    title: Un parseur de sortie robuste
+    difficulty: avance
+    objective: Extraire et valider un JSON dans la réponse d'un modèle.
+    statement: |
+      Les modèles entourent parfois leur JSON de texte ou de balises de code. Écrivez `extraire_json(texte, cles)` qui trouve le premier objet JSON du texte (du premier `{` au dernier `}`), le charge avec `json.loads`, vérifie que toutes les `cles` sont présentes, et le renvoie. Levez une `ValueError` si aucun objet n'est trouvé, si le JSON est invalide ou s'il manque des clés (message contenant les clés manquantes triées, séparées par une virgule et une espace).
+    starter_code: |
+      import json
+
+
+      def extraire_json(texte, cles):
+          return {cle: None for cle in cles}
+
+
+      reponse = 'Voici le résultat :\n```json\n{"reponse": "Deux jours.", "sources": [1]}\n```'
+      print(extraire_json(reponse, ["reponse", "sources"]))
+    hints:
+      - "`texte.find(\"{\")` et `texte.rfind(\"}\")` donnent les bornes."
+      - "Interceptez `json.JSONDecodeError` pour lever une `ValueError`."
+      - "Comparez l'ensemble des clés attendues aux clés de l'objet."
+    solution: |
+      import json
+
+
+      def extraire_json(texte, cles):
+          debut, fin = texte.find("{"), texte.rfind("}")
+          if debut == -1 or fin < debut:
+              raise ValueError("Aucun objet JSON dans la réponse.")
+          try:
+              objet = json.loads(texte[debut:fin + 1])
+          except json.JSONDecodeError as erreur:
+              raise ValueError(f"JSON invalide : {erreur}") from erreur
+          manquantes = sorted(set(cles) - set(objet))
+          if manquantes:
+              raise ValueError("Clés manquantes : " + ", ".join(manquantes))
+          return objet
+
+
+      reponse = 'Voici le résultat :\n```json\n{"reponse": "Deux jours.", "sources": [1]}\n```'
+      print(extraire_json(reponse, ["reponse", "sources"]))
+    explanations:
+      1: "Le module JSON."
+      4: "La fonction reçoit la réponse du modèle et les clés attendues."
+      5: "La première accolade ouvrante et la dernière fermante."
+      6: "Pas d'objet."
+      7: "Une erreur explicite."
+      8: "On tente de charger l'objet."
+      9: "Le texte entre les accolades."
+      10: "S'il est invalide."
+      11: "Une ValueError qui conserve l'erreur d'origine."
+      12: "Les clés attendues absentes."
+      13: "S'il en manque."
+      14: "Une erreur qui les nomme."
+      15: "L'objet validé."
+      18: "Une réponse entourée de texte et de balises."
+      19: "Affiche le dictionnaire."
+    check: |
+      r = 'Voici le résultat :\n```json\n{"reponse": "Deux jours.", "sources": [1]}\n```'
+      assert extraire_json(r, ["reponse", "sources"]) == {"reponse": "Deux jours.", "sources": [1]}
+      for texte, cles, morceau in [("pas de json", [], "Aucun"), ('{"a": 1,}', [], "invalide"), ('{"a": 1}', ["c", "b", "a"], "b, c")]:
+          try:
+              extraire_json(texte, cles)
+              assert False, "ValueError attendue"
+          except ValueError as e:
+              assert morceau in str(e)
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Que fait l'opérateur | dans LCEL ?
+        choices:
+          - text: Il enchaîne deux composants, la sortie du premier devenant l'entrée du second.
+            correct: true
+          - text: Il exécute deux composants en parallèle.
+          - text: Il compare deux modèles.
+          - text: Il fusionne deux index.
+        explanation: Un dictionnaire de composants, lui, exécute des branches sur la même entrée.
+        review: theorie
+      - type: single
+        prompt: Dans LlamaIndex, comment appelle-t-on les chunks ?
+        choices:
+          - text: Des nœuds (nodes).
+            correct: true
+          - text: Des runnables.
+          - text: Des retrievers.
+          - text: Des templates.
+        explanation: Ils sont liés entre eux et à leur document.
+        review: theorie
+      - type: single
+        prompt: Quel mode de synthèse fait un appel au modèle par passage ?
+        choices:
+          - text: refine.
+            correct: true
+          - text: compact.
+          - text: tree_summarize.
+          - text: stream.
+        explanation: compact remplit le contexte en un minimum d'appels.
+        review: explications
+      - type: single
+        prompt: Dans le code commenté, où le traçage est-il implémenté ?
+        choices:
+          - text: Une seule fois, dans la méthode invoke commune à toutes les étapes.
+            correct: true
+          - text: Dans chaque étape séparément.
+          - text: Dans le modèle uniquement.
+          - text: Il n'y a pas de traçage.
+        explanation: C'est l'intérêt d'une interface commune.
+        review: code
+      - type: single
+        prompt: Que doit contenir la clé d'un cache d'appels au modèle ?
+        choices:
+          - text: Tout ce qui influence la réponse - prompt, modèle, température, passages.
+            correct: true
+          - text: Seulement la question de l'utilisateur.
+          - text: Seulement la date.
+          - text: L'identifiant de l'utilisateur.
+        explanation: Sinon le cache servirait une réponse obtenue dans d'autres conditions.
+        review: demo
+      - type: single
+        prompt: Dans la démonstration 3, pourquoi la réussite chute-t-elle après la mise à jour ?
+        choices:
+          - text: La taille de chunk par défaut a changé, et les petits chunks coupent les phrases.
+            correct: true
+          - text: Le modèle de langage a changé.
+          - text: Les questions ont changé.
+          - text: Le cache a été vidé.
+        explanation: D'où l'intérêt d'épingler les versions et de passer les réglages explicitement.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le module suivant.
+    questions:
+      - type: single
+        prompt: Quel est le principal avantage d'un framework comme LangChain ou LlamaIndex ?
+        choices:
+          - text: Des briques prêtes à l'emploi et interchangeables, avec de nombreux connecteurs.
+            correct: true
+          - text: Des réponses plus exactes par nature.
+          - text: L'absence de dépendances.
+          - text: Des interfaces qui ne changent jamais.
+        explanation: Leurs interfaces évoluent au contraire souvent.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          etapes = [str.strip, str.upper, len]
+          x = "  rag  "
+          for e in etapes:
+              x = e(x)
+          print(x)
+        choices:
+          - text: "3"
+            correct: true
+          - text: "7"
+          - text: "RAG"
+          - text: "  RAG  "
+        explanation: strip donne « rag », upper « RAG », len 3.
+        review: explications
+      - type: single
+        prompt: Quelles méthodes offre toute chaîne LangChain ?
+        choices:
+          - text: invoke, batch et stream.
+            correct: true
+          - text: query et chat.
+          - text: fit et predict.
+          - text: open et close.
+        explanation: query est l'interface des moteurs LlamaIndex.
+        review: theorie
+      - type: single
+        prompt: Dans une chaîne RAG LCEL, à quoi sert RunnablePassthrough ?
+        choices:
+          - text: À transmettre la question telle quelle au gabarit, à côté du contexte.
+            correct: true
+          - text: À ignorer le retriever.
+          - text: À mettre la réponse en cache.
+          - text: À analyser la sortie du modèle.
+        explanation: Le dictionnaire produit contient le contexte et la question.
+        review: explications
+      - type: single
+        prompt: Quand préférer le mode tree_summarize ?
+        choices:
+          - text: Pour synthétiser un grand nombre de documents.
+            correct: true
+          - text: Pour une question factuelle courte.
+          - text: Pour réduire à un seul appel.
+          - text: Pour le streaming.
+        explanation: Il résume par groupes, puis résume les résumés.
+        review: theorie
+      - type: single
+        prompt: Que gagne-t-on avec le streaming ?
+        choices:
+          - text: Un temps d'attente perçu bien plus court.
+            correct: true
+          - text: Une génération plus rapide.
+          - text: Des réponses plus courtes.
+          - text: Un coût plus faible.
+        explanation: La durée totale ne change pas.
+        review: demo
+      - type: single
+        prompt: Quand le cache doit-il être vidé ?
+        choices:
+          - text: Quand les documents ou le prompt changent.
+            correct: true
+          - text: Jamais.
+          - text: À chaque requête.
+          - text: Quand un utilisateur se déconnecte.
+        explanation: Sinon il sert des réponses périmées.
+        review: demo
+      - type: single
+        prompt: Dans le code commenté, que cache la façade Index / QueryEngine ?
+        choices:
+          - text: La même chaîne retriever, gabarit, modèle, derrière une interface orientée données.
+            correct: true
+          - text: Un modèle différent.
+          - text: Un index sans métadonnées.
+          - text: Une recherche sans vecteurs.
+        explanation: Moins de code à écrire, mais moins de visibilité.
+        review: code
+      - type: single
+        prompt: Pour un RAG simple, stable et à maîtriser finement, quelle option est raisonnable ?
+        choices:
+          - text: Python sans framework, avec le client vectoriel et le SDK du modèle.
+            correct: true
+          - text: Toujours LangChain.
+          - text: Toujours LlamaIndex.
+          - text: Les deux frameworks ensemble.
+        explanation: Quelques centaines de lignes suffisent souvent.
+        review: theorie
+      - type: single
+        prompt: Quelle précaution prendre avant de mettre à jour un framework ?
+        choices:
+          - text: Relancer le jeu d'évaluation et comparer les résultats.
+            correct: true
+          - text: Vider la base vectorielle.
+          - text: Changer de modèle.
+          - text: Aucune.
+        explanation: Une valeur par défaut peut avoir changé.
+        review: demo
+      - type: multiple
+        prompt: Quels services communs les frameworks apportent-ils ?
+        choices:
+          - text: Le traçage des étapes.
+            correct: true
+          - text: Le cache.
+            correct: true
+          - text: Le streaming.
+            correct: true
+          - text: La garantie d'absence d'hallucinations.
+        explanation: "Aucun framework ne garantit l'exactitude : il faut évaluer."
+        review: theorie
+      - type: truefalse
+        prompt: Un index LlamaIndex peut servir de retriever dans une chaîne LangChain.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Les deux frameworks peuvent cohabiter.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m08-c07-tp-chaine-composable
+    kind: tp
+    title: Une chaîne RAG composable, tracée et mise en cache
+    expected: "Chaîne prête"
+    estimated_hours: 1.25
+    context: |
+      Pour comprendre ce que LangChain apporte avant de l'adopter, une équipe vous demande d'écrire une petite couche de composition : des étapes reliées par `|`, exécutables une par une (`invoke`) ou par lots (`batch`), tracées, avec un cache sur l'étape du modèle. Vous l'utilisez pour assembler une chaîne RAG sur les documents ci-dessous, puis vous lisez la trace.
+
+      ```python-run
+      import re
+      import time
+      import numpy as np
+      from sklearn.feature_extraction.text import TfidfVectorizer
+
+      DOCUMENTS = [
+          {"texte": "Le télétravail est possible deux jours par semaine pour les non-cadres et trois jours pour les cadres.", "source": "accord.pdf", "page": 2},
+          {"texte": "Une indemnité de 2,50 euros est versée par jour télétravaillé.", "source": "accord.pdf", "page": 2},
+          {"texte": "La nuit d'hôtel est remboursée jusqu'à 130 euros à Paris.", "source": "frais.pdf", "page": 2},
+          {"texte": "Un repas d'affaires est remboursé jusqu'à 30 euros par convive.", "source": "frais.pdf", "page": 3},
+          {"texte": "Les congés se demandent trois semaines à l'avance.", "source": "conges.pdf", "page": 1},
+      ]
+      QUESTIONS = ["Quel est le montant de l'indemnité de télétravail ?", "Plafond d'une nuit d'hôtel ?",
+                   "Quel est le montant de l'indemnité de télétravail ?", "Délai pour demander des congés ?", "Plafond d'une nuit d'hôtel ?"]
+      print(len(DOCUMENTS), "documents,", len(QUESTIONS), "questions dont 2 répétées")
+      ```
+    objectives:
+      - Implémenter la composition d'étapes avec un opérateur
+      - Ajouter le traçage et le cache de façon transversale
+      - Assembler et analyser une chaîne RAG
+    steps:
+      - title: La composition
+        instructions: |
+          Écrivez une classe `Etape` (nom, fonction) avec `invoke`, `batch` et l'opérateur `|`, et une étape `Parallele` qui exécute un dictionnaire de branches sur la même entrée.
+      - title: Le traçage
+        instructions: |
+          Chaque exécution d'étape ajoute au journal son nom et sa durée. Vérifiez que l'ordre du journal correspond à l'ordre de la chaîne.
+      - title: Le cache
+        instructions: |
+          Enveloppez l'étape du modèle dans un cache indexé par le prompt complet. Comptez les appels réels.
+      - title: La chaîne
+        instructions: |
+          Assemblez retriever (TF-IDF, 2 documents), formatage avec sources, gabarit, modèle extractif (la phrase du contexte qui partage le plus de mots avec la question), et exécutez la chaîne en lot sur les cinq questions.
+    deliverables:
+      - Le code de la couche de composition
+      - Les réponses, la trace et le nombre d'appels réels au modèle
+    criteria:
+      - {label: Composition et batch, points: 30}
+      - {label: Traçage, points: 20}
+      - {label: Cache, points: 20}
+      - {label: Chaîne RAG et analyse, points: 30}
+    solution: |
+      **Résultat attendu** : les cinq questions reçoivent une réponse sourcée ; le modèle n'est appelé que trois fois grâce au cache, et la trace montre l'enchaînement retriever, formatage, gabarit, modèle pour chaque question.
+
+      ```python
+      JOURNAL = []
+
+
+      class Etape:
+          def __init__(self, nom, fonction):
+              self.nom, self.fonction = nom, fonction
+
+          def invoke(self, x):
+              debut = time.perf_counter()
+              sortie = self.fonction(x)
+              JOURNAL.append((self.nom, round((time.perf_counter() - debut) * 1000, 3)))
+              return sortie
+
+          def batch(self, entrees):
+              return [self.invoke(e) for e in entrees]
+
+          def __or__(self, suivante):
+              suivante = suivante if isinstance(suivante, Etape) else Etape(getattr(suivante, "__name__", "fonction"), suivante)
+              chaine = Etape(f"{self.nom} | {suivante.nom}", lambda x: suivante.invoke(self.invoke(x)))
+              chaine.invoke = lambda x: suivante.invoke(self.invoke(x))          # une séquence ne se trace pas elle-même
+              return chaine
+
+
+      def parallele(branches):
+          return Etape("parallèle", lambda x: {k: b.invoke(x) for k, b in branches.items()})
+
+
+      VIDES = ["le", "la", "les", "l", "d", "de", "du", "des", "un", "une", "est", "quel", "pour", "par"]
+      vect = TfidfVectorizer(stop_words=VIDES).fit([d["texte"] for d in DOCUMENTS])
+      matrice = vect.transform([d["texte"] for d in DOCUMENTS])
+      retriever = Etape("retriever", lambda q: [DOCUMENTS[i] for i in np.argsort(-(matrice @ vect.transform([q]).T).toarray().ravel(), kind="stable")[:2]])
+      formater = Etape("formater", lambda docs: " ".join(f"[{d['source']} p.{d['page']}] {d['texte']}" for d in docs))
+      gabarit = Etape("gabarit", lambda v: f"Extraits : {v['contexte']}\nQuestion : {v['question']}")
+
+
+      def extractif(prompt):
+          contexte, question = prompt.split("\nQuestion : ")
+          mots = {m[:5] for m in re.findall(r"\w{4,}", question.lower())}
+          blocs = re.findall(r"\[(.*?)\] ([^\[]+)", contexte)
+          source, texte = max(blocs, key=lambda b: len(mots & {m[:5] for m in re.findall(r"\w{4,}", b[1].lower())}))
+          return f"{texte.strip()} ({source})"
+
+
+      cache, appels_reels = {}, []
+
+
+      def modele_en_cache(prompt):
+          if prompt not in cache:
+              appels_reels.append(prompt)
+              cache[prompt] = extractif(prompt)
+          return cache[prompt]
+
+
+      chaine = (parallele({"contexte": retriever | formater, "question": Etape("question", lambda q: q)})
+                | gabarit | Etape("modèle", modele_en_cache))
+      for q, r in zip(QUESTIONS, chaine.batch(QUESTIONS)):
+          print(f"{q}\n  → {r}")
+      print("\nTrace de la première question :", [nom for nom, _ in JOURNAL[:6]])
+      print(f"Chaîne prête : {len(QUESTIONS)} questions, {len(appels_reels)} appels réels au modèle, {len(JOURNAL)} étapes tracées")
+      ```
+
+      **Explications**
+
+      - L'opérateur `|` crée une **séquence** qui délègue à ses deux étapes : seules les étapes élémentaires apparaissent dans la trace, dans l'ordre réel d'exécution.
+      - Le **cache** est placé sur l'étape la plus coûteuse, le modèle, et indexé par le prompt complet : les deux questions répétées ne coûtent rien.
+      - `batch` est ici séquentiel ; les frameworks l'exécutent en parallèle, ce qui change la latence totale, pas le résultat.
+      - Remplacer `extractif` par un vrai modèle, ou le retriever TF-IDF par une base vectorielle, ne change pas une ligne du reste : c'est ce que l'on attend d'un framework, et ce qu'il faut savoir reproduire pour le déboguer.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m08-c07-projet-chatbot-pdf
+    kind: projet
+    title: "Projet du module : un chatbot connecté à des documents PDF"
+    expected: "Chatbot évalué :"
+    estimated_hours: 4
+    context: |
+      C'est le projet du module 8. Un groupe veut un chatbot qui réponde aux salariés à partir de trois PDF internes (accord de télétravail, guide des frais, règlement des congés), en citant le document et la page, en sachant dire « je ne sais pas », et en comprenant les relances (« Et pour les cadres ? »). Les pages ci-dessous imitent la sortie d'un extracteur de PDF, avec en-têtes et pieds de page ; une conversation de test accompagne les documents.
+
+      ```python-run
+      import math
+      import re
+      from collections import Counter
+      import numpy as np
+      from sklearn.feature_extraction.text import TfidfVectorizer
+
+      ENTETE = "Groupe Atlas - Documentation interne"
+      PDF = {
+          "accord-teletravail.pdf": [
+              "Article 1 - Bénéficiaires\nLe télétravail est ouvert aux salariés en CDI après la période d'essai. Les alternants peuvent en bénéficier avec l'accord de leur tuteur.",
+              "Article 2 - Rythme\nLes non-cadres peuvent télétravailler deux jours par semaine. Les cadres peuvent télétravailler trois jours par semaine.\nArticle 3 - Indemnité\nUne indemnité de 2,50 euros est versée par jour télétravaillé, dans la limite de 40 euros par mois.",
+          ],
+          "guide-frais.pdf": [
+              "Article 1 - Transport\nLe train en seconde classe est la règle pour les trajets de moins de quatre heures. Les cadres dirigeants peuvent voyager en première classe.",
+              "Article 2 - Hébergement\nLa nuit d'hôtel est remboursée jusqu'à 130 euros à Paris et 95 euros en province. Les justificatifs sont transmis sous trente jours.",
+              "Article 3 - Repas\nUn repas d'affaires est remboursé jusqu'à 30 euros par convive, sur justificatif.",
+          ],
+          "reglement-conges.pdf": [
+              "Article 1 - Acquisition\nChaque salarié acquiert 2,08 jours ouvrés de congés par mois de travail effectif. Les demandes sont faites trois semaines à l'avance.",
+              "Article 2 - Report\nLes congés non pris peuvent être reportés dans la limite de cinq jours, à poser avant le 31 mai. Les jours de fractionnement s'ajoutent selon la loi.",
+          ],
+      }
+
+
+      def extraire(pages, source):
+          sortie = []
+          for i, page in enumerate(pages, start=1):
+              brut = f"{ENTETE}\n{page}\nPage {i} / {len(pages)} - {source}"
+              sortie.append(brut)
+          return sortie
+
+
+      pdfs = {source: extraire(pages, source) for source, pages in PDF.items()}
+      conversation_test = [
+          ("Combien de jours de télétravail pour un non-cadre ?", ["deux jours"]),
+          ("Et pour les cadres ?", ["trois jours"]),
+          ("Quel est le montant de l'indemnité de télétravail ?", ["2,50 euros"]),
+          ("Jusqu'à combien est remboursée une nuit d'hôtel à Paris ?", ["130 euros"]),
+          ("Et en province ?", ["95 euros"]),
+          ("Quel est le plafond d'un repas d'affaires ?", ["30 euros"]),
+          ("Combien de jours de congés peut-on reporter ?", ["cinq jours"]),
+          ("Avant quelle date poser les congés reportés ?", ["31 mai"]),
+          ("Combien de temps à l'avance demander ses congés ?", ["trois semaines"]),
+          ("Les alternants peuvent-ils télétravailler ?", ["tuteur"]),
+          ("Quelle est la politique de voiture de fonction ?", None),
+          ("Combien de tickets restaurant par mois ?", None),
+      ]
+      print({source: len(pages) for source, pages in pdfs.items()}, len(conversation_test), "tours de conversation")
+      print(pdfs["guide-frais.pdf"][1])
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. L'**ingestion** : nettoyage des en-têtes et pieds de page, découpage par phrase, chaque chunk enrichi de son article, de sa source et de sa page.
+      2. La **recherche hybride** : TF-IDF et BM25 fusionnés par RRF, sur le texte du chunk précédé de son article.
+      3. La **réponse** : le passage le plus pertinent, cité avec le document et la page ; la réponse de secours sous un seuil de pertinence.
+      4. La **mémoire de conversation** : une relance courte (« Et en province ? ») est complétée par la question précédente avant la recherche.
+      5. L'**évaluation** sur la conversation de test : exactitude par faits clés, refus corrects, citations présentes ; puis l'analyse de chaque échec (étape en cause, correction proposée).
+      6. En local, la **version complète** : extraction réelle des PDF (PyMuPDF), embeddings multilingues, ChromaDB, reranker, un LLM pour rédiger la réponse et reformuler les relances, une interface (Streamlit ou Gradio), le tout construit avec LangChain **ou** LlamaIndex, et évalué avec le même jeu.
+
+      **Bonus** : comparez la version « sans framework » et la version avec framework sur la même évaluation, et discutez lisibilité, contrôle et maintenance.
+    objectives:
+      - Assembler un RAG complet de l'ingestion à la réponse sourcée
+      - Gérer les relances d'une conversation
+      - Évaluer et diagnostiquer un chatbot documentaire
+    deliverables:
+      - Le code du chatbot (version exécutable et version complète en local)
+      - Le rapport d'évaluation avec l'analyse des échecs
+      - Une démonstration de conversation
+    criteria:
+      - {label: Ingestion et enrichissement, points: 20}
+      - {label: Recherche hybride et réponses sourcées, points: 25}
+      - {label: Mémoire de conversation, points: 15}
+      - {label: Évaluation et diagnostic, points: 25}
+      - {label: Version complète en local, points: 15}
+    solution: |
+      **Résultats de référence** : 14 chunks sont indexés ; le chatbot répond correctement à 8 questions sur 10 du périmètre et refuse 1 des 2 questions hors périmètre, chaque réponse citant son document et sa page. Les trois échecs sont instructifs.
+
+      ```python
+      VIDES = ["le", "la", "les", "l", "d", "de", "du", "des", "un", "une", "est", "et", "en", "à", "au", "par", "pour", "peut", "on",
+               "il", "ils", "quel", "quelle", "combien", "jusqu", "avant", "sont", "peuvent", "dans", "sur", "ses", "leur", "faire", "faut"]
+
+
+      def nettoyer(pages):
+          textes = []
+          for numero, page in enumerate(pages, start=1):
+              lignes = [l for l in page.splitlines() if l.strip() != ENTETE and not re.match(r"^Page \d+ / \d+ - ", l)]
+              textes.append((numero, lignes))
+          return textes
+
+
+      def ingerer(pdfs):
+          chunks = []
+          for source, pages in pdfs.items():
+              for numero, lignes in nettoyer(pages):
+                  article = None
+                  for ligne in lignes:
+                      if ligne.startswith("Article"):
+                          article = ligne
+                          continue
+                      for phrase in re.split(r"(?<=\.)\s+", ligne):
+                          chunks.append({"texte": phrase, "indexe": f"{article}. {phrase}",
+                                         "meta": {"source": source, "page": numero, "article": article}})
+          return chunks
+
+
+      class Recherche:
+          def __init__(self, chunks):
+              self.chunks = chunks
+              textes = [c["indexe"] for c in chunks]
+              self.tfidf = TfidfVectorizer(stop_words=VIDES, sublinear_tf=True).fit(textes)
+              self.matrice = self.tfidf.transform(textes)
+              self.docs = [Counter(m for m in re.findall(r"\w+", t.lower()) if m not in VIDES) for t in textes]
+              presence = Counter(m for d in self.docs for m in d)
+              self.idf = {m: math.log(1 + (len(textes) - n + 0.5) / (n + 0.5)) for m, n in presence.items()}
+              self.moyenne = np.mean([sum(d.values()) for d in self.docs])
+
+          def bm25(self, q):
+              mots = {m for m in re.findall(r"\w+", q.lower()) if m not in VIDES}
+              return np.array([sum(self.idf[m] * d[m] * 2.5 / (d[m] + 1.5 * (0.25 + 0.75 * sum(d.values()) / self.moyenne))
+                                   for m in mots if m in d) for d in self.docs])
+
+          def chercher(self, q, k=3):
+              s1 = (self.matrice @ self.tfidf.transform([q]).T).toarray().ravel()
+              s2 = self.bm25(q)
+              fusion = np.zeros(len(self.chunks))
+              for s in (s1, s2):
+                  fusion[np.argsort(-s, kind="stable")] += 1 / (60 + np.arange(1, len(s) + 1))
+              ordre = np.argsort(-fusion, kind="stable")[:k]
+              return [(self.chunks[i], float(s1[i])) for i in ordre]
+
+
+      class Chatbot:
+          REFUS = "Je ne trouve pas cette information dans les documents."
+
+          def __init__(self, recherche, seuil=0.2):
+              self.recherche, self.seuil, self.precedente = recherche, seuil, None
+
+          def reformuler(self, question):
+              if self.precedente and (question.lower().startswith("et ") or len(question.split()) <= 4):
+                  return f"{self.precedente} {question}"
+              return question
+
+          def repondre(self, question):
+              complete = self.reformuler(question)
+              resultats = self.recherche.chercher(complete)
+              meilleur, score = max(resultats, key=lambda r: r[1])
+              if question.lower().startswith("et "):                               # privilégier le passage qui contient les mots de la relance
+                  mots = {m for m in re.findall(r"\w+", question.lower()) if m not in VIDES and m != "et"}
+                  relance = [r for r in resultats if mots & set(re.findall(r"\w+", r[0]["texte"].lower()))]
+                  if relance:
+                      meilleur, score = relance[0]
+              self.precedente = complete
+              if score < self.seuil:
+                  return {"reponse": self.REFUS, "sources": []}
+              m = meilleur["meta"]
+              return {"reponse": f"{meilleur['texte']} [{m['source']}, p. {m['page']}]", "sources": [m]}
+
+
+      chunks = ingerer(pdfs)
+      chatbot = Chatbot(Recherche(chunks))
+      resultats = []
+      for question, faits in conversation_test:
+          r = chatbot.repondre(question)
+          refus = r["reponse"] == Chatbot.REFUS
+          correct = refus if faits is None else (not refus and all(f in r["reponse"] for f in faits))
+          resultats.append(correct)
+          print(f"{'OK ' if correct else 'KO '} {question}\n    → {r['reponse']}")
+      dans = [c for c, (_, f) in zip(resultats, conversation_test) if f is not None]
+      hors = [c for c, (_, f) in zip(resultats, conversation_test) if f is None]
+      print(f"\n{len(chunks)} chunks indexés ; exactitude {np.mean(dans):.0%} sur {len(dans)} questions ; refus corrects {sum(hors)}/{len(hors)}")
+      print(f"Chatbot évalué : {sum(resultats)}/{len(resultats)} réponses correctes, toutes sourcées (document et page)")
+      ```
+
+      **Analyse des échecs**
+
+      - **« Et pour les cadres ? »** : la relance est bien complétée, mais « cadres » figure aussi dans « non-cadres » (le tiret sépare les mots) : le passage sur les non-cadres l'emporte. C'est un échec de **recherche** dû au découpage : le passage traite deux populations en une phrase. Corrections : séparer les deux cas dans les chunks, ou laisser un LLM rédiger la réponse à partir des deux passages.
+      - **« Combien de jours de congés peut-on reporter ? »** : la recherche lexicale ne relie pas « reporter » à « reportés » ; le passage sur l'acquisition, riche en « jours » et « congés », passe devant. Un modèle d'embeddings ou une racinisation corrige ce cas.
+      - **« Combien de tickets restaurant par mois ? »** : hors périmètre, mais « par mois » se retrouve dans le passage sur l'acquisition des congés et dépasse le seuil. Il faut un seuil plus strict, ou un juge de pertinence (le reranker) avant de répondre.
+      - Dans les trois cas, le diagnostic désigne la **recherche**, pas la génération : c'est elle qu'il faut améliorer en premier, ce que fait la version complète (embeddings, reranker, LLM).

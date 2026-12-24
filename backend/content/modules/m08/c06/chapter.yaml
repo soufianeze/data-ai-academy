@@ -1,0 +1,817 @@
+# Module 8, chapitre 6 : Évaluation d'un système RAG
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les jeux d'évaluation, les métriques de recherche et de génération, la fidélité et les juges LLM.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-faits-cles
+    title: Juger par faits clés
+    difficulty: facile
+    objective: Vérifier qu'une réponse contient les éléments indispensables.
+    statement: |
+      Écrivez `correcte(reponse, faits)` qui renvoie `True` si la réponse contient **tous** les faits clés (sans tenir compte des majuscules) et n'est pas un refus. Un refus est une réponse qui contient « je ne trouve pas » (sans tenir compte des majuscules). Si `faits` est vide, seule l'absence de refus compte.
+    starter_code: |
+      def correcte(reponse, faits):
+          return any(f in reponse for f in faits)
+
+
+      print(correcte("Le report est limité à cinq jours, avant le 31 mars.", ["cinq jours", "31 mars"]),
+            correcte("Le report est limité à cinq jours.", ["cinq jours", "31 mars"]))
+    hints:
+      - "Mettez la réponse en minuscules une fois pour toutes."
+      - "Testez d'abord le refus."
+      - "`all(...)` pour exiger tous les faits."
+    solution: |
+      def correcte(reponse, faits):
+          texte = reponse.lower()
+          if "je ne trouve pas" in texte:
+              return False
+          return all(f.lower() in texte for f in faits)
+
+
+      print(correcte("Le report est limité à cinq jours, avant le 31 mars.", ["cinq jours", "31 mars"]),
+            correcte("Le report est limité à cinq jours.", ["cinq jours", "31 mars"]))
+    explanations:
+      1: "La fonction reçoit la réponse et les faits clés attendus."
+      2: "La réponse en minuscules."
+      3: "Un refus."
+      4: "N'est pas une réponse correcte à une question du périmètre."
+      5: "Tous les faits clés doivent être présents."
+      8: "Teste une réponse complète."
+      9: "Puis une réponse incomplète - affiche True False, il manque la date limite."
+    check: |
+      assert correcte("Le report est limité à cinq jours, avant le 31 mars.", ["cinq jours", "31 mars"]) is True
+      assert correcte("Le report est limité à cinq jours.", ["cinq jours", "31 mars"]) is False
+      assert correcte("CINQ JOURS", ["cinq jours"]) is True and correcte("Je ne trouve pas cette information.", []) is False and correcte("ok", []) is True
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-f1
+    title: Le F1 sur les mots
+    difficulty: facile
+    objective: Mesurer le recouvrement entre une réponse et une référence.
+    statement: |
+      Écrivez `f1_mots(reponse, reference)` : découpez chaque texte en mots minuscules avec `re.findall(r"\w+", ...)`, comptez les mots communs en tenant compte des répétitions (intersection de `Counter`), puis renvoyez le F1 entre précision (communs / mots de la réponse) et rappel (communs / mots de la référence), arrondi à 3 décimales ; 0.0 sans mot commun.
+    starter_code: |
+      import re
+
+
+      def f1_mots(reponse, reference):
+          return float(reponse.lower() == reference.lower())
+
+
+      print(f1_mots("deux jours par semaine", "deux jours après la période d'essai"))
+    hints:
+      - "`Counter(a) & Counter(b)` garde le minimum des comptes."
+      - "`sum(...values())` donne le nombre de mots communs."
+      - "F1 = 2 × précision × rappel / (précision + rappel)."
+    solution: |
+      import re
+      from collections import Counter
+
+
+      def f1_mots(reponse, reference):
+          r = Counter(re.findall(r"\w+", reponse.lower()))
+          ref = Counter(re.findall(r"\w+", reference.lower()))
+          communs = sum((r & ref).values())
+          if communs == 0:
+              return 0.0
+          precision, rappel = communs / sum(r.values()), communs / sum(ref.values())
+          return round(2 * precision * rappel / (precision + rappel), 3)
+
+
+      print(f1_mots("deux jours par semaine", "deux jours après la période d'essai"))
+    explanations:
+      1: "Les expressions régulières."
+      2: "Un compteur."
+      5: "La fonction reçoit la réponse et la référence."
+      6: "Les mots de la réponse et leurs comptes."
+      7: "Ceux de la référence."
+      8: "Le nombre de mots communs, répétitions comprises."
+      9: "Sans mot commun."
+      10: "Le score est nul."
+      11: "La précision et le rappel."
+      12: "Leur moyenne harmonique, arrondie."
+      15: "Affiche 0.364."
+    check: |
+      assert f1_mots("deux jours par semaine", "deux jours après la période d'essai") == 0.364
+      assert f1_mots("A b", "a B") == 1.0 and f1_mots("x", "y") == 0.0 and f1_mots("a a", "a") == 0.667
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-recherche
+    title: Mesurer la recherche
+    difficulty: facile
+    objective: Calculer rappel@k et MRR sur un jeu d'évaluation.
+    statement: |
+      Écrivez `mesurer_recherche(resultats, k)` : `resultats` est une liste de couples `(recuperes, attendus)` (listes d'identifiants). Le rang d'une question est la position (à partir de 1) du **premier** passage attendu dans `recuperes`. Renvoyez `(rappel_k, mrr)` arrondis à 3 décimales : part des questions dont le rang est au plus k, et moyenne de 1/rang (0 si aucun passage attendu n'est récupéré).
+    starter_code: |
+      def mesurer_recherche(resultats, k):
+          return 1.0, 1.0
+
+
+      resultats = [(["a", "b", "c"], ["b"]), (["d", "e"], ["x"]), (["f", "g"], ["g", "f"])]
+      print(mesurer_recherche(resultats, 1))
+    hints:
+      - "Le rang est le minimum des positions des passages attendus présents."
+      - "`min([...], default=None)` gère l'absence."
+      - "Faites les moyennes sur toutes les questions."
+    solution: |
+      def mesurer_recherche(resultats, k):
+          rangs = []
+          for recuperes, attendus in resultats:
+              positions = [recuperes.index(a) + 1 for a in attendus if a in recuperes]
+              rangs.append(min(positions, default=None))
+          rappel = sum(r is not None and r <= k for r in rangs) / len(rangs)
+          mrr = sum(1 / r for r in rangs if r) / len(rangs)
+          return round(rappel, 3), round(mrr, 3)
+
+
+      resultats = [(["a", "b", "c"], ["b"]), (["d", "e"], ["x"]), (["f", "g"], ["g", "f"])]
+      print(mesurer_recherche(resultats, 1))
+    explanations:
+      1: "La fonction reçoit les résultats de recherche et k."
+      2: "Le rang de chaque question."
+      3: "Pour chaque question."
+      4: "Les positions des passages attendus récupérés."
+      5: "La meilleure, ou None."
+      6: "La part des questions dont un passage attendu est dans les k premiers."
+      7: "La moyenne de l'inverse des rangs."
+      8: "Renvoie les deux mesures."
+      11: "Trois questions."
+      12: "Affiche (0.333, 0.5)."
+    check: |
+      r = [(["a", "b", "c"], ["b"]), (["d", "e"], ["x"]), (["f", "g"], ["g", "f"])]
+      assert mesurer_recherche(r, 1) == (0.333, 0.5) and mesurer_recherche(r, 2) == (0.667, 0.5)
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-kappa
+    title: Le kappa de Cohen
+    difficulty: intermediaire
+    objective: Mesurer l'accord entre un juge et des annotateurs humains.
+    statement: |
+      Écrivez `kappa(a, b)` pour deux listes de verdicts binaires (0 ou 1) de même longueur : accord observé = part des verdicts identiques ; accord dû au hasard = `pa × pb + (1 - pa) × (1 - pb)` où `pa` et `pb` sont les parts de 1. Renvoyez `(accord - hasard) / (1 - hasard)` arrondi à 3 décimales, ou 1.0 si l'accord dû au hasard vaut 1.
+    starter_code: |
+      def kappa(a, b):
+          return round(sum(x == y for x, y in zip(a, b)) / len(a), 3)
+
+
+      print(kappa([1, 1, 0, 1, 0, 1], [1, 1, 0, 1, 1, 1]), kappa([1, 0, 1, 0], [0, 1, 0, 1]))
+    hints:
+      - "Calculez l'accord observé avec `zip`."
+      - "`pa = sum(a) / len(a)`."
+      - "Traitez le cas où l'accord dû au hasard vaut 1 (division par zéro)."
+    solution: |
+      def kappa(a, b):
+          n = len(a)
+          accord = sum(x == y for x, y in zip(a, b)) / n
+          pa, pb = sum(a) / n, sum(b) / n
+          hasard = pa * pb + (1 - pa) * (1 - pb)
+          if hasard == 1:
+              return 1.0
+          return round((accord - hasard) / (1 - hasard), 3)
+
+
+      print(kappa([1, 1, 0, 1, 0, 1], [1, 1, 0, 1, 1, 1]), kappa([1, 0, 1, 0], [0, 1, 0, 1]))
+    explanations:
+      1: "La fonction reçoit deux séries de verdicts."
+      2: "Le nombre de verdicts."
+      3: "L'accord observé."
+      4: "La part de verdicts positifs de chaque annotateur."
+      5: "L'accord attendu par hasard."
+      6: "Si les deux annotateurs donnent toujours le même verdict unique."
+      7: "L'accord est parfait."
+      8: "Le kappa, arrondi."
+      11: "Affiche 0.571 -1.0 - un désaccord systématique donne un kappa négatif."
+    check: |
+      assert kappa([1, 1, 0, 1, 0, 1], [1, 1, 0, 1, 1, 1]) == 0.571 and kappa([1, 0, 1, 0], [0, 1, 0, 1]) == -1.0
+      assert kappa([1, 1, 1], [1, 1, 1]) == 1.0 and kappa([1, 0, 1, 0], [1, 0, 1, 0]) == 1.0
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-fidelite
+    title: La fidélité d'une réponse
+    difficulty: intermediaire
+    objective: Vérifier que chaque affirmation est appuyée par le contexte.
+    statement: |
+      Écrivez `fidelite(affirmations, contexte, seuil=0.5)` qui renvoie `(score, non_appuyees)` : une affirmation est appuyée si la part de ses mots de plus de 3 lettres (minuscules, `re.findall(r"\w+", ...)`) présents dans le contexte (en minuscules, test d'inclusion de chaîne) est au moins égale au seuil. Une affirmation sans mot de plus de 3 lettres est considérée appuyée. Le score est la part d'affirmations appuyées (arrondie à 3 décimales, 1.0 s'il n'y a aucune affirmation) ; `non_appuyees` est la liste des affirmations rejetées.
+    starter_code: |
+      import re
+
+
+      def fidelite(affirmations, contexte, seuil=0.5):
+          return 1.0, []
+
+
+      contexte = "La mutuelle est financée à 50 % par l'employeur."
+      print(fidelite(["L'employeur finance la mutuelle à 50 %.", "Les ayants droit sont couverts gratuitement."], contexte))
+    hints:
+      - "Filtrez les mots avec `len(m) > 3`."
+      - "Comptez ceux qui figurent dans `contexte.lower()`."
+      - "Construisez la liste des affirmations rejetées au passage."
+    solution: |
+      import re
+
+
+      def fidelite(affirmations, contexte, seuil=0.5):
+          texte = contexte.lower()
+          non_appuyees = []
+          for a in affirmations:
+              mots = [m for m in re.findall(r"\w+", a.lower()) if len(m) > 3]
+              if mots and sum(m in texte for m in mots) / len(mots) < seuil:
+                  non_appuyees.append(a)
+          if not affirmations:
+              return 1.0, []
+          return round(1 - len(non_appuyees) / len(affirmations), 3), non_appuyees
+
+
+      contexte = "La mutuelle est financée à 50 % par l'employeur."
+      print(fidelite(["L'employeur finance la mutuelle à 50 %.", "Les ayants droit sont couverts gratuitement."], contexte))
+    explanations:
+      1: "Les expressions régulières."
+      4: "La fonction reçoit les affirmations, le contexte fourni et le seuil."
+      5: "Le contexte en minuscules."
+      6: "Les affirmations rejetées."
+      7: "Pour chaque affirmation."
+      8: "Ses mots significatifs."
+      9: "Si trop peu d'entre eux figurent dans le contexte."
+      10: "Elle n'est pas appuyée."
+      11: "Sans affirmation."
+      12: "La réponse est jugée fidèle."
+      13: "La part d'affirmations appuyées et la liste des autres."
+      16: "Le contexte fourni au modèle."
+      17: "Affiche (0.5, ['Les ayants droit sont couverts gratuitement.'])."
+    check: |
+      c = "La mutuelle est financée à 50 % par l'employeur."
+      assert fidelite(["L'employeur finance la mutuelle à 50 %.", "Les ayants droit sont couverts gratuitement."], c) == (0.5, ["Les ayants droit sont couverts gratuitement."])
+      assert fidelite([], c) == (1.0, []) and fidelite(["Oui, à 50 %."], c) == (1.0, [])
+      assert fidelite(["employeur inconnu absent"], c, seuil=0.3) == (1.0, []) and fidelite(["employeur inconnu absent"], c, seuil=0.5) == (0.0, ["employeur inconnu absent"])
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-diagnostic
+    title: La matrice de diagnostic
+    difficulty: intermediaire
+    objective: Ranger chaque résultat selon la recherche et la génération.
+    statement: |
+      Écrivez `diagnostiquer(lignes)` : chaque ligne est un dictionnaire avec `"trouve"` (le bon passage a-t-il été fourni ?) et `"correct"` (la réponse est-elle correcte ?). Renvoyez un dictionnaire de comptes avec **les quatre clés** `"succès"` (trouvé et correct), `"échec de génération"` (trouvé, incorrect), `"échec de recherche"` (non trouvé, incorrect) et `"correct sans le bon passage"` (non trouvé, correct).
+    starter_code: |
+      def diagnostiquer(lignes):
+          return {"succès": sum(l["correct"] for l in lignes)}
+
+
+      lignes = [{"trouve": True, "correct": True}, {"trouve": True, "correct": False},
+                {"trouve": False, "correct": False}, {"trouve": False, "correct": False}]
+      print(diagnostiquer(lignes))
+    hints:
+      - "Initialisez les quatre compteurs à 0."
+      - "Un dictionnaire indexé par le couple `(trouve, correct)` donne la case."
+      - "Incrémentez la bonne case pour chaque ligne."
+    solution: |
+      CASES = {(True, True): "succès", (True, False): "échec de génération",
+               (False, False): "échec de recherche", (False, True): "correct sans le bon passage"}
+
+
+      def diagnostiquer(lignes):
+          comptes = {case: 0 for case in CASES.values()}
+          for l in lignes:
+              comptes[CASES[(bool(l["trouve"]), bool(l["correct"]))]] += 1
+          return comptes
+
+
+      lignes = [{"trouve": True, "correct": True}, {"trouve": True, "correct": False},
+                {"trouve": False, "correct": False}, {"trouve": False, "correct": False}]
+      print(diagnostiquer(lignes))
+    explanations:
+      1: "La case correspondant à chaque combinaison."
+      2: "La suite du dictionnaire."
+      5: "La fonction reçoit les résultats de l'évaluation."
+      6: "Les quatre cases, à zéro."
+      7: "Pour chaque résultat."
+      8: "On incrémente sa case."
+      9: "Renvoie les comptes."
+      12: "Quatre résultats."
+      13: "La suite de la liste."
+      14: "Affiche un succès, un échec de génération et deux échecs de recherche."
+    check: |
+      l = [{"trouve": True, "correct": True}, {"trouve": True, "correct": False}, {"trouve": False, "correct": False}, {"trouve": False, "correct": False}]
+      assert diagnostiquer(l) == {"succès": 1, "échec de génération": 1, "échec de recherche": 2, "correct sans le bon passage": 0}
+      assert diagnostiquer([]) == {"succès": 0, "échec de génération": 0, "échec de recherche": 0, "correct sans le bon passage": 0}
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-comparaison
+    title: Comparer deux versions
+    difficulty: avance
+    objective: Faire une comparaison appariée et repérer les régressions.
+    statement: |
+      Écrivez `comparer(v1, v2)` : deux listes de booléens (réponse correcte ou non) sur les mêmes questions. Renvoyez un dictionnaire avec `"gagnees"` (indices corrects en v2 seulement), `"regressions"` (corrects en v1 seulement) et `"p_valeur"` : la p-valeur exacte bilatérale du test de McNemar, `min(1, 2 × somme des C(n, i) pour i de max(b, c) à n / 2^n)` où b et c sont les nombres de gagnées et de régressions et n = b + c (1.0 si n = 0), arrondie à 4 décimales.
+    starter_code: |
+      def comparer(v1, v2):
+          return {"gagnees": [], "regressions": [], "p_valeur": 1.0}
+
+
+      v1 = [True] * 10 + [False] * 14
+      v2 = [True] * 5 + [False] * 5 + [True] * 14
+      print(comparer(v1, v2))
+    hints:
+      - "Parcourez `enumerate(zip(v1, v2))`."
+      - "`math.comb(n, i)` donne le coefficient binomial."
+      - "Pensez au cas n = 0."
+    solution: |
+      import math
+
+
+      def comparer(v1, v2):
+          gagnees = [i for i, (a, b) in enumerate(zip(v1, v2)) if b and not a]
+          regressions = [i for i, (a, b) in enumerate(zip(v1, v2)) if a and not b]
+          n = len(gagnees) + len(regressions)
+          if n == 0:
+              p = 1.0
+          else:
+              k = max(len(gagnees), len(regressions))
+              p = min(1.0, 2 * sum(math.comb(n, i) for i in range(k, n + 1)) / 2 ** n)
+          return {"gagnees": gagnees, "regressions": regressions, "p_valeur": round(p, 4)}
+
+
+      v1 = [True] * 10 + [False] * 14
+      v2 = [True] * 5 + [False] * 5 + [True] * 14
+      print(comparer(v1, v2))
+    explanations:
+      1: "Le module mathématique."
+      4: "La fonction reçoit les verdicts des deux versions."
+      5: "Les questions réussies par la seule version 2."
+      6: "Les régressions, réussies par la seule version 1."
+      7: "Le nombre de questions qui changent de verdict."
+      8: "Si aucune ne change."
+      9: "Aucune différence n'est démontrée."
+      10: "Sinon."
+      11: "Le plus grand des deux comptes."
+      12: "La probabilité, par hasard, d'un écart au moins aussi grand, dans les deux sens."
+      13: "Renvoie les gains, les régressions et la p-valeur."
+      16: "La version 1."
+      17: "La version 2 - 14 gains, 5 régressions."
+      18: "Affiche les listes et une p-valeur de 0.0636."
+    check: |
+      v1 = [True] * 10 + [False] * 14
+      v2 = [True] * 5 + [False] * 5 + [True] * 14
+      r = comparer(v1, v2)
+      assert r["gagnees"] == list(range(10, 24)) and r["regressions"] == [5, 6, 7, 8, 9] and r["p_valeur"] == 0.0636
+      assert comparer([True, False], [True, False])["p_valeur"] == 1.0 and comparer([False] * 10, [True] * 10)["p_valeur"] == 0.002
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-taille-jeu
+    title: La taille du jeu d'évaluation
+    difficulty: avance
+    objective: Dimensionner un jeu d'évaluation selon la précision voulue.
+    statement: |
+      Écrivez `taille_jeu(exactitude, marge)` qui renvoie le nombre minimal de questions pour que l'intervalle de confiance à 95 % d'une exactitude attendue ait une demi-largeur au plus `marge` : `n = ceil(1.96² × p × (1 - p) / marge²)`. Écrivez aussi `intervalle(succes, n)` qui renvoie `(bas, haut)` de l'intervalle de Wald `p ± 1.96 × sqrt(p(1-p)/n)`, borné à [0, 1] et arrondi à 3 décimales.
+    starter_code: |
+      import math
+
+
+      def taille_jeu(exactitude, marge):
+          return 100
+
+
+      def intervalle(succes, n):
+          p = succes / n
+          return p, p
+
+
+      print(taille_jeu(0.8, 0.05), intervalle(16, 20))
+    hints:
+      - "`math.ceil` arrondit à l'entier supérieur."
+      - "Calculez la demi-largeur, puis bornez avec `max(0, ...)` et `min(1, ...)`."
+      - "Arrondissez les deux bornes."
+    solution: |
+      import math
+
+
+      def taille_jeu(exactitude, marge):
+          return math.ceil(1.96 ** 2 * exactitude * (1 - exactitude) / marge ** 2)
+
+
+      def intervalle(succes, n):
+          p = succes / n
+          demi = 1.96 * math.sqrt(p * (1 - p) / n)
+          return round(max(0.0, p - demi), 3), round(min(1.0, p + demi), 3)
+
+
+      print(taille_jeu(0.8, 0.05), intervalle(16, 20))
+    explanations:
+      1: "Le module mathématique."
+      4: "La fonction reçoit l'exactitude attendue et la marge voulue."
+      5: "Le nombre de questions nécessaire, arrondi à l'entier supérieur."
+      8: "La fonction reçoit le nombre de succès et le nombre de questions."
+      9: "L'exactitude mesurée."
+      10: "La demi-largeur de l'intervalle à 95 %."
+      11: "Les bornes, ramenées dans [0, 1]."
+      14: "Affiche 246 (0.625, 0.975) - avec 20 questions, 80 % mesurés peuvent cacher 63 % comme 97 %."
+    check: |
+      assert taille_jeu(0.8, 0.05) == 246 and taille_jeu(0.5, 0.1) == 97
+      assert intervalle(16, 20) == (0.625, 0.975) and intervalle(20, 20) == (1.0, 1.0) and intervalle(0, 10) == (0.0, 0.0)
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quel est le minimum conseillé de questions pour un jeu d'évaluation ?
+        choices:
+          - text: Environ 100, davantage pour départager des versions proches.
+            correct: true
+          - text: 10.
+          - text: 20.
+          - text: Une seule par catégorie.
+        explanation: À 20 questions, l'incertitude dépasse ± 15 points.
+        review: theorie
+      - type: single
+        prompt: Que mesure la fidélité d'une réponse ?
+        choices:
+          - text: La part de ses affirmations appuyées par les passages fournis.
+            correct: true
+          - text: Sa ressemblance avec la référence.
+          - text: Sa longueur.
+          - text: Le nombre de citations.
+        explanation: Une réponse peut être exacte mais infidèle.
+        review: theorie
+      - type: single
+        prompt: Pourquoi le kappa de Cohen plutôt que l'accord brut ?
+        choices:
+          - text: Il corrige l'accord qui serait obtenu par hasard.
+            correct: true
+          - text: Il est toujours plus élevé.
+          - text: Il ne demande pas d'annotations humaines.
+          - text: Il mesure la fidélité.
+        explanation: 90 % d'accord brut peut ne correspondre qu'à un kappa modéré.
+        review: explications
+      - type: single
+        prompt: Dans les explications, quel défaut du F1 sur les mots apparaît ?
+        choices:
+          - text: Une réponse fausse peut obtenir un meilleur score qu'une réponse juste.
+            correct: true
+          - text: Il est trop lent.
+          - text: Il ne fonctionne pas en français.
+          - text: Il demande un LLM.
+        explanation: « Trois jours » (faux) obtient 0,44, « 2 jours » (juste) 0,36.
+        review: explications
+      - type: single
+        prompt: Dans le code commenté, pourquoi la question sur le report des congés est-elle un échec de recherche ?
+        choices:
+          - text: Le bon passage n'a pas été fourni au modèle, qui a inventé une réponse.
+            correct: true
+          - text: Le modèle a mal lu le bon passage.
+          - text: La question est hors périmètre.
+          - text: Le juge s'est trompé.
+        explanation: L'hôtel en région, lui, est un échec de génération.
+        review: code
+      - type: single
+        prompt: Dans la démonstration 2, pourquoi comparer les versions sur les mêmes questions ?
+        choices:
+          - text: Seules les questions qui changent de verdict comptent, ce qui rend la comparaison plus sensible.
+            correct: true
+          - text: Pour gagner du temps.
+          - text: Parce que les juges l'exigent.
+          - text: Pour augmenter l'exactitude.
+        explanation: C'est le principe du test de McNemar.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Que doit contenir un bon jeu d'évaluation de RAG ?
+        choices:
+          - text: Des questions représentatives, des références, les passages attendus, des cas difficiles et hors périmètre.
+            correct: true
+          - text: Uniquement des questions faciles.
+          - text: Uniquement les questions générées par un LLM.
+          - text: Les questions du jeu de réglage.
+        explanation: Le hors périmètre vérifie les refus.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          rangs = [1, None, 2, 1]
+          print(sum(1 / r for r in rangs if r) / len(rangs))
+        choices:
+          - text: "0.625"
+            correct: true
+          - text: "0.833"
+          - text: "0.75"
+          - text: "1.0"
+        explanation: (1 + 0 + 0,5 + 1) / 4.
+        review: explications
+      - type: single
+        prompt: Une réponse est exacte, mais rien dans les passages fournis ne l'appuie. Comment la qualifier ?
+        choices:
+          - text: Exacte mais infidèle.
+            correct: true
+          - text: Fidèle mais inexacte.
+          - text: Hors périmètre.
+          - text: Échec de recherche.
+        explanation: Le modèle a utilisé ses connaissances, peut-être périmées.
+        review: theorie
+      - type: single
+        prompt: Le bon passage était fourni, mais la réponse est fausse. Où agir ?
+        choices:
+          - text: Sur la génération - prompt, modèle, ordre des passages.
+            correct: true
+          - text: Sur le découpage.
+          - text: Sur le modèle d'embeddings.
+          - text: Sur le reranker.
+        explanation: La recherche a fait son travail.
+        review: code
+      - type: single
+        prompt: Quel biais est fréquent chez un juge LLM ?
+        choices:
+          - text: La préférence pour les réponses longues.
+            correct: true
+          - text: La préférence pour les réponses sans citation.
+          - text: Le refus de juger en français.
+          - text: L'indifférence à l'ordre de présentation.
+        explanation: Il favorise aussi la réponse présentée en premier.
+        review: demo
+      - type: single
+        prompt: Comment valider un juge LLM ?
+        choices:
+          - text: En mesurant son accord avec des annotations humaines sur un échantillon.
+            correct: true
+          - text: En lui demandant s'il est fiable.
+          - text: En augmentant sa température.
+          - text: En comparant deux juges entre eux uniquement.
+        explanation: Le kappa de Cohen mesure cet accord.
+        review: theorie
+      - type: single
+        prompt: Dans la démonstration 1, que vaut l'incertitude d'une exactitude de 80 % mesurée sur 300 questions ?
+        choices:
+          - text: Environ ± 4,5 points.
+            correct: true
+          - text: Environ ± 17 points.
+          - text: Zéro.
+          - text: Environ ± 25 points.
+        explanation: ± 17,5 points correspond à 20 questions.
+        review: demo
+      - type: single
+        prompt: Pourquoi garder un jeu de test à part ?
+        choices:
+          - text: Pour ne pas régler le système sur les questions qui servent à le juger.
+            correct: true
+          - text: Pour réduire le coût.
+          - text: Parce que les juges ne lisent qu'un jeu.
+          - text: Pour augmenter le score.
+        explanation: Sinon le score annoncé est optimiste.
+        review: theorie
+      - type: single
+        prompt: Dans le code commenté, quelle erreur la fidélité par recouvrement de mots ne voit-elle pas ?
+        choices:
+          - text: L'association de Paris et de la région, inversée dans la réponse sur l'hôtel.
+            correct: true
+          - text: Les ayants droit couverts gratuitement.
+          - text: Le refus sur les RTT.
+          - text: La réponse sur le télétravail.
+        explanation: Tous les mots figurent dans le passage, mais mal associés.
+        review: code
+      - type: single
+        prompt: Que regarder en premier quand une nouvelle version améliore l'exactitude globale ?
+        choices:
+          - text: Les régressions, les questions que l'ancienne version réussissait.
+            correct: true
+          - text: Rien, l'amélioration suffit.
+          - text: La longueur des réponses.
+          - text: Le nombre de passages indexés.
+        explanation: Une moyenne qui monte peut cacher des pertes importantes.
+        review: demo
+      - type: multiple
+        prompt: Quelles dimensions mesurer pour la génération d'un RAG ?
+        choices:
+          - text: L'exactitude.
+            correct: true
+          - text: La fidélité aux passages.
+            correct: true
+          - text: Les refus à bon escient.
+            correct: true
+          - text: La taille de l'index vectoriel.
+        explanation: La taille de l'index ne dit rien de la qualité des réponses.
+        review: theorie
+      - type: truefalse
+        prompt: Les scores d'outils comme RAGAS se comparent surtout entre versions, plutôt que dans l'absolu.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Ils reposent sur des juges LLM, eux-mêmes imparfaits.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m08-c06-tp-valider-juge
+    kind: tp
+    title: Valider un juge LLM avant de lui confier l'évaluation
+    expected: "Verdict sur le juge"
+    estimated_hours: 1.25
+    context: |
+      Une équipe veut remplacer l'annotation manuelle de son assistant par un juge LLM qui note chaque réponse de 1 à 10. Avant de lui faire confiance, des experts ont annoté 160 réponses (correcte ou non). Vous choisissez un seuil de note, mesurez l'accord avec les experts et vérifiez un biais de longueur suspecté (notes et annotations fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(606)
+      n = 160
+      expert = rng.random(n) < 0.7                                         # verdict des experts
+      longueur = rng.integers(40, 400, n)                                  # longueur de la réponse, en mots
+      note = np.clip(3 + 4.5 * expert + 0.012 * (longueur - 200) + rng.normal(0, 1.6, n), 1, 10).round(1)
+      donnees = pd.DataFrame({"expert": expert, "longueur": longueur, "note_juge": note})
+      donnees["jeu"] = np.where(np.arange(n) < 80, "calibration", "validation")
+      print(donnees.groupby("expert")["note_juge"].describe().round(2))
+      ```
+    objectives:
+      - Calibrer le seuil d'un juge sur des annotations humaines
+      - Mesurer l'accord avec le kappa de Cohen
+      - Détecter et corriger un biais du juge
+    steps:
+      - title: Le seuil
+        instructions: |
+          Sur le jeu de calibration, transformez la note en verdict (correcte si note ≥ seuil) pour des seuils de 3 à 9 par pas de 0,5, et retenez le seuil de meilleur kappa.
+      - title: La validation
+        instructions: |
+          Sur le jeu de validation, mesurez l'accord brut, le kappa et la part de réponses jugées correctes, comparée à celle des experts.
+      - title: Le biais
+        instructions: |
+          Comparez le taux d'acceptation des réponses incorrectes (selon les experts) pour les réponses courtes, moyennes et longues (terciles de longueur).
+      - title: La correction
+        instructions: |
+          Corrigez la note de l'effet de longueur estimé par une régression sur le jeu de calibration, puis remesurez le kappa sur la validation. Concluez.
+    deliverables:
+      - Le notebook de calibration et de validation
+      - Un verdict argumenté sur l'usage du juge
+    criteria:
+      - {label: Calibration du seuil, points: 25}
+      - {label: Validation et kappa, points: 25}
+      - {label: Analyse du biais, points: 25}
+      - {label: Correction et verdict, points: 25}
+    solution: |
+      **Résultat attendu** : avec le seuil 5, le juge obtient sur la validation 88 % d'accord et un kappa de 0,703 (accord substantiel). Mais il accepte 0 % des réponses incorrectes courtes, 19 % des moyennes et 35 % des longues. Corriger la note de l'effet de longueur (environ +1 point par tranche de 100 mots) fait passer le kappa de validation à 0,817.
+
+      ```python
+      def kappa(a, b):
+          a, b = np.asarray(a, float), np.asarray(b, float)
+          accord = np.mean(a == b)
+          hasard = a.mean() * b.mean() + (1 - a.mean()) * (1 - b.mean())
+          return round(float((accord - hasard) / (1 - hasard)), 3)
+
+
+      cal, val = donnees[donnees["jeu"] == "calibration"], donnees[donnees["jeu"] == "validation"]
+      seuils = np.arange(3, 9.01, 0.5)
+      kappas = {float(s): kappa(cal["expert"], cal["note_juge"] >= s) for s in seuils}
+      seuil = max(kappas, key=kappas.get)
+      print(f"Seuil retenu : {seuil} (kappa de calibration {kappas[seuil]})")
+
+      verdict = val["note_juge"] >= seuil
+      print(f"Validation : accord {np.mean(verdict == val['expert']):.0%}, kappa {kappa(val['expert'], verdict)}, "
+            f"jugées correctes {verdict.mean():.0%} contre {val['expert'].mean():.0%} pour les experts")
+
+      incorrectes = donnees[~donnees["expert"]].copy()
+      incorrectes["tercile"] = pd.qcut(incorrectes["longueur"], 3, labels=["courtes", "moyennes", "longues"])
+      acceptation = (incorrectes["note_juge"] >= seuil).groupby(incorrectes["tercile"], observed=True).mean()
+      print("Réponses incorrectes acceptées par le juge :", {k: f"{v:.0%}" for k, v in acceptation.items()})
+
+      pente = np.polyfit(cal["longueur"], cal["note_juge"] - 4.5 * cal["expert"], 1)[0]
+      corrigee = lambda d: d["note_juge"] - pente * (d["longueur"] - 200)
+      kappas_c = {float(s): kappa(cal["expert"], corrigee(cal) >= s) for s in seuils}
+      seuil_c = max(kappas_c, key=kappas_c.get)
+      print(f"Effet de longueur estimé : {pente * 100:+.2f} point par tranche de 100 mots")
+      print(f"Note corrigée : seuil {seuil_c}, kappa de validation {kappa(val['expert'], corrigee(val) >= seuil_c)}")
+      print(f"Verdict sur le juge : utilisable pour comparer des versions avec la note corrigée et le seuil {seuil_c}, "
+            f"à revalider sur un nouvel échantillon annoté à chaque changement de juge ou de grille")
+      ```
+
+      **Explications**
+
+      - Le seuil est choisi sur la **calibration** et mesuré sur la **validation** : sinon l'accord annoncé serait optimiste.
+      - Le kappa est l'indicateur de référence ; l'accord brut seul surestime la qualité du juge quand une classe domine.
+      - Le biais se voit sur les **réponses incorrectes** : plus elles sont longues, plus le juge les accepte. Une version de l'assistant qui allonge ses réponses paraîtrait donc meilleure sans l'être.
+      - La correction utilise ici les verdicts des experts pour estimer l'effet de longueur (un coefficient connu de la simulation, 4,5, sert à isoler cet effet) ; en pratique, on l'estime par une régression de la note sur la longueur et le verdict expert, ou on reformule la grille pour neutraliser la longueur.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m08-c06-projet-rapport-evaluation
+    kind: projet
+    title: Le rapport d'évaluation de deux versions d'un assistant
+    expected: "Version recommandée :"
+    estimated_hours: 3
+    context: |
+      L'assistant RH d'un groupe existe en deux versions : la **v1** en production, et une **v2** qui ajoute un reranker et un nouveau prompt. Sur un jeu d'évaluation de 240 questions (dont 30 hors périmètre), on a enregistré pour chaque version si le bon passage a été fourni au modèle, si la réponse est correcte (selon un juge validé) et sa fidélité. Vous rédigez le rapport qui décidera de la mise en production (résultats fictifs générés ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(2406)
+      n = 240
+      categories = rng.choice(["congés", "télétravail", "frais", "mutuelle", "paie", "formation"], n)
+      hors = np.zeros(n, bool)
+      hors[rng.choice(n, 30, replace=False)] = True
+      difficulte = rng.random(n)
+      lignes = []
+      for version, bonus_recherche, bonus_generation in [("v1", 0.0, 0.0), ("v2", 0.15, 0.03)]:
+          trouve = ~hors & (rng.random(n) < np.clip(0.9 - 0.35 * difficulte + bonus_recherche, 0, 0.98))
+          p_correct = np.where(trouve, 0.88 + bonus_generation, 0.12)
+          if version == "v2":
+              p_correct = np.where(categories == "frais", p_correct - 0.25, p_correct)   # effet de bord du nouveau prompt
+          correct = np.where(hors, rng.random(n) < (0.55 if version == "v1" else 0.8), rng.random(n) < p_correct)
+          fidelite = np.where(hors, np.nan, np.clip(rng.normal(0.85 if version == "v1" else 0.9, 0.1, n), 0, 1))
+          lignes.append(pd.DataFrame({"question": np.arange(n), "categorie": categories, "hors_perimetre": hors, "version": version,
+                                      "trouve": trouve, "correct": correct, "fidelite": fidelite}))
+      resultats = pd.concat(lignes, ignore_index=True)
+      print(resultats.groupby("version")[["trouve", "correct", "fidelite"]].mean().round(3))
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Le tableau des mesures par version : rappel (bon passage fourni), exactitude, fidélité, refus corrects sur le hors périmètre.
+      2. La matrice de diagnostic de chaque version (succès, échec de recherche, échec de génération, correct sans le bon passage).
+      3. La comparaison appariée : questions gagnées, régressions, p-valeur de McNemar.
+      4. L'analyse **par catégorie** : où la v2 progresse-t-elle, où régresse-t-elle ?
+      5. Une recommandation : mettre la v2 en production telle quelle, la corriger d'abord, ou la refuser, avec les risques.
+      6. En local, le même rapport sur votre propre assistant, avec un juge LLM validé comme au TP.
+    objectives:
+      - Mesurer recherche et génération de deux versions
+      - Comparer des versions de façon appariée
+      - Repérer les régressions et rédiger une recommandation
+    deliverables:
+      - Le notebook d'analyse
+      - Un rapport d'une page avec la recommandation
+    criteria:
+      - {label: Mesures et diagnostic, points: 25}
+      - {label: Comparaison appariée, points: 25}
+      - {label: Analyse par catégorie, points: 25}
+      - {label: Recommandation argumentée, points: 25}
+    solution: |
+      **Résultats de référence** : la v2 fournit le bon passage dans 85,7 % des cas contre 70,5 %, refuse correctement 83 % des questions hors périmètre contre 57 %, et son exactitude passe de 66,2 % à 74,8 % (60 questions gagnées, 34 régressions, p-valeur 0,0095). Mais l'analyse par catégorie révèle une régression nette sur les **frais** (−11,9 points) et, dans une moindre mesure, sur la **paie** (−8,9 points), que la moyenne masque.
+
+      ```python
+      import math
+
+
+      def mesures(d):
+          dans, hp = d[~d["hors_perimetre"]], d[d["hors_perimetre"]]
+          return {"rappel": round(dans["trouve"].mean(), 3), "exactitude": round(dans["correct"].mean(), 3),
+                  "fidelite": round(dans["fidelite"].mean(), 3), "refus_corrects": round(hp["correct"].mean(), 3)}
+
+
+      def diagnostic(d):
+          dans = d[~d["hors_perimetre"]]
+          cases = np.select([dans["trouve"] & dans["correct"], dans["trouve"] & ~dans["correct"], ~dans["trouve"] & ~dans["correct"]],
+                            ["succès", "échec de génération", "échec de recherche"], "correct sans le bon passage")
+          return pd.Series(cases).value_counts().to_dict()
+
+
+      v1, v2 = (resultats[resultats["version"] == v].set_index("question") for v in ["v1", "v2"])
+      print(pd.DataFrame({"v1": mesures(v1), "v2": mesures(v2)}))
+      print("Diagnostic v1 :", diagnostic(v1))
+      print("Diagnostic v2 :", diagnostic(v2))
+
+      gagnees = v2.index[v2["correct"] & ~v1["correct"]]
+      regressions = v2.index[~v2["correct"] & v1["correct"]]
+      b, c = len(gagnees), len(regressions)
+      p = min(1.0, 2 * sum(math.comb(b + c, i) for i in range(max(b, c), b + c + 1)) / 2 ** (b + c))
+      print(f"Comparaison appariée : {b} questions gagnées, {c} régressions, p-valeur {p:.4f}")
+
+      par_categorie = pd.DataFrame({
+          "exactitude_v1": v1[~v1["hors_perimetre"]].groupby("categorie")["correct"].mean(),
+          "exactitude_v2": v2[~v2["hors_perimetre"]].groupby("categorie")["correct"].mean(),
+          "regressions": v1.loc[regressions].groupby("categorie").size()}).fillna(0).round(3)
+      par_categorie["ecart"] = (par_categorie["exactitude_v2"] - par_categorie["exactitude_v1"]).round(3)
+      print(par_categorie.sort_values("ecart"))
+      pire = par_categorie["ecart"].idxmin()
+      print(f"Version recommandée : v2 après correction du prompt sur la catégorie « {pire} » "
+            f"({par_categorie.loc[pire, 'ecart']:+.1%} d'exactitude), puis nouvelle évaluation de cette catégorie")
+      ```
+
+      **Points d'attention**
+
+      - La **moyenne** progresse, mais deux catégories régressent : sans l'analyse par catégorie, on mettrait en production une version qui répond plus mal sur les frais. Les régressions se lisent **question par question**.
+      - Le diagnostic montre **d'où** vient le gain de la v2 : les échecs de recherche passent de 55 à 26 grâce au reranker. Mais les échecs de **génération** passent de 16 à 27 : c'est la trace du nouveau prompt, à corriger avant le déploiement.
+      - La p-valeur de McNemar dit si le gain global est crédible ; elle ne dit rien des régressions localisées.
+      - La recommandation est **conditionnelle** : garder le reranker, corriger le prompt pour les frais, réévaluer, puis déployer. Un rapport d'évaluation sert à décider, pas seulement à mesurer.

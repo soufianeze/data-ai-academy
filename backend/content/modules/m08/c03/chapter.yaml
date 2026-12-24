@@ -1,0 +1,893 @@
+# Module 8, chapitre 3 : Bases vectorielles
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la recherche vectorielle, les index approximatifs (IVF, HNSW), ChromaDB, FAISS et les filtres par métadonnées.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-normaliser
+    title: Normaliser des embeddings
+    difficulty: facile
+    objective: Préparer des vecteurs pour la similarité cosinus.
+    statement: |
+      Écrivez `normaliser(x)` qui divise chaque ligne de la matrice NumPy `x` par sa norme euclidienne. Une ligne nulle reste nulle (pas de division par zéro).
+    starter_code: |
+      import numpy as np
+
+
+      def normaliser(x):
+          return x / np.linalg.norm(x)
+
+
+      print(normaliser(np.array([[3.0, 4.0], [0.0, 0.0], [1.0, 0.0]])))
+    hints:
+      - "`np.linalg.norm(x, axis=1, keepdims=True)` donne une norme par ligne, en colonne."
+      - "Remplacez les normes nulles par 1 avec `np.where`."
+      - "Divisez ensuite `x` par ces normes."
+    solution: |
+      import numpy as np
+
+
+      def normaliser(x):
+          normes = np.linalg.norm(x, axis=1, keepdims=True)
+          return x / np.where(normes == 0, 1.0, normes)
+
+
+      print(normaliser(np.array([[3.0, 4.0], [0.0, 0.0], [1.0, 0.0]])))
+    explanations:
+      1: "NumPy pour le calcul matriciel."
+      4: "La fonction reçoit une matrice dont chaque ligne est un vecteur."
+      5: "La norme de chaque ligne, sous forme de colonne pour la diffusion."
+      6: "Division par la norme, en évitant de diviser par zéro."
+      9: "Affiche [[0.6, 0.8], [0, 0], [1, 0]]."
+    check: |
+      import numpy as np
+      r = normaliser(np.array([[3.0, 4.0], [0.0, 0.0], [1.0, 0.0]]))
+      assert np.allclose(r, [[0.6, 0.8], [0.0, 0.0], [1.0, 0.0]])
+      r = normaliser(np.random.default_rng(0).normal(size=(5, 7)))
+      assert np.allclose(np.linalg.norm(r, axis=1), 1.0)
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-top-k-cosinus
+    title: Les plus proches voisins
+    difficulty: facile
+    objective: Implémenter la recherche exacte par similarité cosinus.
+    statement: |
+      Écrivez `plus_proches(vecteurs, q, k)` : les vecteurs (lignes de la matrice) et la question `q` ne sont **pas** normalisés. Renvoyez la liste des indices des `k` vecteurs de plus grande similarité cosinus avec `q`, du plus proche au moins proche.
+    starter_code: |
+      import numpy as np
+
+
+      def plus_proches(vecteurs, q, k):
+          return np.argsort(-(vecteurs @ q))[:k].tolist()
+
+
+      vecteurs = np.array([[10.0, 0.0], [1.0, 1.0], [0.0, 2.0], [3.0, 2.9]])
+      print(plus_proches(vecteurs, np.array([1.0, 1.0]), 2))
+    hints:
+      - "Normalisez les lignes de `vecteurs` et la question."
+      - "Le produit scalaire de vecteurs normalisés est le cosinus."
+      - "`np.argsort(-scores)[:k].tolist()`."
+    solution: |
+      import numpy as np
+
+
+      def plus_proches(vecteurs, q, k):
+          v = vecteurs / np.linalg.norm(vecteurs, axis=1, keepdims=True)
+          cosinus = v @ (q / np.linalg.norm(q))
+          return np.argsort(-cosinus, kind="stable")[:k].tolist()
+
+
+      vecteurs = np.array([[10.0, 0.0], [1.0, 1.0], [0.0, 2.0], [3.0, 2.9]])
+      print(plus_proches(vecteurs, np.array([1.0, 1.0]), 2))
+    explanations:
+      1: "NumPy."
+      4: "La fonction reçoit les vecteurs, la question et k."
+      5: "Les vecteurs normalisés."
+      6: "Le cosinus de chaque vecteur avec la question normalisée."
+      7: "Les k indices de plus grand cosinus."
+      10: "Quatre vecteurs, dont un très long."
+      11: "Affiche [1, 3] - le long vecteur [10, 0] ne l'emporte pas."
+    check: |
+      import numpy as np
+      v = np.array([[10.0, 0.0], [1.0, 1.0], [0.0, 2.0], [3.0, 2.9]])
+      assert plus_proches(v, np.array([1.0, 1.0]), 2) == [1, 3], "Le cosinus ne dépend pas de la longueur."
+      assert plus_proches(v, np.array([0.0, 5.0]), 1) == [2] and len(plus_proches(v, np.array([1.0, 0.0]), 4)) == 4
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-memoire
+    title: La mémoire d'un index
+    difficulty: facile
+    objective: Dimensionner le stockage des vecteurs.
+    statement: |
+      Écrivez `memoire_go(n, dimension, format)` qui renvoie la mémoire des vecteurs en gigaoctets (1 Go = 10⁹ octets), arrondie à 2 décimales. `format` vaut `"float32"` (4 octets par composante), `"float16"` (2) ou `"int8"` (1). Levez une `ValueError` pour un autre format.
+    starter_code: |
+      def memoire_go(n, dimension, format):
+          return round(n * dimension * 4 / 1e9, 2)
+
+
+      print(memoire_go(10_000_000, 768, "float32"), memoire_go(10_000_000, 768, "int8"))
+    hints:
+      - "Un dictionnaire `{\"float32\": 4, \"float16\": 2, \"int8\": 1}` donne les octets par composante."
+      - "Testez l'appartenance avant de calculer."
+      - "Mémoire = n × dimension × octets."
+    solution: |
+      OCTETS = {"float32": 4, "float16": 2, "int8": 1}
+
+
+      def memoire_go(n, dimension, format):
+          if format not in OCTETS:
+              raise ValueError(f"Format inconnu : {format}")
+          return round(n * dimension * OCTETS[format] / 1e9, 2)
+
+
+      print(memoire_go(10_000_000, 768, "float32"), memoire_go(10_000_000, 768, "int8"))
+    explanations:
+      1: "Les octets par composante selon le format."
+      4: "La fonction reçoit le nombre de vecteurs, leur dimension et le format."
+      5: "Un format inconnu."
+      6: "Est refusé explicitement."
+      7: "La mémoire en gigaoctets, arrondie."
+      10: "Affiche 30.72 7.68."
+    check: |
+      assert memoire_go(10_000_000, 768, "float32") == 30.72 and memoire_go(10_000_000, 768, "int8") == 7.68
+      assert memoire_go(1_000_000, 1024, "float16") == 2.05
+      try:
+          memoire_go(10, 10, "float64")
+          assert False, "Un format inconnu doit lever ValueError."
+      except ValueError:
+          pass
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-listes-inversees
+    title: Les listes inversées
+    difficulty: intermediaire
+    objective: Construire la structure d'un index IVF.
+    statement: |
+      Écrivez `listes_inversees(vecteurs, centres)` : chaque vecteur (normalisé) est affecté au centre de **plus grand produit scalaire**. Renvoyez un dictionnaire `indice du centre → liste des indices des vecteurs`, avec une entrée (éventuellement vide) pour **chaque** centre.
+    starter_code: |
+      import numpy as np
+
+
+      def listes_inversees(vecteurs, centres):
+          return {c: [] for c in range(len(centres))}
+
+
+      centres = np.array([[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]])
+      vecteurs = np.array([[0.9, 0.1], [0.2, 0.98], [0.8, -0.6], [0.1, 0.99]])
+      print(listes_inversees(vecteurs, centres))
+    hints:
+      - "`np.argmax(vecteurs @ centres.T, axis=1)` donne le centre de chaque vecteur."
+      - "Initialisez un dictionnaire avec une liste vide par centre."
+      - "Ajoutez chaque indice à la liste de son centre, convertie en `int`."
+    solution: |
+      import numpy as np
+
+
+      def listes_inversees(vecteurs, centres):
+          affectation = np.argmax(vecteurs @ centres.T, axis=1)
+          listes = {c: [] for c in range(len(centres))}
+          for i, c in enumerate(affectation):
+              listes[int(c)].append(i)
+          return listes
+
+
+      centres = np.array([[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]])
+      vecteurs = np.array([[0.9, 0.1], [0.2, 0.98], [0.8, -0.6], [0.1, 0.99]])
+      print(listes_inversees(vecteurs, centres))
+    explanations:
+      1: "NumPy."
+      4: "La fonction reçoit les vecteurs et les centres des listes."
+      5: "Le centre le plus proche de chaque vecteur."
+      6: "Une liste par centre, vide au départ."
+      7: "Pour chaque vecteur et son centre."
+      8: "L'indice du vecteur rejoint la liste de son centre."
+      9: "Renvoie les listes."
+      12: "Trois centres."
+      13: "Quatre vecteurs."
+      14: "Affiche {0 - [0, 2], 1 - [1, 3], 2 - []}."
+    check: |
+      import numpy as np
+      c = np.array([[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]])
+      v = np.array([[0.9, 0.1], [0.2, 0.98], [0.8, -0.6], [0.1, 0.99]])
+      assert listes_inversees(v, c) == {0: [0, 2], 1: [1, 3], 2: []}
+      assert all(type(k) is int for k in listes_inversees(v, c))
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-rappel-ann
+    title: Le rappel d'un index approximatif
+    difficulty: intermediaire
+    objective: Comparer un index approximatif à la recherche exacte.
+    statement: |
+      Écrivez `rappel_ann(exacts, approximatifs, k)` : les deux arguments sont des listes de listes d'indices (une par question), classées du plus proche au moins proche. Pour chaque question, le rappel@k est la part des `k` premiers voisins exacts présents parmi les `k` premiers voisins approximatifs. Renvoyez la moyenne sur les questions, arrondie à 3 décimales.
+    starter_code: |
+      def rappel_ann(exacts, approximatifs, k):
+          return sum(e[:k] == a[:k] for e, a in zip(exacts, approximatifs)) / len(exacts)
+
+
+      exacts = [[4, 2, 9, 1], [7, 3, 5, 0]]
+      approximatifs = [[2, 4, 8, 1], [7, 5, 6, 3]]
+      print(rappel_ann(exacts, approximatifs, 3))
+    hints:
+      - "L'ordre ne compte pas : comparez des ensembles."
+      - "`len(set(e[:k]) & set(a[:k])) / k` pour une question."
+      - "Faites la moyenne, puis arrondissez."
+    solution: |
+      def rappel_ann(exacts, approximatifs, k):
+          rappels = [len(set(e[:k]) & set(a[:k])) / k for e, a in zip(exacts, approximatifs)]
+          return round(sum(rappels) / len(rappels), 3)
+
+
+      exacts = [[4, 2, 9, 1], [7, 3, 5, 0]]
+      approximatifs = [[2, 4, 8, 1], [7, 5, 6, 3]]
+      print(rappel_ann(exacts, approximatifs, 3))
+    explanations:
+      1: "La fonction reçoit les voisins exacts et approximatifs de chaque question, et k."
+      2: "Le rappel de chaque question, sans tenir compte de l'ordre."
+      3: "La moyenne arrondie."
+      6: "Les voisins exacts de deux questions."
+      7: "Ceux renvoyés par l'index approximatif."
+      8: "Affiche 0.667."
+    check: |
+      assert rappel_ann([[4, 2, 9, 1], [7, 3, 5, 0]], [[2, 4, 8, 1], [7, 5, 6, 3]], 3) == 0.667
+      assert rappel_ann([[1, 2]], [[2, 1]], 2) == 1.0 and rappel_ann([[1, 2, 3]], [[4, 5, 6]], 3) == 0.0
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-filtre-where
+    title: Un filtre de métadonnées
+    difficulty: intermediaire
+    objective: Évaluer un filtre à la manière de ChromaDB.
+    statement: |
+      Écrivez `correspond(meta, where)` : `meta` est le dictionnaire de métadonnées d'un document, `where` un dictionnaire de conditions, toutes obligatoires. Une condition est soit une valeur (égalité), soit un dictionnaire avec l'un des opérateurs `"$in"` (la valeur est dans la liste), `"$gte"` (supérieure ou égale), `"$lt"` (strictement inférieure). Une clé absente de `meta` ne correspond jamais.
+    starter_code: |
+      def correspond(meta, where):
+          return all(meta.get(cle) == valeur for cle, valeur in where.items())
+
+
+      doc = {"service": "RH", "annee": 2025, "langue": "fr"}
+      print(correspond(doc, {"service": "RH", "annee": {"$gte": 2024}}), correspond(doc, {"langue": {"$in": ["en", "de"]}}))
+    hints:
+      - "Traitez d'abord la clé absente : `if cle not in meta: return False`."
+      - "Si la condition est un dictionnaire, lisez son unique opérateur et sa valeur."
+      - "Un dictionnaire d'opérateurs : `{\"$in\": lambda a, b: a in b, ...}`."
+    solution: |
+      OPERATEURS = {"$in": lambda a, b: a in b, "$gte": lambda a, b: a >= b, "$lt": lambda a, b: a < b}
+
+
+      def correspond(meta, where):
+          for cle, condition in where.items():
+              if cle not in meta:
+                  return False
+              if isinstance(condition, dict):
+                  (operateur, valeur), = condition.items()
+                  if not OPERATEURS[operateur](meta[cle], valeur):
+                      return False
+              elif meta[cle] != condition:
+                  return False
+          return True
+
+
+      doc = {"service": "RH", "annee": 2025, "langue": "fr"}
+      print(correspond(doc, {"service": "RH", "annee": {"$gte": 2024}}), correspond(doc, {"langue": {"$in": ["en", "de"]}}))
+    explanations:
+      1: "Les opérateurs reconnus et leur test."
+      4: "La fonction reçoit les métadonnées d'un document et le filtre."
+      5: "Pour chaque condition."
+      6: "Si la clé manque dans les métadonnées."
+      7: "Le document ne correspond pas."
+      8: "Une condition avec opérateur."
+      9: "Son unique opérateur et sa valeur."
+      10: "Si le test échoue."
+      11: "Le document ne correspond pas."
+      12: "Sinon, une égalité attendue qui échoue."
+      13: "Le document ne correspond pas."
+      14: "Toutes les conditions sont satisfaites."
+      17: "Les métadonnées d'un document."
+      18: "Affiche True False."
+    check: |
+      d = {"service": "RH", "annee": 2025, "langue": "fr"}
+      assert correspond(d, {"service": "RH", "annee": {"$gte": 2024}}) is True and correspond(d, {"langue": {"$in": ["en", "de"]}}) is False
+      assert correspond(d, {"annee": {"$lt": 2025}}) is False and correspond(d, {"annee": {"$lt": 2026}}) is True
+      assert correspond(d, {"confidentiel": False}) is False and correspond(d, {}) is True
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-recherche-ivf
+    title: La recherche IVF
+    difficulty: avance
+    objective: Ne parcourir que les listes les plus prometteuses.
+    statement: |
+      Écrivez `recherche_ivf(q, centres, listes, vecteurs, k, n_probe)` : `listes` est un dictionnaire `centre → liste d'indices` (comme à l'exercice 4). Choisissez les `n_probe` centres de plus grand produit scalaire avec `q`, rassemblez les indices de leurs listes, et renvoyez les `k` indices de plus grand produit scalaire parmi ces candidats, du meilleur au moins bon (liste d'entiers Python).
+    starter_code: |
+      import numpy as np
+
+
+      def recherche_ivf(q, centres, listes, vecteurs, k, n_probe):
+          return np.argsort(-(vecteurs @ q))[:k].tolist()
+
+
+      centres = np.array([[1.0, 0.0], [0.0, 1.0]])
+      vecteurs = np.array([[0.9, 0.1], [0.2, 0.98], [0.8, -0.6], [0.6, 0.8]])
+      listes = {0: [0, 2], 1: [1, 3]}
+      print(recherche_ivf(np.array([0.8, 0.6]), centres, listes, vecteurs, 2, 1))
+    hints:
+      - "`np.argsort(-(centres @ q))[:n_probe]` donne les listes à parcourir."
+      - "Concaténez leurs indices dans un tableau NumPy de candidats."
+      - "Triez les candidats par score et renvoyez `candidats[ordre[:k]].tolist()`."
+    solution: |
+      import numpy as np
+
+
+      def recherche_ivf(q, centres, listes, vecteurs, k, n_probe):
+          retenus = np.argsort(-(centres @ q), kind="stable")[:n_probe]
+          candidats = np.array([i for c in retenus for i in listes[int(c)]], dtype=int)
+          if len(candidats) == 0:
+              return []
+          ordre = np.argsort(-(vecteurs[candidats] @ q), kind="stable")
+          return candidats[ordre[:k]].tolist()
+
+
+      centres = np.array([[1.0, 0.0], [0.0, 1.0]])
+      vecteurs = np.array([[0.9, 0.1], [0.2, 0.98], [0.8, -0.6], [0.6, 0.8]])
+      listes = {0: [0, 2], 1: [1, 3]}
+      print(recherche_ivf(np.array([0.8, 0.6]), centres, listes, vecteurs, 2, 1))
+    explanations:
+      1: "NumPy."
+      4: "La fonction reçoit la question, l'index IVF, k et le nombre de listes à parcourir."
+      5: "Les n_probe centres les plus proches de la question."
+      6: "Les indices des vecteurs de ces listes."
+      7: "Si les listes sont vides."
+      8: "Aucun résultat."
+      9: "Le classement des candidats par score."
+      10: "Les k meilleurs, en indices du corpus."
+      13: "Deux centres."
+      14: "Quatre vecteurs."
+      15: "Les listes de chaque centre."
+      16: "Affiche [0, 2] - seule la liste du centre 0 est parcourue, et le vrai plus proche voisin (3) est manqué."
+    check: |
+      import numpy as np
+      c = np.array([[1.0, 0.0], [0.0, 1.0]]); v = np.array([[0.9, 0.1], [0.2, 0.98], [0.8, -0.6], [0.6, 0.8]]); l = {0: [0, 2], 1: [1, 3]}
+      assert recherche_ivf(np.array([0.8, 0.6]), c, l, v, 2, 1) == [0, 2], "Avec n_probe = 1, seule la liste du centre 0 est parcourue."
+      assert recherche_ivf(np.array([0.8, 0.6]), c, l, v, 2, 2) == [3, 0]
+      assert recherche_ivf(np.array([0.6, 0.8]), c, l, v, 1, 1) == [3]
+      assert recherche_ivf(np.array([1.0, 0.0]), c, {0: [], 1: [1]}, v, 3, 1) == []
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-quantification
+    title: La quantification int8
+    difficulty: avance
+    objective: Compresser des vecteurs et mesurer l'erreur.
+    statement: |
+      Écrivez `quantifier(x)` qui renvoie `(x8, echelle)` : `echelle` est le maximum des valeurs absolues de `x`, et `x8 = round(x / echelle * 127)` converti en `np.int8`. Écrivez aussi `restituer(x8, echelle)` qui renvoie l'approximation `x8 * echelle / 127` en `float32`.
+    starter_code: |
+      import numpy as np
+
+
+      def quantifier(x):
+          return x.astype(np.int8), 1.0
+
+
+      def restituer(x8, echelle):
+          return x8.astype(np.float32)
+
+
+      x = np.array([[0.5, -0.25], [0.1, 0.8]], dtype=np.float32)
+      x8, echelle = quantifier(x)
+      print(x8.tolist(), echelle, np.abs(restituer(x8, echelle) - x).max())
+    hints:
+      - "`echelle = float(np.abs(x).max())`."
+      - "`np.round(x / echelle * 127).astype(np.int8)`."
+      - "Pour restituer, convertissez d'abord `x8` en `float32` avant de multiplier."
+    solution: |
+      import numpy as np
+
+
+      def quantifier(x):
+          echelle = float(np.abs(x).max())
+          x8 = np.round(x / echelle * 127).astype(np.int8)
+          return x8, echelle
+
+
+      def restituer(x8, echelle):
+          return (x8.astype(np.float32) * echelle / 127).astype(np.float32)
+
+
+      x = np.array([[0.5, -0.25], [0.1, 0.8]], dtype=np.float32)
+      x8, echelle = quantifier(x)
+      print(x8.tolist(), echelle, np.abs(restituer(x8, echelle) - x).max())
+    explanations:
+      1: "NumPy."
+      4: "La fonction qui compresse les vecteurs."
+      5: "La plus grande valeur absolue fixe l'échelle."
+      6: "Chaque valeur ramenée entre -127 et 127, arrondie, sur un octet."
+      7: "Renvoie les entiers et l'échelle, nécessaire pour restituer."
+      10: "La fonction qui reconstruit une approximation."
+      11: "Le passage inverse, en flottants."
+      14: "Une petite matrice."
+      15: "Sa version compressée."
+      16: "Affiche [[79, -40], [16, 127]], 0.8 et une erreur maximale inférieure à 0,003."
+    check: |
+      import numpy as np
+      x = np.array([[0.5, -0.25], [0.1, 0.8]], dtype=np.float32)
+      x8, e = quantifier(x)
+      assert x8.dtype == np.int8 and x8.tolist() == [[79, -40], [16, 127]] and abs(e - 0.8) < 1e-6
+      r = restituer(x8, e)
+      assert r.dtype == np.float32 and np.abs(r - x).max() < 0.004
+      y = np.random.default_rng(0).normal(size=(50, 8)).astype(np.float32)
+      y8, ey = quantifier(y)
+      assert np.abs(restituer(y8, ey) - y).max() <= ey / 127
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Pourquoi normaliser les embeddings avant la recherche ?
+        choices:
+          - text: Pour que le produit scalaire soit égal au cosinus et ne dépende pas de la longueur des vecteurs.
+            correct: true
+          - text: Pour réduire la dimension.
+          - text: Pour compresser les vecteurs en int8.
+          - text: Parce que ChromaDB refuse les vecteurs non normalisés.
+        explanation: Sur des vecteurs normalisés, cosinus, produit scalaire et distance donnent le même classement.
+        review: theorie
+      - type: single
+        prompt: Que règle le paramètre n_probe d'un index IVF ?
+        choices:
+          - text: Le nombre de listes parcourues, donc le compromis entre rappel et vitesse.
+            correct: true
+          - text: Le nombre de listes créées à l'entraînement.
+          - text: La dimension des vecteurs.
+          - text: Le nombre de résultats renvoyés.
+        explanation: Le nombre de listes créées est n_listes.
+        review: theorie
+      - type: single
+        prompt: Qu'apporte ChromaDB par rapport à FAISS ?
+        choices:
+          - text: Le stockage des documents et des métadonnées, les filtres et la persistance.
+            correct: true
+          - text: Des index plus rapides.
+          - text: L'entraînement des modèles d'embeddings.
+          - text: Rien, ce sont deux noms du même outil.
+        explanation: FAISS est une bibliothèque d'index qui ne manipule que des vecteurs.
+        review: explications
+      - type: single
+        prompt: Dans les explications, pourquoi le post-filtrage ne renvoie-t-il aucun résultat pour le service informatique ?
+        choices:
+          - text: Aucun des 5 plus proches, tous services confondus, n'appartient à ce service rare.
+            correct: true
+          - text: Le service informatique n'a pas de documents.
+          - text: Le filtre est mal écrit.
+          - text: Les vecteurs ne sont pas normalisés.
+        explanation: Le préfiltrage, lui, donne toujours 5 résultats.
+        review: explications
+      - type: single
+        prompt: Dans le code commenté, combien de listes suffisent pour retrouver 98,7 % des vrais voisins ?
+        choices:
+          - text: 4 listes, soit environ 2 % de l'index comparé.
+            correct: true
+          - text: 1 liste.
+          - text: 64 listes.
+          - text: Toutes les listes.
+        explanation: Une seule liste ne retrouve que 55 % des voisins.
+        review: code
+      - type: single
+        prompt: Dans la démonstration 1, qu'apporte le réordonnancement de 40 candidats ?
+        choices:
+          - text: Il récupère les voisins perdus par la quantification int8, avec un rappel de 1.
+            correct: true
+          - text: Il réduit encore la mémoire.
+          - text: Il accélère la quantification.
+          - text: Il remplace l'index.
+        explanation: Les candidats sont réordonnés avec les vecteurs exacts.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle règle respecter entre l'indexation et l'interrogation ?
+        choices:
+          - text: Utiliser le même modèle d'embeddings pour les passages et les questions.
+            correct: true
+          - text: Utiliser un modèle plus grand pour les questions.
+          - text: Ne pas normaliser les questions.
+          - text: Changer de modèle à chaque mise à jour.
+        explanation: Les vecteurs de deux modèles différents ne sont pas comparables.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          v = np.array([[1.0, 0.0], [0.0, 1.0], [0.6, 0.8]])
+          q = np.array([0.0, 1.0])
+          print(np.argsort(-(v @ q))[:2].tolist())
+        choices:
+          - text: "[1, 2]"
+            correct: true
+          - text: "[0, 1]"
+          - text: "[2, 1]"
+          - text: "[1, 0]"
+        explanation: Les scores sont 0, 1 et 0,8.
+        review: explications
+      - type: single
+        prompt: Combien de mémoire occupent 10 millions de vecteurs de dimension 768 en float32 ?
+        choices:
+          - text: Environ 31 Go.
+            correct: true
+          - text: Environ 3 Go.
+          - text: Environ 310 Go.
+          - text: Environ 7,7 Go.
+        explanation: 10⁷ × 768 × 4 octets ; 7,7 Go correspond à int8.
+        review: demo
+      - type: single
+        prompt: Quel index repose sur un graphe de voisins à plusieurs niveaux ?
+        choices:
+          - text: HNSW.
+            correct: true
+          - text: IVF.
+          - text: L'index plat.
+          - text: La quantification par produit.
+        explanation: HNSW est l'index par défaut de nombreuses bases vectorielles.
+        review: theorie
+      - type: single
+        prompt: Jusqu'à quel ordre de grandeur la recherche exacte reste-t-elle raisonnable ?
+        choices:
+          - text: Quelques centaines de milliers de vecteurs.
+            correct: true
+          - text: Quelques centaines de vecteurs.
+          - text: Plusieurs milliards de vecteurs.
+          - text: Jamais, il faut toujours un index approximatif.
+        explanation: Son coût croît linéairement avec le nombre de vecteurs.
+        review: demo
+      - type: single
+        prompt: Comment mesurer le rappel d'un index approximatif ?
+        choices:
+          - text: En comparant ses résultats à ceux de la recherche exacte sur un échantillon de questions.
+            correct: true
+          - text: En comptant le nombre de listes.
+          - text: En mesurant la mémoire.
+          - text: En demandant au LLM.
+        explanation: La recherche exacte sert de référence.
+        review: code
+      - type: single
+        prompt: Que fait l'étape d'entraînement d'un index IVF ?
+        choices:
+          - text: Elle place les centres des listes par k-means.
+            correct: true
+          - text: Elle entraîne le modèle d'embeddings.
+          - text: Elle normalise les questions.
+          - text: Elle compresse les documents.
+        explanation: Un échantillon de vecteurs suffit.
+        review: code
+      - type: single
+        prompt: Avec un post-filtrage qui ne garde que 5 % des documents, que faire pour obtenir k résultats ?
+        choices:
+          - text: Demander beaucoup plus de candidats, environ k divisé par la sélectivité, voire davantage.
+            correct: true
+          - text: Diminuer k.
+          - text: Augmenter la dimension.
+          - text: Supprimer le filtre.
+        explanation: C'est la surréservation ; pour un filtre très sélectif, préférez le préfiltrage.
+        review: demo
+      - type: single
+        prompt: Comment appliquer les droits d'accès des utilisateurs dans un RAG ?
+        choices:
+          - text: Par un filtre de métadonnées côté serveur.
+            correct: true
+          - text: En demandant au LLM de ne pas révéler les documents interdits.
+          - text: En comptant sur la similarité.
+          - text: En chiffrant les vecteurs.
+        explanation: Un document que l'utilisateur ne peut pas lire ne doit jamais atteindre le prompt.
+        review: theorie
+      - type: single
+        prompt: Que doit-on conserver soi-même quand on utilise FAISS ?
+        choices:
+          - text: La correspondance entre les indices entiers et les documents et leurs métadonnées.
+            correct: true
+          - text: Les centres des listes.
+          - text: Le graphe HNSW.
+          - text: Rien de plus.
+        explanation: FAISS ne manipule que des vecteurs et des indices.
+        review: explications
+      - type: multiple
+        prompt: Que gagne-t-on avec la quantification int8 ?
+        choices:
+          - text: Une mémoire divisée par quatre.
+            correct: true
+          - text: Une perte de rappel faible, récupérable par réordonnancement.
+            correct: true
+          - text: Une meilleure qualité des embeddings.
+          - text: La suppression du besoin d'index.
+        explanation: La quantification compresse ; elle n'améliore pas les embeddings.
+        review: demo
+      - type: truefalse
+        prompt: Sur des vecteurs normalisés, distance euclidienne et cosinus donnent le même classement.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: La distance au carré vaut 2 − 2 cos.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m08-c03-tp-reglage-ivf
+    kind: tp
+    title: Régler un index IVF pour un moteur de recherche documentaire
+    expected: "Réglage retenu"
+    estimated_hours: 1.25
+    context: |
+      Une base documentaire compte 30 000 passages (des embeddings synthétiques de dimension 48 sont générés ci-dessous). Le cahier des charges impose un **rappel@10 d'au moins 0,95** par rapport à la recherche exacte, en comparant le moins de vecteurs possible. Vous testez plusieurs nombres de listes et de listes parcourues.
+
+      ```python-run
+      import numpy as np
+
+      rng = np.random.default_rng(2026)
+      n, dimension = 30_000, 48
+      centres_themes = rng.normal(size=(80, dimension))
+      vecteurs = centres_themes[rng.integers(0, 80, n)] + rng.normal(scale=1.1, size=(n, dimension))
+      vecteurs = (vecteurs / np.linalg.norm(vecteurs, axis=1, keepdims=True)).astype(np.float32)
+      questions = vecteurs[rng.choice(n, 150, replace=False)] + rng.normal(scale=0.08, size=(150, dimension)).astype(np.float32)
+      questions /= np.linalg.norm(questions, axis=1, keepdims=True)
+      print(vecteurs.shape, questions.shape)
+      ```
+    objectives:
+      - Construire un index IVF
+      - Mesurer le rappel contre la recherche exacte
+      - Choisir un réglage sous contrainte de rappel
+    steps:
+      - title: La référence exacte
+        instructions: |
+          Calculez les 10 vrais plus proches voisins de chaque question par recherche exacte.
+      - title: L'index
+        instructions: |
+          Pour 50, 150 et 400 listes, entraînez un k-means sphérique (8 itérations, sur 10 000 vecteurs) et construisez les listes inversées.
+      - title: Les mesures
+        instructions: |
+          Pour n_probe de 1, 2, 4, 8, 16 et 32, mesurez le rappel@10 moyen et le nombre moyen de vecteurs comparés (centres compris).
+      - title: Le choix
+        instructions: |
+          Parmi les réglages au rappel suffisant, retenez celui qui compare le moins de vecteurs.
+    deliverables:
+      - Le tableau rappel et vecteurs comparés pour chaque réglage
+      - Le réglage retenu et sa justification
+    criteria:
+      - {label: Référence exacte et index, points: 30}
+      - {label: Mesures, points: 30}
+      - {label: Choix et justification, points: 25}
+      - {label: Lisibilité du code, points: 15}
+    solution: |
+      **Résultat attendu** : plus il y a de listes, plus chacune est petite, mais plus il faut en parcourir pour atteindre le rappel visé, et plus la comparaison aux centres coûte. Le réglage retenu, 150 listes avec n_probe = 4, atteint un rappel de 0,963 en comparant 934 vecteurs, soit 3 % de la base ; avec 50 listes il en faudrait 2 561, et avec 400 listes, 1 014 (n_probe = 8).
+
+      ```python
+      import pandas as pd
+
+      k = 10
+      verite = [set(np.argsort(-(vecteurs @ q))[:k].tolist()) for q in questions]
+
+
+      def entrainer(x, n_listes, iterations=8, graine=0):
+          r = np.random.default_rng(graine)
+          centres = x[r.choice(len(x), n_listes, replace=False)].copy()
+          for _ in range(iterations):
+              affectation = np.argmax(x @ centres.T, axis=1)
+              for c in range(n_listes):
+                  membres = x[affectation == c]
+                  if len(membres):
+                      m = membres.mean(axis=0)
+                      centres[c] = m / np.linalg.norm(m)
+          return centres
+
+
+      lignes = []
+      echantillon = vecteurs[rng.choice(n, 10_000, replace=False)]
+      for n_listes in [50, 150, 400]:
+          centres = entrainer(echantillon, n_listes)
+          affectation = np.argmax(vecteurs @ centres.T, axis=1)
+          listes = [np.where(affectation == c)[0] for c in range(n_listes)]
+          for n_probe in [1, 2, 4, 8, 16, 32]:
+              rappels, compares = [], []
+              for q, v in zip(questions, verite):
+                  retenues = np.argsort(-(centres @ q))[:n_probe]
+                  candidats = np.concatenate([listes[c] for c in retenues])
+                  trouves = candidats[np.argsort(-(vecteurs[candidats] @ q))[:k]]
+                  rappels.append(len(v & set(trouves.tolist())) / k)
+                  compares.append(len(candidats) + n_listes)
+              lignes.append({"n_listes": n_listes, "n_probe": n_probe, "rappel": round(float(np.mean(rappels)), 3),
+                             "compares": int(np.mean(compares))})
+      tableau = pd.DataFrame(lignes)
+      print(tableau.pivot(index="n_listes", columns="n_probe", values="rappel"))
+      print(tableau.pivot(index="n_listes", columns="n_probe", values="compares"))
+      retenu = tableau[tableau["rappel"] >= 0.95].sort_values("compares").iloc[0]
+      print(f"Réglage retenu : {int(retenu['n_listes'])} listes, n_probe = {int(retenu['n_probe'])}, rappel {retenu['rappel']}, "
+            f"{int(retenu['compares']):,} vecteurs comparés sur {n:,} ({retenu['compares'] / n:.1%})")
+      ```
+
+      **Explications**
+
+      - La **référence exacte** se calcule une fois : c'est elle qui définit le rappel.
+      - Le coût d'une recherche comprend la comparaison aux **centres** (n_listes) et aux **vecteurs des listes parcourues** : trop de listes alourdit la première part, trop peu la seconde.
+      - Le réglage se fait sur un **échantillon de questions** représentatif ; il faut le refaire quand le corpus grossit beaucoup, car la taille des listes change.
+      - FAISS propose la même démarche : `IndexIVFFlat` avec `nlist`, puis `nprobe` réglé sur un échantillon ; sa règle empirique de départ est un nombre de listes de l'ordre de la racine carrée du nombre de vecteurs.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m08-c03-projet-mini-base
+    kind: projet
+    title: Une mini base vectorielle avec filtres et persistance
+    expected: "Base rechargée"
+    estimated_hours: 3
+    context: |
+      Pour comprendre ce que fait une base vectorielle comme ChromaDB, vous en écrivez une petite : une collection qui stocke identifiants, vecteurs, documents et métadonnées ; qui accepte ajouts, mises à jour et suppressions ; qui répond à des requêtes avec filtres ; et qui se sauvegarde sur disque. Vous la testez sur 2 000 fiches d'une base de connaissances (vecteurs synthétiques générés ci-dessous).
+
+      ```python-run
+      import numpy as np
+
+      rng = np.random.default_rng(88)
+      n, dimension = 2_000, 32
+      services = ["RH", "finance", "juridique", "informatique"]
+      themes = rng.normal(size=(len(services), dimension))
+      fiches = []
+      for i in range(n):
+          s = int(rng.choice(4, p=[0.4, 0.3, 0.2, 0.1]))
+          vecteur = themes[s] + rng.normal(scale=1.2, size=dimension)
+          fiches.append({"id": f"fiche-{i:04d}", "vecteur": vecteur, "document": f"Fiche {i} du service {services[s]}",
+                         "meta": {"service": services[s], "annee": int(rng.choice([2023, 2024, 2025, 2026])),
+                                  "confidentiel": bool(rng.random() < 0.15)}})
+      print(len(fiches), fiches[0]["id"], fiches[0]["meta"])
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Une classe `Collection` avec `ajouter(ids, vecteurs, documents, metas)` (un identifiant existant est **remplacé**), `supprimer(ids)` et `compter()`.
+      2. `chercher(vecteur, k, where=None)` : similarité cosinus, **préfiltrage** par métadonnées (égalité, `$in`, `$gte`, `$lt`), résultats avec identifiant, score, document et métadonnées.
+      3. `sauvegarder(dossier)` et `Collection.charger(dossier)` : les vecteurs en `.npy`, le reste en JSON.
+      4. Les tests : la recherche sans filtre renvoie surtout des fiches du bon service ; un filtre `confidentiel = False` n'en laisse passer aucune confidentielle ; après suppression, une fiche ne revient plus ; la base rechargée donne exactement les mêmes résultats.
+      5. Une comparaison avec le **post-filtrage** pour un filtre sélectif.
+      6. En local, le même scénario avec ChromaDB (`PersistentClient`, `add`, `upsert`, `delete`, `query` avec `where`).
+    objectives:
+      - Comprendre les fonctions d'une base vectorielle
+      - Implémenter des filtres de métadonnées
+      - Garantir la persistance des données
+    deliverables:
+      - Le code de la collection et ses tests
+      - Une note comparant votre collection à ChromaDB
+    criteria:
+      - {label: Ajout, remplacement et suppression, points: 25}
+      - {label: Recherche filtrée, points: 30}
+      - {label: Persistance, points: 20}
+      - {label: Tests et comparaison, points: 25}
+    solution: |
+      **Résultats de référence** : la recherche sans filtre ramène des fiches du service de la question ; les filtres excluent strictement les fiches non autorisées ; la base rechargée depuis le disque renvoie les mêmes identifiants et les mêmes scores.
+
+      ```python
+      import json
+      import os
+      import tempfile
+
+      OPERATEURS = {"$in": lambda a, b: a in b, "$gte": lambda a, b: a >= b, "$lt": lambda a, b: a < b}
+
+
+      def correspond(meta, where):
+          for cle, condition in (where or {}).items():
+              if cle not in meta:
+                  return False
+              if isinstance(condition, dict):
+                  (op, valeur), = condition.items()
+                  if not OPERATEURS[op](meta[cle], valeur):
+                      return False
+              elif meta[cle] != condition:
+                  return False
+          return True
+
+
+      class Collection:
+          def __init__(self, dimension):
+              self.dimension = dimension
+              self.ids, self.documents, self.metas = [], [], []
+              self.vecteurs = np.zeros((0, dimension), dtype=np.float32)
+
+          def compter(self):
+              return len(self.ids)
+
+          def supprimer(self, ids):
+              garder = [i for i, x in enumerate(self.ids) if x not in set(ids)]
+              self.ids = [self.ids[i] for i in garder]
+              self.documents = [self.documents[i] for i in garder]
+              self.metas = [self.metas[i] for i in garder]
+              self.vecteurs = self.vecteurs[garder]
+
+          def ajouter(self, ids, vecteurs, documents, metas):
+              self.supprimer(ids)                                          # un identifiant existant est remplacé
+              v = np.asarray(vecteurs, dtype=np.float32)
+              v = v / np.linalg.norm(v, axis=1, keepdims=True)
+              self.ids += list(ids)
+              self.documents += list(documents)
+              self.metas += [dict(m) for m in metas]
+              self.vecteurs = np.vstack([self.vecteurs, v])
+
+          def chercher(self, vecteur, k, where=None):
+              q = np.asarray(vecteur, dtype=np.float32)
+              q = q / np.linalg.norm(q)
+              eligibles = np.array([i for i, m in enumerate(self.metas) if correspond(m, where)], dtype=int)
+              if len(eligibles) == 0:
+                  return []
+              scores = self.vecteurs[eligibles] @ q
+              ordre = np.argsort(-scores, kind="stable")[:k]
+              return [{"id": self.ids[eligibles[o]], "score": round(float(scores[o]), 4),
+                       "document": self.documents[eligibles[o]], "meta": self.metas[eligibles[o]]} for o in ordre]
+
+          def sauvegarder(self, dossier):
+              os.makedirs(dossier, exist_ok=True)
+              np.save(os.path.join(dossier, "vecteurs.npy"), self.vecteurs)
+              with open(os.path.join(dossier, "donnees.json"), "w", encoding="utf-8") as f:
+                  json.dump({"dimension": self.dimension, "ids": self.ids, "documents": self.documents, "metas": self.metas}, f)
+
+          @classmethod
+          def charger(cls, dossier):
+              with open(os.path.join(dossier, "donnees.json"), encoding="utf-8") as f:
+                  d = json.load(f)
+              c = cls(d["dimension"])
+              c.ids, c.documents, c.metas = d["ids"], d["documents"], d["metas"]
+              c.vecteurs = np.load(os.path.join(dossier, "vecteurs.npy"))
+              return c
+
+
+      base = Collection(dimension)
+      base.ajouter([f["id"] for f in fiches], [f["vecteur"] for f in fiches], [f["document"] for f in fiches], [f["meta"] for f in fiches])
+      question = themes[3] + rng.normal(scale=1.2, size=dimension)               # une question sur l'informatique
+      resultats = base.chercher(question, 10)
+      print("Sans filtre :", [r["meta"]["service"] for r in resultats].count("informatique"), "fiches informatique sur 10")
+      filtre = {"confidentiel": False, "annee": {"$gte": 2025}}
+      filtres = base.chercher(question, 10, filtre)
+      assert len(filtres) == 10 and all(not r["meta"]["confidentiel"] and r["meta"]["annee"] >= 2025 for r in filtres)
+      print("Avec filtre : 10 résultats, aucun confidentiel, tous de 2025 ou après")
+
+      premier = resultats[0]["id"]
+      base.supprimer([premier])
+      assert premier not in [r["id"] for r in base.chercher(question, 10)] and base.compter() == n - 1
+      base.ajouter(["fiche-0001"], [themes[0]], ["Fiche 1 mise à jour"], [{"service": "RH", "annee": 2026, "confidentiel": False}])
+      assert base.compter() == n - 1
+      print(f"Suppression et remplacement : {base.compter()} fiches")
+
+      selectif = {"service": "informatique", "annee": 2026, "confidentiel": False}
+      top = base.chercher(themes[0], 10)
+      post = [r for r in top if correspond(r["meta"], selectif)]
+      pre = base.chercher(themes[0], 10, selectif)
+      print(f"Filtre sélectif : préfiltrage {len(pre)} résultats, post-filtrage {len(post)}")
+
+      with tempfile.TemporaryDirectory() as dossier:
+          base.sauvegarder(dossier)
+          rechargee = Collection.charger(dossier)
+          identiques = rechargee.chercher(question, 10, filtre) == base.chercher(question, 10, filtre)
+      print(f"Base rechargée : {rechargee.compter()} fiches, résultats identiques : {identiques}")
+      ```
+
+      **Points d'attention**
+
+      - Le **remplacement** par identifiant (l'`upsert` de ChromaDB) évite les doublons quand on réindexe un document modifié.
+      - Le **préfiltrage** est exact : il donne toujours k résultats tant qu'il reste assez de fiches éligibles, là où le post-filtrage n'en laisse presque aucune pour un filtre sélectif.
+      - Les vecteurs sont **normalisés à l'ajout** : la recherche n'a plus qu'à normaliser la question.
+      - La persistance sépare les vecteurs (binaire compact) du reste (JSON lisible). Une vraie base y ajoute un index approximatif, des écritures atomiques et la reprise après incident.

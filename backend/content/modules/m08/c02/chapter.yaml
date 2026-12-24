@@ -1,0 +1,782 @@
+# Module 8, chapitre 2 : Architecture RAG
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les deux phases d'un système RAG, le prompt augmenté et les modes de défaillance.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-decouper
+    title: Découper en passages
+    difficulty: facile
+    objective: Préparer les passages d'un index RAG.
+    statement: |
+      Écrivez `decouper(texte, n)` qui coupe le texte en phrases (une phrase se termine par un point suivi d'espaces) puis regroupe les phrases par paquets de `n`, joints par une espace. Utilisez `re.split(r"(?<=\.)\s+", texte.strip())`.
+    starter_code: |
+      import re
+
+
+      def decouper(texte, n):
+          return re.split(r"(?<=\.)\s+", texte.strip())
+
+
+      print(decouper("Phrase un. Phrase deux. Phrase trois.", 2))
+    hints:
+      - "Commencez par la liste des phrases."
+      - "Parcourez-la avec `range(0, len(phrases), n)`."
+      - "Joignez chaque tranche `phrases[i:i + n]` avec une espace."
+    solution: |
+      import re
+
+
+      def decouper(texte, n):
+          phrases = re.split(r"(?<=\.)\s+", texte.strip())
+          return [" ".join(phrases[i:i + n]) for i in range(0, len(phrases), n)]
+
+
+      print(decouper("Phrase un. Phrase deux. Phrase trois.", 2))
+    explanations:
+      1: "Le module des expressions régulières."
+      4: "La fonction reçoit le texte et le nombre de phrases par passage."
+      5: "Les phrases, coupées après chaque point."
+      6: "Les paquets de n phrases, joints par une espace."
+      9: "Affiche ['Phrase un. Phrase deux.', 'Phrase trois.']."
+    check: |
+      assert decouper("Phrase un. Phrase deux. Phrase trois.", 2) == ["Phrase un. Phrase deux.", "Phrase trois."]
+      assert decouper("  A. B. C. D.  ", 1) == ["A.", "B.", "C.", "D."]
+      assert decouper("A. B. C.", 5) == ["A. B. C."]
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-prompt-augmente
+    title: Le prompt augmenté
+    difficulty: facile
+    objective: Assembler consignes, extraits numérotés et question.
+    statement: |
+      Écrivez `construire_prompt(consignes, question, extraits)` : `extraits` est une liste de couples `(source, texte)`. Le prompt est formé des consignes, d'une ligne vide, de `<extraits>`, d'une ligne `[i] (source) texte` par extrait (numérotée à partir de 1), de `</extraits>`, d'une ligne vide, puis de `Question : ...`. Les lignes sont séparées par `\n`.
+    starter_code: |
+      def construire_prompt(consignes, question, extraits):
+          return f"{consignes}\n\nQuestion : {question}"
+
+
+      print(construire_prompt("Cite tes sources.", "Combien ?", [("Note A", "Deux jours."), ("Note B", "Trois euros.")]))
+    hints:
+      - "`enumerate(extraits, start=1)` donne le numéro."
+      - "Construisez la liste des lignes puis joignez-la avec `\"\\n\"`."
+      - "Une ligne vide est une chaîne vide dans la liste."
+    solution: |
+      def construire_prompt(consignes, question, extraits):
+          lignes = [consignes, "", "<extraits>"]
+          lignes += [f"[{i}] ({source}) {texte}" for i, (source, texte) in enumerate(extraits, start=1)]
+          lignes += ["</extraits>", "", f"Question : {question}"]
+          return "\n".join(lignes)
+
+
+      print(construire_prompt("Cite tes sources.", "Combien ?", [("Note A", "Deux jours."), ("Note B", "Trois euros.")]))
+    explanations:
+      1: "La fonction reçoit les consignes, la question et les extraits."
+      2: "Les consignes, une ligne vide, l'ouverture du bloc d'extraits."
+      3: "Un extrait numéroté par ligne, avec sa source."
+      4: "La fermeture du bloc, une ligne vide et la question."
+      5: "Les lignes jointes par des retours à la ligne."
+      8: "Affiche le prompt complet sur sept lignes."
+    check: |
+      p = construire_prompt("Cite tes sources.", "Combien ?", [("Note A", "Deux jours."), ("Note B", "Trois euros.")])
+      assert p == "Cite tes sources.\n\n<extraits>\n[1] (Note A) Deux jours.\n[2] (Note B) Trois euros.\n</extraits>\n\nQuestion : Combien ?"
+      assert construire_prompt("C", "Q", []) == "C\n\n<extraits>\n</extraits>\n\nQuestion : Q"
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-top-k
+    title: Les k meilleurs passages
+    difficulty: facile
+    objective: Sélectionner les résultats d'une recherche.
+    statement: |
+      Écrivez `top_k(scores, k)` qui renvoie la liste des indices des `k` plus grands scores, du meilleur au moins bon. À score égal, l'indice le plus petit passe en premier. Si `k` dépasse le nombre de scores, renvoyez tous les indices.
+    starter_code: |
+      def top_k(scores, k):
+          return list(range(k))
+
+
+      print(top_k([0.2, 0.9, 0.5, 0.9, 0.1], 3))
+    hints:
+      - "Triez `range(len(scores))` avec une clé."
+      - "La clé `lambda i: (-scores[i], i)` trie par score décroissant puis par indice croissant."
+      - "Gardez les `k` premiers avec une tranche."
+    solution: |
+      def top_k(scores, k):
+          ordre = sorted(range(len(scores)), key=lambda i: (-scores[i], i))
+          return ordre[:k]
+
+
+      print(top_k([0.2, 0.9, 0.5, 0.9, 0.1], 3))
+    explanations:
+      1: "La fonction reçoit les scores des passages et le nombre à garder."
+      2: "Les indices triés par score décroissant, puis par indice."
+      3: "Les k premiers."
+      6: "Affiche [1, 3, 2]."
+    check: |
+      assert top_k([0.2, 0.9, 0.5, 0.9, 0.1], 3) == [1, 3, 2]
+      assert top_k([0.3, 0.1], 5) == [0, 1] and top_k([], 2) == []
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-citations
+    title: Contrôler les citations
+    difficulty: intermediaire
+    objective: Post-traiter la réponse d'un LLM.
+    statement: |
+      Écrivez `controler(reponse, nb_extraits)` qui renvoie `(citees, invalides)` : `citees` est la liste triée **sans doublon** des numéros cités entre crochets (`[2]`), et `invalides` la liste triée de ceux qui ne sont pas entre 1 et `nb_extraits`.
+    starter_code: |
+      import re
+
+
+      def controler(reponse, nb_extraits):
+          citees = [int(n) for n in re.findall(r"\[(\d+)\]", reponse)]
+          return citees, []
+
+
+      print(controler("Deux jours [1], avec une allocation [2][1] et un plafond [5].", 3))
+    hints:
+      - "`re.findall(r\"\\[(\\d+)\\]\", reponse)` renvoie les numéros sous forme de texte."
+      - "Un ensemble supprime les doublons ; `sorted` le transforme en liste triée."
+      - "Filtrez ceux qui ne vérifient pas `1 <= n <= nb_extraits`."
+    solution: |
+      import re
+
+
+      def controler(reponse, nb_extraits):
+          citees = sorted({int(n) for n in re.findall(r"\[(\d+)\]", reponse)})
+          invalides = [n for n in citees if not 1 <= n <= nb_extraits]
+          return citees, invalides
+
+
+      print(controler("Deux jours [1], avec une allocation [2][1] et un plafond [5].", 3))
+    explanations:
+      1: "Le module des expressions régulières."
+      4: "La fonction reçoit la réponse et le nombre d'extraits fournis."
+      5: "Les numéros cités, sans doublon et triés."
+      6: "Ceux qui ne correspondent à aucun extrait."
+      7: "Renvoie les deux listes."
+      10: "Affiche ([1, 2, 5], [5])."
+    check: |
+      assert controler("Deux jours [1], avec une allocation [2][1] et un plafond [5].", 3) == ([1, 2, 5], [5])
+      assert controler("Aucune source.", 3) == ([], []) and controler("[0] et [3]", 3) == ([0, 3], [0])
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-seuil
+    title: Le seuil de pertinence
+    difficulty: intermediaire
+    objective: Refuser de répondre quand rien n'est pertinent.
+    statement: |
+      Écrivez `selectionner(resultats, seuil, k)` : `resultats` est une liste de dictionnaires `{"texte": ..., "score": ...}` dans un ordre quelconque. Renvoyez les `k` résultats de meilleur score parmi ceux dont le score est **au moins** égal au seuil, du meilleur au moins bon. Écrivez aussi `repondre(resultats, seuil, k)` qui renvoie le texte du meilleur résultat sélectionné, ou `"Je ne trouve pas cette information."` s'il n'y en a aucun.
+    starter_code: |
+      def selectionner(resultats, seuil, k):
+          return resultats[:k]
+
+
+      def repondre(resultats, seuil, k):
+          return selectionner(resultats, seuil, k)[0]["texte"]
+
+
+      resultats = [{"texte": "B", "score": 0.4}, {"texte": "A", "score": 0.7}, {"texte": "C", "score": 0.1}]
+      print([r["texte"] for r in selectionner(resultats, 0.2, 5)], repondre(resultats, 0.8, 3))
+    hints:
+      - "Filtrez d'abord par le seuil."
+      - "Triez par score décroissant avec `key=lambda r: r[\"score\"], reverse=True`."
+      - "`repondre` teste si la sélection est vide."
+    solution: |
+      def selectionner(resultats, seuil, k):
+          gardes = [r for r in resultats if r["score"] >= seuil]
+          return sorted(gardes, key=lambda r: r["score"], reverse=True)[:k]
+
+
+      def repondre(resultats, seuil, k):
+          extraits = selectionner(resultats, seuil, k)
+          if not extraits:
+              return "Je ne trouve pas cette information."
+          return extraits[0]["texte"]
+
+
+      resultats = [{"texte": "B", "score": 0.4}, {"texte": "A", "score": 0.7}, {"texte": "C", "score": 0.1}]
+      print([r["texte"] for r in selectionner(resultats, 0.2, 5)], repondre(resultats, 0.8, 3))
+    explanations:
+      1: "La fonction reçoit les résultats de recherche, le seuil et k."
+      2: "Les résultats assez pertinents."
+      3: "Triés du meilleur au moins bon, limités à k."
+      6: "La fonction qui produit la réponse."
+      7: "Les extraits retenus."
+      8: "Si aucun n'est assez pertinent."
+      9: "La réponse de secours."
+      10: "Sinon, le meilleur extrait (un LLM rédigerait à partir de tous)."
+      13: "Trois résultats dans le désordre."
+      14: "Affiche ['A', 'B'] et la réponse de secours."
+    check: |
+      r = [{"texte": "B", "score": 0.4}, {"texte": "A", "score": 0.7}, {"texte": "C", "score": 0.1}]
+      assert [x["texte"] for x in selectionner(r, 0.2, 5)] == ["A", "B"] and [x["texte"] for x in selectionner(r, 0.0, 2)] == ["A", "B"]
+      assert repondre(r, 0.8, 3) == "Je ne trouve pas cette information." and repondre(r, 0.4, 3) == "A"
+      assert selectionner(r, 0.7, 3) == [{"texte": "A", "score": 0.7}]
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-rappel-mrr
+    title: Rappel@k et MRR
+    difficulty: intermediaire
+    objective: Évaluer la recherche d'un RAG.
+    statement: |
+      `rangs` contient, pour chaque question, le rang (à partir de 1) du bon passage dans les résultats, ou `None` s'il n'a pas été trouvé. Écrivez `evaluer(rangs, k)` qui renvoie `(rappel, mrr)` arrondis à 3 décimales : le rappel@k est la part des questions dont le rang est au plus `k` ; le MRR est la moyenne de `1 / rang` (0 pour un passage non trouvé).
+    starter_code: |
+      def evaluer(rangs, k):
+          trouves = [r for r in rangs if r is not None]
+          return round(len(trouves) / len(rangs), 3), 0.0
+
+
+      print(evaluer([1, 3, None, 2, 1, 6], 3))
+    hints:
+      - "Le rappel compte les rangs non nuls et inférieurs ou égaux à k."
+      - "Pour le MRR, `1 / r if r is not None else 0`."
+      - "Divisez par le nombre total de questions."
+    solution: |
+      def evaluer(rangs, k):
+          rappel = sum(r is not None and r <= k for r in rangs) / len(rangs)
+          mrr = sum(1 / r if r is not None else 0 for r in rangs) / len(rangs)
+          return round(rappel, 3), round(mrr, 3)
+
+
+      print(evaluer([1, 3, None, 2, 1, 6], 3))
+    explanations:
+      1: "La fonction reçoit les rangs du bon passage et k."
+      2: "La part des questions dont le bon passage est dans les k premiers."
+      3: "La moyenne des inverses des rangs."
+      4: "Renvoie les deux mesures arrondies."
+      7: "Affiche (0.667, 0.5)."
+    check: |
+      assert evaluer([1, 3, None, 2, 1, 6], 3) == (0.667, 0.5)
+      assert evaluer([None, None], 5) == (0.0, 0.0) and evaluer([1, 1], 1) == (1.0, 1.0)
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-recherche-tfidf
+    title: Un moteur de recherche TF-IDF
+    difficulty: avance
+    objective: Implémenter la recherche d'un RAG avec scikit-learn.
+    statement: |
+      Écrivez `rechercher(question, passages, k)` : vectorisez les passages avec `TfidfVectorizer()` (ajusté sur les passages), vectorisez la question, calculez la similarité de chaque passage (produit scalaire des vecteurs, déjà normalisés) et renvoyez la liste des `k` couples `(indice, score)` du meilleur au moins bon, scores arrondis à 3 décimales. À égalité, l'indice le plus petit passe en premier.
+    starter_code: |
+      from sklearn.feature_extraction.text import TfidfVectorizer
+
+
+      def rechercher(question, passages, k):
+          return [(i, 0.0) for i in range(k)]
+
+
+      passages = ["Le télétravail est possible deux jours par semaine.", "Les repas sont plafonnés à 35 euros.",
+                  "Les congés sont posés un mois à l'avance."]
+      print(rechercher("Combien de jours de télétravail ?", passages, 2))
+    hints:
+      - "`vectoriseur = TfidfVectorizer().fit(passages)` puis `matrice = vectoriseur.transform(passages)`."
+      - "`(matrice @ vectoriseur.transform([question]).T).toarray().ravel()` donne un score par passage."
+      - "Triez les indices avec la clé `lambda i: (-scores[i], i)`."
+    solution: |
+      from sklearn.feature_extraction.text import TfidfVectorizer
+
+
+      def rechercher(question, passages, k):
+          vectoriseur = TfidfVectorizer().fit(passages)
+          matrice = vectoriseur.transform(passages)
+          scores = (matrice @ vectoriseur.transform([question]).T).toarray().ravel()
+          ordre = sorted(range(len(passages)), key=lambda i: (-scores[i], i))[:k]
+          return [(i, round(float(scores[i]), 3)) for i in ordre]
+
+
+      passages = ["Le télétravail est possible deux jours par semaine.", "Les repas sont plafonnés à 35 euros.",
+                  "Les congés sont posés un mois à l'avance."]
+      print(rechercher("Combien de jours de télétravail ?", passages, 2))
+    explanations:
+      1: "Le vectoriseur TF-IDF de scikit-learn."
+      4: "La fonction reçoit la question, les passages et k."
+      5: "Le vocabulaire et les poids appris sur les passages."
+      6: "Un vecteur par passage."
+      7: "La similarité de chaque passage avec la question."
+      8: "Les k meilleurs indices, égalités départagées par l'indice."
+      9: "Les couples indice-score, en nombres Python arrondis."
+      12: "Trois passages."
+      13: "La suite de la liste."
+      14: "Le passage sur le télétravail arrive en tête."
+    check: |
+      p = ["Le télétravail est possible deux jours par semaine.", "Les repas sont plafonnés à 35 euros.", "Les congés sont posés un mois à l'avance."]
+      r = rechercher("Combien de jours de télétravail ?", p, 2)
+      assert len(r) == 2 and r[0][0] == 0 and r[0][1] > 0.3 and r[1][1] == 0.0 and r[1][0] == 1
+      assert rechercher("repas euros", p, 1)[0][0] == 1 and isinstance(rechercher("repas", p, 1)[0][1], float)
+      assert [i for i, _ in rechercher("sont", p, 3)] == [1, 2, 0]
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-extremites
+    title: Ordonner les passages dans le prompt
+    difficulty: avance
+    objective: Placer les passages les plus pertinents aux extrémités du contexte.
+    statement: |
+      Écrivez `ordonner_extremites(passages)` : `passages` est classé du plus pertinent au moins pertinent. Renvoyez une nouvelle liste où les passages de rang pair (0, 2, 4…) remplissent le début dans l'ordre, et ceux de rang impair (1, 3, 5…) remplissent la fin à partir du dernier emplacement. Ainsi les deux meilleurs passages sont en première et dernière position, et les moins pertinents au milieu.
+    starter_code: |
+      def ordonner_extremites(passages):
+          return list(reversed(passages))
+
+
+      print(ordonner_extremites(["p1", "p2", "p3", "p4", "p5"]))
+    hints:
+      - "Les rangs pairs : `passages[0::2]`."
+      - "Les rangs impairs, à placer de la fin vers le milieu : `passages[1::2]` puis inversés."
+      - "Concaténez les deux listes."
+    solution: |
+      def ordonner_extremites(passages):
+          debut = passages[0::2]
+          fin = passages[1::2][::-1]
+          return debut + fin
+
+
+      print(ordonner_extremites(["p1", "p2", "p3", "p4", "p5"]))
+    explanations:
+      1: "La fonction reçoit les passages classés par pertinence."
+      2: "Les rangs pairs remplissent le début, dans l'ordre."
+      3: "Les rangs impairs remplissent la fin, le meilleur en dernier."
+      4: "La concaténation des deux."
+      7: "Affiche ['p1', 'p3', 'p5', 'p4', 'p2']."
+    check: |
+      assert ordonner_extremites(["p1", "p2", "p3", "p4", "p5"]) == ["p1", "p3", "p5", "p4", "p2"]
+      assert ordonner_extremites(["a", "b", "c", "d"]) == ["a", "c", "d", "b"] and ordonner_extremites([]) == [] and ordonner_extremites(["x"]) == ["x"]
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quelles sont les deux phases d'un système RAG ?
+        choices:
+          - text: L'indexation des documents, puis l'interrogation à chaque question.
+            correct: true
+          - text: L'entraînement du LLM, puis son déploiement.
+          - text: La tokenisation, puis la détokenisation.
+          - text: Le fine-tuning, puis l'évaluation.
+        explanation: L'indexation se fait hors ligne ; l'interrogation en ligne.
+        review: theorie
+      - type: single
+        prompt: Quel élément du prompt augmenté permet d'éviter une invention quand l'information manque ?
+        choices:
+          - text: La consigne de répondre « je ne trouve pas » si les extraits ne suffisent pas.
+            correct: true
+          - text: La numérotation des extraits.
+          - text: La température élevée.
+          - text: La longueur de la question.
+        explanation: La sortie de secours est l'un des trois éléments essentiels.
+        review: theorie
+      - type: single
+        prompt: Pour des connaissances qui changent chaque semaine, que préférer ?
+        choices:
+          - text: Le RAG, car il suffit de réindexer.
+            correct: true
+          - text: Le fine-tuning hebdomadaire.
+          - text: Un modèle plus grand.
+          - text: Une température plus basse.
+        explanation: Le fine-tuning sert surtout le comportement et le style.
+        review: theorie
+      - type: single
+        prompt: Dans les explications, pourquoi écarter les mots vides ?
+        choices:
+          - text: Ils créent des similarités artificielles entre des textes sans rapport.
+            correct: true
+          - text: Ils sont trop longs.
+          - text: Ils empêchent la vectorisation.
+          - text: Ils rendent le prompt plus cher.
+        explanation: Sans eux, la question hors périmètre obtenait près de 0,3.
+        review: explications
+      - type: single
+        prompt: Dans le code commenté, la question sur le report des congés échoue. Quelle étape est en cause ?
+        choices:
+          - text: La recherche, qui ne relie pas « reporter » à « report ».
+            correct: true
+          - text: Le prompt.
+          - text: La génération.
+          - text: Le seuil de pertinence.
+        explanation: Embeddings, racinisation ou recherche hybride corrigent ce cas.
+        review: code
+      - type: single
+        prompt: Dans la démonstration 1, que se passe-t-il au-delà de k = 5 ?
+        choices:
+          - text: Le rappel plafonne alors que le coût continue d'augmenter.
+            correct: true
+          - text: Le rappel atteint 100 %.
+          - text: Le coût diminue.
+          - text: Le rappel baisse fortement.
+        explanation: Les réponses jamais trouvées demandent d'améliorer le découpage ou la recherche.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Que signifie RAG ?
+        choices:
+          - text: Génération augmentée par la recherche.
+            correct: true
+          - text: Réseau d'attention généralisé.
+          - text: Régression augmentée par gradient.
+          - text: Réponse automatique guidée.
+        explanation: Retrieval-Augmented Generation.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          rangs = [1, None, 4, 2]
+          print(sum(r is not None and r <= 3 for r in rangs) / len(rangs))
+        choices:
+          - text: "0.5"
+            correct: true
+          - text: "0.75"
+          - text: "0.25"
+          - text: "1.0"
+        explanation: Deux questions sur quatre ont le bon passage dans les trois premiers.
+        review: explications
+      - type: single
+        prompt: Pourquoi numéroter les extraits dans le prompt ?
+        choices:
+          - text: Pour que le modèle puisse citer ses sources et qu'on puisse le vérifier.
+            correct: true
+          - text: Pour réduire le nombre de jetons.
+          - text: Pour trier les extraits par date.
+          - text: Parce que l'API l'exige.
+        explanation: Les citations se contrôlent ensuite par programme.
+        review: theorie
+      - type: single
+        prompt: Que fait la technique HyDE ?
+        choices:
+          - text: Elle cherche avec l'embedding d'une réponse hypothétique rédigée par le LLM.
+            correct: true
+          - text: Elle compresse les vecteurs.
+          - text: Elle supprime les doublons de l'index.
+          - text: Elle traduit les documents.
+        explanation: Une réponse hypothétique ressemble davantage aux passages qu'une question courte.
+        review: theorie
+      - type: single
+        prompt: Que vérifie le contrôle des citations ?
+        choices:
+          - text: Que la réponse cite des extraits, et seulement des extraits fournis.
+            correct: true
+          - text: Que le contenu cité est fidèle.
+          - text: Que la réponse est courte.
+          - text: Que le modèle est à jour.
+        explanation: La fidélité se mesure à part (chapitre 6).
+        review: explications
+      - type: single
+        prompt: Le bon passage est trouvé mais la réponse l'ignore. Où agir ?
+        choices:
+          - text: Sur le prompt ou le modèle de génération.
+            correct: true
+          - text: Sur le découpage.
+          - text: Sur le modèle d'embeddings.
+          - text: Sur la base vectorielle.
+        explanation: La recherche a fait son travail ; c'est la génération qui échoue.
+        review: theorie
+      - type: single
+        prompt: Que se passe-t-il quand on change de modèle d'embeddings ?
+        choices:
+          - text: Il faut réindexer tout le corpus.
+            correct: true
+          - text: Rien, les vecteurs restent compatibles.
+          - text: Il faut réentraîner le LLM.
+          - text: Seules les nouvelles questions sont touchées.
+        explanation: Les vecteurs de deux modèles ne sont pas comparables.
+        review: demo
+      - type: single
+        prompt: Dans la démonstration 3, quel poste domine le coût d'un RAG ?
+        choices:
+          - text: La génération, proportionnelle à k × taille des passages.
+            correct: true
+          - text: L'indexation.
+          - text: Le stockage des vecteurs.
+          - text: La recherche vectorielle.
+        explanation: L'indexation d'un grand corpus ne coûte que quelques euros.
+        review: demo
+      - type: single
+        prompt: Dans le code commenté, à quoi sert le seuil de pertinence ?
+        choices:
+          - text: À répondre par la sortie de secours quand aucun passage n'est assez proche.
+            correct: true
+          - text: À limiter la longueur de la réponse.
+          - text: À choisir la température.
+          - text: À trier les documents par date.
+        explanation: La question sur la prime d'ancienneté reçoit ainsi un refus.
+        review: code
+      - type: single
+        prompt: Pourquoi placer les passages les plus pertinents aux extrémités du contexte ?
+        choices:
+          - text: Les modèles exploitent moins bien les informations placées au milieu d'un long contexte.
+            correct: true
+          - text: Pour réduire le nombre de jetons.
+          - text: Parce que le milieu est tronqué.
+          - text: Pour faciliter les citations.
+        explanation: L'effet est à mesurer sur son propre jeu d'évaluation.
+        review: demo
+      - type: multiple
+        prompt: Quels avantages le RAG a-t-il sur le fine-tuning pour un assistant documentaire ?
+        choices:
+          - text: Des réponses accompagnées de sources.
+            correct: true
+          - text: Des connaissances faciles à mettre à jour.
+            correct: true
+          - text: Le respect des droits d'accès par filtrage.
+            correct: true
+          - text: Un prompt plus court.
+        explanation: Le prompt d'un RAG est au contraire plus long.
+        review: theorie
+      - type: truefalse
+        prompt: Un découpage en petits passages peut faire perdre le contexte nécessaire pour comprendre une phrase.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: D'où la technique des documents parents et le chevauchement.
+        review: code
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m08-c02-tp-dimensionnement
+    kind: tp
+    title: Dimensionner l'architecture RAG d'un service client
+    expected: "Configuration retenue"
+    estimated_hours: 1.25
+    context: |
+      Un fournisseur d'énergie veut un assistant RAG pour ses 900 conseillers. Le corpus : fiches produits, conditions générales, procédures internes. Il faut choisir la taille des passages et le nombre $k$ de passages fournis, sous deux contraintes : un **budget** de 4 000 € par mois et un **temps de réponse** de 4 secondes au 95e centile. L'équipe a mesuré le rappel@k de plusieurs configurations sur 300 questions (mesures fictives ci-dessous).
+
+      ```python-run
+      import pandas as pd
+
+      corpus = {"documents": 12_000, "pages_par_document": 8, "jetons_par_page": 600}
+      usage = {"questions_par_mois": 250_000, "jetons_consignes_et_question": 450, "jetons_sortie": 250}
+      prix = {"entree": 3.0, "sortie": 15.0, "embeddings": 0.10}             # euros par million de jetons
+      latence = {"recherche_s": 0.15, "par_millier_jetons_entree_s": 0.2, "par_jeton_sortie_s": 0.006}
+      dimension = 1024
+      mesures = pd.DataFrame([
+          {"taille_chunk": 200, "k": 3, "rappel": 0.71}, {"taille_chunk": 200, "k": 5, "rappel": 0.80},
+          {"taille_chunk": 200, "k": 10, "rappel": 0.88}, {"taille_chunk": 400, "k": 3, "rappel": 0.82},
+          {"taille_chunk": 400, "k": 5, "rappel": 0.89}, {"taille_chunk": 400, "k": 10, "rappel": 0.92},
+          {"taille_chunk": 800, "k": 3, "rappel": 0.86}, {"taille_chunk": 800, "k": 5, "rappel": 0.90},
+          {"taille_chunk": 800, "k": 10, "rappel": 0.91},
+      ])
+      print(mesures.pivot(index="taille_chunk", columns="k", values="rappel"))
+      ```
+    objectives:
+      - Estimer le stockage et le coût d'indexation d'un corpus
+      - Calculer le coût et la latence par configuration
+      - Choisir une configuration sous contraintes
+    steps:
+      - title: L'index
+        instructions: |
+          Pour chaque taille de passage, calculez le nombre de passages (sans chevauchement), le stockage des vecteurs en float32 et le coût d'indexation.
+      - title: Le coût mensuel
+        instructions: |
+          Pour chaque configuration, calculez les jetons d'entrée par question (consignes et question, plus k × taille) et le coût mensuel (entrée et sortie).
+      - title: La latence
+        instructions: |
+          Estimez la latence : recherche, plus lecture de l'entrée, plus génération de la sortie, multipliée par 1,6 pour passer de la moyenne au 95e centile.
+      - title: Le choix
+        instructions: |
+          Gardez les configurations qui respectent les deux contraintes et retenez celle de meilleur rappel ; à rappel égal, la moins chère.
+    deliverables:
+      - Le tableau des configurations avec coût, latence et rappel
+      - La configuration retenue et sa justification
+    criteria:
+      - {label: Calculs de l'index, points: 20}
+      - {label: Coût mensuel, points: 25}
+      - {label: Latence, points: 20}
+      - {label: Choix sous contraintes et justification, points: 35}
+    solution: |
+      **Résultat attendu** : les configurations les plus riches en contexte (400 × 10, 800 × 5, 800 × 10) dépassent le budget ou le temps de réponse. La configuration retenue, des passages de 400 jetons avec $k = 5$, atteint 89 % de rappel pour 2 775 € par mois et 3,4 s au 95e centile ; elle obtient le même rappel que 200 × 10 pour le même coût, et ne perd que trois points sur la meilleure configuration mesurée.
+
+      ```python
+      jetons_corpus = corpus["documents"] * corpus["pages_par_document"] * corpus["jetons_par_page"]
+      for taille in sorted(mesures["taille_chunk"].unique()):
+          n = jetons_corpus // taille
+          print(f"Passages de {taille} jetons : {n:,} passages, {n * dimension * 4 / 1e9:.2f} Go, "
+                f"indexation {jetons_corpus / 1e6 * prix['embeddings']:.0f} €")
+
+      t = mesures.copy()
+      t["jetons_entree"] = usage["jetons_consignes_et_question"] + t["k"] * t["taille_chunk"]
+      t["cout_mois"] = (usage["questions_par_mois"] * (t["jetons_entree"] * prix["entree"] + usage["jetons_sortie"] * prix["sortie"]) / 1e6).round(0)
+      t["latence_p95"] = (1.6 * (latence["recherche_s"] + t["jetons_entree"] / 1000 * latence["par_millier_jetons_entree_s"]
+                                 + usage["jetons_sortie"] * latence["par_jeton_sortie_s"])).round(2)
+      t["respecte"] = (t["cout_mois"] <= 4_000) & (t["latence_p95"] <= 4.0)
+      print(t.to_string(index=False))
+      retenue = t[t["respecte"]].sort_values(["rappel", "cout_mois"], ascending=[False, True]).iloc[0]
+      print(f"Configuration retenue : passages de {retenue['taille_chunk']} jetons, k = {retenue['k']}, "
+            f"rappel {retenue['rappel']:.0%}, {retenue['cout_mois']:,.0f} € par mois, {retenue['latence_p95']} s au 95e centile")
+      ```
+
+      **Explications**
+
+      - Le corpus pèse 58 millions de jetons : l'indexation coûte environ 6 € et les vecteurs tiennent en 1,2 Go au plus (passages de 200 jetons), quelle que soit la taille des passages. Le budget se joue sur la **génération**.
+      - Les jetons d'entrée valent $k \times$ taille : doubler l'un ou l'autre double cette part du coût et allonge la lecture du contexte.
+      - Plusieurs configurations proches en rappel n'ont pas du tout le même coût : c'est en croisant rappel, coût et latence qu'on choisit, jamais sur le rappel seul.
+      - Une mesure de rappel sur 300 questions a une marge d'erreur de quelques points : deux configurations à un point d'écart sont équivalentes, et la moins chère l'emporte.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m08-c02-projet-assistant-reglement
+    kind: projet
+    title: Un assistant RAG sur le règlement intérieur, évalué
+    expected: "Configuration retenue :"
+    estimated_hours: 3
+    context: |
+      Les ressources humaines d'une entreprise veulent un assistant qui réponde aux questions des salariés sur le règlement intérieur, avec la source de chaque réponse, et qui sache dire « je ne sais pas » pour les sujets que le règlement ne traite pas. Vous construisez le RAG, puis vous comparez deux découpages et réglez le seuil de pertinence sur 24 questions de test, dont 6 hors périmètre (le règlement et les questions sont fournis ci-dessous).
+
+      ```python-run
+      reglement = {
+          "Article 1 - Horaires": "La durée du travail est de 35 heures par semaine. Les plages fixes de présence sont de 10 h à 12 h et de 14 h à 16 h. Les horaires variables sont enregistrés dans le logiciel de badgeage.",
+          "Article 2 - Retards": "Tout retard doit être signalé au responsable avant 9 h 30. Trois retards non justifiés dans le mois donnent lieu à un entretien.",
+          "Article 3 - Congés payés": "Chaque salarié acquiert 2,5 jours ouvrables de congés payés par mois. Les demandes sont déposées un mois à l'avance. Le report des congés non pris est limité à cinq jours, à poser avant le 31 mars.",
+          "Article 4 - Arrêt maladie": "L'arrêt de travail est transmis sous 48 heures au service des ressources humaines. Le salaire est maintenu à 100 % pendant 60 jours après un an d'ancienneté.",
+          "Article 5 - Télétravail": "Le télétravail est ouvert après la période d'essai, dans la limite de deux jours par semaine. Une allocation de 2,50 euros est versée par jour télétravaillé, plafonnée à 40 euros par mois.",
+          "Article 6 - Frais de déplacement": "Les frais de déplacement sont remboursés sur justificatifs transmis sous trente jours. Le train est obligatoire pour les trajets de moins de quatre heures. Les nuits d'hôtel sont plafonnées à 120 euros à Paris et 90 euros en région.",
+          "Article 7 - Repas": "Les tickets restaurant ont une valeur faciale de 10 euros, financés à 60 % par l'employeur. Les repas d'affaires sont plafonnés à 35 euros par convive.",
+          "Article 8 - Formation": "Chaque salarié bénéficie d'un entretien professionnel tous les deux ans. Les demandes de formation sont adressées au manager avant le 30 novembre pour l'année suivante.",
+          "Article 9 - Matériel informatique": "Le matériel informatique reste la propriété de l'entreprise. Toute perte ou vol est déclaré au support sous 24 heures. L'installation de logiciels non autorisés est interdite.",
+          "Article 10 - Sécurité": "Le port du badge est obligatoire dans les locaux. Les exercices d'évacuation ont lieu deux fois par an. Il est interdit de fumer et de vapoter dans les bâtiments.",
+          "Article 11 - Mutuelle": "La mutuelle d'entreprise est obligatoire et financée à 50 % par l'employeur. Les ayants droit peuvent être couverts sur option, à la charge du salarié.",
+          "Article 12 - Prime d'intéressement": "La prime d'intéressement est versée en mai, selon le résultat de l'exercice précédent. Elle peut être placée sur le plan d'épargne entreprise, avec un abondement de 50 %.",
+          "Article 13 - Sanctions": "Les sanctions disciplinaires vont de l'avertissement au licenciement. Toute sanction est précédée d'un entretien, sauf l'avertissement.",
+          "Article 14 - Harcèlement": "Tout salarié victime ou témoin de harcèlement peut saisir le référent désigné ou les représentants du personnel. Une enquête est ouverte sous huit jours.",
+      }
+      questions = [
+          ("Combien d'heures dure la semaine de travail ?", "Article 1 - Horaires"),
+          ("À quelle heure faut-il prévenir de son retard ?", "Article 2 - Retards"),
+          ("Combien de jours de congés acquiert-on chaque mois ?", "Article 3 - Congés payés"),
+          ("Jusqu'à quand peut-on poser les congés reportés ?", "Article 3 - Congés payés"),
+          ("Dans quel délai envoyer un arrêt maladie ?", "Article 4 - Arrêt maladie"),
+          ("Le salaire est-il maintenu pendant un arrêt ?", "Article 4 - Arrêt maladie"),
+          ("Combien de jours de télétravail par semaine ?", "Article 5 - Télétravail"),
+          ("Quel est le montant de l'allocation de télétravail ?", "Article 5 - Télétravail"),
+          ("Quel est le plafond d'une nuit d'hôtel à Paris ?", "Article 6 - Frais de déplacement"),
+          ("Peut-on prendre l'avion pour un trajet de trois heures ?", "Article 6 - Frais de déplacement"),
+          ("Quelle est la valeur d'un ticket restaurant ?", "Article 7 - Repas"),
+          ("Quel budget pour un repas avec un client ?", "Article 7 - Repas"),
+          ("Quand demander une formation ?", "Article 8 - Formation"),
+          ("Que faire si on me vole mon ordinateur portable ?", "Article 9 - Matériel informatique"),
+          ("Peut-on vapoter au bureau ?", "Article 10 - Sécurité"),
+          ("Ma famille peut-elle être couverte par la mutuelle ?", "Article 11 - Mutuelle"),
+          ("Quand est versé l'intéressement ?", "Article 12 - Prime d'intéressement"),
+          ("Qui contacter en cas de harcèlement ?", "Article 14 - Harcèlement"),
+          ("Quelle est la politique de voiture de fonction ?", None),
+          ("Combien de RTT ai-je par an ?", None),
+          ("Le parking est-il gratuit ?", None),
+          ("Quel est le montant de la prime de fin d'année ?", None),
+          ("Puis-je amener mon chien au bureau ?", None),
+          ("Quelle est la grille des salaires ?", None),
+      ]
+      MOTS_VIDES = ["de", "la", "le", "les", "l", "d", "est", "sont", "un", "une", "des", "du", "à", "en", "et", "par", "sur", "au", "aux",
+                    "je", "on", "il", "elle", "y", "ma", "mon", "me", "pour", "dans", "quel", "quelle", "quels", "combien", "quand",
+                    "comment", "qui", "que", "faut", "faire", "peut", "puis", "ai", "être", "avec", "si"]
+      print(f"{len(reglement)} articles, {len(questions)} questions dont {sum(a is None for _, a in questions)} hors périmètre")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un index avec deux découpages possibles : un passage par **article**, ou un passage par **phrase** (chaque passage garde l'article d'origine en métadonnée).
+      2. Une recherche TF-IDF avec mots vides et bigrammes, et un assistant qui renvoie la réponse, l'article source, ou la réponse de secours sous le seuil.
+      3. L'évaluation : **rappel@1** et **rappel@3** sur les questions du périmètre (le bon article est-il trouvé ?), **refus corrects** sur les questions hors périmètre, **refus à tort** sur les autres.
+      4. Le réglage du seuil : un score global qui compte une bonne réponse +1, un refus correct +1, une réponse hors périmètre −2 et un refus à tort −1.
+      5. La configuration retenue, et l'analyse des questions qui échouent : à quelle étape, et quelle correction proposer ?
+      6. En local, le même assistant avec un modèle d'embeddings et un LLM, en gardant la même évaluation.
+
+      **Bonus** : ajoutez le titre de l'article à chaque passage de type phrase et mesurez l'effet.
+    objectives:
+      - Construire un RAG complet avec sources et refus
+      - Évaluer séparément la recherche et le refus
+      - Choisir un découpage et un seuil sur des mesures
+    deliverables:
+      - Le code de l'assistant et de son évaluation
+      - Un tableau comparatif des configurations
+      - L'analyse des échecs
+    criteria:
+      - {label: Index et assistant, points: 25}
+      - {label: Évaluation de la recherche et des refus, points: 30}
+      - {label: Réglage et choix de configuration, points: 25}
+      - {label: Analyse des échecs, points: 20}
+    solution: |
+      **Résultats de référence** : les deux découpages trouvent le bon article en tête pour 16 questions sur 18 ; le découpage par phrase gagne une question à $k = 3$. Le seuil élimine la plupart des questions hors périmètre, au prix de quelques refus à tort, et le score global désigne la configuration à retenir.
+
+      ```python
+      import re
+      import numpy as np
+      import pandas as pd
+      from sklearn.feature_extraction.text import TfidfVectorizer
+
+      MOTS_VIDES = ["de", "la", "le", "les", "l", "d", "est", "sont", "un", "une", "des", "du", "à", "en", "et", "par", "sur", "au", "aux",
+                    "je", "on", "il", "elle", "y", "ma", "mon", "me", "pour", "dans", "quel", "quelle", "quels", "combien", "quand",
+                    "comment", "qui", "que", "faut", "faire", "peut", "puis", "ai", "être", "avec", "si"]
+
+
+      def construire_index(mode):
+          passages = []
+          for article, texte in reglement.items():
+              morceaux = [f"{article}. {texte}"] if mode == "article" else re.split(r"(?<=\.)\s+", texte)
+              passages += [{"article": article, "texte": m} for m in morceaux]
+          vectoriseur = TfidfVectorizer(stop_words=MOTS_VIDES, sublinear_tf=True, ngram_range=(1, 2))
+          return passages, vectoriseur, vectoriseur.fit_transform([p["texte"] for p in passages])
+
+
+      def rechercher(index, question):
+          passages, vectoriseur, matrice = index
+          scores = (matrice @ vectoriseur.transform([question]).T).toarray().ravel()
+          ordre = np.argsort(-scores, kind="stable")
+          return [passages[i]["article"] for i in ordre], float(scores[ordre[0]])
+
+
+      lignes = []
+      for mode in ["article", "phrase"]:
+          index = construire_index(mode)
+          resultats = [(rechercher(index, q), attendu) for q, attendu in questions]
+          dans = [(arts, s, a) for (arts, s), a in resultats if a is not None]
+          hors = [s for (arts, s), a in resultats if a is None]
+          for seuil in [0.0, 0.05, 0.1, 0.15, 0.2, 0.25]:
+              bonnes = sum(s >= seuil and arts[0] == a for arts, s, a in dans)
+              refus_tort = sum(s < seuil for _, s, _ in dans)
+              refus_ok = sum(s < seuil for s in hors)
+              score = bonnes + refus_ok - 2 * (len(hors) - refus_ok) - refus_tort
+              lignes.append({"decoupage": mode, "seuil": seuil, "rappel@1": round(np.mean([arts[0] == a for arts, _, a in dans]), 3),
+                             "rappel@3": round(np.mean([a in arts[:3] for arts, _, a in dans]), 3), "bonnes": bonnes,
+                             "refus_corrects": refus_ok, "refus_a_tort": refus_tort, "score": score})
+      tableau = pd.DataFrame(lignes)
+      print(tableau.to_string(index=False))
+
+      retenue = tableau.sort_values(["score", "rappel@3"], ascending=False).iloc[0]
+      index = construire_index(retenue["decoupage"])
+      print("\nÉchecs de la configuration retenue :")
+      for q, attendu in questions:
+          articles, s = rechercher(index, q)
+          repond = s >= retenue["seuil"]
+          if (attendu is None and repond) or (attendu is not None and (not repond or articles[0] != attendu)):
+              print(f"- {q} → {articles[0] if repond else 'refus'} (score {s:.2f}, attendu : {attendu or 'refus'})")
+      print(f"Configuration retenue : découpage par {retenue['decoupage']}, seuil {retenue['seuil']}, score {retenue['score']} sur {len(questions)}")
+      ```
+
+      **Points d'attention**
+
+      - La **recherche** et le **refus** s'évaluent séparément : un rappel élevé ne dit rien de la capacité à refuser, et inversement.
+      - Le score pénalise davantage une réponse hors périmètre (−2) qu'un refus à tort (−1) : c'est un choix métier, à valider avec les ressources humaines.
+      - Les échecs restants se rangent dans le tableau des défaillances : synonymes non reconnus (recherche lexicale), questions hors périmètre qui partagent un mot avec un article. Des embeddings et un reranker (chapitre 5) en corrigent la plupart.
+      - Avec 24 questions, chaque question pèse lourd : un vrai jeu d'évaluation en compte au moins une centaine (chapitre 6).
