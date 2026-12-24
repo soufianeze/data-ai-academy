@@ -1,0 +1,1089 @@
+# Module 12, chapitre 5 : Interface et déploiement
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur l'interface, la mise en ligne et la documentation du projet.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  - key: ex01-echapper
+    title: "Afficher sans danger"
+    difficulty: facile
+    objective: "Neutraliser un texte avant de l'insérer dans une page."
+    statement: |
+      Écrivez `cellule(valeur, classe=None)` qui renvoie `<td>…</td>`, ou `<td class="…">…</td>`. Le texte et la classe sont échappés avec `html.escape`. `None` s'affiche `–`, un nombre à virgule avec une décimale et une virgule (`3,5`), le reste avec `str`.
+    starter_code: |
+      import html
+
+
+      def cellule(valeur, classe=None):
+          return f"<td>{valeur}</td>"
+
+
+      for args in [("Gare",), (3.456, "nombre"), (None,), ("<script>alert(1)</script>",)]:
+          print(cellule(*args))
+    hints:
+      - "Traitez `None` d'abord, puis `float`."
+      - "`f\"{v:.1f}\".replace(\".\", \",\")`"
+      - "Échappez en dernier, une seule fois."
+    solution: |
+      import html
+
+
+      def cellule(valeur, classe=None):
+          if valeur is None:
+              texte = "–"
+          elif isinstance(valeur, float):
+              texte = f"{valeur:.1f}".replace(".", ",")
+          else:
+              texte = str(valeur)
+          attribut = f' class="{html.escape(classe)}"' if classe else ""
+          return f"<td{attribut}>{html.escape(texte)}</td>"
+
+
+      for args in [("Gare",), (3.456, "nombre"), (None,), ("<script>alert(1)</script>",)]:
+          print(cellule(*args))
+    explanations:
+      1: "L'échappement standard."
+      4: "Une valeur quelconque."
+      5: "Rien à montrer."
+      6: "Un tiret vaut mieux que « None »."
+      7: "Un nombre à virgule."
+      8: "Au format français."
+      9: "Tout le reste."
+      10: "En texte."
+      11: "La classe, si demandée."
+      12: "Le texte ne peut plus devenir du code."
+      15: "Quatre cas, dont un hostile."
+      16: "Le script s'affiche, il ne s'exécute pas."
+    check: |
+      assert cellule("Gare") == "<td>Gare</td>" and cellule(3.456, "nombre") == '<td class="nombre">3,5</td>' and cellule(None) == "<td>–</td>" and cellule(0) == "<td>0</td>"
+      assert cellule("<b>") == "<td>&lt;b&gt;</td>" and cellule("a", 'x" onclick="y') == '<td class="x&quot; onclick=&quot;y">a</td>'
+
+  - key: ex02-etats
+    title: "L'état de l'écran"
+    difficulty: facile
+    objective: "Choisir quoi afficher selon la réponse de l'API."
+    statement: |
+      Écrivez `ecran(reponse)` : `reponse` vaut `None` pendant l'attente, sinon `(code, donnees)`. Renvoyez `(etat, message)` : `("chargement", "Chargement…")` ; 200 avec des données → `("pret", "<n> agences")` (ou `"1 agence"`) ; 200 sans données → `("vide", "Aucune agence à afficher")` ; 401 → `("connexion", "Reconnectez-vous")` ; 403 → `("erreur", "Vous n'avez pas accès à cette page")` ; 429 → `("erreur", "Trop de demandes, réessayez dans une minute")` ; tout autre code → `("erreur", "Service indisponible, réessayez plus tard")`.
+    starter_code: |
+      def ecran(reponse):
+          return "pret", "0 agences"
+
+
+      for r in [None, (200, ["Gare", "Plage"]), (200, ["Gare"]), (200, []), (401, None), (429, None), (500, None)]:
+          print(r, ecran(r))
+    hints:
+      - "Un dictionnaire `code → message` pour les erreurs."
+      - "L'état vide n'est pas une erreur."
+      - "Ne montrez jamais le code technique à l'utilisateur."
+    solution: |
+      ERREURS = {403: "Vous n'avez pas accès à cette page", 429: "Trop de demandes, réessayez dans une minute"}
+
+
+      def ecran(reponse):
+          if reponse is None:
+              return "chargement", "Chargement…"
+          code, donnees = reponse
+          if code == 200 and donnees:
+              n = len(donnees)
+              return "pret", f"{n} agence{'s' if n > 1 else ''}"
+          if code == 200:
+              return "vide", "Aucune agence à afficher"
+          if code == 401:
+              return "connexion", "Reconnectez-vous"
+          return "erreur", ERREURS.get(code, "Service indisponible, réessayez plus tard")
+
+
+      for r in [None, (200, ["Gare", "Plage"]), (200, ["Gare"]), (200, []), (401, None), (429, None), (500, None)]:
+          print(r, ecran(r))
+    explanations:
+      1: "Des messages qui disent quoi faire."
+      4: "Ce que l'API a répondu, ou None."
+      5: "Pas encore de réponse."
+      6: "L'utilisateur sait qu'il se passe quelque chose."
+      7: "Le code et le contenu."
+      8: "Tout va bien."
+      9: "Combien d'agences."
+      10: "Avec le bon pluriel."
+      11: "Réussi, mais sans contenu."
+      12: "Ce n'est pas une panne."
+      13: "Session terminée."
+      14: "Une action claire."
+      15: "Un message humain par défaut."
+      18: "Sept situations."
+      19: "Aucune ne laisse un écran blanc."
+    check: |
+      assert ecran(None) == ("chargement", "Chargement…") and ecran((200, ["a", "b"])) == ("pret", "2 agences") and ecran((200, ["a"])) == ("pret", "1 agence")
+      assert ecran((200, []))[0] == "vide" and ecran((401, None)) == ("connexion", "Reconnectez-vous") and ecran((403, None))[1] == "Vous n'avez pas accès à cette page"
+      assert ecran((429, None))[1].startswith("Trop") and ecran((500, None)) == ecran((502, None)) == ("erreur", "Service indisponible, réessayez plus tard")
+
+  - key: ex03-config
+    title: "Une configuration vérifiée au démarrage"
+    difficulty: facile
+    objective: "Refuser de démarrer avec une configuration incomplète."
+    statement: |
+      `REGLES` associe une variable à `(type, défaut)` ; un défaut `...` signifie « obligatoire ». Écrivez `charger(env)` qui renvoie la configuration typée. Pour un `bool`, `"1"`, `"true"`, `"oui"` (casse ignorée) valent vrai, le reste faux. Levez une seule `ValueError` listant **tous** les problèmes, triés, séparés par `" ; "` : `"X manquante"` (absente ou vide) ou `"X invalide"` (conversion impossible). Ne mettez jamais la valeur dans le message.
+    starter_code: |
+      REGLES = {"BASE_URL": (str, ...), "CLE_API": (str, ...), "PORT": (int, 8000), "DEBOGAGE": (bool, False)}
+
+
+      def charger(env):
+          return dict(env)
+
+
+      for env in [{"BASE_URL": "db", "CLE_API": "secret", "DEBOGAGE": "Oui"}, {"BASE_URL": "", "PORT": "abc"}]:
+          try:
+              print(charger(env))
+          except ValueError as e:
+              print("refusé :", e)
+    hints:
+      - "`env.get(nom)` vide ou absent : appliquez le défaut, sauf s'il vaut `...`."
+      - "`defaut is ...` fonctionne : `...` est un objet unique."
+      - "Accumulez les problèmes, levez à la fin."
+    solution: |
+      REGLES = {"BASE_URL": (str, ...), "CLE_API": (str, ...), "PORT": (int, 8000), "DEBOGAGE": (bool, False)}
+
+
+      def charger(env):
+          config, problemes = {}, []
+          for nom, (typ, defaut) in REGLES.items():
+              brut = env.get(nom)
+              if not brut:
+                  if defaut is ...:
+                      problemes.append(f"{nom} manquante")
+                  else:
+                      config[nom] = defaut
+              elif typ is bool:
+                  config[nom] = brut.lower() in ("1", "true", "oui")
+              else:
+                  try:
+                      config[nom] = typ(brut)
+                  except ValueError:
+                      problemes.append(f"{nom} invalide")
+          if problemes:
+              raise ValueError(" ; ".join(sorted(problemes)))
+          return config
+
+
+      for env in [{"BASE_URL": "db", "CLE_API": "secret", "DEBOGAGE": "Oui"}, {"BASE_URL": "", "PORT": "abc"}]:
+          try:
+              print(charger(env))
+          except ValueError as e:
+              print("refusé :", e)
+    explanations:
+      1: "Tout ce que le service attend."
+      4: "Les variables d'environnement, toujours du texte."
+      5: "Le résultat et les erreurs."
+      6: "Chaque variable attendue."
+      7: "Sa valeur, si elle existe."
+      8: "Absente ou vide."
+      9: "Elle était obligatoire."
+      10: "À signaler."
+      11: "Elle a un défaut."
+      12: "On l'utilise."
+      13: "bool(\"false\") vaut True : on traite à part."
+      14: "Trois écritures acceptées."
+      15: "Texte ou nombre."
+      16: "La conversion peut échouer."
+      17: "Le bon type."
+      18: "Par exemple int(\"abc\")."
+      19: "Sans recopier la valeur, peut-être secrète."
+      20: "Au moins une erreur."
+      21: "Tout d'un coup, pour corriger en une fois."
+      22: "Une configuration sûre."
+      25: "Une bonne, une mauvaise."
+      26: "Le service démarre ou non."
+      27: "La configuration complète."
+      28: "Refus clair."
+      29: "Trois problèmes en une ligne."
+    check: |
+      assert charger({"BASE_URL": "db", "CLE_API": "s", "DEBOGAGE": "Oui"}) == {"BASE_URL": "db", "CLE_API": "s", "PORT": 8000, "DEBOGAGE": True}
+      assert charger({"BASE_URL": "db", "CLE_API": "s", "DEBOGAGE": "false", "PORT": "9"})["DEBOGAGE"] is False
+      try:
+          charger({"BASE_URL": "", "PORT": "abc"})
+          raise AssertionError("il fallait refuser")
+      except ValueError as e:
+          assert str(e) == "BASE_URL manquante ; CLE_API manquante ; PORT invalide"
+
+  - key: ex04-graphique
+    title: "Un graphique en SVG"
+    difficulty: intermediaire
+    objective: "Dessiner des barres et les décrire."
+    statement: |
+      Écrivez `barres(donnees, largeur=300, hauteur=24)` pour un dictionnaire `nom → valeur`. Chaque barre, triée par valeur décroissante puis nom, est `<rect y="…" width="…" height="…"/>` avec `y = i * hauteur`, une largeur proportionnelle au maximum (arrondie ; 0 si le maximum vaut 0) et une hauteur de `hauteur - 4`. Renvoyez `<svg viewBox="0 0 L H" role="img" aria-label="…">` + les barres + `</svg>`, où `H = n * hauteur` et l'étiquette vaut `"nom : valeur, nom : valeur"` dans le même ordre, échappée.
+    starter_code: |
+      def barres(donnees, largeur=300, hauteur=24):
+          return "<svg></svg>"
+
+
+      print(barres({"Campus": 18, "Gare": 41, "Plage": 36}))
+    hints:
+      - "`sorted(donnees.items(), key=lambda x: (-x[1], x[0]))`"
+      - "Le maximum donne la barre pleine largeur."
+      - "L'étiquette remplace le dessin pour un lecteur d'écran."
+    solution: |
+      import html
+
+
+      def barres(donnees, largeur=300, hauteur=24):
+          tri = sorted(donnees.items(), key=lambda x: (-x[1], x[0]))
+          maximum = max(donnees.values(), default=0)
+          rects = "".join(f'<rect y="{i * hauteur}" width="{round(largeur * v / maximum) if maximum else 0}" height="{hauteur - 4}"/>' for i, (_, v) in enumerate(tri))
+          texte = html.escape(", ".join(f"{n} : {v}" for n, v in tri))
+          return f'<svg viewBox="0 0 {largeur} {len(tri) * hauteur}" role="img" aria-label="{texte}">{rects}</svg>'
+
+
+      print(barres({"Campus": 18, "Gare": 41, "Plage": 36}))
+    explanations:
+      1: "L'échappement."
+      4: "Un nom et une valeur par barre."
+      5: "La plus grande en haut."
+      6: "L'échelle part de zéro."
+      7: "Une barre par ligne."
+      8: "Les mêmes données, en mots."
+      9: "Lisible à l'œil et à l'oreille."
+      12: "Gare, Plage, Campus."
+    check: |
+      r = barres({"Campus": 18, "Gare": 41, "Plage": 36})
+      assert r.startswith('<svg viewBox="0 0 300 72" role="img" aria-label="Gare : 41, Plage : 36, Campus : 18"><rect y="0" width="300" height="20"/><rect y="24" width="263" height="20"/>')
+      assert 'width="0"' in barres({"a": 0}) and "&lt;b&gt;" in barres({"<b>": 1}) and barres({}).startswith('<svg viewBox="0 0 300 0"')
+
+  - key: ex05-contraste
+    title: "Des couleurs lisibles"
+    difficulty: intermediaire
+    objective: "Choisir la couleur de texte selon le fond."
+    statement: |
+      Écrivez `contraste(a, b)` selon WCAG, arrondi à 2 décimales, pour des couleurs `#RRGGBB` : chaque composante `v` (sur 1) devient `v / 12.92` si `v <= 0.04045`, sinon `((v + 0.055) / 1.055) ** 2.4` ; luminance `0.2126 R + 0.7152 G + 0.0722 B` ; contraste `(clair + 0.05) / (foncé + 0.05)`. Écrivez `texte_sur(fond, choix, minimum=4.5)` : la couleur de `choix` la plus contrastée (la première à égalité), ou `None` si aucune n'atteint le minimum.
+    starter_code: |
+      def contraste(a, b):
+          return 1.0
+
+
+      def texte_sur(fond, choix, minimum=4.5):
+          return choix[0]
+
+
+      print(contraste("#000000", "#FFFFFF"), texte_sur("#1B3A57", ["#000000", "#FFFFFF"]), texte_sur("#808080", ["#777777", "#999999"]))
+    hints:
+      - "`int(couleur[1:3], 16) / 255` pour le rouge."
+      - "Triez les deux luminances."
+      - "`max(choix, key=...)` garde le premier à égalité."
+    solution: |
+      def luminance(c):
+          v = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+          r, g, b = (x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v)
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+      def contraste(a, b):
+          fonce, clair = sorted((luminance(a), luminance(b)))
+          return round((clair + 0.05) / (fonce + 0.05), 2)
+
+
+      def texte_sur(fond, choix, minimum=4.5):
+          meilleure = max(choix, key=lambda c: contraste(c, fond))
+          return meilleure if contraste(meilleure, fond) >= minimum else None
+
+
+      print(contraste("#000000", "#FFFFFF"), texte_sur("#1B3A57", ["#000000", "#FFFFFF"]), texte_sur("#808080", ["#777777", "#999999"]))
+    explanations:
+      1: "La clarté perçue d'une couleur."
+      2: "Rouge, vert, bleu sur 1."
+      3: "Correction de l'écran."
+      4: "L'œil est surtout sensible au vert."
+      7: "Deux couleurs."
+      8: "Dans l'ordre."
+      9: "De 1 (identiques) à 21 (noir sur blanc)."
+      12: "Quelle couleur écrire sur ce fond ?"
+      13: "La plus lisible."
+      14: "None : il faut changer le fond."
+      17: "21.0, blanc, aucune."
+    check: |
+      assert contraste("#000000", "#FFFFFF") == contraste("#FFFFFF", "#000000") == 21.0 and contraste("#123456", "#123456") == 1.0
+      assert texte_sur("#1B3A57", ["#000000", "#FFFFFF"]) == "#FFFFFF" and texte_sur("#F5D76E", ["#000000", "#FFFFFF"]) == "#000000" and texte_sur("#808080", ["#777777", "#999999"]) is None
+
+  - key: ex06-demarrage
+    title: "L'ordre de démarrage"
+    difficulty: intermediaire
+    objective: "Lancer des services dans le bon ordre."
+    statement: |
+      `services` associe un nom à `{"depend": [...], "pret_apres": secondes}`. Un service démarre quand toutes ses dépendances sont **prêtes**. Écrivez `demarrer(services)` qui renvoie la liste `(nom, instant_demarrage, instant_pret)`, triée par instant de démarrage puis nom. Levez `ValueError("dépendance inconnue : X")` pour un nom absent (le premier dans l'ordre alphabétique) et `ValueError("dépendance circulaire")` pour un cycle.
+    starter_code: |
+      def demarrer(services):
+          return [(n, 0, s["pret_apres"]) for n, s in services.items()]
+
+
+      S = {"interface": {"depend": ["api"], "pret_apres": 2}, "api": {"depend": ["base", "index"], "pret_apres": 3}, "base": {"depend": [], "pret_apres": 5}, "index": {"depend": [], "pret_apres": 1}}
+      print(demarrer(S))
+    hints:
+      - "Vérifiez les noms inconnus avant tout."
+      - "À chaque tour, traitez les services dont toutes les dépendances sont datées."
+      - "Un tour sans progrès signifie un cycle."
+    solution: |
+      def demarrer(services):
+          inconnus = sorted({d for s in services.values() for d in s["depend"]} - set(services))
+          if inconnus:
+              raise ValueError(f"dépendance inconnue : {inconnus[0]}")
+          fait = {}
+          while len(fait) < len(services):
+              possibles = [n for n in services if n not in fait and all(d in fait for d in services[n]["depend"])]
+              if not possibles:
+                  raise ValueError("dépendance circulaire")
+              for n in possibles:
+                  debut = max((fait[d][1] for d in services[n]["depend"]), default=0)
+                  fait[n] = (debut, debut + services[n]["pret_apres"])
+          return sorted(((n, a, b) for n, (a, b) in fait.items()), key=lambda x: (x[1], x[0]))
+
+
+      S = {"interface": {"depend": ["api"], "pret_apres": 2}, "api": {"depend": ["base", "index"], "pret_apres": 3}, "base": {"depend": [], "pret_apres": 5}, "index": {"depend": [], "pret_apres": 1}}
+      print(demarrer(S))
+    explanations:
+      1: "Ce que décrit un fichier Compose."
+      2: "Des fautes de frappe, souvent."
+      3: "Au moins un nom absent."
+      4: "Avant de lancer quoi que ce soit."
+      5: "nom → (démarrage, prêt)."
+      6: "Jusqu'au dernier."
+      7: "Ceux dont tout est daté."
+      8: "Personne ne peut avancer."
+      9: "Chacun attend l'autre."
+      10: "Chacun peut être daté."
+      11: "Quand la dernière dépendance est prête."
+      12: "Démarré n'est pas prêt."
+      13: "Dans l'ordre chronologique."
+      16: "Quatre services."
+      17: "L'interface est prête à 10 secondes."
+    check: |
+      assert demarrer(S) == [("base", 0, 5), ("index", 0, 1), ("api", 5, 8), ("interface", 8, 10)]
+      for services, message in [({"a": {"depend": ["z"], "pret_apres": 1}}, "dépendance inconnue : z"), ({"a": {"depend": ["b"], "pret_apres": 1}, "b": {"depend": ["a"], "pret_apres": 1}}, "dépendance circulaire")]:
+          try:
+              demarrer(services)
+              raise AssertionError("il fallait refuser")
+          except ValueError as e:
+              assert str(e) == message
+
+  - key: ex07-secrets
+    title: "Rien de secret dans le dépôt"
+    difficulty: avance
+    objective: "Détecter les secrets avant la publication."
+    statement: |
+      Écrivez `chercher(fichiers)` pour un dictionnaire `chemin → contenu`. Signalez `(chemin, ligne, type)`, trié : `"clé"` pour un motif `sk-` suivi d'au moins 16 caractères `[A-Za-z0-9_-]` ; `"mot de passe"` pour une affectation `nom = valeur` ou `nom: valeur` dont le nom contient `password`, `secret`, `token` ou `mdp` (casse ignorée) et dont la valeur, entre guillemets ou non, fait au moins 8 caractères sans espace. Ignorez une valeur qui commence par `$`, `<` ou `os.` et le contenu des fichiers finissant par `.example`. Signalez `(chemin, 0, "fichier interdit")` pour un nom de fichier égal à `.env` ou finissant par `.pem`, sans analyser son contenu. Au plus un signalement par ligne, `"clé"` en priorité.
+    starter_code: |
+      def chercher(fichiers):
+          return []
+
+
+      F = {".env": "X=1", "api/main.py": 'import os\nDB_PASSWORD = "velo2026!"\nTOKEN = os.environ["TOKEN"]\ncle = "sk-abcdefghijklmnop1234"', ".env.example": "DB_PASSWORD=changez-moi", "compose.yml": "environment:\n  API_SECRET: ${API_SECRET}"}
+      print(chercher(F))
+    hints:
+      - "`chemin.rsplit(\"/\", 1)[-1]` donne le nom du fichier."
+      - "Un seul motif avec deux groupes suffit pour l'affectation : le nom, puis la valeur."
+      - "Vérifiez le début de la valeur après avoir retiré les guillemets."
+    solution: |
+      import re
+
+      CLE = re.compile(r"sk-[A-Za-z0-9_-]{16,}")
+      AFFECTATION = re.compile(r"""([\w-]*(?:password|secret|token|mdp)[\w-]*)["']?\s*[=:]\s*["']?([^\s"']{8,})""", re.IGNORECASE)
+
+
+      def chercher(fichiers):
+          trouves = []
+          for chemin, contenu in fichiers.items():
+              nom = chemin.rsplit("/", 1)[-1]
+              if nom == ".env" or nom.endswith(".pem"):
+                  trouves.append((chemin, 0, "fichier interdit"))
+                  continue
+              if nom.endswith(".example"):
+                  continue
+              for i, ligne in enumerate(contenu.split("\n"), 1):
+                  m = AFFECTATION.search(ligne)
+                  if CLE.search(ligne):
+                      trouves.append((chemin, i, "clé"))
+                  elif m and not m[2].startswith(("$", "<", "os.")):
+                      trouves.append((chemin, i, "mot de passe"))
+          return sorted(trouves)
+
+
+      F = {".env": "X=1", "api/main.py": 'import os\nDB_PASSWORD = "velo2026!"\nTOKEN = os.environ["TOKEN"]\ncle = "sk-abcdefghijklmnop1234"', ".env.example": "DB_PASSWORD=changez-moi", "compose.yml": "environment:\n  API_SECRET: ${API_SECRET}"}
+      print(chercher(F))
+    explanations:
+      1: "Les motifs."
+      3: "La forme de nombreuses clés d'API."
+      4: "Un nom évocateur et une valeur."
+      7: "Le dépôt à publier."
+      8: "Les signalements."
+      9: "Chaque fichier."
+      10: "Sans son dossier."
+      11: "Jamais dans un dépôt."
+      12: "Le fichier entier."
+      13: "Inutile de lire dedans."
+      14: "Des valeurs fictives, par convention."
+      15: "Autorisé."
+      16: "Ligne par ligne."
+      17: "Une affectation suspecte ?"
+      18: "La forme d'une clé."
+      19: "Prioritaire."
+      20: "Une vraie valeur, pas une référence."
+      21: "Écrite en clair."
+      22: "Dans un ordre stable."
+      25: "Un dépôt à vérifier."
+      26: "Trois problèmes ; les références aux variables sont correctes."
+    check: |
+      assert chercher(F) == [(".env", 0, "fichier interdit"), ("api/main.py", 2, "mot de passe"), ("api/main.py", 4, "clé")]
+      assert chercher({"a.yml": "mdp: court\nmon_secret: azertyuiop\ntoken: <votre-jeton>"}) == [("a.yml", 2, "mot de passe")]
+      assert chercher({"k/serveur.pem": "…", "b.py": "x = 1"}) == [("k/serveur.pem", 0, "fichier interdit")]
+
+  - key: ex08-bascule
+    title: "Bascule progressive"
+    difficulty: avance
+    objective: "Ouvrir une version à une part des visiteurs."
+    statement: |
+      Écrivez `groupe(visiteur)` : le nombre `int(sha256(visiteur).hexdigest(), 16) % 100`. Écrivez `version(visiteur, part)` : `"nouvelle"` si `groupe < part`, sinon `"actuelle"`. Écrivez `piloter(paliers, mesures, seuil)` : `paliers` est la liste des parts, par exemple `[5, 25, 100]` ; `mesures` donne, palier par palier, `(erreurs, requetes)` de la nouvelle version. À chaque palier : moins de 100 requêtes → on s'arrête et on renvoie `("attendre", palier)` ; un taux d'erreur supérieur à `seuil` → `("revenir", 0)` ; sinon palier suivant. Tous franchis → `("terminé", 100)` ; mesures épuisées avant la fin → `("attendre", palier en cours)`.
+    starter_code: |
+      import hashlib
+
+
+      def groupe(visiteur):
+          return 0
+
+
+      def version(visiteur, part):
+          return "actuelle"
+
+
+      def piloter(paliers, mesures, seuil=0.02):
+          return "attendre", paliers[0]
+
+
+      V = [f"visiteur{i}" for i in range(1000)]
+      print([sum(version(v, p) == "nouvelle" for v in V) for p in (0, 5, 25, 100)])
+      print(piloter([5, 25, 100], [(0, 200), (3, 900)]), piloter([5, 25, 100], [(0, 200), (90, 900)]), piloter([5, 25, 100], [(0, 40)]))
+    hints:
+      - "Le hachage donne toujours le même groupe au même visiteur : il ne change pas de version à chaque clic."
+      - "Un visiteur du palier 5 % reste dans le palier 25 %."
+      - "Parcourez les paliers avec leur indice et comparez à `len(mesures)`."
+    solution: |
+      import hashlib
+
+
+      def groupe(visiteur):
+          return int(hashlib.sha256(visiteur.encode()).hexdigest(), 16) % 100
+
+
+      def version(visiteur, part):
+          return "nouvelle" if groupe(visiteur) < part else "actuelle"
+
+
+      def piloter(paliers, mesures, seuil=0.02):
+          for i, palier in enumerate(paliers):
+              if i >= len(mesures) or mesures[i][1] < 100:
+                  return "attendre", palier
+              erreurs, requetes = mesures[i]
+              if erreurs / requetes > seuil:
+                  return "revenir", 0
+          return "terminé", 100
+
+
+      V = [f"visiteur{i}" for i in range(1000)]
+      print([sum(version(v, p) == "nouvelle" for v in V) for p in (0, 5, 25, 100)])
+      print(piloter([5, 25, 100], [(0, 200), (3, 900)]), piloter([5, 25, 100], [(0, 200), (90, 900)]), piloter([5, 25, 100], [(0, 40)]))
+    explanations:
+      1: "Une répartition stable."
+      4: "Un nombre de 0 à 99."
+      5: "Toujours le même pour le même visiteur."
+      8: "La version servie."
+      9: "Augmenter la part ne retire personne."
+      12: "Avancer, attendre ou revenir."
+      13: "Chaque étape."
+      14: "Pas encore assez de trafic."
+      15: "On ne juge pas sur dix requêtes."
+      16: "Ce qu'on a observé."
+      17: "Trop d'erreurs."
+      18: "Tout le monde retrouve la version actuelle."
+      19: "Tous les paliers sont franchis."
+      22: "Mille visiteurs."
+      23: "Environ 0, 50, 250 et 1000."
+      24: "Attendre à 100 %, revenir, attendre à 5 %."
+    check: |
+      n = [sum(version(v, p) == "nouvelle" for v in V) for p in (0, 5, 25, 100)]
+      assert n[0] == 0 and n[3] == 1000 and 25 <= n[1] <= 80 and 200 <= n[2] <= 300 and all(version(v, 25) == "nouvelle" for v in V if version(v, 5) == "nouvelle")
+      assert piloter([5, 25, 100], [(0, 200), (3, 900)]) == ("attendre", 100) and piloter([5, 25, 100], [(0, 200), (90, 900)]) == ("revenir", 0) and piloter([5, 25, 100], [(0, 40)]) == ("attendre", 5)
+      assert piloter([5, 100], [(0, 100), (2, 100)]) == ("terminé", 100)
+
+
+quizzes:
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: "Quels états une interface doit-elle prévoir ?"
+        choices:
+          - text: "Prêt, chargement, vide et erreur."
+            correct: true
+          - text: "Prêt seulement."
+          - text: "Jour et nuit."
+          - text: "Ouvert et fermé."
+        explanation: "L'écran blanc vient toujours d'un état oublié."
+        review: theorie
+      - type: single
+        prompt: "Dans quel ordre afficher les agences ?"
+        choices:
+          - text: "La plus urgente en haut."
+            correct: true
+          - text: "L'ordre alphabétique."
+          - text: "L'ordre de la base."
+          - text: "Un ordre aléatoire."
+        explanation: "L'écran répond à la question « que faire maintenant ? »."
+        review: theorie
+      - type: single
+        prompt: "Où peut se trouver la clé du modèle de langage ?"
+        choices:
+          - text: "Dans une variable d'environnement du serveur."
+            correct: true
+          - text: "Dans le JavaScript de la page."
+          - text: "Dans le README."
+          - text: "Dans l'adresse de la page."
+        explanation: "Tout ce qui est dans le navigateur est public."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi afficher « Manque 15 » en plus d'une couleur ?"
+        choices:
+          - text: "L'information reste comprise sans voir la couleur."
+            correct: true
+          - text: "Pour remplir la case."
+          - text: "Parce que le SVG l'exige."
+          - text: "Pour accélérer la page."
+        explanation: "Une couleur seule exclut une partie des utilisateurs."
+        review: code
+      - type: single
+        prompt: "Pourquoi vérifier le numéro de version après un déploiement ?"
+        choices:
+          - text: "L'ancienne version peut encore répondre."
+            correct: true
+          - text: "Pour choisir la couleur de l'écran."
+          - text: "Pour calculer le coût."
+          - text: "Parce que Docker l'impose."
+        explanation: "Le service répond, mais ce n'est pas le bon."
+        review: demo
+      - type: single
+        prompt: "Que fait l'échappement HTML ?"
+        choices:
+          - text: "Il affiche le texte au lieu de l'exécuter."
+            correct: true
+          - text: "Il supprime le texte."
+          - text: "Il chiffre la page."
+          - text: "Il traduit le texte."
+        explanation: "Les caractères spéciaux perdent leur rôle."
+        review: explications
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: "Quel contraste minimal viser pour un texte courant ?"
+        choices:
+          - text: "4,5"
+            correct: true
+          - text: "1"
+          - text: "2"
+          - text: "21"
+        explanation: "C'est le niveau AA des règles WCAG."
+        review: theorie
+      - type: single
+        prompt: "Que doit contenir un bon message d'erreur pour l'utilisateur ?"
+        choices:
+          - text: "Ce qui se passe et ce qu'il peut faire."
+            correct: true
+          - text: "La trace technique complète."
+          - text: "Le code HTTP seulement."
+          - text: "Rien, pour ne pas inquiéter."
+        explanation: "Les détails techniques vont dans les journaux."
+        review: theorie
+      - type: single
+        prompt: "Quel est le bon ordre d'un déploiement ?"
+        choices:
+          - text: "Vérifier, démarrer à côté, contrôler, basculer."
+            correct: true
+          - text: "Basculer, puis contrôler."
+          - text: "Supprimer l'ancienne version, puis démarrer."
+          - text: "Démarrer, puis lire la configuration."
+        explanation: "Les visiteurs ne voient la version qu'une fois contrôlée."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi n'ajouter que des colonnes lors d'une migration ?"
+        choices:
+          - text: "L'ancienne version doit continuer de fonctionner pendant la bascule."
+            correct: true
+          - text: "Les suppressions sont interdites en SQL."
+          - text: "Pour agrandir la base."
+          - text: "Pour accélérer les requêtes."
+        explanation: "La suppression se fait dans une livraison ultérieure."
+        review: theorie
+      - type: single
+        prompt: "Qu'affiche ce programme ?"
+        code: |
+          import html
+          print(html.escape("a < b"))
+        choices:
+          - text: "a &lt; b"
+            correct: true
+          - text: "a < b"
+          - text: "a b"
+          - text: "<b>"
+        explanation: "Le signe est remplacé par son entité."
+        review: explications
+      - type: single
+        prompt: "Pourquoi un code 200 ne suffit-il pas à valider une mise en ligne ?"
+        choices:
+          - text: "La page peut répondre sans afficher de données."
+            correct: true
+          - text: "200 est un code d'erreur."
+          - text: "Le code change chaque jour."
+          - text: "Les navigateurs l'ignorent."
+        explanation: "On contrôle ce que verrait un utilisateur."
+        review: demo
+      - type: single
+        prompt: "Quel outil d'interface choisir pour une semaine de projet ?"
+        choices:
+          - text: "Celui que l'on maîtrise déjà."
+            correct: true
+          - text: "Le plus récent."
+          - text: "Le plus complexe."
+          - text: "Celui du jury."
+        explanation: "Le temps manque pour apprendre un outil et finir le produit."
+        review: theorie
+      - type: single
+        prompt: "Que doit faire un service dont une variable obligatoire manque ?"
+        choices:
+          - text: "Refuser de démarrer en nommant la variable."
+            correct: true
+          - text: "Démarrer et échouer plus tard."
+          - text: "Inventer une valeur."
+          - text: "Afficher toutes les valeurs secrètes."
+        explanation: "L'erreur est trouvée au bon moment, sans rien divulguer."
+        review: theorie
+      - type: single
+        prompt: "Dans le TP, combien d'écarts sépare le README du projet réel ?"
+        choices:
+          - text: "10"
+            correct: true
+          - text: "0"
+          - text: "4"
+          - text: "25"
+        explanation: "Fichier renommé, variables, routes, mesure et section manquante."
+        review: tp
+      - type: multiple
+        prompt: "Quels éléments ont leur place dans un README ?"
+        choices:
+          - text: "Les commandes pour démarrer."
+            correct: true
+          - text: "Les variables d'environnement et leur rôle."
+            correct: true
+          - text: "Les limites connues."
+            correct: true
+          - text: "Les mots de passe de production."
+        explanation: "Les secrets n'entrent jamais dans le dépôt."
+        review: theorie
+      - type: single
+        prompt: "Comment tester une documentation ?"
+        choices:
+          - text: "Demander à un collègue de démarrer le projet avec elle seule."
+            correct: true
+          - text: "Compter ses pages."
+          - text: "La relire soi-même une fois."
+          - text: "Vérifier sa police."
+        explanation: "S'il bloque après quinze minutes, elle est à revoir."
+        review: theorie
+      - type: truefalse
+        prompt: "Un retour arrière jamais essayé est une garantie suffisante."
+        choices:
+          - text: "Vrai"
+          - text: "Faux"
+            correct: true
+        explanation: "On découvre alors le jour de la panne qu'il ne fonctionne pas."
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m12-c05-tp-documentation-verifiee
+    kind: tp
+    title: Une documentation comparée au code
+    expected: "Documentation : 10 écarts avant, 0 après, 4 routes et 4 variables décrites"
+    estimated_hours: 1
+    context: |
+      Le README de Pédalia date de mardi. Depuis, une route a changé de nom, une variable aussi, et le modèle a été réentraîné. Le jury le lira vendredi matin. Le bloc ci-dessous fournit la description du projet réel et ce README.
+
+      ```python-run
+      # ---------------------------------------------------------------------------- le projet tel qu'il est, et son README tel qu'il est resté
+      import re
+
+      PROJET = {
+          "fichiers": {"docker-compose.yml", "api/main.py", "pipeline/charger.py", "interface/page.py", "docs/decisions.md", ".env.example"},
+          "variables": {"DATABASE_URL": "adresse de la base", "ANTHROPIC_API_KEY": "clé du modèle de langage", "PEDALIA_SEL": "sel des identifiants clients", "NIVEAU_LOG": "détail des journaux"},
+          "routes": [("GET", "/sante"), ("GET", "/previsions"), ("POST", "/agent"), ("POST", "/transferts/{id}/valider")],
+          "mesures": {"mae": 2.21, "reference": 4.59},
+      }
+      README = """# Pédalia
+
+      ## Installation
+      Copiez `.env.example` en `.env`, renseignez `DATABASE_URL` et `OPENAI_KEY`, puis lancez `docker compose up`.
+      Le point d'entrée est `api/app.py`, le chargement des données `pipeline/charger.py`.
+
+      ## API
+      | Route | Rôle |
+      |---|---|
+      | `GET /sante` | État du service |
+      | `GET /previsions` | Demande prévue |
+      | `POST /chat` | Poser une question |
+
+      ## Résultats
+      Erreur moyenne de 1.90 vélos, contre 4.59 pour la référence.
+      """
+      print(len(README.splitlines()), "lignes de documentation à vérifier")
+      ```
+    objectives:
+      - Détecter les écarts entre une documentation et un projet
+      - Générer les parties factuelles d'un README
+      - Distinguer ce qui se génère de ce qui s'écrit
+    steps:
+      - title: Les écarts
+        instructions: |
+          Écrivez `ecarts(readme, projet)`. Les éléments entre accents graves sont des fichiers, des variables ou des routes : signalez ceux qui sont cités sans exister et ceux qui existent sans être cités. Contrôlez aussi les mesures et les sections attendues.
+      - title: La génération
+        instructions: |
+          Écrivez `generer(projet)` : installation, tableau des variables, routes, résultats et limites.
+      - title: Le contrôle
+        instructions: |
+          Appliquez `ecarts` à votre README généré. Où placeriez-vous ce contrôle pour qu'il ne soit jamais oublié ?
+    deliverables:
+      - La liste des écarts du README d'origine
+      - Le README corrigé, sans écart
+    criteria:
+      - {label: Détection des écarts, points: 45}
+      - {label: Génération, points: 30}
+      - {label: Limites rédigées, points: 15}
+      - {label: Intégration au projet, points: 10}
+    solution: |
+      **Résultat attendu** : dix écarts dans l'ancien README, aucun dans le nouveau.
+
+      ```python
+      SECTIONS = ["Installation", "API", "Résultats", "Limites"]
+
+
+      def ecarts(readme, projet):
+          """Compare ce que dit la documentation à ce que contient le projet."""
+          r = []
+          codes = re.findall(r"`([^`\n]+)`", readme)
+          fichiers = {c for c in codes if re.fullmatch(r"[\w./-]+\.\w+", c) and c != ".env"}
+          r += [f"fichier cité mais absent : {f}" for f in sorted(fichiers - projet["fichiers"])]
+          variables = {c for c in codes if re.fullmatch(r"[A-Z][A-Z0-9_]+", c)}
+          r += [f"variable citée mais inutilisée : {v}" for v in sorted(variables - set(projet["variables"]))]
+          r += [f"variable non documentée : {v}" for v in sorted(set(projet["variables"]) - variables)]
+          routes = {tuple(c.split(" ", 1)) for c in codes if re.match(r"(GET|POST|PUT|DELETE) /", c)}
+          r += [f"route citée mais absente : {' '.join(x)}" for x in sorted(routes - set(projet["routes"]))]
+          r += [f"route non documentée : {' '.join(x)}" for x in sorted(set(projet["routes"]) - routes)]
+          nombres = {float(n) for n in re.findall(r"\d+\.\d+", readme)}
+          r += [f"mesure périmée ou absente : {k} vaut {v}" for k, v in projet["mesures"].items() if v not in nombres]
+          r += [f"section manquante : {s}" for s in SECTIONS if f"## {s}" not in readme]
+          return r
+
+
+      def generer(projet):
+          """Les parties factuelles viennent du projet ; les limites, d'une personne."""
+          m = projet["mesures"]
+          return "\n".join([
+              "# Pédalia", "", "Prévoir la demande de vélos et préparer les transferts entre agences.", "", "## Installation",
+              "Copiez `.env.example` en `.env`, renseignez les variables, puis lancez `docker compose up`.", "", "| Variable | Rôle |", "|---|---|",
+              *[f"| `{k}` | {v} |" for k, v in sorted(projet["variables"].items())], "", "## API", "| Route |", "|---|",
+              *[f"| `{a} {b}` |" for a, b in projet["routes"]], "", "## Résultats",
+              f"Erreur moyenne de {m['mae']} vélos, contre {m['reference']} pour la référence, sur quatre semaines de test.", "", "## Limites",
+              "Données simulées. Les jours de fête ne sont pas connus du modèle.", ""])
+
+
+      avant = ecarts(README, PROJET)
+      print("\n".join(avant))
+      apres = ecarts(generer(PROJET), PROJET)
+      print(f"Documentation : {len(avant)} écarts avant, {len(apres)} après, {len(PROJET['routes'])} routes et {len(PROJET['variables'])} variables décrites")
+      ```
+
+      **Explications**
+
+      - Le contrôle a sa place dans la CI : une route ajoutée sans documentation fait échouer la vérification, le jour même.
+      - Dans un vrai projet, `PROJET` se construit seul : fichiers du dépôt, `.env.example`, routes de l'application FastAPI, mesures du suivi d'expériences.
+      - Aucun programme ne peut écrire les **limites** à votre place. C'est pourtant la section que le jury lira avec le plus d'attention.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m12-c05-projet-deploiement-controle
+    kind: projet
+    title: Un déploiement contrôlé, avec retour arrière
+    expected: "Projet validé : 8 tests réussis sur 8"
+    estimated_hours: 5
+    context: |
+      Vous allez livrer plusieurs fois avant vendredi, parfois tard le soir. Il faut qu'une mauvaise version n'atteigne jamais les utilisateurs. Le bloc ci-dessous fournit l'interface, son auditeur et une plateforme d'hébergement simulée.
+
+      ```python-run
+      # Pédalia, étape 5 : une interface générée côté serveur et un déploiement vérifié.
+      import html
+      import re
+
+      SITUATION = {"Gare": (38, 41), "Mairie": (24, 22), "Plage": (21, 36), "Campus": (30, 18), "Parc": (26, 15)}      # stock, demande prévue
+      e = html.escape                                                            # tout texte venant d'ailleurs passe par ici
+
+
+      def statut(stock, prevu, marge=2):
+          solde = stock - prevu
+          if solde < 0:
+              return "rupture", f"Manque {-solde}"
+          return ("tendu", "Juste assez") if solde < marge else ("ok", f"{solde} de trop" if solde > 5 else "Suffisant")
+
+
+      def barre(stock, prevu, maximum):
+          """Un petit graphique SVG : la barre montre le stock, le trait la demande prévue."""
+          l = lambda v: round(200 * v / maximum)
+          return (f'<svg viewBox="0 0 200 16" role="img" aria-label="{stock} vélos pour {prevu} demandés"><rect width="{l(stock)}" height="16" rx="3" class="stock"/>'
+                  f'<line x1="{l(prevu)}" x2="{l(prevu)}" y1="0" y2="16" class="prevu"/></svg>')
+
+
+      def page(etat, situation=None, message="", question="", reponse=None):
+          """L'écran complet pour un état donné : 'pret', 'chargement', 'vide' ou 'erreur'."""
+          if etat == "chargement":
+              corps = '<p role="status">Chargement des prévisions…</p>'
+          elif etat == "erreur":
+              corps = f'<div role="alert"><p>Les prévisions sont indisponibles. {e(message)}</p><a href="/">Réessayer</a></div>'
+          elif etat == "vide":
+              corps = "<p>Aucune agence pour l'instant. Demandez à votre responsable de vous en attribuer une.</p>"
+          else:
+              maximum = max(max(v) for v in situation.values())
+              lignes = ""
+              for nom, (stock, prevu) in sorted(situation.items(), key=lambda x: x[1][0] - x[1][1]):      # le plus urgent en haut
+                  classe, texte = statut(stock, prevu)
+                  lignes += f'<tr><th scope="row">{e(nom)}</th><td>{stock}</td><td>{prevu}</td><td>{barre(stock, prevu, maximum)}</td><td><span class="{classe}">{texte}</span></td></tr>\n'
+              corps = f'<table><caption>Vélos et demande prévue samedi</caption><thead><tr><th scope="col">Agence</th><th scope="col">Vélos</th><th scope="col">Demande</th><th scope="col">Comparaison</th><th scope="col">Situation</th></tr></thead><tbody>\n{lignes}</tbody></table>'
+          if reponse:
+              corps += f'<section aria-live="polite"><h2>Réponse</h2><p>{e(reponse["texte"])}</p><p>Source : {e(reponse["source"])}</p></section>'
+          return f"""<!DOCTYPE html>
+      <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pédalia : préparer samedi</title></head>
+      <body><main><h1>Préparer samedi</h1>
+      {corps}
+      <form method="post" action="/question"><label for="q">Une question sur une procédure ?</label> <input id="q" name="q" value="{e(question)}" maxlength="500" required> <button>Demander</button></form>
+      </main></body></html>"""
+
+
+      def auditer(source):
+          """Quelques contrôles automatiques d'accessibilité et de sécurité."""
+          pb = []
+          regles = [('<html lang="', "langue absente"), ('name="viewport"', "page non adaptée au mobile"), ("<title>", "titre absent"), ("<main", "zone principale absente")]
+          pb += [message for motif, message in regles if motif not in source]
+          if len(re.findall(r"<h1\b", source)) != 1:
+              pb.append("il faut exactement un titre principal")
+          pour = set(re.findall(r'<label for="([^"]+)"', source))
+          pb += [f"champ sans étiquette : {i}" for i in re.findall(r'<input[^>]*\bid="([^"]+)"', source) if i not in pour]
+          pb += ["image sans description"] * len(re.findall(r'<svg(?![^>]*aria-)[^>]*>|<img(?![^>]*alt=)[^>]*>', source))
+          if re.search(r"<script|\bon\w+=\"|javascript:", source):
+              pb.append("script inattendu dans la page")
+          if re.search(r"sk-|cle-|Bearer ", source):
+              pb.append("une clé est visible dans la page")
+          return pb
+
+
+      # ---------------------------------------------------------------------------- une plateforme d'hébergement simulée
+      class Plateforme:
+          """Reçoit des versions, les démarre, dirige les visiteurs vers l'une d'elles."""
+
+          def __init__(self):
+              self.versions, self.en_ligne, self.schema, self.bascules = {}, None, 1, []
+
+          def demarrer(self, livraison):
+              if livraison.get("plante"):
+                  raise RuntimeError("le conteneur s'est arrêté")
+              self.versions[livraison["version"]] = livraison
+
+          def appeler(self, version, chemin):
+              l = self.versions[version]
+              if l["schema"] > self.schema:
+                  return 500, "colonne inconnue"
+              if chemin == "/":
+                  return 200, l.get("page") or page("pret", SITUATION)
+              return {"/sante": (200, version), "/previsions": (200 if l.get("api_ouverte") else 401, "")}.get(chemin, (404, ""))
+
+          def diriger_vers(self, version):
+              self.en_ligne = version
+              self.bascules.append(version)
+
+      REQUISES = {"DATABASE_URL", "ANTHROPIC_API_KEY", "PEDALIA_SEL"}
+      CONFIG = {"DATABASE_URL": "postgresql://base", "ANTHROPIC_API_KEY": "valeur-de-test", "PEDALIA_SEL": "grain"}
+      print("plateforme prête ; variables requises :", sorted(REQUISES))
+      ```
+
+      **Fonctionnalités attendues** : une classe `Deployeur` :
+
+      1. refuser une configuration incomplète ou un numéro de version déjà utilisé, sans rien démarrer ;
+      2. démarrer la version à côté, puis contrôler santé, page, données et protection de l'API ;
+      3. ne basculer que si tout est correct ; sinon, abandonner sans effet visible ;
+      4. appliquer une migration à la fois et l'annuler en cas d'échec ;
+      5. revenir à la dernière bonne version ;
+      6. produire des notes de déploiement, et huit tests.
+    objectives:
+      - Automatiser une mise en ligne sûre
+      - Contrôler comme un utilisateur
+      - Rendre le retour arrière immédiat
+    deliverables:
+      - Le déployeur et ses tests
+      - Votre propre projet en ligne, avec son script de contrôle
+      - Le README et la procédure d'incident
+    criteria:
+      - {label: Vérifications préalables, points: 20}
+      - {label: Contrôles et bascule, points: 30}
+      - {label: Migrations et retour arrière, points: 25}
+      - {label: Tests, points: 25}
+    solution: |
+      **Résultats de référence** : les versions défectueuses ne reçoivent jamais de visiteurs ; les huit tests passent.
+
+      ```python
+      class Deployeur:
+          """Vérifie, démarre à côté, contrôle, bascule, et sait revenir en arrière."""
+
+          def __init__(self, plateforme):
+              self.p, self.historique = plateforme, []
+
+          def _controles(self, version):
+              p = self.p
+              code, corps = p.appeler(version, "/sante")
+              if code != 200 or corps != version:
+                  return [f"santé : {code} {corps}"]
+              code, accueil = p.appeler(version, "/")
+              pb = [f"page : {x}" for x in auditer(accueil)]
+              if accueil.count("<tr>") < 2:
+                  pb.append("page sans données")
+              if p.appeler(version, "/previsions")[0] != 401:
+                  pb.append("API ouverte sans clé")
+              return pb
+
+          def _noter(self, version, etat, details=()):
+              self.historique.append({"version": version, "etat": etat, "details": list(details)})
+              return etat
+
+          def deployer(self, livraison, config):
+              v = livraison["version"]
+              manquantes = sorted(k for k in REQUISES if not config.get(k))
+              if manquantes:                                                     # avant de démarrer quoi que ce soit
+                  return self._noter(v, "refusé", [f"variable manquante : {k}" for k in manquantes])
+              if v in self.p.versions:
+                  return self._noter(v, "refusé", ["numéro de version déjà utilisé"])
+              if livraison["schema"] > self.p.schema + 1:
+                  return self._noter(v, "refusé", ["une migration à la fois"])
+              ancien_schema = self.p.schema
+              self.p.schema = max(self.p.schema, livraison["schema"])            # ajouts seulement : l'ancienne version continue de fonctionner
+              try:
+                  self.p.demarrer(livraison)
+                  problemes = self._controles(v)
+              except RuntimeError as erreur:
+                  problemes = [str(erreur)]
+              if problemes:
+                  self.p.schema = ancien_schema
+                  self.p.versions.pop(v, None)
+                  return self._noter(v, "abandonné", problemes)                  # les visiteurs n'ont rien vu
+              self.p.diriger_vers(v)
+              return self._noter(v, "en ligne")
+
+          def revenir(self):
+              bonnes = [h["version"] for h in self.historique if h["etat"] == "en ligne" and h["version"] != self.p.en_ligne]
+              if not bonnes:
+                  raise RuntimeError("aucune version précédente")
+              self.p.diriger_vers(bonnes[-1])
+              self._noter(bonnes[-1], "retour arrière")
+              return bonnes[-1]
+
+          def notes(self):
+              return "\n".join(f"- {h['version']} : {h['etat']}" + (f" ({' ; '.join(h['details'])})" if h["details"] else "") for h in self.historique)
+
+
+      def v(version, schema=1, **options):
+          return {"version": version, "schema": schema, **options}
+
+      def pret():
+          d = Deployeur(Plateforme())
+          assert d.deployer(v("1.0"), CONFIG) == "en ligne"
+          return d
+
+
+      def test_nominal():
+          d = pret()
+          assert d.deployer(v("1.1"), CONFIG) == "en ligne" and d.p.en_ligne == "1.1"
+
+      def test_configuration():
+          d = pret()
+          assert d.deployer(v("1.1"), {**CONFIG, "PEDALIA_SEL": ""}) == "refusé"
+          assert d.historique[-1]["details"] == ["variable manquante : PEDALIA_SEL"] and "1.1" not in d.p.versions
+
+      def test_plantage():
+          d = pret()
+          assert d.deployer(v("1.1", plante=True), CONFIG) == "abandonné" and d.p.bascules == ["1.0"]
+
+      def test_controles():
+          d = pret()
+          assert d.deployer(v("1.1", api_ouverte=True), CONFIG) == "abandonné"
+          assert d.deployer(v("1.2", page=page("erreur")), CONFIG) == "abandonné" and "page sans données" in d.historique[-1]["details"]
+          assert d.p.en_ligne == "1.0"
+
+      def test_migration():
+          d = pret()
+          assert d.deployer(v("1.1", schema=2), CONFIG) == "en ligne" and d.p.schema == 2 and d.p.appeler("1.0", "/")[0] == 200
+          assert d.deployer(v("1.2", schema=4), CONFIG) == "refusé"
+
+      def test_migration_annulee():
+          d = pret()
+          d.deployer(v("1.1", schema=2, plante=True), CONFIG)
+          assert d.p.schema == 1
+
+      def test_retour():
+          d = pret()
+          d.deployer(v("1.1"), CONFIG)
+          assert d.revenir() == "1.0" and d.p.en_ligne == "1.0"
+          try:
+              Deployeur(Plateforme()).revenir()
+          except RuntimeError:
+              return
+          raise AssertionError("aucune version vers laquelle revenir")
+
+      def test_notes():
+          d = pret()
+          d.deployer(v("1.1", plante=True), CONFIG); d.deployer(v("1.0"), CONFIG)
+          assert d.notes().split("\n") == ["- 1.0 : en ligne", "- 1.1 : abandonné (le conteneur s'est arrêté)", "- 1.0 : refusé (numéro de version déjà utilisé)"]
+
+
+      TESTS = [test_nominal, test_configuration, test_plantage, test_controles, test_migration, test_migration_annulee, test_retour, test_notes]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as erreur:
+              print(f"ÉCHEC {test.__name__} : {erreur!r}")
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - La liste `bascules` prouve ce qu'ont vu les visiteurs : un déploiement abandonné n'y figure pas.
+      - Annuler une migration est simple ici, car elle ne fait qu'ajouter. Une migration qui supprime ou transforme des données exige une sauvegarde, dont on a essayé la restauration.
+      - Gelez les livraisons la veille de la soutenance : la dernière amélioration est souvent la première panne.

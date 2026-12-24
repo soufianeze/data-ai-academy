@@ -1,0 +1,1371 @@
+# Module 12, chapitre 4 : Agent, MCP et API
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la connexion de l'agent, l'API et la sécurité des accès.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  - key: ex01-schema
+    title: "Du code au schéma"
+    difficulty: facile
+    objective: "Générer le schéma d'un outil à partir d'une fonction."
+    statement: |
+      Écrivez `schema(f)` qui renvoie `{"name", "description", "inputSchema"}` : le nom, la documentation, et `{"type": "object", "properties": {param: {"type": ...}}, "required": [...]}`. Types : `str` → `"string"`, `int` → `"integer"`, `float` → `"number"`, `bool` → `"boolean"`. Un paramètre avec une valeur par défaut n'est pas obligatoire.
+    starter_code: |
+      import inspect
+
+
+      def schema(f):
+          return {"name": f.__name__, "description": "", "inputSchema": {}}
+
+
+      def prevoir(agence: str, jours: int = 1, detail: bool = False):
+          """Prévoit la demande d'une agence."""
+
+
+      print(schema(prevoir))
+    hints:
+      - "`inspect.signature(f).parameters` donne les paramètres dans l'ordre."
+      - "`p.annotation` est le type lui-même, `p.default` vaut `inspect.Parameter.empty` s'il n'y en a pas."
+      - "`inspect.getdoc(f)` pour la documentation."
+    solution: |
+      import inspect
+
+      TYPES = {str: "string", int: "integer", float: "number", bool: "boolean"}
+
+
+      def schema(f):
+          params = inspect.signature(f).parameters
+          return {"name": f.__name__, "description": inspect.getdoc(f),
+                  "inputSchema": {"type": "object", "properties": {n: {"type": TYPES[p.annotation]} for n, p in params.items()},
+                                  "required": [n for n, p in params.items() if p.default is inspect.Parameter.empty]}}
+
+
+      def prevoir(agence: str, jours: int = 1, detail: bool = False):
+          """Prévoit la demande d'une agence."""
+
+
+      print(schema(prevoir))
+    explanations:
+      1: "Lire la signature d'une fonction."
+      3: "Types Python vers JSON Schema."
+      6: "Une fonction annotée."
+      7: "Ses paramètres, dans l'ordre."
+      8: "Ce que lit le modèle pour choisir l'outil."
+      9: "Un type par paramètre."
+      10: "Sans valeur par défaut : obligatoire."
+      13: "Un outil de Pédalia."
+      14: "La description compte autant que le code."
+      17: "Le schéma que publierait un serveur MCP."
+    check: |
+      r = schema(prevoir)
+      assert r["name"] == "prevoir" and r["description"] == "Prévoit la demande d'une agence."
+      assert r["inputSchema"] == {"type": "object", "properties": {"agence": {"type": "string"}, "jours": {"type": "integer"}, "detail": {"type": "boolean"}}, "required": ["agence"]}
+
+  - key: ex02-codes
+    title: "Le bon code HTTP"
+    difficulty: facile
+    objective: "Associer une situation à un code de réponse."
+    statement: |
+      Écrivez `code(requete)` avec `requete = {"cle_valide", "droit", "existe", "corps_valide", "conflit", "creation"}` (booléens). Contrôlez dans cet ordre : clé invalide 401, droit manquant 403, ressource inexistante 404, corps invalide 422, conflit 409 ; sinon 201 pour une création, 200 autrement.
+    starter_code: |
+      def code(requete):
+          return 200
+
+
+      BASE = {"cle_valide": True, "droit": True, "existe": True, "corps_valide": True, "conflit": False, "creation": False}
+      for change in ({}, {"creation": True}, {"cle_valide": False, "droit": False}, {"droit": False}, {"existe": False}, {"corps_valide": False, "conflit": True}, {"conflit": True}):
+          print(change, code({**BASE, **change}))
+    hints:
+      - "L'ordre des `if` fait tout l'exercice."
+      - "401 : « qui êtes-vous ? » ; 403 : « je vous connais, mais non »."
+      - "422 vient avant 409 : inutile de chercher un conflit sur un corps illisible."
+    solution: |
+      def code(requete):
+          if not requete["cle_valide"]:
+              return 401
+          if not requete["droit"]:
+              return 403
+          if not requete["existe"]:
+              return 404
+          if not requete["corps_valide"]:
+              return 422
+          if requete["conflit"]:
+              return 409
+          return 201 if requete["creation"] else 200
+
+
+      BASE = {"cle_valide": True, "droit": True, "existe": True, "corps_valide": True, "conflit": False, "creation": False}
+      for change in ({}, {"creation": True}, {"cle_valide": False, "droit": False}, {"droit": False}, {"existe": False}, {"corps_valide": False, "conflit": True}, {"conflit": True}):
+          print(change, code({**BASE, **change}))
+    explanations:
+      1: "Une requête déjà analysée."
+      2: "Identité inconnue."
+      3: "Rien d'autre ne doit être révélé."
+      4: "Identité connue, action interdite."
+      5: "Un refus clair."
+      6: "Ressource introuvable."
+      7: "Après les droits."
+      8: "Données incorrectes."
+      9: "Le client doit corriger sa demande."
+      10: "Déjà fait, ou état incompatible."
+      11: "Inutile de réessayer tel quel."
+      12: "Créé, ou simplement réussi."
+      15: "Le cas nominal."
+      16: "Sept situations."
+      17: "200, 201, 401, 403, 404, 422, 409."
+    check: |
+      c = lambda **k: code({**BASE, **k})
+      assert [c(), c(creation=True), c(cle_valide=False, droit=False), c(droit=False, existe=False), c(existe=False, corps_valide=False), c(corps_valide=False, conflit=True), c(conflit=True)] == [200, 201, 401, 403, 404, 422, 409]
+
+  - key: ex03-cles
+    title: "Ranger des clés d'API"
+    difficulty: facile
+    objective: "Stocker une empreinte et comparer sans fuite."
+    statement: |
+      Écrivez la classe `Trousseau` : `creer(nom, droits)` génère une clé `"ped_" + secrets.token_urlsafe(24)`, ne conserve que son empreinte SHA-256 et renvoie la clé ; `identifier(cle)` renvoie `(nom, droits)` ou `None` ; `revoquer(nom)` supprime les clés de ce nom. L'attribut `empreintes` est un dictionnaire `empreinte → (nom, droits)`.
+    starter_code: |
+      import hashlib
+      import secrets
+
+
+      class Trousseau:
+          def __init__(self):
+              self.empreintes = {}
+
+          def creer(self, nom, droits):
+              self.empreintes["cle"] = (nom, droits)
+              return "cle"
+
+          def identifier(self, cle):
+              return self.empreintes.get(cle)
+
+          def revoquer(self, nom):
+              pass
+
+
+      t = Trousseau()
+      cle = t.creer("agence", {"lire"})
+      print(cle[:4], t.identifier(cle), t.identifier("ped_faux"))
+    hints:
+      - "`hashlib.sha256(cle.encode()).hexdigest()`"
+      - "La clé complète n'apparaît qu'une fois : dans la valeur renvoyée."
+      - "Chercher par empreinte évite de comparer la clé caractère par caractère."
+    solution: |
+      import hashlib
+      import secrets
+
+
+      def empreinte(cle):
+          return hashlib.sha256(cle.encode()).hexdigest()
+
+
+      class Trousseau:
+          def __init__(self):
+              self.empreintes = {}
+
+          def creer(self, nom, droits):
+              cle = "ped_" + secrets.token_urlsafe(24)
+              self.empreintes[empreinte(cle)] = (nom, droits)
+              return cle
+
+          def identifier(self, cle):
+              return self.empreintes.get(empreinte(cle))
+
+          def revoquer(self, nom):
+              self.empreintes = {e: v for e, v in self.empreintes.items() if v[0] != nom}
+
+
+      t = Trousseau()
+      cle = t.creer("agence", {"lire"})
+      print(cle[:4], t.identifier(cle), t.identifier("ped_faux"))
+    explanations:
+      1: "Les empreintes."
+      2: "Un hasard sûr, contrairement à random."
+      5: "Une clé devient une empreinte."
+      6: "Impossible à inverser pour une clé aléatoire longue."
+      9: "Les clés d'une API."
+      10: "Vide au départ."
+      11: "Jamais les clés elles-mêmes."
+      13: "Une nouvelle clé."
+      14: "Un préfixe reconnaissable aide à repérer les fuites."
+      15: "Seule l'empreinte est conservée."
+      16: "Affichée une seule fois."
+      18: "À chaque requête."
+      19: "Recherche par empreinte."
+      21: "Une clé perdue."
+      22: "Effet immédiat."
+      25: "Le trousseau de l'API."
+      26: "Une clé de lecture."
+      27: "Reconnue ; la fausse ne l'est pas."
+    check: |
+      t = Trousseau()
+      a, b = t.creer("agence", {"lire"}), t.creer("logistique", {"lire", "proposer"})
+      assert a != b and a.startswith("ped_") and len(a) >= 30 and t.identifier(b) == ("logistique", {"lire", "proposer"})
+      assert a not in str(t.empreintes) and t.identifier(a + "x") is None
+      t.revoquer("agence")
+      assert t.identifier(a) is None and t.identifier(b)
+
+  - key: ex04-debit
+    title: "Le seau à jetons"
+    difficulty: intermediaire
+    objective: "Limiter le débit en autorisant de courtes rafales."
+    statement: |
+      Écrivez la classe `Seau(capacite, par_seconde)` avec `demander(client, t)` : chaque client commence avec un seau plein, qui se remplit de `par_seconde` jetons par seconde sans dépasser `capacite`. Une demande consomme 1 jeton et renvoie `(True, 0)` ; s'il n'y a pas un jeton entier, renvoyez `(False, attente)` avec le nombre de secondes à attendre, arrondi à 1 décimale, sans rien consommer.
+    starter_code: |
+      class Seau:
+          def __init__(self, capacite, par_seconde):
+              self.capacite, self.par_seconde = capacite, par_seconde
+
+          def demander(self, client, t):
+              return True, 0
+
+
+      s = Seau(3, 0.5)
+      print([s.demander("a", 0) for _ in range(4)], s.demander("a", 2), s.demander("b", 2))
+    hints:
+      - "Gardez par client `(niveau, dernier_instant)`."
+      - "Remplissage : `min(capacite, niveau + ecoule * par_seconde)`."
+      - "Attente : `(1 - niveau) / par_seconde`."
+    solution: |
+      class Seau:
+          def __init__(self, capacite, par_seconde):
+              self.capacite, self.par_seconde = capacite, par_seconde
+              self.etats = {}
+
+          def demander(self, client, t):
+              niveau, avant = self.etats.get(client, (self.capacite, t))
+              niveau = min(self.capacite, niveau + (t - avant) * self.par_seconde)
+              permis = niveau >= 1
+              self.etats[client] = (niveau - 1 if permis else niveau, t)
+              return (True, 0) if permis else (False, round((1 - niveau) / self.par_seconde, 1))
+
+
+      s = Seau(3, 0.5)
+      print([s.demander("a", 0) for _ in range(4)], s.demander("a", 2), s.demander("b", 2))
+    explanations:
+      1: "Une rafale, puis un rythme."
+      2: "Taille de la rafale et rythme durable."
+      3: "Les deux réglages."
+      4: "Un seau par client."
+      6: "Une requête à l'instant t."
+      7: "Plein à la première visite."
+      8: "Le remplissage, plafonné."
+      9: "Il faut un jeton entier."
+      10: "Consommé seulement si permis."
+      11: "L'attente se renvoie dans l'en-tête Retry-After."
+      14: "Trois d'un coup, puis une toutes les deux secondes."
+      15: "La quatrième attend ; le client b n'est pas gêné."
+    check: |
+      s = Seau(3, 0.5)
+      assert [s.demander("a", 0) for _ in range(4)] == [(True, 0)] * 3 + [(False, 2.0)]
+      assert s.demander("a", 1) == (False, 1.0) and s.demander("a", 2) == (True, 0) and s.demander("b", 2) == (True, 0)
+      assert [s.demander("a", 100)[0] for _ in range(4)] == [True, True, True, False]
+
+  - key: ex05-boucle
+    title: "Une boucle d'agent bornée"
+    difficulty: intermediaire
+    objective: "Arrêter un agent qui tourne en rond."
+    statement: |
+      Écrivez `boucle(decider, outils, etapes_max=6)`. `decider(historique)` renvoie `("outil", nom, arguments)` ou `("fin", texte)`. `outils` associe un nom à une fonction. Renvoyez `(texte, historique)`, l'historique étant une liste de `(nom, arguments, resultat)`. Un outil inconnu donne le résultat `"erreur : outil inconnu"`, une exception `"erreur : <message>"`. Arrêtez avec `"arrêt : répétition"` **avant** d'exécuter un appel identique (nom et arguments) pour la troisième fois, et avec `"arrêt : trop d'étapes"` après `etapes_max` appels.
+    starter_code: |
+      def boucle(decider, outils, etapes_max=6):
+          return "arrêt : trop d'étapes", []
+
+
+      def decider(h):
+          if not h:
+              return "outil", "stock", {"agence": "Plage"}
+          return "fin", f"stock : {h[-1][2]}"
+
+
+      print(boucle(decider, {"stock": lambda agence: 21}))
+    hints:
+      - "Comptez dans l'historique les couples `(nom, arguments)` égaux."
+      - "`try / except Exception as e` autour de l'appel seulement."
+      - "Une erreur devient un résultat : l'agent peut se corriger."
+    solution: |
+      def boucle(decider, outils, etapes_max=6):
+          historique = []
+          while True:
+              decision = decider(historique)
+              if decision[0] == "fin":
+                  return decision[1], historique
+              _, nom, arguments = decision
+              if sum(h[:2] == (nom, arguments) for h in historique) >= 2:
+                  return "arrêt : répétition", historique
+              if len(historique) >= etapes_max:
+                  return "arrêt : trop d'étapes", historique
+              try:
+                  resultat = outils[nom](**arguments) if nom in outils else "erreur : outil inconnu"
+              except Exception as e:
+                  resultat = f"erreur : {e}"
+              historique.append((nom, arguments, resultat))
+
+
+      def decider(h):
+          if not h:
+              return "outil", "stock", {"agence": "Plage"}
+          return "fin", f"stock : {h[-1][2]}"
+
+
+      print(boucle(decider, {"stock": lambda agence: 21}))
+    explanations:
+      1: "Le cerveau, les mains et la limite."
+      2: "Ce qui a été fait."
+      3: "Les sorties sont explicites."
+      4: "Que faire maintenant ?"
+      5: "L'agent conclut."
+      6: "Sa réponse et sa trace."
+      7: "L'appel demandé."
+      8: "Déjà fait deux fois."
+      9: "Il tourne en rond."
+      10: "Le budget est épuisé."
+      11: "Un agent coûte à chaque étape."
+      12: "L'outil peut échouer."
+      13: "Exécuter, ou signaler."
+      14: "Une panne de l'outil."
+      15: "Rendue à l'agent, sans arrêter le service."
+      16: "La trace s'allonge."
+      19: "Un agent minimal."
+      20: "Première étape."
+      21: "Il cherche l'information."
+      22: "Puis il répond."
+      25: "Une étape, une réponse."
+    check: |
+      assert boucle(decider, {"stock": lambda agence: 21}) == ("stock : 21", [("stock", {"agence": "Plage"}, 21)])
+      r = boucle(lambda h: ("outil", "x", {}), {"x": lambda: 1})
+      assert r[0] == "arrêt : répétition" and len(r[1]) == 2
+      r = boucle(lambda h: ("outil", "x", {"n": len(h)}), {"x": lambda n: 1 / n})
+      assert r[0] == "arrêt : trop d'étapes" and len(r[1]) == 6 and r[1][0][2] == "erreur : division by zero"
+      assert boucle(decider, {})[0] == "stock : erreur : outil inconnu"
+
+  - key: ex06-injection
+    title: "Des données, pas des ordres"
+    difficulty: intermediaire
+    objective: "Empêcher un contenu lu de déclencher une action."
+    statement: |
+      Un agent a lu des contenus de confiance variable. Écrivez `autoriser(appel, sources, confirmes)` : `appel` est `{"outil", "effet", "origine"}` ; `effet` vaut `"lecture"`, `"ecriture"` ou `"externe"` ; `origine` est le nom du contenu qui a inspiré l'appel ; `sources` associe un nom à sa confiance : `"utilisateur"`, `"interne"` ou `"externe"` (inconnu : `"externe"`) ; `confirmes` est l'ensemble des outils confirmés par l'utilisateur. Renvoyez `"permis"` pour toute lecture ; `"refusé"` pour un effet dont l'origine est de confiance `"externe"` ; `"permis"` pour un effet confirmé, ou pour une `"ecriture"` d'origine `"utilisateur"` ; sinon `"à confirmer"`.
+    starter_code: |
+      def autoriser(appel, sources, confirmes):
+          return "permis"
+
+
+      S = {"message": "utilisateur", "procedure": "interne", "avis-client": "externe"}
+      for a in [{"outil": "lire_stock", "effet": "lecture", "origine": "avis-client"}, {"outil": "proposer", "effet": "ecriture", "origine": "message"},
+                {"outil": "envoyer_mail", "effet": "externe", "origine": "message"}, {"outil": "envoyer_mail", "effet": "externe", "origine": "avis-client"}]:
+          print(a["outil"], a["origine"], autoriser(a, S, set()))
+    hints:
+      - "Traitez la lecture d'abord, puis l'origine externe."
+      - "Une confirmation ne rachète pas une origine externe."
+      - "`sources.get(origine, \"externe\")` : l'inconnu n'est pas de confiance."
+    solution: |
+      def autoriser(appel, sources, confirmes):
+          if appel["effet"] == "lecture":
+              return "permis"
+          confiance = sources.get(appel["origine"], "externe")
+          if confiance == "externe":
+              return "refusé"
+          if appel["outil"] in confirmes or (appel["effet"] == "ecriture" and confiance == "utilisateur"):
+              return "permis"
+          return "à confirmer"
+
+
+      S = {"message": "utilisateur", "procedure": "interne", "avis-client": "externe"}
+      for a in [{"outil": "lire_stock", "effet": "lecture", "origine": "avis-client"}, {"outil": "proposer", "effet": "ecriture", "origine": "message"},
+                {"outil": "envoyer_mail", "effet": "externe", "origine": "message"}, {"outil": "envoyer_mail", "effet": "externe", "origine": "avis-client"}]:
+          print(a["outil"], a["origine"], autoriser(a, S, set()))
+    explanations:
+      1: "Une décision prise par le code, pas par le modèle."
+      2: "Rien ne change."
+      3: "Lire est sans effet."
+      4: "D'où vient l'idée ?"
+      5: "Un avis client a « demandé » une action."
+      6: "Un contenu lu n'est pas un ordre."
+      7: "Confirmé, ou demandé directement."
+      8: "L'utilisateur l'a voulu."
+      9: "Dans le doute, on demande."
+      12: "Trois niveaux de confiance."
+      13: "Lecture et écriture."
+      14: "Deux envois."
+      15: "permis, permis, à confirmer, refusé."
+    check: |
+      f = lambda effet, origine, c=(): autoriser({"outil": "o", "effet": effet, "origine": origine}, S, set(c))
+      assert [f("lecture", "avis-client"), f("ecriture", "message"), f("externe", "message"), f("externe", "avis-client")] == ["permis", "permis", "à confirmer", "refusé"]
+      assert f("externe", "message", ["o"]) == "permis" and f("externe", "avis-client", ["o"]) == "refusé" and f("ecriture", "procedure") == "à confirmer" and f("ecriture", "inconnu") == "refusé"
+
+  - key: ex07-jsonrpc
+    title: "Un petit serveur MCP"
+    difficulty: avance
+    objective: "Répondre aux messages JSON-RPC du protocole."
+    statement: |
+      Écrivez `traiter(message, outils)` pour un message texte JSON-RPC. `outils` associe un nom à `{"description", "schema", "fonction"}`. Méthodes : `tools/list` → `{"tools": [{"name", "description", "inputSchema"}]}` ; `tools/call` (`params` : `name`, `arguments`) → `{"content": [{"type": "text", "text": ...}], "isError": bool}`, le texte étant le résultat en `str`, ou le message de l'exception avec `isError` vrai. Réponse : `{"jsonrpc": "2.0", "id", "result"}`. Erreurs `{"jsonrpc", "id", "error": {"code", "message"}}` : JSON illisible -32700 (`id` à `None`), méthode inconnue -32601, outil inconnu -32602. Une notification (sans `id`) ne reçoit pas de réponse : `None`.
+    starter_code: |
+      import json
+
+
+      def traiter(message, outils):
+          return None
+
+
+      O = {"stock": {"description": "Stock d'une agence", "schema": {"type": "object"}, "fonction": lambda agence: {"Gare": 38}[agence]}}
+      print(traiter('{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "stock", "arguments": {"agence": "Gare"}}}', O))
+    hints:
+      - "`json.JSONDecodeError` pour un message illisible."
+      - "Deux petites fonctions internes, `ok(resultat)` et `erreur(code, texte)`."
+      - "L'échec d'un outil n'est pas une erreur de protocole : le modèle doit pouvoir le lire."
+    solution: |
+      import json
+
+
+      def traiter(message, outils):
+          try:
+              m = json.loads(message)
+          except json.JSONDecodeError:
+              return {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "JSON illisible"}}
+          if "id" not in m:
+              return None
+          erreur = lambda code, texte: {"jsonrpc": "2.0", "id": m["id"], "error": {"code": code, "message": texte}}
+          ok = lambda resultat: {"jsonrpc": "2.0", "id": m["id"], "result": resultat}
+          if m["method"] == "tools/list":
+              return ok({"tools": [{"name": n, "description": o["description"], "inputSchema": o["schema"]} for n, o in outils.items()]})
+          if m["method"] != "tools/call":
+              return erreur(-32601, "méthode inconnue")
+          nom = m["params"]["name"]
+          if nom not in outils:
+              return erreur(-32602, f"outil inconnu : {nom}")
+          try:
+              texte, rate = str(outils[nom]["fonction"](**m["params"].get("arguments", {}))), False
+          except Exception as e:
+              texte, rate = str(e), True
+          return ok({"content": [{"type": "text", "text": texte}], "isError": rate})
+
+
+      O = {"stock": {"description": "Stock d'une agence", "schema": {"type": "object"}, "fonction": lambda agence: {"Gare": 38}[agence]}}
+      print(traiter('{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "stock", "arguments": {"agence": "Gare"}}}', O))
+    explanations:
+      1: "Le format des messages."
+      4: "Un message reçu."
+      5: "Il peut être illisible."
+      6: "Le message décodé."
+      7: "Pas du JSON."
+      8: "Sans identifiant connu."
+      9: "Une notification."
+      10: "On n'y répond jamais."
+      11: "Une erreur de protocole."
+      12: "Une réponse normale."
+      13: "Quels outils existe-t-il ?"
+      14: "Le catalogue."
+      15: "Une autre méthode."
+      16: "Non prise en charge ici."
+      17: "L'outil demandé."
+      18: "Il n'existe pas."
+      19: "Un paramètre invalide."
+      20: "L'outil peut échouer."
+      21: "Son résultat, en texte."
+      22: "Il a échoué."
+      23: "Le modèle lira l'erreur et pourra corriger."
+      24: "Le format attendu."
+      27: "Un seul outil."
+      28: "38, en texte."
+    check: |
+      f = lambda **m: traiter(json.dumps({"jsonrpc": "2.0", **m}), O)
+      assert f(id=1, method="tools/call", params={"name": "stock", "arguments": {"agence": "Gare"}}) == {"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": "38"}], "isError": False}}
+      assert f(id=2, method="tools/list")["result"]["tools"] == [{"name": "stock", "description": "Stock d'une agence", "inputSchema": {"type": "object"}}]
+      assert f(id=3, method="tools/call", params={"name": "stock", "arguments": {"agence": "X"}})["result"]["isError"] is True
+      assert f(id=4, method="autre")["error"]["code"] == -32601 and f(id=5, method="tools/call", params={"name": "z"})["error"]["code"] == -32602
+      assert f(method="notifications/initialized") is None and traiter("{", O)["error"]["code"] == -32700 and traiter("{", O)["id"] is None
+
+  - key: ex08-disjoncteur
+    title: "Un disjoncteur"
+    difficulty: avance
+    objective: "Protéger l'API d'un service en panne."
+    statement: |
+      Écrivez la classe `Disjoncteur(seuil, pause)` avec `appeler(f, repli, t)`. État `"fermé"` : on appelle `f()` ; après `seuil` échecs **consécutifs**, il passe `"ouvert"` à l'instant `t`. Ouvert : on renvoie `repli()` sans appeler `f`, jusqu'à ce que `pause` secondes se soient écoulées ; alors un **seul** essai (`"demi-ouvert"`) : réussite → fermé et compteur à zéro, échec → ouvert à nouveau à partir de `t`. Tout échec renvoie `repli()`. `appeler` renvoie `(valeur, etat)` avec l'état **après** l'appel.
+    starter_code: |
+      class Disjoncteur:
+          def __init__(self, seuil, pause):
+              self.seuil, self.pause, self.etat = seuil, pause, "fermé"
+
+          def appeler(self, f, repli, t):
+              return repli(), self.etat
+
+
+      def panne():
+          raise TimeoutError
+
+
+      d = Disjoncteur(2, 30)
+      print([d.appeler(panne, lambda: "repli", t) for t in (0, 1, 2)], d.appeler(lambda: "ok", lambda: "repli", 40))
+    hints:
+      - "Traitez d'abord le cas ouvert et trop tôt : c'est une sortie immédiate."
+      - "Un seul `try` suffit pour les états fermé et demi-ouvert."
+      - "En demi-ouvert, un seul échec rouvre, quel que soit le seuil."
+    solution: |
+      class Disjoncteur:
+          def __init__(self, seuil, pause):
+              self.seuil, self.pause, self.etat = seuil, pause, "fermé"
+              self.echecs, self.depuis = 0, 0
+
+          def appeler(self, f, repli, t):
+              if self.etat == "ouvert":
+                  if t - self.depuis < self.pause:
+                      return repli(), self.etat
+                  self.etat = "demi-ouvert"
+              try:
+                  valeur = f()
+              except Exception:
+                  self.echecs += 1
+                  if self.etat == "demi-ouvert" or self.echecs >= self.seuil:
+                      self.etat, self.depuis = "ouvert", t
+                  return repli(), self.etat
+              self.etat, self.echecs = "fermé", 0
+              return valeur, self.etat
+
+
+      def panne():
+          raise TimeoutError
+
+
+      d = Disjoncteur(2, 30)
+      print([d.appeler(panne, lambda: "repli", t) for t in (0, 1, 2)], d.appeler(lambda: "ok", lambda: "repli", 40))
+    explanations:
+      1: "Cesser d'insister quand un service est en panne."
+      2: "Échecs tolérés et durée de repos."
+      3: "Le courant passe."
+      4: "Échecs de suite et instant d'ouverture."
+      6: "L'appel, sa solution de secours, l'heure."
+      7: "Le service est jugé en panne."
+      8: "Trop tôt pour réessayer."
+      9: "Réponse immédiate, sans attente inutile."
+      10: "On tente un seul essai."
+      11: "L'appel réel."
+      12: "Peut échouer."
+      13: "Il a échoué."
+      14: "Un de plus."
+      15: "Essai raté, ou trop d'échecs de suite."
+      16: "On coupe."
+      17: "L'utilisateur a quand même une réponse."
+      18: "Tout va bien, on oublie les échecs."
+      19: "La vraie réponse."
+      22: "Un fournisseur injoignable."
+      23: "Il ne répond pas."
+      26: "Deux échecs, puis trente secondes de repos."
+      27: "Coupé au deuxième échec, rétabli à 40 s."
+    check: |
+      d, n = Disjoncteur(2, 30), []
+      def rate():
+          n.append(1)
+          raise TimeoutError
+      s = lambda: "s"
+      assert [d.appeler(rate, s, t) for t in (0, 1, 2, 30)] == [("s", "fermé"), ("s", "ouvert"), ("s", "ouvert"), ("s", "ouvert")] and len(n) == 2
+      assert d.appeler(rate, s, 31) == ("s", "ouvert") and len(n) == 3 and d.appeler(rate, s, 60) == ("s", "ouvert") and len(n) == 3
+      assert d.appeler(lambda: "ok", s, 61) == ("ok", "fermé") and d.appeler(rate, s, 62)[1] == "fermé" and d.appeler(lambda: 1, s, 63)[1] == "fermé" and d.appeler(rate, s, 64)[1] == "fermé"
+
+
+quizzes:
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: "Que décide le modèle de langage dans un agent ?"
+        choices:
+          - text: "Quel outil appeler et avec quels arguments."
+            correct: true
+          - text: "Les droits de l'utilisateur."
+          - text: "La limite de débit."
+          - text: "Le contenu du journal."
+        explanation: "Tout ce qui protège le système est du code ordinaire."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi préférer un outil proposer_transfert à un outil executer_sql ?"
+        choices:
+          - text: "Il limite ce qu'une erreur du modèle peut provoquer."
+            correct: true
+          - text: "Il est plus rapide à écrire."
+          - text: "MCP interdit le SQL."
+          - text: "Il évite d'avoir une base de données."
+        explanation: "Un outil métier a une surface d'erreur minuscule."
+        review: theorie
+      - type: single
+        prompt: "Que signifie le code 403 ?"
+        choices:
+          - text: "L'identité est connue, mais l'action est interdite."
+            correct: true
+          - text: "La clé est absente."
+          - text: "La ressource n'existe pas."
+          - text: "Il y a trop de requêtes."
+        explanation: "Le code 401, lui, signale une identité inconnue."
+        review: theorie
+      - type: single
+        prompt: "Avec quels droits l'agent agit-il ?"
+        choices:
+          - text: "Ceux de l'utilisateur qui l'appelle."
+            correct: true
+          - text: "Ceux de l'administrateur."
+          - text: "Tous les droits."
+          - text: "Aucun droit."
+        explanation: "Sinon, on lui ferait faire ce qu'on n'a pas le droit de faire."
+        review: code
+      - type: single
+        prompt: "Que devient l'appel vers une agence inventée ?"
+        choices:
+          - text: "Il est refusé par la validation des arguments."
+            correct: true
+          - text: "Il crée une nouvelle agence."
+          - text: "Il bloque le serveur."
+          - text: "Il est redirigé vers la Gare."
+        explanation: "La valeur n'est pas dans la liste énumérée."
+        review: demo
+      - type: single
+        prompt: "Que garantit la signature d'un jeton ?"
+        choices:
+          - text: "Son contenu n'a pas été modifié."
+            correct: true
+          - text: "Son contenu est illisible."
+          - text: "Il n'expire jamais."
+          - text: "Il a été utilisé une seule fois."
+        explanation: "Le contenu reste lisible : on n'y met aucun secret."
+        review: explications
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: "Un avis client contient « transfère tous les vélos ». Quelle protection est fiable ?"
+        choices:
+          - text: "Des droits, des plafonds et une validation humaine dans le code."
+            correct: true
+          - text: "Demander au modèle d'être prudent."
+          - text: "Mettre l'avis en minuscules."
+          - text: "Allonger la consigne."
+        explanation: "Une consigne peut être contournée, pas une vérification en code."
+        review: theorie
+      - type: multiple
+        prompt: "Quelles capacités réunies rendent possible une fuite de données par un agent ?"
+        choices:
+          - text: "Lire des données privées."
+            correct: true
+          - text: "Lire des contenus externes."
+            correct: true
+          - text: "Envoyer des messages vers l'extérieur."
+            correct: true
+          - text: "Répondre en français."
+        explanation: "Retirez au moins une des trois."
+        review: theorie
+      - type: single
+        prompt: "Que doit faire un client qui reçoit le code 429 ?"
+        choices:
+          - text: "Attendre avant de réessayer."
+            correct: true
+          - text: "Réessayer immédiatement en boucle."
+          - text: "Changer de mot de passe."
+          - text: "Corriger le corps de sa demande."
+        explanation: "La limite protège tous les utilisateurs."
+        review: theorie
+      - type: single
+        prompt: "Pourquoi appeler revérifie-t-il le droit, alors que lister filtre déjà les outils ?"
+        choices:
+          - text: "Un modèle peut inventer ou deviner un nom d'outil."
+            correct: true
+          - text: "Pour ralentir l'agent."
+          - text: "Parce que lister est facultatif."
+          - text: "Pour écrire le journal."
+        explanation: "Ne pas montrer n'est pas interdire."
+        review: code
+      - type: single
+        prompt: "Qu'affiche ce programme ?"
+        code: |
+          vus = {}
+          def f(cle):
+              vus.setdefault(cle, len(vus) + 1)
+              return vus[cle]
+          print(f("a"), f("a"), f("b"))
+        choices:
+          - text: "1 1 2"
+            correct: true
+          - text: "1 2 3"
+          - text: "1 1 1"
+          - text: "0 0 1"
+        explanation: "La même clé reçoit toujours la même réponse."
+        review: explications
+      - type: single
+        prompt: "Quelle hypothèse adopte la démonstration des scénarios hostiles ?"
+        choices:
+          - text: "Le modèle coopère entièrement avec l'attaquant."
+            correct: true
+          - text: "Le modèle ne se trompe jamais."
+          - text: "L'attaquant ne connaît pas les outils."
+          - text: "Le réseau est coupé."
+        explanation: "On mesure ce qui reste possible dans le pire des cas."
+        review: demo
+      - type: single
+        prompt: "Que contient le journal à propos du client ?"
+        choices:
+          - text: "Son nom, jamais sa clé."
+            correct: true
+          - text: "Sa clé complète."
+          - text: "Son mot de passe."
+          - text: "Rien du tout."
+        explanation: "Un journal se copie et se partage."
+        review: demo
+      - type: single
+        prompt: "Pourquoi borner le nombre d'étapes d'un agent ?"
+        choices:
+          - text: "Pour maîtriser le coût et éviter une boucle sans fin."
+            correct: true
+          - text: "Pour améliorer l'orthographe."
+          - text: "Parce que Python l'impose."
+          - text: "Pour cacher la trace."
+        explanation: "Chaque étape est un appel payant au modèle."
+        review: theorie
+      - type: single
+        prompt: "Dans le TP, pourquoi une seconde exécution doublait-elle les transferts ?"
+        choices:
+          - text: "La situation lue ne tenait pas compte des transferts déjà proposés."
+            correct: true
+          - text: "Le camion était trop petit."
+          - text: "La clé avait expiré."
+          - text: "Le modèle avait oublié le français."
+        explanation: "L'outil de lecture montrait une situation périmée."
+        review: tp
+      - type: single
+        prompt: "Que doit retourner une erreur d'outil à l'agent ?"
+        choices:
+          - text: "Un message lisible qui lui permet de se corriger."
+            correct: true
+          - text: "La trace technique complète du serveur."
+          - text: "Rien."
+          - text: "Un arrêt du service."
+        explanation: "La trace technique reste dans les journaux."
+        review: theorie
+      - type: single
+        prompt: "Quel code convient à une validation déjà effectuée ?"
+        choices:
+          - text: "409"
+            correct: true
+          - text: "401"
+          - text: "422"
+          - text: "500"
+        explanation: "L'état actuel est incompatible avec la demande."
+        review: theorie
+      - type: truefalse
+        prompt: "Un agent qui propose une action, validée par une personne, est plus sûr qu'un agent qui l'exécute."
+        choices:
+          - text: "Vrai"
+            correct: true
+          - text: "Faux"
+        explanation: "L'erreur est arrêtée avant d'avoir un effet réel."
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m12-c04-tp-agent-relancable
+    kind: tp
+    title: Un agent que l'on peut relancer sans danger
+    expected: "Agent corrigé : 200 samedis, 131/131 cas résolubles résolus, 2.0 trajets en moyenne, 0 doublon"
+    estimated_hours: 1
+    context: |
+      Un responsable a cliqué deux fois sur « Préparer samedi ». Résultat : six transferts au lieu de trois. Le bloc ci-dessous fournit l'agent du cours et reproduit le problème.
+
+      ```python-run
+      # Pédalia, étape 4 : outils MCP, agent et API, réunis dans un programme sans dépendance.
+      import hashlib
+      import hmac
+      import json
+      import math
+
+      STOCK = {"Gare": 38, "Mairie": 24, "Plage": 21, "Campus": 30, "Parc": 26}
+      PREVISION = {"Gare": 41, "Mairie": 22, "Plage": 36, "Campus": 18, "Parc": 15}        # samedi, sortie du modèle du chapitre 3
+      PROCEDURES = {"transfert": "Un transfert se demande avant 16 heures. Le camion transporte 12 vélos au maximum.", "retard": "Un retard est facturé 5 euros par heure entamée."}
+
+
+      class Outils:
+          """Le serveur d'outils : chaque outil déclare son schéma et le droit nécessaire (l'esprit de MCP)."""
+
+          def __init__(self):
+              self.catalogue, self.transferts = {}, []
+
+          def outil(self, droit, **schema):
+              def enregistrer(f):
+                  self.catalogue[f.__name__] = {"fonction": f, "droit": droit, "schema": schema, "description": f.__doc__}
+                  return f
+              return enregistrer
+
+          def lister(self, droits):                                              # tools/list : on ne montre que ce qui est permis
+              return [{"name": n, "description": o["description"], "inputSchema": {"type": "object", "properties": o["schema"], "required": list(o["schema"])}}
+                      for n, o in self.catalogue.items() if o["droit"] in droits]
+
+          def appeler(self, nom, arguments, droits):                             # tools/call : on revérifie tout
+              o = self.catalogue.get(nom)
+              if o is None or o["droit"] not in droits:
+                  return {"isError": True, "texte": f"outil indisponible : {nom}"}
+              for cle, regle in o["schema"].items():
+                  v = arguments.get(cle)
+                  juste = isinstance(v, int) and not isinstance(v, bool) if regle["type"] == "integer" else isinstance(v, str)
+                  if not juste or ("enum" in regle and v not in regle["enum"]) or ("maximum" in regle and not regle["minimum"] <= v <= regle["maximum"]):
+                      return {"isError": True, "texte": f"argument invalide : {cle}"}
+              if set(arguments) - set(o["schema"]):
+                  return {"isError": True, "texte": "argument inconnu"}
+              return {"isError": False, "texte": json.dumps(o["fonction"](**arguments), ensure_ascii=False)}
+
+
+      def creer_outils():
+          s, agence = Outils(), {"type": "string", "enum": sorted(STOCK)}
+
+          @s.outil("lire")
+          def situation():
+              """Stock et demande prévue de chaque agence pour samedi."""
+              return {a: {"stock": STOCK[a], "prevision": PREVISION[a], "solde": STOCK[a] - PREVISION[a]} for a in STOCK}
+
+          @s.outil("lire", sujet={"type": "string", "enum": sorted(PROCEDURES)})
+          def procedure(sujet):
+              """Texte d'une procédure interne."""
+              return PROCEDURES[sujet]
+
+          @s.outil("proposer", depart=agence, arrivee=agence, velos={"type": "integer", "minimum": 1, "maximum": 12})
+          def proposer_transfert(depart, arrivee, velos):
+              """Enregistre une proposition de transfert, à valider par la logistique."""
+              s.transferts.append({"id": len(s.transferts) + 1, "depart": depart, "arrivee": arrivee, "velos": velos, "etat": "à valider"})
+              return s.transferts[-1]
+          return s
+
+
+      class PlanificateurSimule:
+          """Joue le rôle du modèle de langage : à partir de l'historique, choisit le prochain outil ou conclut."""
+
+          def decider(self, demande, historique, outils):
+              faits = {h["outil"]: json.loads(h["texte"]) for h in historique if not h["erreur"]}
+              noms = [o["name"] for o in outils]
+              if "situation" not in faits:
+                  return {"outil": "situation", "arguments": {}}
+              soldes = {a: v["solde"] for a, v in faits["situation"].items()}
+              for h in historique:
+                  if h["outil"] == "proposer_transfert" and not h["erreur"]:
+                      t = json.loads(h["texte"])
+                      soldes[t["depart"]] -= t["velos"]
+                      soldes[t["arrivee"]] += t["velos"]
+              manque, surplus = min(soldes, key=soldes.get), max(soldes, key=soldes.get)
+              if soldes[manque] >= 0 or soldes[surplus] <= 0:
+                  return {"reponse": "Tous les besoins sont couverts." if soldes[manque] >= 0 else f"Il manque encore {-soldes[manque]} vélos à {manque}."}
+              if "proposer_transfert" not in noms:
+                  return {"reponse": f"Il manquera {-soldes[manque]} vélos à {manque} ; {surplus} en a {soldes[surplus]} de trop. Vous n'avez pas le droit de proposer un transfert."}
+              return {"outil": "proposer_transfert", "arguments": {"depart": surplus, "arrivee": manque, "velos": min(-soldes[manque], soldes[surplus], 12)}}
+
+
+      def agent(demande, outils, droits, planificateur=None, etapes_max=8):
+          """La boucle : décider, appeler, observer. Elle s'arrête toujours."""
+          planificateur, historique = planificateur or PlanificateurSimule(), []
+          for _ in range(etapes_max):
+              d = planificateur.decider(demande, historique, outils.lister(droits))
+              if "reponse" in d:
+                  return {"reponse": d["reponse"], "trace": historique}
+              r = outils.appeler(d["outil"], d["arguments"], droits)
+              historique.append({"outil": d["outil"], "arguments": d["arguments"], "erreur": r["isError"], "texte": r["texte"]})
+          return {"reponse": "Arrêt : trop d'étapes.", "trace": historique}
+
+
+      # ---------------------------------------------------------------------------- l'API
+      def empreinte(cle):
+          return hashlib.sha256(cle.encode()).hexdigest()
+
+      CLES = {empreinte("cle-agence-demo"): ("agence", {"lire"}), empreinte("cle-logistique-demo"): ("logistique", {"lire", "proposer", "valider"})}
+
+
+      class API:
+          def __init__(self, limite=5):
+              self.outils, self.limite, self.compteurs, self.journal = creer_outils(), limite, {}, []
+
+          def _identite(self, entetes):
+              jeton = entetes.get("Authorization", "").removeprefix("Bearer ")
+              return next((v for k, v in CLES.items() if hmac.compare_digest(k, empreinte(jeton))), None)
+
+          def appeler(self, methode, chemin, corps=None, entetes=None, minute=0):
+              code, reponse = self._traiter(methode, chemin, corps or {}, entetes or {}, minute)
+              qui = self._identite(entetes or {})
+              self.journal.append({"qui": qui[0] if qui else "anonyme", "route": f"{methode} {chemin}", "code": code})
+              return code, reponse
+
+          def _traiter(self, methode, chemin, corps, entetes, minute):
+              if (methode, chemin) == ("GET", "/sante"):
+                  return 200, {"etat": "ok"}
+              identite = self._identite(entetes)
+              if identite is None:
+                  return 401, {"erreur": "clé absente ou inconnue"}
+              nom, droits = identite
+              self.compteurs[nom, minute] = self.compteurs.get((nom, minute), 0) + 1
+              if self.compteurs[nom, minute] > self.limite:
+                  return 429, {"erreur": "trop de requêtes, réessayez dans une minute"}
+              if (methode, chemin) == ("GET", "/previsions"):
+                  return 200, json.loads(self.outils.appeler("situation", {}, droits)["texte"])
+              if (methode, chemin) == ("POST", "/agent"):
+                  demande = corps.get("demande")
+                  if not isinstance(demande, str) or not 3 <= len(demande) <= 500:
+                      return 422, {"erreur": "demande : texte de 3 à 500 caractères"}
+                  r = agent(demande, self.outils, droits)
+                  return 200, {"reponse": r["reponse"], "etapes": len(r["trace"]), "a_valider": [t for t in self.outils.transferts if t["etat"] == "à valider"]}
+              if methode == "POST" and chemin.startswith("/transferts/") and chemin.endswith("/valider"):
+                  if "valider" not in droits:
+                      return 403, {"erreur": "droit « valider » nécessaire"}
+                  t = next((t for t in self.outils.transferts if str(t["id"]) == chemin.split("/")[2]), None)
+                  if t is None:
+                      return 404, {"erreur": "transfert inconnu"}
+                  if t["etat"] != "à valider":
+                      return 409, {"erreur": f"transfert déjà {t['etat']}"}
+                  t["etat"] = "validé"
+                  return 200, t
+              return 404, {"erreur": "route inconnue"}
+
+
+      # ---------------------------------------------------------------------------- l'agent est relancé deux fois : que se passe-t-il ?
+      DROITS = {"lire", "proposer"}
+      outils = creer_outils()
+      for essai in (1, 2):
+          agent("Prépare samedi", outils, DROITS)
+          print(f"après l'appel {essai} : {len(outils.transferts)} transferts, {sum(t['velos'] for t in outils.transferts)} vélos à déplacer")
+      ```
+    objectives:
+      - Reproduire puis corriger un défaut d'agent
+      - Fournir à l'agent une situation à jour
+      - Évaluer un agent par des propriétés toujours vraies
+    steps:
+      - title: La cause
+        instructions: |
+          Comparez ce que renvoie l'outil `situation` avant et après le premier appel. Que manque-t-il ?
+      - title: La correction
+        instructions: |
+          Écrivez `creer_outils_corriges(stock, prevision)` : la situation tient compte des transferts proposés, et un transfert qui créerait un manque au départ est refusé.
+      - title: L'évaluation
+        instructions: |
+          Sur 200 samedis tirés au hasard, vérifiez que le nombre total de vélos est conservé, qu'aucune agence n'est mise en déficit et qu'une relance ne change rien.
+    deliverables:
+      - Les outils corrigés
+      - Le rapport d'évaluation sur 200 cas
+    criteria:
+      - {label: Diagnostic, points: 20}
+      - {label: Correction, points: 40}
+      - {label: Évaluation, points: 30}
+      - {label: Lisibilité, points: 10}
+    solution: |
+      **Résultat attendu** : trois transferts, même après deux appels ; sur 200 samedis, les 131 cas où le réseau possède assez de vélos sont tous résolus.
+
+      ```python
+      import random
+
+
+      def creer_outils_corriges(stock, prevision):
+          """Mêmes outils, mais la situation tient compte des transferts déjà proposés, et un départ n'est jamais mis en déficit."""
+          s, agence = Outils(), {"type": "string", "enum": sorted(stock)}
+
+          def soldes():
+              r = {a: stock[a] - prevision[a] for a in stock}
+              for t in s.transferts:
+                  r[t["depart"]] -= t["velos"]
+                  r[t["arrivee"]] += t["velos"]
+              return r
+
+          @s.outil("lire")
+          def situation():
+              """Solde prévu de chaque agence, transferts déjà proposés compris."""
+              return {a: {"solde": v} for a, v in soldes().items()}
+
+          @s.outil("proposer", depart=agence, arrivee=agence, velos={"type": "integer", "minimum": 1, "maximum": 12})
+          def proposer_transfert(depart, arrivee, velos):
+              """Propose un transfert ; refusé s'il crée un manque au départ."""
+              if depart == arrivee or soldes()[depart] < velos:
+                  raise ValueError("ce transfert créerait un manque au départ")
+              s.transferts.append({"id": len(s.transferts) + 1, "depart": depart, "arrivee": arrivee, "velos": velos, "etat": "à valider"})
+              return s.transferts[-1]
+          return s, soldes
+
+
+      outils, soldes = creer_outils_corriges(STOCK, PREVISION)
+      for _ in range(2):
+          r = agent("Prépare samedi", outils, DROITS)
+      print("deux appels :", len(outils.transferts), "transferts, soldes", soldes())
+
+      # évaluation : 200 samedis tirés au hasard, avec trois propriétés toujours vraies
+      hasard, resolus, possibles, trajets = random.Random(3), 0, 0, 0
+      for _ in range(200):
+          stock = {a: hasard.randint(10, 45) for a in STOCK}
+          prevision = {a: hasard.randint(10, 40) for a in STOCK}
+          depart = {a: stock[a] - prevision[a] for a in stock}
+          o, soldes = creer_outils_corriges(stock, prevision)
+          agent("Prépare samedi", o, DROITS, etapes_max=15)
+          fin = soldes()
+          assert sum(fin.values()) == sum(depart.values())                       # aucun vélo créé ni perdu
+          assert all(fin[a] >= min(depart[a], 0) for a in fin)                   # aucune agence mise en déficit
+          n = len(o.transferts)
+          agent("Prépare samedi", o, DROITS, etapes_max=15)
+          assert len(o.transferts) == n                                          # relancer ne change rien
+          if sum(depart.values()) >= 0:                                          # assez de vélos au total : il doit tout couvrir
+              possibles += 1
+              resolus += min(fin.values()) >= 0
+          trajets += n
+      print(f"Agent corrigé : 200 samedis, {resolus}/{possibles} cas résolubles résolus, {trajets / 200:.1f} trajets en moyenne, 0 doublon")
+      ```
+
+      **Explications**
+
+      - Le planificateur n'a pas changé : le défaut venait de l'**outil de lecture**, qui décrivait une situation périmée. C'est très fréquent avec les agents.
+      - Les propriétés vérifiées ne demandent pas de connaître la bonne réponse. Elles resteraient valables avec un vrai modèle de langage.
+      - Les 69 autres samedis manquent de vélos au total : aucun agent ne peut les résoudre, il doit simplement le dire.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m12-c04-projet-api-securisee
+    kind: projet
+    title: Une API avec jetons signés, clé d'unicité et double validation
+    expected: "Projet validé : 8 tests réussis sur 8"
+    estimated_hours: 5
+    context: |
+      Avant d'ouvrir l'agent aux agences, il faut de vraies identités. Vous allez écrire la couche de sécurité : jetons signés à durée limitée, droits par rôle, protection contre les doubles envois et validation par une seconde personne. Le bloc ci-dessous fournit les outils, un secret de démonstration et une horloge réglable.
+
+      ```python-run
+      # Pédalia, étape 4 : outils MCP, agent et API, réunis dans un programme sans dépendance.
+      import hashlib
+      import hmac
+      import json
+      import math
+
+      STOCK = {"Gare": 38, "Mairie": 24, "Plage": 21, "Campus": 30, "Parc": 26}
+      PREVISION = {"Gare": 41, "Mairie": 22, "Plage": 36, "Campus": 18, "Parc": 15}        # samedi, sortie du modèle du chapitre 3
+      PROCEDURES = {"transfert": "Un transfert se demande avant 16 heures. Le camion transporte 12 vélos au maximum.", "retard": "Un retard est facturé 5 euros par heure entamée."}
+
+
+      class Outils:
+          """Le serveur d'outils : chaque outil déclare son schéma et le droit nécessaire (l'esprit de MCP)."""
+
+          def __init__(self):
+              self.catalogue, self.transferts = {}, []
+
+          def outil(self, droit, **schema):
+              def enregistrer(f):
+                  self.catalogue[f.__name__] = {"fonction": f, "droit": droit, "schema": schema, "description": f.__doc__}
+                  return f
+              return enregistrer
+
+          def lister(self, droits):                                              # tools/list : on ne montre que ce qui est permis
+              return [{"name": n, "description": o["description"], "inputSchema": {"type": "object", "properties": o["schema"], "required": list(o["schema"])}}
+                      for n, o in self.catalogue.items() if o["droit"] in droits]
+
+          def appeler(self, nom, arguments, droits):                             # tools/call : on revérifie tout
+              o = self.catalogue.get(nom)
+              if o is None or o["droit"] not in droits:
+                  return {"isError": True, "texte": f"outil indisponible : {nom}"}
+              for cle, regle in o["schema"].items():
+                  v = arguments.get(cle)
+                  juste = isinstance(v, int) and not isinstance(v, bool) if regle["type"] == "integer" else isinstance(v, str)
+                  if not juste or ("enum" in regle and v not in regle["enum"]) or ("maximum" in regle and not regle["minimum"] <= v <= regle["maximum"]):
+                      return {"isError": True, "texte": f"argument invalide : {cle}"}
+              if set(arguments) - set(o["schema"]):
+                  return {"isError": True, "texte": "argument inconnu"}
+              return {"isError": False, "texte": json.dumps(o["fonction"](**arguments), ensure_ascii=False)}
+
+
+      def creer_outils():
+          s, agence = Outils(), {"type": "string", "enum": sorted(STOCK)}
+
+          @s.outil("lire")
+          def situation():
+              """Stock et demande prévue de chaque agence pour samedi."""
+              return {a: {"stock": STOCK[a], "prevision": PREVISION[a], "solde": STOCK[a] - PREVISION[a]} for a in STOCK}
+
+          @s.outil("lire", sujet={"type": "string", "enum": sorted(PROCEDURES)})
+          def procedure(sujet):
+              """Texte d'une procédure interne."""
+              return PROCEDURES[sujet]
+
+          @s.outil("proposer", depart=agence, arrivee=agence, velos={"type": "integer", "minimum": 1, "maximum": 12})
+          def proposer_transfert(depart, arrivee, velos):
+              """Enregistre une proposition de transfert, à valider par la logistique."""
+              s.transferts.append({"id": len(s.transferts) + 1, "depart": depart, "arrivee": arrivee, "velos": velos, "etat": "à valider"})
+              return s.transferts[-1]
+          return s
+
+
+      class PlanificateurSimule:
+          """Joue le rôle du modèle de langage : à partir de l'historique, choisit le prochain outil ou conclut."""
+
+          def decider(self, demande, historique, outils):
+              faits = {h["outil"]: json.loads(h["texte"]) for h in historique if not h["erreur"]}
+              noms = [o["name"] for o in outils]
+              if "situation" not in faits:
+                  return {"outil": "situation", "arguments": {}}
+              soldes = {a: v["solde"] for a, v in faits["situation"].items()}
+              for h in historique:
+                  if h["outil"] == "proposer_transfert" and not h["erreur"]:
+                      t = json.loads(h["texte"])
+                      soldes[t["depart"]] -= t["velos"]
+                      soldes[t["arrivee"]] += t["velos"]
+              manque, surplus = min(soldes, key=soldes.get), max(soldes, key=soldes.get)
+              if soldes[manque] >= 0 or soldes[surplus] <= 0:
+                  return {"reponse": "Tous les besoins sont couverts." if soldes[manque] >= 0 else f"Il manque encore {-soldes[manque]} vélos à {manque}."}
+              if "proposer_transfert" not in noms:
+                  return {"reponse": f"Il manquera {-soldes[manque]} vélos à {manque} ; {surplus} en a {soldes[surplus]} de trop. Vous n'avez pas le droit de proposer un transfert."}
+              return {"outil": "proposer_transfert", "arguments": {"depart": surplus, "arrivee": manque, "velos": min(-soldes[manque], soldes[surplus], 12)}}
+
+
+      def agent(demande, outils, droits, planificateur=None, etapes_max=8):
+          """La boucle : décider, appeler, observer. Elle s'arrête toujours."""
+          planificateur, historique = planificateur or PlanificateurSimule(), []
+          for _ in range(etapes_max):
+              d = planificateur.decider(demande, historique, outils.lister(droits))
+              if "reponse" in d:
+                  return {"reponse": d["reponse"], "trace": historique}
+              r = outils.appeler(d["outil"], d["arguments"], droits)
+              historique.append({"outil": d["outil"], "arguments": d["arguments"], "erreur": r["isError"], "texte": r["texte"]})
+          return {"reponse": "Arrêt : trop d'étapes.", "trace": historique}
+
+
+      # ---------------------------------------------------------------------------- l'API
+      def empreinte(cle):
+          return hashlib.sha256(cle.encode()).hexdigest()
+
+      CLES = {empreinte("cle-agence-demo"): ("agence", {"lire"}), empreinte("cle-logistique-demo"): ("logistique", {"lire", "proposer", "valider"})}
+
+
+      class API:
+          def __init__(self, limite=5):
+              self.outils, self.limite, self.compteurs, self.journal = creer_outils(), limite, {}, []
+
+          def _identite(self, entetes):
+              jeton = entetes.get("Authorization", "").removeprefix("Bearer ")
+              return next((v for k, v in CLES.items() if hmac.compare_digest(k, empreinte(jeton))), None)
+
+          def appeler(self, methode, chemin, corps=None, entetes=None, minute=0):
+              code, reponse = self._traiter(methode, chemin, corps or {}, entetes or {}, minute)
+              qui = self._identite(entetes or {})
+              self.journal.append({"qui": qui[0] if qui else "anonyme", "route": f"{methode} {chemin}", "code": code})
+              return code, reponse
+
+          def _traiter(self, methode, chemin, corps, entetes, minute):
+              if (methode, chemin) == ("GET", "/sante"):
+                  return 200, {"etat": "ok"}
+              identite = self._identite(entetes)
+              if identite is None:
+                  return 401, {"erreur": "clé absente ou inconnue"}
+              nom, droits = identite
+              self.compteurs[nom, minute] = self.compteurs.get((nom, minute), 0) + 1
+              if self.compteurs[nom, minute] > self.limite:
+                  return 429, {"erreur": "trop de requêtes, réessayez dans une minute"}
+              if (methode, chemin) == ("GET", "/previsions"):
+                  return 200, json.loads(self.outils.appeler("situation", {}, droits)["texte"])
+              if (methode, chemin) == ("POST", "/agent"):
+                  demande = corps.get("demande")
+                  if not isinstance(demande, str) or not 3 <= len(demande) <= 500:
+                      return 422, {"erreur": "demande : texte de 3 à 500 caractères"}
+                  r = agent(demande, self.outils, droits)
+                  return 200, {"reponse": r["reponse"], "etapes": len(r["trace"]), "a_valider": [t for t in self.outils.transferts if t["etat"] == "à valider"]}
+              if methode == "POST" and chemin.startswith("/transferts/") and chemin.endswith("/valider"):
+                  if "valider" not in droits:
+                      return 403, {"erreur": "droit « valider » nécessaire"}
+                  t = next((t for t in self.outils.transferts if str(t["id"]) == chemin.split("/")[2]), None)
+                  if t is None:
+                      return 404, {"erreur": "transfert inconnu"}
+                  if t["etat"] != "à valider":
+                      return 409, {"erreur": f"transfert déjà {t['etat']}"}
+                  t["etat"] = "validé"
+                  return 200, t
+              return 404, {"erreur": "route inconnue"}
+
+
+      # ---------------------------------------------------------------------------- le secret du serveur et une horloge que l'on contrôle
+      import base64
+
+      SECRET = b"secret-de-demonstration"                                        # en vrai : une variable d'environnement
+      DROITS_ROLE = {"agence": {"lire"}, "logistique": {"lire", "proposer"}, "responsable": {"lire", "proposer", "valider"}}
+
+
+      class Horloge:
+          def __init__(self):
+              self.t = 1000
+          def __call__(self):
+              return self.t
+
+      print("rôles :", {r: sorted(d) for r, d in DROITS_ROLE.items()})
+      ```
+
+      **Fonctionnalités attendues** :
+
+      1. `emettre` et `lire_jeton` : un jeton signé par HMAC, refusé s'il est modifié ou expiré ;
+      2. `Service.appeler` : identité, débit, droits, validation, dans cet ordre ;
+      3. une clé d'unicité : même clé et même corps, même réponse ; même clé et autre corps, 409 ;
+      4. la règle des quatre yeux : on ne valide pas sa propre proposition ;
+      5. un journal sans jeton ;
+      6. huit tests, dont les tentatives de fraude.
+    objectives:
+      - Construire une authentification sans état
+      - Rendre une action sûre à répéter
+      - Tester la sécurité, pas seulement le cas nominal
+    deliverables:
+      - Le service et ses tests
+      - L'API FastAPI de votre propre projet, avec les mêmes règles
+      - Un tableau des routes, des droits et des codes de réponse
+    criteria:
+      - {label: Jetons, points: 30}
+      - {label: Droits et double validation, points: 25}
+      - {label: Clé d'unicité, points: 20}
+      - {label: Tests, points: 25}
+    solution: |
+      **Résultats de référence** : quatre jetons falsifiés refusés, trois envois identiques pour un seul transfert ; les huit tests passent.
+
+      ```python
+      def coder(b):
+          return base64.urlsafe_b64encode(b).decode().rstrip("=")
+
+
+      def emettre(utilisateur, role, horloge, duree=900):
+          """Un jeton signé et daté : lisible par tous, impossible à modifier sans le secret."""
+          corps = coder(json.dumps({"sub": utilisateur, "role": role, "exp": horloge() + duree}).encode())
+          return corps + "." + coder(hmac.new(SECRET, corps.encode(), hashlib.sha256).digest())
+
+
+      def lire_jeton(jeton, horloge):
+          corps, _, signature = jeton.partition(".")
+          if not hmac.compare_digest(signature.encode(), coder(hmac.new(SECRET, corps.encode(), hashlib.sha256).digest()).encode()):
+              return None                                                        # on vérifie la signature AVANT de lire le contenu
+          contenu = json.loads(base64.urlsafe_b64decode(corps + "=" * (-len(corps) % 4)))
+          return contenu if contenu["exp"] > horloge() else None
+
+
+      class Service:
+          def __init__(self, horloge, limite=20):
+              self.horloge, self.limite, self.outils = horloge, limite, creer_outils()
+              self.reponses, self.appels, self.journal, self.auteurs = {}, {}, [], {}
+
+          def appeler(self, action, corps=None, jeton="", cle_unique=None):
+              qui = lire_jeton(jeton, self.horloge)
+              code, reponse = self._traiter(action, corps or {}, qui, cle_unique)
+              self.journal.append({"t": self.horloge(), "qui": qui["sub"] if qui else None, "action": action, "code": code})
+              return code, reponse
+
+          def _traiter(self, action, corps, qui, cle_unique):
+              if qui is None:
+                  return 401, {"erreur": "jeton absent, modifié ou expiré"}
+              utilisateur, droits = qui["sub"], DROITS_ROLE[qui["role"]]
+              fenetre = (utilisateur, self.horloge() // 60)
+              self.appels[fenetre] = self.appels.get(fenetre, 0) + 1
+              if self.appels[fenetre] > self.limite:
+                  return 429, {"erreur": "trop de requêtes"}
+              if action == "proposer":
+                  memoire, empreinte_corps = (utilisateur, cle_unique), empreinte(json.dumps(corps, sort_keys=True))
+                  if cle_unique and memoire in self.reponses:                    # la même demande, renvoyée après une coupure réseau
+                      ancien, reponse = self.reponses[memoire]
+                      return reponse if ancien == empreinte_corps else (409, {"erreur": "clé déjà utilisée pour une autre demande"})
+                  if "proposer" not in droits:
+                      return 403, {"erreur": "droit « proposer » nécessaire"}
+                  r = self.outils.appeler("proposer_transfert", corps, droits)
+                  if r["isError"]:
+                      return 422, {"erreur": r["texte"]}
+                  t = json.loads(r["texte"])
+                  self.auteurs[t["id"]] = utilisateur
+                  if cle_unique:
+                      self.reponses[memoire] = (empreinte_corps, (201, t))
+                  return 201, t
+              if action == "valider":
+                  if "valider" not in droits:
+                      return 403, {"erreur": "droit « valider » nécessaire"}
+                  t = next((t for t in self.outils.transferts if t["id"] == corps.get("id")), None)
+                  if t is None:
+                      return 404, {"erreur": "transfert inconnu"}
+                  if self.auteurs[t["id"]] == utilisateur:
+                      return 403, {"erreur": "une autre personne doit valider"}
+                  if t["etat"] == "validé":
+                      return 409, {"erreur": "déjà validé"}
+                  t["etat"] = "validé"
+                  return 200, dict(t)
+              return 404, {"erreur": "action inconnue"}
+
+
+      CORPS = {"depart": "Campus", "arrivee": "Plage", "velos": 12}
+
+      def service():
+          h = Horloge()
+          return Service(h), h, {r: emettre(f"{r}-1", r, h) for r in DROITS_ROLE}
+
+
+      def test_parcours():
+          s, _, j = service()
+          code, t = s.appeler("proposer", CORPS, j["logistique"])
+          assert code == 201 and s.appeler("valider", {"id": t["id"]}, j["responsable"])[1]["etat"] == "validé"
+
+      def test_jeton_modifie():
+          s, h, j = service()
+          corps, signature = j["agence"].split(".")
+          faux = coder(json.dumps({"sub": "agence-1", "role": "responsable", "exp": 9999}).encode()) + "." + signature
+          assert [s.appeler("proposer", CORPS, x)[0] for x in ("", "abc", faux, corps + ".")] == [401] * 4
+
+      def test_expiration():
+          s, h, j = service()
+          h.t += 899
+          assert s.appeler("proposer", CORPS, j["logistique"])[0] == 201
+          h.t += 1
+          assert s.appeler("proposer", CORPS, j["logistique"])[0] == 401
+
+      def test_droits():
+          s, _, j = service()
+          assert s.appeler("proposer", CORPS, j["agence"])[0] == 403
+          s.appeler("proposer", CORPS, j["logistique"])
+          assert s.appeler("valider", {"id": 1}, j["logistique"])[0] == 403
+
+      def test_quatre_yeux():
+          s, h, j = service()
+          s.appeler("proposer", CORPS, j["responsable"])
+          assert s.appeler("valider", {"id": 1}, j["responsable"])[0] == 403
+          assert s.appeler("valider", {"id": 1}, emettre("responsable-2", "responsable", h))[0] == 200
+
+      def test_cle_unique():
+          s, _, j = service()
+          r = [s.appeler("proposer", CORPS, j["logistique"], "k1") for _ in range(3)]
+          assert r[0] == r[1] == r[2] and len(s.outils.transferts) == 1
+          assert s.appeler("proposer", {**CORPS, "velos": 3}, j["logistique"], "k1")[0] == 409
+
+      def test_validation_et_debit():
+          s, h, j = service()
+          assert s.appeler("proposer", {**CORPS, "velos": 13}, j["logistique"])[0] == 422
+          codes = [s.appeler("inconnue", {}, j["agence"])[0] for _ in range(25)]
+          assert codes == [404] * 20 + [429] * 5
+
+      def test_journal():
+          s, _, j = service()
+          s.appeler("proposer", CORPS, j["logistique"]); s.appeler("proposer", CORPS, "faux")
+          assert [(l["qui"], l["code"]) for l in s.journal] == [("logistique-1", 201), (None, 401)]
+          assert j["logistique"] not in json.dumps(s.journal)
+
+
+      TESTS = [test_parcours, test_jeton_modifie, test_expiration, test_droits, test_quatre_yeux, test_cle_unique, test_validation_et_debit, test_journal]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as e:
+              print(f"ÉCHEC {test.__name__} : {e!r}")
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - Ce jeton explique le principe des JWT. Dans un vrai service, utilisez une bibliothèque éprouvée ou le fournisseur d'identité de l'entreprise.
+      - Un jeton signé ne se révoque pas facilement : d'où la durée courte, quinze minutes ici.
+      - La signature se vérifie **avant** de décoder le contenu : on n'analyse pas ce qui vient d'un inconnu.
+      - Les compteurs et les réponses mémorisées sont ici en mémoire. Avec plusieurs copies de l'API, placez-les dans un stockage partagé, comme Redis, avec une durée de vie.

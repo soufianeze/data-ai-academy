@@ -1,0 +1,1056 @@
+# Module 12, chapitre 6 : Soutenance et portfolio
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la soutenance, la démonstration et le portfolio.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  - key: ex01-duree
+    title: "Le temps de parole"
+    difficulty: facile
+    objective: "Estimer la durée d'un texte lu à voix haute."
+    statement: |
+      Écrivez `duree(texte, mots_par_minute=130)` qui renvoie `"M min SS s"` : comptez les mots avec `\w+`, ajoutez 2 secondes par marque `[pause]` (la marque n'est pas un mot), arrondissez à la seconde.
+    starter_code: |
+      import re
+
+
+      def duree(texte, mots_par_minute=130):
+          return "0 min 00 s"
+
+
+      print(duree("mot " * 260), duree("Bonjour à tous [pause] voici Pédalia"))
+    hints:
+      - "Comptez les pauses, puis retirez-les du texte."
+      - "Une division par 60 : `divmod(secondes, 60)`."
+      - "`f\"{s:02d}\"` pour deux chiffres."
+    solution: |
+      import re
+
+
+      def duree(texte, mots_par_minute=130):
+          pauses = texte.count("[pause]")
+          mots = len(re.findall(r"\w+", texte.replace("[pause]", " ")))
+          m, s = divmod(round(60 * mots / mots_par_minute + 2 * pauses), 60)
+          return f"{m} min {s:02d} s"
+
+
+      print(duree("mot " * 260), duree("Bonjour à tous [pause] voici Pédalia"))
+    explanations:
+      1: "Compter les mots."
+      4: "Un débit calme."
+      5: "Les silences voulus."
+      6: "Les mots prononcés."
+      7: "Minutes et secondes."
+      8: "Facile à lire."
+      11: "2 min 00 s et 0 min 04 s."
+    check: |
+      assert duree("mot " * 260) == "2 min 00 s" and duree("Bonjour à tous [pause] voici Pédalia") == "0 min 04 s"
+      assert duree("mot " * 100, 100) == "1 min 00 s" and duree("") == "0 min 00 s" and duree("[pause]" * 35) == "1 min 10 s"
+
+  - key: ex02-titres
+    title: "Des titres qui affirment"
+    difficulty: facile
+    objective: "Repérer les titres sans message."
+    statement: |
+      Un titre porte un message s'il a au moins 4 mots **et** contient un mot de `VERBES` ou un chiffre. Écrivez `titres_faibles(titres)` qui renvoie la liste des `(numéro, titre)` sans message, numérotés à partir de 1. Un mot est une suite de caractères `[\w']+`, casse ignorée.
+    starter_code: |
+      import re
+
+      VERBES = {"est", "sont", "divise", "évite", "propose", "décide", "coûte", "répond", "réduit", "manque", "manquent"}
+
+
+      def titres_faibles(titres):
+          return []
+
+
+      T = ["Architecture", "L'agent propose, une personne décide", "Les résultats de notre projet", "2,2 vélos d'erreur contre 4,6"]
+      print(titres_faibles(T))
+    hints:
+      - "`re.findall(r\"[\\w']+\", titre.lower())` donne les mots."
+      - "L'intersection de deux ensembles détecte un verbe."
+      - "`enumerate(titres, 1)`."
+    solution: |
+      import re
+
+      VERBES = {"est", "sont", "divise", "évite", "propose", "décide", "coûte", "répond", "réduit", "manque", "manquent"}
+
+
+      def titres_faibles(titres):
+          faibles = []
+          for i, titre in enumerate(titres, 1):
+              mots = re.findall(r"[\w']+", titre.lower())
+              affirme = VERBES & set(mots) or re.search(r"\d", titre)
+              if len(mots) < 4 or not affirme:
+                  faibles.append((i, titre))
+          return faibles
+
+
+      T = ["Architecture", "L'agent propose, une personne décide", "Les résultats de notre projet", "2,2 vélos d'erreur contre 4,6"]
+      print(titres_faibles(T))
+    explanations:
+      1: "Découper en mots."
+      3: "Quelques verbes d'affirmation."
+      6: "Les titres d'un support."
+      7: "Ceux à réécrire."
+      8: "Numérotés comme les diapositives."
+      9: "Les mots du titre."
+      10: "Un verbe ou un chiffre."
+      11: "Trop court, ou simple étiquette."
+      12: "À transformer en phrase."
+      13: "Vide si chaque titre dit quelque chose."
+      16: "Deux étiquettes, deux messages."
+      17: "Les numéros 1 et 3."
+    check: |
+      assert titres_faibles(T) == [(1, "Architecture"), (3, "Les résultats de notre projet")]
+      assert titres_faibles(["Il est lent", "Le modèle divise l'erreur"]) == [(1, "Il est lent")]
+
+  - key: ex03-comparer
+    title: "Un résultat bien dit"
+    difficulty: facile
+    objective: "Présenter une mesure avec sa référence."
+    statement: |
+      Écrivez `phrase(nom, valeur, reference, unite, plus_bas=True)` qui renvoie `"<nom> : <valeur> <unite> contre <reference>, soit <p> % de <mieux|moins bien>"`. Les nombres s'écrivent avec une décimale et une virgule ; `p` est l'écart relatif à la référence, entier. `plus_bas` indique qu'une petite valeur est préférable. En cas d'écart arrondi nul : `"…, soit aucun écart notable"`.
+    starter_code: |
+      def phrase(nom, valeur, reference, unite, plus_bas=True):
+          return f"{nom} : {valeur}"
+
+
+      print(phrase("Erreur", 2.21, 4.59, "vélos"))
+      print(phrase("Bonnes réponses", 82.0, 70.0, "%", plus_bas=False))
+      print(phrase("Temps de réponse", 1.9, 1.5, "s"))
+    hints:
+      - "L'écart relatif : `abs(valeur - reference) / reference`."
+      - "C'est mieux si `(valeur < reference) == plus_bas`."
+      - "`f\"{x:.1f}\".replace(\".\", \",\")`"
+    solution: |
+      def phrase(nom, valeur, reference, unite, plus_bas=True):
+          fr = lambda x: f"{x:.1f}".replace(".", ",")
+          p = round(100 * abs(valeur - reference) / reference)
+          sens = "mieux" if (valeur < reference) == plus_bas else "moins bien"
+          fin = f"{p} % de {sens}" if p else "aucun écart notable"
+          return f"{nom} : {fr(valeur)} {unite} contre {fr(reference)}, soit {fin}"
+
+
+      print(phrase("Erreur", 2.21, 4.59, "vélos"))
+      print(phrase("Bonnes réponses", 82.0, 70.0, "%", plus_bas=False))
+      print(phrase("Temps de réponse", 1.9, 1.5, "s"))
+    explanations:
+      1: "Une mesure et son point de comparaison."
+      2: "Une décimale, à la française."
+      3: "L'écart en pourcentage de la référence."
+      4: "Baisser est-il un progrès ?"
+      5: "On ne vante pas un écart nul."
+      6: "Une phrase prête à dire."
+      9: "52 % de mieux."
+      10: "17 % de mieux."
+      11: "27 % de moins bien : cela se dit aussi."
+    check: |
+      assert phrase("Erreur", 2.21, 4.59, "vélos") == "Erreur : 2,2 vélos contre 4,6, soit 52 % de mieux"
+      assert phrase("Bonnes réponses", 82.0, 70.0, "%", plus_bas=False) == "Bonnes réponses : 82,0 % contre 70,0, soit 17 % de mieux"
+      assert phrase("Temps", 1.9, 1.5, "s").endswith("27 % de moins bien") and phrase("X", 10.0, 10.01, "s").endswith("aucun écart notable")
+
+  - key: ex04-secours
+    title: "Une démonstration qui ne s'arrête pas"
+    difficulty: intermediaire
+    objective: "Passer automatiquement au plan B."
+    statement: |
+      Écrivez `derouler(etapes)` : `etapes` est une liste de `(nom, action, secours)`, `secours` pouvant être `None`. Exécutez `action()` ; si elle lève une exception, exécutez `secours()`. Renvoyez la liste des `(nom, etat, resultat)`, `etat` valant `"direct"`, `"secours"` ou `"échec"` (résultat `None`). Après un échec, les étapes suivantes ne sont pas exécutées. Un secours qui échoue lui-même est un `"échec"`.
+    starter_code: |
+      def derouler(etapes):
+          return [(nom, "direct", None) for nom, _, _ in etapes]
+
+
+      def panne():
+          raise TimeoutError("réseau")
+
+
+      print(derouler([("site", lambda: "page", None), ("agent", panne, lambda: "vidéo"), ("question", panne, None), ("fin", lambda: "merci", None)]))
+    hints:
+      - "Essayez successivement les paires `(\"direct\", action)` et `(\"secours\", secours)`."
+      - "`for … else` détecte qu'aucune tentative n'a réussi."
+      - "N'affichez pas l'erreur au public : notez-la."
+    solution: |
+      def derouler(etapes):
+          bilan = []
+          for nom, action, secours in etapes:
+              for etat, f in (("direct", action), ("secours", secours)):
+                  if f is None:
+                      continue
+                  try:
+                      bilan.append((nom, etat, f()))
+                      break
+                  except Exception:
+                      pass
+              else:
+                  bilan.append((nom, "échec", None))
+                  break
+          return bilan
+
+
+      def panne():
+          raise TimeoutError("réseau")
+
+
+      print(derouler([("site", lambda: "page", None), ("agent", panne, lambda: "vidéo"), ("question", panne, None), ("fin", lambda: "merci", None)]))
+    explanations:
+      1: "Le scénario de la démonstration."
+      2: "Ce qui s'est passé."
+      3: "Chaque étape."
+      4: "D'abord en direct, puis le plan B."
+      5: "Pas de plan B."
+      6: "Rien à tenter."
+      7: "Cela peut échouer."
+      8: "Réussi."
+      9: "Étape suivante."
+      10: "Une panne."
+      11: "On tente la suite."
+      12: "Aucune tentative n'a réussi."
+      13: "La démonstration s'arrête ici."
+      14: "Les étapes suivantes dépendaient de celle-ci."
+      15: "De quoi préparer la prochaine répétition."
+      18: "Le réseau de la salle."
+      19: "Il ne répond pas."
+      22: "direct, secours, échec."
+    check: |
+      assert derouler([("site", lambda: "page", None), ("agent", panne, lambda: "vidéo"), ("question", panne, None), ("fin", lambda: "merci", None)]) == [("site", "direct", "page"), ("agent", "secours", "vidéo"), ("question", "échec", None)]
+      assert derouler([("a", panne, panne), ("b", lambda: 1, None)]) == [("a", "échec", None)] and derouler([]) == []
+
+  - key: ex05-questions
+    title: "Préparer les questions du jury"
+    difficulty: intermediaire
+    objective: "Associer chaque question à un thème préparé."
+    statement: |
+      `fiches` associe un thème à un ensemble de mots-clés. Écrivez `preparer(questions, fiches)` qui renvoie `(reponses, trous)`. Pour chaque question, le thème retenu partage le plus de mots-clés (mots `\w+` en minuscules ; égalité : ordre alphabétique) ; `reponses` associe chaque thème trouvé à la liste de ses questions ; `trous` liste les questions sans aucun mot-clé commun.
+    starter_code: |
+      import re
+
+
+      def preparer(questions, fiches):
+          return {}, list(questions)
+
+
+      F = {"coût": {"coût", "prix", "budget"}, "données": {"données", "rgpd", "personnelles", "sources"}, "modèle": {"modèle", "erreur", "référence"}}
+      Q = ["Quel est le coût mensuel ?", "D'où viennent les données ?", "Vos données personnelles respectent-elles le RGPD ?", "Et si le modèle se trompe ?", "Combien de temps pour une nouvelle ville ?"]
+      print(preparer(Q, F))
+    hints:
+      - "Un score par thème : `len(mots & cles)`."
+      - "`min(fiches, key=lambda t: (-score(t), t))` règle les égalités."
+      - "Un score nul est un trou à combler avant vendredi."
+    solution: |
+      import re
+
+
+      def preparer(questions, fiches):
+          reponses, trous = {}, []
+          for q in questions:
+              mots = set(re.findall(r"\w+", q.lower()))
+              theme = min(fiches, key=lambda t: (-len(mots & fiches[t]), t))
+              if mots & fiches[theme]:
+                  reponses.setdefault(theme, []).append(q)
+              else:
+                  trous.append(q)
+          return reponses, trous
+
+
+      F = {"coût": {"coût", "prix", "budget"}, "données": {"données", "rgpd", "personnelles", "sources"}, "modèle": {"modèle", "erreur", "référence"}}
+      Q = ["Quel est le coût mensuel ?", "D'où viennent les données ?", "Vos données personnelles respectent-elles le RGPD ?", "Et si le modèle se trompe ?", "Combien de temps pour une nouvelle ville ?"]
+      print(preparer(Q, F))
+    explanations:
+      1: "Découper les questions."
+      4: "Les questions probables et les thèmes préparés."
+      5: "Ce qui est couvert, ce qui ne l'est pas."
+      6: "Chaque question."
+      7: "Ses mots."
+      8: "Le thème le plus proche."
+      9: "Au moins un mot en commun."
+      10: "Rangée dans ce thème."
+      11: "Aucun thème ne convient."
+      12: "À préparer."
+      13: "Votre plan de révision."
+      16: "Trois fiches prêtes."
+      17: "Cinq questions."
+      18: "La dernière n'a pas de réponse prête."
+    check: |
+      r, t = preparer(Q, F)
+      assert r == {"coût": [Q[0]], "données": [Q[1], Q[2]], "modèle": [Q[3]]} and t == [Q[4]]
+      assert preparer(["prix ou erreur ?"], F) == ({"coût": ["prix ou erreur ?"]}, [])
+
+  - key: ex06-grille
+    title: "Où gagner des points ?"
+    difficulty: intermediaire
+    objective: "Répartir les dernières heures selon la grille."
+    statement: |
+      `critere → {"points", "acquis", "par_heure"}` : le maximum, l'acquis estimé et les points gagnés par heure de travail. Écrivez `repartir(criteres, heures)` : attribuez les heures **une par une** au critère qui rapporte le plus à cette heure-là (le gain est limité par ce qui reste à gagner), égalité par ordre alphabétique ; arrêtez si plus rien ne rapporte. Renvoyez `({critere: heures}, total_final)`, sans les critères à 0 heure, total arrondi à 1 décimale.
+    starter_code: |
+      def repartir(criteres, heures):
+          return {}, sum(c["acquis"] for c in criteres.values())
+
+
+      C = {"valeur": {"points": 20, "acquis": 16, "par_heure": 1}, "technique": {"points": 30, "acquis": 24, "par_heure": 1.5},
+           "documentation": {"points": 15, "acquis": 8, "par_heure": 3}, "soutenance": {"points": 10, "acquis": 4, "par_heure": 2.5}}
+      print(repartir(C, 6))
+    hints:
+      - "Le gain d'une heure : `min(par_heure, points - acquis)`."
+      - "Copiez les acquis avant de les modifier."
+      - "Une boucle de `heures` tours suffit."
+    solution: |
+      def repartir(criteres, heures):
+          acquis = {c: v["acquis"] for c, v in criteres.items()}
+          plan = {}
+          gain = lambda c: min(criteres[c]["par_heure"], criteres[c]["points"] - acquis[c])
+          for _ in range(heures):
+              c = min(criteres, key=lambda c: (-gain(c), c))
+              if gain(c) <= 0:
+                  break
+              acquis[c] += gain(c)
+              plan[c] = plan.get(c, 0) + 1
+          return plan, round(sum(acquis.values()), 1)
+
+
+      C = {"valeur": {"points": 20, "acquis": 16, "par_heure": 1}, "technique": {"points": 30, "acquis": 24, "par_heure": 1.5},
+           "documentation": {"points": 15, "acquis": 8, "par_heure": 3}, "soutenance": {"points": 10, "acquis": 4, "par_heure": 2.5}}
+      print(repartir(C, 6))
+    explanations:
+      1: "La grille et le temps qui reste."
+      2: "Une copie, qui va évoluer."
+      3: "Les heures par critère."
+      4: "Limité par le maximum du critère."
+      5: "Heure par heure."
+      6: "La plus rentable maintenant."
+      7: "Tout est au maximum."
+      8: "Allez dormir."
+      9: "Les points gagnés."
+      10: "L'heure est attribuée."
+      11: "Le plan et la note visée."
+      14: "Déjà bien avancés."
+      15: "Négligés, donc rentables."
+      16: "Documentation et soutenance d'abord."
+    check: |
+      assert repartir(C, 6) == ({"documentation": 2, "soutenance": 2, "technique": 2}, 66), repartir(C, 6)
+      assert repartir(C, 0) == ({}, 52) and repartir({"a": {"points": 2, "acquis": 1, "par_heure": 3}}, 5) == ({"a": 1}, 2) and C["technique"]["acquis"] == 24
+
+  - key: ex07-reproductible
+    title: "Une démonstration reproductible"
+    difficulty: avance
+    objective: "Remettre les données dans un état connu."
+    statement: |
+      Écrivez la classe `Scene(donnees)` : `etat` est une copie **profonde** des données de départ. `jouer(action)` applique `action(etat)` ; si elle lève une exception, l'état redevient celui d'avant l'action et `jouer` renvoie `False`, sinon `True`. `remettre()` revient au départ. `empreinte()` renvoie les 8 premiers caractères du SHA-256 de `json.dumps(etat, sort_keys=True)`. `verifier(actions)` rejoue les actions **deux fois** depuis le départ et renvoie vrai si les deux empreintes finales sont identiques, puis remet la scène au départ.
+    starter_code: |
+      import copy
+      import hashlib
+      import json
+
+
+      class Scene:
+          def __init__(self, donnees):
+              self.etat = donnees
+
+          def jouer(self, action):
+              action(self.etat)
+              return True
+
+          def remettre(self):
+              pass
+
+          def empreinte(self):
+              return ""
+
+          def verifier(self, actions):
+              return True
+
+
+      s = Scene({"Gare": 38, "transferts": []})
+      s.jouer(lambda e: e["transferts"].append(3))
+      print(s.etat, s.empreinte())
+      s.remettre()
+      print(s.etat)
+    hints:
+      - "`copy.deepcopy` : une copie simple partagerait la liste interne."
+      - "Gardez une copie avant chaque action pour pouvoir revenir."
+      - "Une action au hasard ou datée n'est pas reproductible : `verifier` le révèle."
+    solution: |
+      import copy
+      import hashlib
+      import json
+
+
+      class Scene:
+          def __init__(self, donnees):
+              self.depart = copy.deepcopy(donnees)
+              self.remettre()
+
+          def remettre(self):
+              self.etat = copy.deepcopy(self.depart)
+
+          def jouer(self, action):
+              avant = copy.deepcopy(self.etat)
+              try:
+                  action(self.etat)
+                  return True
+              except Exception:
+                  self.etat = avant
+                  return False
+
+          def empreinte(self):
+              return hashlib.sha256(json.dumps(self.etat, sort_keys=True).encode()).hexdigest()[:8]
+
+          def verifier(self, actions):
+              fins = []
+              for _ in range(2):
+                  self.remettre()
+                  for a in actions:
+                      self.jouer(a)
+                  fins.append(self.empreinte())
+              self.remettre()
+              return fins[0] == fins[1]
+
+
+      s = Scene({"Gare": 38, "transferts": []})
+      s.jouer(lambda e: e["transferts"].append(3))
+      print(s.etat, s.empreinte())
+      s.remettre()
+      print(s.etat)
+    explanations:
+      1: "Copier en profondeur."
+      2: "Résumer un état."
+      3: "Le mettre en texte."
+      6: "Les données de la démonstration."
+      7: "L'état voulu au lever du rideau."
+      8: "Conservé à l'abri."
+      9: "L'état courant en est une copie."
+      11: "Entre deux répétitions."
+      12: "Une copie neuve à chaque fois."
+      14: "Une étape de la démonstration."
+      15: "En cas de panne au milieu."
+      16: "L'action peut échouer."
+      17: "Elle modifie l'état."
+      18: "Réussie."
+      19: "Interrompue."
+      20: "Aucun changement à moitié fait."
+      21: "À signaler."
+      23: "Un état en huit caractères."
+      24: "Clés triées : même contenu, même empreinte."
+      26: "Donne-t-elle toujours le même résultat ?"
+      27: "Les empreintes finales."
+      28: "Deux répétitions."
+      29: "Depuis le même départ."
+      30: "Le même scénario."
+      31: "Étape par étape."
+      32: "L'état obtenu."
+      33: "Prête pour le jury."
+      34: "Identiques, ou une surprise vous attend."
+      37: "Le départ."
+      38: "Une action."
+      39: "L'état a changé."
+      40: "Retour au départ."
+      41: "La liste est de nouveau vide."
+    check: |
+      d = {"Gare": 38, "transferts": []}
+      s = Scene(d)
+      e0 = s.empreinte()
+      assert len(e0) == 8 and s.jouer(lambda e: e["transferts"].append(3)) is True and s.empreinte() != e0 and d["transferts"] == []
+      def casse(e):
+          e["Gare"] = 0
+          raise ValueError
+      avant = s.empreinte()
+      assert s.jouer(casse) is False and s.empreinte() == avant
+      s.remettre()
+      assert s.empreinte() == e0
+      n = iter(range(100))
+      assert s.verifier([lambda e: e.update(Gare=1)]) is True and s.verifier([lambda e: e.update(x=next(n))]) is False and s.empreinte() == e0
+
+  - key: ex08-portfolio
+    title: "Choisir ses projets"
+    difficulty: avance
+    objective: "Composer un portfolio varié pour une offre."
+    statement: |
+      Écrivez `choisir(projets, offre, n=3)`. Un projet : `{"titre", "competences": ensemble, "qualite": 0 à 10}` ; `offre` : ensemble de compétences. Choisissez, un par un, le projet de plus grand score `3 * (nouvelles compétences de l'offre couvertes) + qualite`, les compétences déjà couvertes par les projets choisis ne comptant plus ; égalité par titre. Un projet de qualité inférieure à 5 est écarté. Renvoyez `(titres, manquantes)`, `manquantes` étant la liste triée des compétences de l'offre non couvertes.
+    starter_code: |
+      def choisir(projets, offre, n=3):
+          return [p["titre"] for p in projets[:n]], []
+
+
+      P = [{"titre": "Pédalia", "competences": {"python", "mcp", "fastapi", "rag"}, "qualite": 9}, {"titre": "Chat documentaire", "competences": {"rag", "python"}, "qualite": 8},
+           {"titre": "Tableau de bord", "competences": {"sql", "power bi"}, "qualite": 7}, {"titre": "Essai spark", "competences": {"spark"}, "qualite": 3}]
+      print(choisir(P, {"python", "rag", "sql", "spark"}, 2))
+    hints:
+      - "Recalculez les scores après chaque choix."
+      - "`couvertes |= p[\"competences\"] & offre`"
+      - "Un projet bâclé dessert plus qu'il ne sert, même s'il coche une case."
+    solution: |
+      def choisir(projets, offre, n=3):
+          restants = [p for p in projets if p["qualite"] >= 5]
+          titres, couvertes = [], set()
+          while restants and len(titres) < n:
+              meilleur = min(restants, key=lambda p: (-(3 * len((p["competences"] & offre) - couvertes) + p["qualite"]), p["titre"]))
+              titres.append(meilleur["titre"])
+              couvertes |= meilleur["competences"] & offre
+              restants.remove(meilleur)
+          return titres, sorted(offre - couvertes)
+
+
+      P = [{"titre": "Pédalia", "competences": {"python", "mcp", "fastapi", "rag"}, "qualite": 9}, {"titre": "Chat documentaire", "competences": {"rag", "python"}, "qualite": 8},
+           {"titre": "Tableau de bord", "competences": {"sql", "power bi"}, "qualite": 7}, {"titre": "Essai spark", "competences": {"spark"}, "qualite": 3}]
+      print(choisir(P, {"python", "rag", "sql", "spark"}, 2))
+    explanations:
+      1: "Vos projets et l'offre visée."
+      2: "On ne montre pas un travail bâclé."
+      3: "La sélection et ce qu'elle prouve."
+      4: "Jusqu'à n projets."
+      5: "Ce qu'il apporte de nouveau."
+      6: "Retenu."
+      7: "Ces compétences sont prouvées."
+      8: "Il n'est plus disponible."
+      9: "La sélection et ce qu'il faudra expliquer."
+      12: "Deux projets proches."
+      13: "Un complément et un brouillon."
+      14: "Le tableau de bord passe devant le second projet RAG."
+    check: |
+      assert choisir(P, {"python", "rag", "sql", "spark"}, 2) == (["Pédalia", "Tableau de bord"], ["spark"])
+      assert choisir(P, {"python", "rag", "sql", "spark"}, 5)[0] == ["Pédalia", "Tableau de bord", "Chat documentaire"] and choisir([], {"x"}) == ([], ["x"])
+      assert choisir(P, set(), 1) == (["Pédalia"], [])
+
+
+quizzes:
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: "Quand placer la démonstration dans la soutenance ?"
+        choices:
+          - text: "Tôt, juste après le problème."
+            correct: true
+          - text: "À la toute fin, s'il reste du temps."
+          - text: "Avant de présenter le problème."
+          - text: "Jamais."
+        explanation: "L'architecture se comprend mieux après avoir vu le produit."
+        review: theorie
+      - type: single
+        prompt: "Quel est le meilleur titre de diapositive ?"
+        choices:
+          - text: "L'erreur de prévision est divisée par deux"
+            correct: true
+          - text: "Résultats"
+          - text: "Quelques résultats"
+          - text: "Partie 4"
+        explanation: "Il affirme quelque chose que l'on retient."
+        review: theorie
+      - type: single
+        prompt: "Que faire si une étape de la démonstration tombe en panne ?"
+        choices:
+          - text: "Passer au plan B en le disant."
+            correct: true
+          - text: "Faire passer une vidéo pour du direct."
+          - text: "Corriger le code devant le jury."
+          - text: "Recommencer depuis le début."
+        explanation: "La franchise protège votre crédibilité."
+        review: theorie
+      - type: single
+        prompt: "Quelle partie du plan dépasse son temps ?"
+        choices:
+          - text: "L'architecture."
+            correct: true
+          - text: "Le problème."
+          - text: "La démonstration."
+          - text: "Les résultats."
+        explanation: "Trois minutes de texte pour deux minutes prévues."
+        review: code
+      - type: single
+        prompt: "Cinq étapes sûres à plus de 90 % donnent une réussite totale…"
+        choices:
+          - text: "nettement plus faible que chacune, autour de 78 %."
+            correct: true
+          - text: "égale à 100 %."
+          - text: "égale à la meilleure étape."
+          - text: "supérieure à 98 %."
+        explanation: "Les probabilités se multiplient."
+        review: explications
+      - type: single
+        prompt: "Pourquoi copier le plan B sur la machine de présentation ?"
+        choices:
+          - text: "Il doit fonctionner même sans réseau."
+            correct: true
+          - text: "Pour gagner de la place en ligne."
+          - text: "Pour le cacher au jury."
+          - text: "Pour améliorer l'image."
+        explanation: "Un secours qui dépend de la même panne ne sert à rien."
+        review: demo
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: "Quel critère pèse le plus dans la grille du projet ?"
+        choices:
+          - text: "L'architecture et la qualité technique."
+            correct: true
+          - text: "La soutenance."
+          - text: "La valeur pour l'utilisateur."
+          - text: "Le déploiement et la documentation."
+        explanation: "Trente points sur cent."
+        review: theorie
+      - type: single
+        prompt: "Comment annoncer un résultat ?"
+        choices:
+          - text: "Avec sa référence et un cas où il échoue."
+            correct: true
+          - text: "Seul, avec beaucoup de décimales."
+          - text: "Sans aucun chiffre."
+          - text: "En pourcentage de satisfaction."
+        explanation: "Une mesure sans comparaison ne dit rien."
+        review: theorie
+      - type: single
+        prompt: "Le jury pose une question dont vous ignorez la réponse. Que dire ?"
+        choices:
+          - text: "Que vous ne savez pas, et comment vous le vérifieriez."
+            correct: true
+          - text: "Une réponse plausible inventée."
+          - text: "Que la question est hors sujet."
+          - text: "Rien."
+        explanation: "La méthode compte davantage que la réponse immédiate."
+        review: theorie
+      - type: single
+        prompt: "Combien de livraisons dans les vingt-quatre heures avant la soutenance ?"
+        choices:
+          - text: "Aucune."
+            correct: true
+          - text: "Le plus possible."
+          - text: "Une, juste avant d'entrer."
+          - text: "Au moins trois."
+        explanation: "La dernière amélioration est souvent la première panne."
+        review: theorie
+      - type: single
+        prompt: "Qu'affiche ce programme ?"
+        code: |
+          p = 0.9 * 0.5
+          avec_secours = 0.9 * 1
+          print(round(p, 2), avec_secours)
+        choices:
+          - text: "0.45 0.9"
+            correct: true
+          - text: "0.9 0.45"
+          - text: "1.4 1.9"
+          - text: "0.45 1"
+        explanation: "Le secours supprime le risque de l'étape fragile."
+        review: explications
+      - type: single
+        prompt: "Pourquoi écrire son texte pour un débit calme ?"
+        choices:
+          - text: "Le stress accélère la parole."
+            correct: true
+          - text: "Le jury prend des notes en braille."
+          - text: "Les diapositives défilent seules."
+          - text: "Pour utiliser plus de mots."
+        explanation: "On garde ainsi une marge le jour venu."
+        review: explications
+      - type: single
+        prompt: "Que manque-t-il surtout à la fiche « Projet IA » ?"
+        choices:
+          - text: "Un rôle précis, un chiffre et un lien ouvrable."
+            correct: true
+          - text: "Une police plus grande."
+          - text: "La liste complète des bibliothèques."
+          - text: "Une photo."
+        explanation: "On ne sait ni ce qui a été fait, ni si cela marche."
+        review: demo
+      - type: single
+        prompt: "Dans le TP, quels secours retenir avec 75 minutes de préparation ?"
+        choices:
+          - text: "Ouvrir le site, poser une question, lancer l'agent."
+            correct: true
+          - text: "Afficher samedi et valider un transfert seulement."
+          - text: "Tous les cinq."
+          - text: "Aucun."
+        explanation: "Cette combinaison donne 95,1 % de réussite."
+        review: tp
+      - type: multiple
+        prompt: "Que vérifier avant de rendre un dépôt public ?"
+        choices:
+          - text: "L'absence de clés, y compris dans l'historique Git."
+            correct: true
+          - text: "L'absence de données confidentielles."
+            correct: true
+          - text: "La présence de tous les brouillons."
+          - text: "Le nombre de lignes de code."
+        explanation: "Un secret supprimé reste visible dans l'historique : il faut le remplacer."
+        review: theorie
+      - type: single
+        prompt: "Comment parler de votre part dans un projet d'équipe ?"
+        choices:
+          - text: "« J'ai » pour votre travail, « nous » pour celui de l'équipe."
+            correct: true
+          - text: "Toujours « j'ai », même pour le travail des autres."
+          - text: "Toujours « on »."
+          - text: "Ne pas en parler."
+        explanation: "Le recruteur cherche ce que vous savez faire."
+        review: theorie
+      - type: single
+        prompt: "Combien de projets montrer ?"
+        choices:
+          - text: "Trois ou quatre, soignés."
+            correct: true
+          - text: "Tous, même inachevés."
+          - text: "Au moins douze."
+          - text: "Un seul, sans explication."
+        explanation: "Un projet bâclé dessert les autres."
+        review: theorie
+      - type: truefalse
+        prompt: "Il faut signaler dans un portfolio que les données d'un projet sont simulées."
+        choices:
+          - text: "Vrai"
+            correct: true
+          - text: "Faux"
+        explanation: "La franchise évite un malentendu en entretien."
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m12-c06-tp-demonstration-sure
+    kind: tp
+    title: La démonstration la plus sûre possible
+    expected: "Démonstration : réussite de 78.0% à 95.1%, 75 min de préparation, 230 s au plus"
+    estimated_hours: 0.75
+    context: |
+      Jeudi, 20 heures. Il vous reste 75 minutes pour préparer des plans B, et la démonstration ne doit pas dépasser 230 secondes, même si tous servent. Lesquels préparer ? Le bloc ci-dessous fournit les étapes, leurs risques et le coût de chaque secours.
+
+      ```python-run
+      # Outils de préparation d'une soutenance : minutage, démonstration, relecture.
+      import random
+      import re
+
+
+      def minuter(plan, total):
+          """plan : liste de (partie, minutes visées, texte). Compare le temps de parole au temps prévu."""
+          lignes, mots_par_minute = [], 130                                      # un débit calme ; mesurez le vôtre
+          for partie, minutes, texte in plan:
+              parle = len(re.findall(r"\w+", texte)) / mots_par_minute
+              lignes.append({"partie": partie, "prevu": minutes, "parle": round(parle, 1), "ecart": round(parle - minutes, 1)})
+          return lignes, round(total - sum(m for _, m, _ in plan), 1)
+
+
+      FLOUS = ["un peu", "en gros", "normalement", "plus ou moins", "super", "énormément", "révolutionnaire", "etc"]
+
+
+      def relire(diapositives):
+          """Une diapositive : {titre, points, notes}. Renvoie les remarques par numéro."""
+          remarques = {}
+          for i, d in enumerate(diapositives, 1):
+              r, texte = [], " ".join([d["titre"], *d["points"]])
+              if len(d["points"]) > 4:
+                  r.append(f"{len(d['points'])} points : gardez-en 4 au plus")
+              r += [f"point trop long ({len(p.split())} mots)" for p in d["points"] if len(p.split()) > 14]
+              if len(d["titre"].split()) < 4:
+                  r.append("le titre nomme un sujet, il ne dit pas de message")
+              r += [f"formule floue : « {f} »" for f in FLOUS if re.search(rf"\b{f}\b", texte.lower())]
+              r += [f"pourcentage sans référence : {p}" for p in re.findall(r"\d+(?:,\d+)? %", texte) if not re.search(r"contre|sur \d|au lieu de|de \d+(?:,\d+)? % à|à la place", texte)]
+              if r:
+                  remarques[i] = r
+          return remarques
+
+
+      def demonstration(etapes, repetitions=5000, graine=1):
+          """Chaque étape : (nom, probabilité de réussite, secondes, a_un_secours). Simule la démonstration."""
+          r, reussies, durees, pannes = random.Random(graine), 0, [], {}
+          for _ in range(repetitions):
+              duree, ok = 0, True
+              for nom, p, s, secours in etapes:
+                  duree += s
+                  if r.random() > p:
+                      if not secours:
+                          ok, pannes[nom] = False, pannes.get(nom, 0) + 1
+                          break
+                      duree += 20                                                # le temps de passer au plan B
+              reussies += ok
+              durees.append(duree)
+          return reussies / repetitions, sorted(durees)[int(0.9 * repetitions)], pannes
+
+
+      # ---------------------------------------------------------------------------- la démonstration de vendredi et ce que coûte chaque plan B
+      from itertools import combinations
+
+      # étape : (probabilité de réussite, secondes, minutes pour préparer un secours, secondes perdues si on l'utilise)
+      ETAPES = {"ouvrir le site": (0.98, 15, 10, 10), "afficher samedi": (0.97, 30, 20, 10), "poser une question": (0.93, 45, 25, 20),
+                "lancer l'agent": (0.90, 60, 40, 30), "valider un transfert": (0.98, 20, 15, 10)}
+      PREPARATION = 75                                                           # minutes disponibles jeudi soir
+      TEMPS_MAX = 230                                                            # secondes sur scène, même si tous les secours servent
+      print("sans secours :", round(demonstration([(n, p, s, False) for n, (p, s, _, _) in ETAPES.items()])[0], 2), "de réussite")
+      ```
+    objectives:
+      - Calculer la fiabilité d'une suite d'étapes
+      - Choisir des secours sous deux contraintes
+      - Confirmer un calcul par une simulation
+    steps:
+      - title: La fiabilité
+        instructions: |
+          Écrivez `reussite(secours)` : une étape avec secours ne peut plus faire échouer la démonstration ; les autres risques se multiplient.
+      - title: Le choix
+        instructions: |
+          Essayez toutes les combinaisons qui respectent le temps de préparation et la durée sur scène. Gardez la plus sûre.
+      - title: La confirmation
+        instructions: |
+          Comparez votre calcul à la fonction `demonstration`, qui simule 5 000 passages.
+    deliverables:
+      - La liste des secours retenus et la réussite obtenue
+      - Le scénario de votre propre démonstration, étape par étape, avec ses secours
+    criteria:
+      - {label: Calcul de fiabilité, points: 30}
+      - {label: Choix des secours, points: 40}
+      - {label: Confirmation, points: 15}
+      - {label: Votre scénario, points: 15}
+    solution: |
+      **Résultat attendu** : préparer un secours pour l'ouverture du site, la question et l'agent. La réussite passe de 78,0 % à 95,1 %.
+
+      ```python
+      def reussite(secours):
+          """Exacte : seules les étapes sans secours peuvent faire échouer la démonstration."""
+          r = 1.0
+          for nom, (p, *_ ) in ETAPES.items():
+              r *= 1 if nom in secours else p
+          return r
+
+
+      def duree_max(secours):
+          return sum(s for _, s, _, _ in ETAPES.values()) + sum(ETAPES[n][3] for n in secours)
+
+
+      choix = []
+      for k in range(len(ETAPES) + 1):
+          for secours in combinations(ETAPES, k):
+              cout = sum(ETAPES[n][2] for n in secours)
+              if cout <= PREPARATION and duree_max(secours) <= TEMPS_MAX:
+                  choix.append((reussite(secours), -cout, secours))
+      meilleur = max(choix)
+
+      for r, c, s in sorted(choix, reverse=True)[:3]:
+          print(f"{r:.1%}  {-c} min  {', '.join(s)}")
+      simulee, d90, _ = demonstration([(n, p, s, n in meilleur[2]) for n, (p, s, _, _) in ETAPES.items()])
+      assert abs(simulee - meilleur[0]) < 0.02                                   # le calcul et la simulation se confirment
+      print(f"Démonstration : réussite de {reussite(()):.1%} à {meilleur[0]:.1%}, {-meilleur[1]} min de préparation, {duree_max(meilleur[2])} s au plus")
+      ```
+
+      **Explications**
+
+      - Les deux étapes les plus fragiles passent d'abord ; les dix minutes restantes vont au site, dont le secours est le moins cher.
+      - La simulation du début annonce 77 % et le calcul exact 78,0 % : l'écart vient du hasard des tirages.
+      - Vos probabilités réelles viennent des répétitions : dix passages, deux échecs de l'agent, et vous avez une première estimation, grossière mais honnête.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m12-c06-projet-dossier-final
+    kind: projet
+    title: Votre dossier final et votre portfolio
+    expected: "Projet validé : 8 tests réussis sur 8"
+    estimated_hours: 3
+    context: |
+      Dernière étape : évaluer votre projet avec la grille du jury, vérifier que rien ne manque et publier votre portfolio. Le bloc ci-dessous fournit la grille et un dossier d'exemple.
+
+      ```python-run
+      # Outils de préparation d'une soutenance : minutage, démonstration, relecture.
+      import random
+      import re
+
+
+      def minuter(plan, total):
+          """plan : liste de (partie, minutes visées, texte). Compare le temps de parole au temps prévu."""
+          lignes, mots_par_minute = [], 130                                      # un débit calme ; mesurez le vôtre
+          for partie, minutes, texte in plan:
+              parle = len(re.findall(r"\w+", texte)) / mots_par_minute
+              lignes.append({"partie": partie, "prevu": minutes, "parle": round(parle, 1), "ecart": round(parle - minutes, 1)})
+          return lignes, round(total - sum(m for _, m, _ in plan), 1)
+
+
+      FLOUS = ["un peu", "en gros", "normalement", "plus ou moins", "super", "énormément", "révolutionnaire", "etc"]
+
+
+      def relire(diapositives):
+          """Une diapositive : {titre, points, notes}. Renvoie les remarques par numéro."""
+          remarques = {}
+          for i, d in enumerate(diapositives, 1):
+              r, texte = [], " ".join([d["titre"], *d["points"]])
+              if len(d["points"]) > 4:
+                  r.append(f"{len(d['points'])} points : gardez-en 4 au plus")
+              r += [f"point trop long ({len(p.split())} mots)" for p in d["points"] if len(p.split()) > 14]
+              if len(d["titre"].split()) < 4:
+                  r.append("le titre nomme un sujet, il ne dit pas de message")
+              r += [f"formule floue : « {f} »" for f in FLOUS if re.search(rf"\b{f}\b", texte.lower())]
+              r += [f"pourcentage sans référence : {p}" for p in re.findall(r"\d+(?:,\d+)? %", texte) if not re.search(r"contre|sur \d|au lieu de|de \d+(?:,\d+)? % à|à la place", texte)]
+              if r:
+                  remarques[i] = r
+          return remarques
+
+
+      def demonstration(etapes, repetitions=5000, graine=1):
+          """Chaque étape : (nom, probabilité de réussite, secondes, a_un_secours). Simule la démonstration."""
+          r, reussies, durees, pannes = random.Random(graine), 0, [], {}
+          for _ in range(repetitions):
+              duree, ok = 0, True
+              for nom, p, s, secours in etapes:
+                  duree += s
+                  if r.random() > p:
+                      if not secours:
+                          ok, pannes[nom] = False, pannes.get(nom, 0) + 1
+                          break
+                      duree += 20                                                # le temps de passer au plan B
+              reussies += ok
+              durees.append(duree)
+          return reussies / repetitions, sorted(durees)[int(0.9 * repetitions)], pannes
+
+
+      # ---------------------------------------------------------------------------- la grille du projet final et un dossier d'exemple
+      import html
+
+      GRILLE = {"valeur": 20, "architecture et qualité technique": 30, "ML, LLM, RAG et agents": 25, "déploiement et documentation": 15, "soutenance": 10}
+      DOSSIER = {
+          "titre": "Pédalia : prévoir la demande de vélos", "probleme": "1 samedi sur 5, une agence manquait de vélos.",
+          "role": "J'ai conçu le pipeline, le modèle, l'agent et l'API.", "resultat": "Erreur de 2,2 vélos contre 4,6 pour la référence.",
+          "limites": "Données simulées ; jours de fête non pris en compte.", "technologies": ["Python", "FastAPI", "MCP", "Docker"], "lien": "https://example.org/pedalia",
+          "livrables": {"depot": True, "readme": True, "demo_en_ligne": True, "support": True, "video_de_secours": False},
+          "notes": {"valeur": 16, "architecture et qualité technique": 24, "ML, LLM, RAG et agents": 19, "déploiement et documentation": 11, "soutenance": 7},
+      }
+      print("grille sur", sum(GRILLE.values()), "points")
+      ```
+
+      **Fonctionnalités attendues** :
+
+      1. `noter` : la note sur 100, la part obtenue par critère et les priorités, avec refus d'une note hors barème ;
+      2. `verifier` : livrables manquants, problème sans chiffre, résultat sans comparaison, rôle ou limites absents, lien non sécurisé ;
+      3. `fiche` et `portfolio` : une page HTML valide, au texte échappé, qui ne publie que les projets sans remarque, quatre au plus ;
+      4. huit tests.
+    objectives:
+      - S'évaluer avec la grille du jury
+      - Contrôler la présentation d'un projet
+      - Publier un portfolio professionnel
+    deliverables:
+      - Le générateur et ses tests
+      - Votre portfolio en ligne, avec le projet final et au moins deux autres projets du bootcamp
+      - Votre support de soutenance et l'enregistrement d'une répétition
+    criteria:
+      - {label: Auto-évaluation argumentée, points: 25}
+      - {label: Vérificateur, points: 20}
+      - {label: Portfolio, points: 35}
+      - {label: Tests, points: 20}
+    solution: |
+      **Résultats de référence** : 77 points sur 100 pour l'exemple ; il manque la vidéo de secours ; les huit tests passent.
+
+      ```python
+      def noter(notes, grille=GRILLE):
+          """Note sur 100, part obtenue par critère et ordre des progrès les plus rentables."""
+          if set(notes) != set(grille):
+              raise ValueError("il faut noter chaque critère, et seulement ceux de la grille")
+          if any(not 0 <= notes[c] <= grille[c] for c in grille):
+              raise ValueError("note hors barème")
+          return {"total": sum(notes.values()), "parts": {c: round(notes[c] / m, 2) for c, m in grille.items()},
+                  "priorites": sorted(grille, key=lambda c: (-(grille[c] - notes[c]), c))}
+
+
+      def verifier(d):
+          pb = [f"livrable manquant : {k}" for k, ok in d["livrables"].items() if not ok]
+          if not re.search(r"\d", d["probleme"]):
+              pb.append("problème non chiffré")
+          if not re.search(r"\d.*\b(contre|au lieu de)\b", d["resultat"]):
+              pb.append("résultat sans comparaison")
+          if not re.search(r"\bj'ai\b", d["role"].lower()):
+              pb.append("rôle personnel absent")
+          if len(d["limites"]) < 10:
+              pb.append("limites absentes")
+          if not d["lien"].startswith("https://"):
+              pb.append("lien non sécurisé ou absent")
+          return pb
+
+
+      def fiche(d):
+          e = html.escape
+          lien = f'<a href="{e(d["lien"])}">Voir la démonstration : {e(d["titre"])}</a>' if d["lien"].startswith("https://") else ""
+          return (f"<article><h2>{e(d['titre'])}</h2><p><strong>Problème.</strong> {e(d['probleme'])}</p><p><strong>Mon rôle.</strong> {e(d['role'])}</p>"
+                  f"<p><strong>Résultat.</strong> {e(d['resultat'])}</p><p><strong>Limites.</strong> {e(d['limites'])}</p>"
+                  f"<ul>{''.join(f'<li>{e(t)}</li>' for t in d['technologies'])}</ul>{lien}</article>")
+
+
+      def portfolio(nom, accroche, projets, maximum=4):
+          """Une page complète ; seuls les projets sans remarque sont publiés, dans l'ordre donné."""
+          prets = [p for p in projets if not verifier(p)][:maximum]
+          if not prets:
+              raise ValueError("aucun projet publiable")
+          e = html.escape
+          return (f'<!DOCTYPE html>\n<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{e(nom)}</title></head>\n'
+                  f"<body><main><h1>{e(nom)}</h1><p>{e(accroche)}</p>\n" + "\n".join(map(fiche, prets)) + "\n</main></body></html>")
+
+
+      COMPLET = {**DOSSIER, "livrables": {k: True for k in DOSSIER["livrables"]}}
+
+      def refuse(f, *args):
+          try:
+              f(*args)
+          except ValueError:
+              return True
+          return False
+
+
+      def test_note():
+          r = noter(DOSSIER["notes"])
+          assert r["total"] == 77 and r["parts"]["valeur"] == 0.8
+
+      def test_priorites():
+          assert noter(DOSSIER["notes"])["priorites"][:2] == ["ML, LLM, RAG et agents", "architecture et qualité technique"]
+
+      def test_bareme():
+          assert refuse(noter, {**DOSSIER["notes"], "valeur": 21}) and refuse(noter, {"valeur": 10})
+
+      def test_verification():
+          assert verifier(DOSSIER) == ["livrable manquant : video_de_secours"] and verifier(COMPLET) == []
+
+      def test_vague():
+          d = {**COMPLET, "probleme": "Améliorer la gestion", "resultat": "Très bon", "role": "Travail d'équipe", "limites": "", "lien": "http://x"}
+          assert len(verifier(d)) == 5
+
+      def test_page():
+          p = portfolio("Camille Exemple", "Data et IA", [COMPLET])
+          assert '<html lang="fr">' in p and p.count("<h1>") == 1 and p.count("<article>") == 1 and "FastAPI" in p
+
+      def test_selection():
+          p = portfolio("C", "A", [DOSSIER, *[{**COMPLET, "titre": f"Projet {i}"} for i in range(6)]])
+          assert p.count("<article>") == 4 and "Projet 0" in p and "Projet 4" not in p and refuse(portfolio, "C", "A", [DOSSIER])
+
+      def test_echappement():
+          p = portfolio("<script>", "x", [{**COMPLET, "titre": 'A "<b>"'}])
+          assert "<script>" not in p and "<b>" not in p
+
+
+      TESTS = [test_note, test_priorites, test_bareme, test_verification, test_vague, test_page, test_selection, test_echappement]
+      reussis = 0
+      for test in TESTS:
+          try:
+              test()
+              reussis += 1
+          except Exception as erreur:
+              print(f"ÉCHEC {test.__name__} : {erreur!r}")
+      r = noter(DOSSIER["notes"])
+      print(f"auto-évaluation : {r['total']}/100 ; à travailler d'abord : {r['priorites'][0]}")
+      print("à corriger :", verifier(DOSSIER))
+      print(f"Projet validé : {reussis} tests réussis sur {len(TESTS)}" if reussis == len(TESTS) else f"{reussis}/{len(TESTS)}")
+      ```
+
+      **Points d'attention**
+
+      - Notez-vous **avant** de demander l'avis d'un collègue, puis comparez critère par critère : les écarts montrent ce que vous expliquez mal.
+      - Le vérificateur contrôle la forme. Une fiche peut le satisfaire et rester ennuyeuse : faites-la lire à quelqu'un et demandez ce qu'il en a retenu.
+      - Le portfolio vit après le bootcamp. Notez un rappel dans trois mois pour vérifier que les liens s'ouvrent encore.
