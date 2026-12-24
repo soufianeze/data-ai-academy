@@ -1,0 +1,868 @@
+# Module 3, chapitre 3 : Lois de probabilité et distributions
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les lois de probabilité et le théorème central limite.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-binomiale
+    title: La loi binomiale à la main
+    difficulty: facile
+    objective: Programmer la formule de la loi binomiale.
+    statement: |
+      Un e-mail promotionnel est envoyé à 10 clients ; chacun l'ouvre avec une probabilité de 0,2, indépendamment des autres. Calculez **avec `math.comb`** (sans scipy) :
+
+      - `p_trois` : la probabilité qu'exactement 3 clients l'ouvrent ;
+      - `p_au_plus_deux` : la probabilité qu'au plus 2 clients l'ouvrent.
+    starter_code: |
+      import math
+
+      n, p = 10, 0.2
+
+      p_trois = None
+      p_au_plus_deux = None
+      print(p_trois, p_au_plus_deux)
+    hints:
+      - "P(X = k) = `math.comb(n, k) * p ** k * (1 - p) ** (n - k)`."
+      - "Écrivez une petite fonction `pmf(k)` pour la réutiliser."
+      - "P(X ≤ 2) = P(X = 0) + P(X = 1) + P(X = 2)."
+    solution: |
+      import math
+
+      n, p = 10, 0.2
+
+
+      def pmf(k):
+          return math.comb(n, k) * p ** k * (1 - p) ** (n - k)
+
+
+      p_trois = pmf(3)
+      p_au_plus_deux = sum(pmf(k) for k in range(3))
+      print(p_trois, p_au_plus_deux)
+    explanations:
+      1: "Le module math fournit comb."
+      3: "Dix essais indépendants de probabilité de succès 0,2."
+      6: "La fonction de masse de la loi binomiale."
+      7: "Nombre de façons de choisir les k succès, fois la probabilité de chaque séquence."
+      10: "Environ 0.2013."
+      11: "La somme des probabilités de 0, 1 et 2 succès, environ 0.6778."
+      12: "Affiche les deux probabilités."
+    check: |
+      from scipy import stats
+      assert p_trois is not None and p_au_plus_deux is not None, "Calculez les deux probabilités."
+      assert abs(p_trois - stats.binom.pmf(3, 10, 0.2)) < 1e-12, f"p_trois vaut {p_trois}."
+      assert abs(p_au_plus_deux - stats.binom.cdf(2, 10, 0.2)) < 1e-12, f"p_au_plus_deux vaut {p_au_plus_deux}."
+      assert "scipy" not in _code_, "Programmez la formule sans scipy."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-normale
+    title: Calculer avec la loi normale
+    difficulty: facile
+    objective: Utiliser cdf, sf et ppf de scipy.stats.norm.
+    statement: |
+      Le poids des colis d'un entrepôt suit une loi normale de moyenne 2,4 kg et d'écart-type 0,5 kg. Calculez avec `scipy.stats` :
+
+      - `p_leger` : la probabilité qu'un colis pèse moins de 1,5 kg ;
+      - `p_hors_norme` : la probabilité qu'il pèse plus de 3,5 kg ;
+      - `seuil_99` : le poids dépassé par seulement 1 % des colis.
+    starter_code: |
+      from scipy import stats
+
+      poids = stats.norm(loc=2.4, scale=0.5)
+
+      p_leger = None
+      p_hors_norme = None
+      seuil_99 = None
+      print(p_leger, p_hors_norme, seuil_99)
+    hints:
+      - "`poids.cdf(1.5)` donne P(X ≤ 1,5)."
+      - "`poids.sf(3.5)` donne P(X > 3,5)."
+      - "`poids.ppf(0.99)` donne le quantile à 99 %."
+    solution: |
+      from scipy import stats
+
+      poids = stats.norm(loc=2.4, scale=0.5)
+
+      p_leger = poids.cdf(1.5)
+      p_hors_norme = poids.sf(3.5)
+      seuil_99 = poids.ppf(0.99)
+      print(p_leger, p_hors_norme, seuil_99)
+    explanations:
+      1: "Le module des lois de probabilité de SciPy."
+      3: "Une loi normale figée avec ses paramètres."
+      5: "La fonction de répartition, environ 0.036."
+      6: "La fonction de survie, environ 0.014."
+      7: "La fonction quantile, inverse de la fonction de répartition, environ 3.56 kg."
+      8: "Affiche les trois résultats."
+    check: |
+      from scipy import stats
+      assert p_leger is not None and p_hors_norme is not None and seuil_99 is not None, "Calculez les trois valeurs."
+      assert abs(p_leger - stats.norm.cdf(-1.8)) < 1e-9, f"p_leger vaut {p_leger}."
+      assert abs(p_hors_norme - stats.norm.sf(2.2)) < 1e-9, f"p_hors_norme vaut {p_hors_norme}."
+      assert abs(seuil_99 - (2.4 + 0.5 * stats.norm.ppf(0.99))) < 1e-9, f"seuil_99 vaut {seuil_99}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-poisson
+    title: Des appels selon une loi de Poisson
+    difficulty: facile
+    objective: Calculer des probabilités avec la loi de Poisson.
+    statement: |
+      Une hotline reçoit en moyenne 4 appels par quart d'heure. Calculez avec `scipy.stats.poisson` :
+
+      - `p_aucun` : la probabilité de ne recevoir aucun appel en un quart d'heure ;
+      - `p_debordement` : la probabilité de recevoir **6 appels ou plus** ;
+      - `p_heure_calme` : la probabilité de recevoir au plus 10 appels en **une heure**.
+    starter_code: |
+      from scipy import stats
+
+      lam = 4
+
+      p_aucun = None
+      p_debordement = None
+      p_heure_calme = None
+      print(p_aucun, p_debordement, p_heure_calme)
+    hints:
+      - "`stats.poisson.pmf(0, lam)` donne P(X = 0)."
+      - "P(X ≥ 6) = P(X > 5) = `stats.poisson.sf(5, lam)`."
+      - "Sur une heure, le paramètre est multiplié par 4 : λ = 16."
+    solution: |
+      from scipy import stats
+
+      lam = 4
+
+      p_aucun = stats.poisson.pmf(0, lam)
+      p_debordement = stats.poisson.sf(5, lam)
+      p_heure_calme = stats.poisson.cdf(10, 4 * lam)
+      print(p_aucun, p_debordement, p_heure_calme)
+    explanations:
+      1: "Le module des lois de SciPy."
+      3: "Quatre appels par quart d'heure en moyenne."
+      5: "e^-4, environ 0.018."
+      6: "La fonction de survie en 5 donne P(X ≥ 6), environ 0.215."
+      7: "Le nombre moyen d'appels est proportionnel à la durée, d'où λ = 16 sur une heure ; environ 0.077."
+      8: "Affiche les trois probabilités."
+    check: |
+      import math
+      from scipy import stats
+      assert p_aucun is not None and p_debordement is not None and p_heure_calme is not None, "Calculez les trois valeurs."
+      assert abs(p_aucun - math.exp(-4)) < 1e-12, f"p_aucun vaut {p_aucun}."
+      assert abs(p_debordement - (1 - stats.poisson.cdf(5, 4))) < 1e-12, f"p_debordement vaut {p_debordement} ; attention, 6 ou plus."
+      assert abs(p_heure_calme - stats.poisson.cdf(10, 16)) < 1e-12, f"p_heure_calme vaut {p_heure_calme} ; quel est λ sur une heure ?"
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-ajustement
+    title: Ajuster une loi de Poisson
+    difficulty: intermediaire
+    objective: Estimer un paramètre et calculer les effectifs attendus.
+    statement: |
+      La Series `pannes` contient le nombre de pannes par semaine d'un parc de machines. Calculez :
+
+      - `lam` : l'estimation du paramètre de la loi de Poisson ;
+      - `attendus` : une Series indexée de 0 à 5 contenant le nombre de semaines attendues avec exactement $k$ pannes (effectif total × probabilité de Poisson), arrondi à 1 décimale ;
+      - `observes` : une Series indexée de 0 à 5 contenant le nombre de semaines observées avec exactement $k$ pannes (0 si aucune).
+    starter_code: |
+      import pandas as pd
+      from scipy import stats
+
+      pannes = pd.Series([1, 0, 2, 1, 3, 0, 1, 2, 1, 0, 4, 1, 2, 0, 1, 1, 2, 3, 0, 1])
+
+      lam = None
+      attendus = None
+      observes = None
+      print(lam, attendus, observes, sep="\n")
+    hints:
+      - "L'estimateur de λ est la moyenne : `pannes.mean()`."
+      - "`stats.poisson.pmf(range(6), lam)` donne les probabilités de 0 à 5."
+      - "`pannes.value_counts().reindex(range(6), fill_value=0)` compte les observés, y compris les valeurs absentes."
+    solution: |
+      import pandas as pd
+      from scipy import stats
+
+      pannes = pd.Series([1, 0, 2, 1, 3, 0, 1, 2, 1, 0, 4, 1, 2, 0, 1, 1, 2, 3, 0, 1])
+
+      lam = pannes.mean()
+      k = range(6)
+      attendus = pd.Series(len(pannes) * stats.poisson.pmf(k, lam), index=k).round(1)
+      observes = pannes.value_counts().reindex(k, fill_value=0)
+      print(lam, attendus, observes, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      2: "Les lois de SciPy."
+      4: "Vingt semaines d'observation."
+      6: "La moyenne observée, 1.3, estime le paramètre λ."
+      7: "Les valeurs de 0 à 5 pannes."
+      8: "Effectifs attendus, vingt semaines fois la probabilité de chaque valeur."
+      9: "Effectifs observés, dans le même ordre, avec 0 pour 5 pannes."
+      10: "Affiche les trois résultats, à comparer ligne par ligne."
+    check: |
+      import pandas as pd
+      from scipy import stats
+      assert lam == 1.3, f"lam vaut {lam}."
+      assert isinstance(attendus, pd.Series) and list(attendus.index) == list(range(6)), "attendus doit être une Series indexée de 0 à 5."
+      assert attendus.tolist() == (20 * stats.poisson.pmf(range(6), 1.3)).round(1).tolist(), f"attendus : {attendus.tolist()}."
+      assert isinstance(observes, pd.Series) and observes.tolist() == [5, 8, 4, 2, 1, 0], f"observes : {observes.tolist() if observes is not None else None}."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-tcl
+    title: Vérifier le théorème central limite
+    difficulty: intermediaire
+    objective: Mesurer par simulation l'erreur standard d'une moyenne.
+    statement: |
+      Les durées de traitement d'un dossier suivent une loi exponentielle de moyenne 20 minutes (écart-type 20). Avec `rng = np.random.default_rng(1)`, simulez 10 000 échantillons de 25 dossiers et calculez :
+
+      - `moyennes` : le tableau NumPy des 10 000 moyennes d'échantillon ;
+      - `erreur_standard_simulee` : l'écart-type de ces moyennes ;
+      - `erreur_standard_theorique` : $\sigma / \sqrt{n}$.
+    starter_code: |
+      import numpy as np
+
+      rng = np.random.default_rng(1)
+      n, repetitions = 25, 10_000
+
+      moyennes = None
+      erreur_standard_simulee = None
+      erreur_standard_theorique = None
+      print(erreur_standard_simulee, erreur_standard_theorique)
+    hints:
+      - "`rng.exponential(20, size=(repetitions, n))` crée un échantillon par ligne."
+      - "`.mean(axis=1)` donne la moyenne de chaque ligne."
+      - "L'erreur standard théorique vaut `20 / np.sqrt(n)`, soit 4."
+    solution: |
+      import numpy as np
+
+      rng = np.random.default_rng(1)
+      n, repetitions = 25, 10_000
+
+      moyennes = rng.exponential(20, size=(repetitions, n)).mean(axis=1)
+      erreur_standard_simulee = moyennes.std()
+      erreur_standard_theorique = 20 / np.sqrt(n)
+      print(erreur_standard_simulee, erreur_standard_theorique)
+    explanations:
+      1: "Import de NumPy."
+      3: "Générateur reproductible."
+      4: "Taille de chaque échantillon et nombre d'échantillons."
+      6: "Chaque ligne est un échantillon de 25 durées ; on garde sa moyenne."
+      7: "La dispersion des moyennes d'un échantillon à l'autre."
+      8: "La théorie prévoit 20 divisé par 5, soit 4."
+      9: "Les deux valeurs sont très proches."
+    check: |
+      import numpy as np
+      assert isinstance(moyennes, np.ndarray) and moyennes.shape == (10_000,), "moyennes doit contenir 10 000 valeurs."
+      assert abs(moyennes.mean() - 20) < 0.2, f"La moyenne des moyennes ({moyennes.mean():.2f}) devrait être proche de 20."
+      assert erreur_standard_theorique == 4.0, f"erreur_standard_theorique vaut {erreur_standard_theorique}."
+      assert abs(erreur_standard_simulee - 4) < 0.15, f"erreur_standard_simulee vaut {erreur_standard_simulee}."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-intervalle
+    title: Un intervalle de confiance
+    difficulty: intermediaire
+    objective: Construire un intervalle de confiance à 95 % pour une moyenne et une proportion.
+    statement: |
+      Écrivez deux fonctions qui renvoient un tuple `(bas, haut)` :
+
+      - `ic_moyenne(echantillon)` : l'intervalle à 95 % de la moyenne, $\bar{x} \pm 1{,}96 \, s / \sqrt{n}$ avec $s$ l'écart-type **d'échantillon** ;
+      - `ic_proportion(succes, n)` : l'intervalle à 95 % d'une proportion, $\hat{p} \pm 1{,}96 \sqrt{\hat{p}(1-\hat{p})/n}$.
+    starter_code: |
+      import numpy as np
+
+
+      def ic_moyenne(echantillon):
+          m = np.mean(echantillon)
+          return m, m
+
+
+      def ic_proportion(succes, n):
+          p = succes / n
+          return p, p
+
+
+      print(ic_moyenne([212, 198, 240, 225, 190, 205, 231, 219, 208, 222]))
+      print(ic_proportion(84, 400))
+    hints:
+      - "`np.std(echantillon, ddof=1)` donne l'écart-type d'échantillon."
+      - "L'erreur standard de la moyenne vaut `s / np.sqrt(n)`."
+      - "L'erreur standard d'une proportion vaut `np.sqrt(p * (1 - p) / n)`."
+    solution: |
+      import numpy as np
+
+
+      def ic_moyenne(echantillon):
+          x = np.asarray(echantillon, dtype=float)
+          m = x.mean()
+          marge = 1.96 * x.std(ddof=1) / np.sqrt(len(x))
+          return m - marge, m + marge
+
+
+      def ic_proportion(succes, n):
+          p = succes / n
+          marge = 1.96 * np.sqrt(p * (1 - p) / n)
+          return p - marge, p + marge
+
+
+      print(ic_moyenne([212, 198, 240, 225, 190, 205, 231, 219, 208, 222]))
+      print(ic_proportion(84, 400))
+    explanations:
+      1: "Import de NumPy."
+      4: "Intervalle de confiance d'une moyenne."
+      5: "Conversion en tableau de nombres."
+      6: "La moyenne de l'échantillon."
+      7: "La marge vaut 1,96 erreur standard ; l'écart-type est calculé avec ddof=1."
+      8: "L'intervalle est centré sur la moyenne."
+      11: "Intervalle de confiance d'une proportion."
+      12: "La proportion observée."
+      13: "L'erreur standard d'une proportion."
+      14: "L'intervalle est centré sur la proportion."
+      17: "Dix mesures, intervalle d'environ 203 à 227."
+      18: "84 succès sur 400, intervalle d'environ 0.17 à 0.25."
+    check: |
+      import numpy as np
+      x = np.array([212, 198, 240, 225, 190, 205, 231, 219, 208, 222], dtype=float)
+      marge = 1.96 * x.std(ddof=1) / np.sqrt(10)
+      bas, haut = ic_moyenne(list(x))
+      assert abs(bas - (x.mean() - marge)) < 1e-9 and abs(haut - (x.mean() + marge)) < 1e-9, f"ic_moyenne : ({bas}, {haut}) ; vérifiez ddof=1."
+      b2, h2 = ic_proportion(84, 400)
+      m2 = 1.96 * np.sqrt(0.21 * 0.79 / 400)
+      assert abs(b2 - (0.21 - m2)) < 1e-9 and abs(h2 - (0.21 + m2)) < 1e-9, f"ic_proportion : ({b2}, {h2})."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-bootstrap
+    title: Un bootstrap de la médiane
+    difficulty: avance
+    objective: Estimer l'incertitude d'une médiane par rééchantillonnage.
+    statement: |
+      Écrivez la fonction `ic_bootstrap_mediane(donnees, n_boot, rng)` qui :
+
+      1. tire `n_boot` rééchantillons **avec remise** de même taille que `donnees`, avec le générateur `rng` ;
+      2. calcule la médiane de chacun ;
+      3. renvoie le tuple `(bas, haut)` des quantiles 2,5 % et 97,5 % de ces médianes.
+    starter_code: |
+      import numpy as np
+
+      loyers = np.array([4200, 3800, 5100, 4500, 6200, 3900, 4700, 5500, 4100, 12000,
+                         4400, 4900, 3600, 5800, 4300, 4600, 5200, 4000, 7500, 4800])
+
+
+      def ic_bootstrap_mediane(donnees, n_boot, rng):
+          m = np.median(donnees)
+          return m, m
+
+
+      print(ic_bootstrap_mediane(loyers, 5000, np.random.default_rng(0)))
+    hints:
+      - "`rng.choice(donnees, size=(n_boot, len(donnees)), replace=True)` crée tous les rééchantillons d'un coup."
+      - "`np.median(..., axis=1)` calcule la médiane de chaque ligne."
+      - "`np.quantile(medianes, [0.025, 0.975])` donne les bornes."
+    solution: |
+      import numpy as np
+
+      loyers = np.array([4200, 3800, 5100, 4500, 6200, 3900, 4700, 5500, 4100, 12000,
+                         4400, 4900, 3600, 5800, 4300, 4600, 5200, 4000, 7500, 4800])
+
+
+      def ic_bootstrap_mediane(donnees, n_boot, rng):
+          reechantillons = rng.choice(donnees, size=(n_boot, len(donnees)), replace=True)
+          medianes = np.median(reechantillons, axis=1)
+          bas, haut = np.quantile(medianes, [0.025, 0.975])
+          return bas, haut
+
+
+      print(ic_bootstrap_mediane(loyers, 5000, np.random.default_rng(0)))
+    explanations:
+      1: "Import de NumPy."
+      3: "Vingt loyers, dont deux très élevés."
+      4: "Suite des loyers."
+      7: "La fonction reçoit les données, le nombre de rééchantillons et le générateur."
+      8: "Chaque ligne est un rééchantillon de 20 loyers tirés avec remise."
+      9: "La médiane de chaque rééchantillon."
+      10: "Les quantiles 2,5 % et 97,5 % des médianes forment l'intervalle percentile."
+      11: "Renvoie les deux bornes."
+      14: "Affiche un intervalle d'environ 4 300 à 5 100 MAD autour de la médiane 4 650."
+    check: |
+      import numpy as np
+      bas, haut = ic_bootstrap_mediane(loyers, 5000, np.random.default_rng(0))
+      assert bas < np.median(loyers) < haut, f"L'intervalle ({bas}, {haut}) doit contenir la médiane observée."
+      assert 4000 <= bas <= 4500 and 4800 <= haut <= 5400, f"Intervalle inattendu : ({bas}, {haut})."
+      r1 = ic_bootstrap_mediane(loyers, 2000, np.random.default_rng(7))
+      r2 = ic_bootstrap_mediane(loyers, 2000, np.random.default_rng(7))
+      assert r1 == r2, "Utilisez le générateur rng reçu en paramètre pour un résultat reproductible."
+      b2, h2 = ic_bootstrap_mediane(np.array([5.0] * 10), 500, np.random.default_rng(1))
+      assert b2 == h2 == 5.0, "Des données constantes donnent un intervalle réduit à un point."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-stratifie
+    title: Un échantillon stratifié
+    difficulty: avance
+    objective: Tirer un échantillon dont la composition respecte celle de la population.
+    statement: |
+      Écrivez la fonction `echantillon_stratifie(df, strate, n, rng)` qui tire un échantillon d'environ `n` lignes de `df` en respectant la proportion de chaque modalité de la colonne `strate` :
+
+      - pour chaque strate, la taille tirée vaut `round(n × effectif de la strate / effectif total)` ;
+      - les lignes sont tirées **sans remise**, avec `rng` (passez-le à `DataFrame.sample` via `random_state=rng`) ;
+      - la fonction renvoie un DataFrame qui conserve les index d'origine.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(3)
+      clients = pd.DataFrame({
+          "region": ["Nord"] * 500 + ["Centre"] * 300 + ["Sud"] * 200,
+          "panier": np.round(rng.lognormal(5.5, 0.5, 1000), 2),
+      })
+
+
+      def echantillon_stratifie(df, strate, n, rng):
+          return df.sample(n, random_state=rng)
+
+
+      ech = echantillon_stratifie(clients, "region", 50, np.random.default_rng(0))
+      print(ech["region"].value_counts())
+    hints:
+      - "`df.groupby(strate)` permet de traiter chaque strate séparément."
+      - "Pour une strate `groupe`, la taille vaut `round(n * len(groupe) / len(df))`."
+      - "Rassemblez les morceaux avec `pd.concat([...])`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(3)
+      clients = pd.DataFrame({
+          "region": ["Nord"] * 500 + ["Centre"] * 300 + ["Sud"] * 200,
+          "panier": np.round(rng.lognormal(5.5, 0.5, 1000), 2),
+      })
+
+
+      def echantillon_stratifie(df, strate, n, rng):
+          morceaux = []
+          for _, groupe in df.groupby(strate):
+              taille = round(n * len(groupe) / len(df))
+              morceaux.append(groupe.sample(taille, replace=False, random_state=rng))
+          return pd.concat(morceaux)
+
+
+      ech = echantillon_stratifie(clients, "region", 50, np.random.default_rng(0))
+      print(ech["region"].value_counts())
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Générateur pour créer les données."
+      5: "Mille clients répartis inégalement entre trois régions."
+      6: "Cinq cents au Nord, trois cents au Centre, deux cents au Sud."
+      7: "Un panier moyen par client."
+      8: "Fin du DataFrame."
+      11: "La fonction reçoit les données, la colonne de strate, la taille voulue et le générateur."
+      12: "Les échantillons de chaque strate."
+      13: "Parcours des strates."
+      14: "La taille est proportionnelle au poids de la strate dans la population."
+      15: "Tirage sans remise dans la strate."
+      16: "Les morceaux sont rassemblés, avec leurs index d'origine."
+      19: "Un échantillon de 50 clients."
+      20: "Affiche 25 au Nord, 15 au Centre et 10 au Sud."
+    check: |
+      import numpy as np
+      ech = echantillon_stratifie(clients, "region", 50, np.random.default_rng(0))
+      assert ech["region"].value_counts().to_dict() == {"Nord": 25, "Centre": 15, "Sud": 10}, f"Effectifs : {ech['region'].value_counts().to_dict()}."
+      assert ech.index.is_unique and ech.index.isin(clients.index).all(), "Les lignes doivent être tirées sans remise et garder leurs index."
+      assert (clients.loc[ech.index, "panier"].values == ech["panier"].values).all()
+      ech2 = echantillon_stratifie(clients, "region", 100, np.random.default_rng(1))
+      assert ech2["region"].value_counts().to_dict() == {"Nord": 50, "Centre": 30, "Sud": 20}
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quelle loi modélise le nombre de clients qui cliquent parmi 500 visiteurs, chacun cliquant avec la même probabilité ?
+        choices:
+          - text: La loi binomiale
+            correct: true
+          - text: La loi exponentielle
+          - text: La loi uniforme
+          - text: La loi normale
+        explanation: C'est un nombre de succès parmi n essais indépendants.
+        review: theorie
+      - type: single
+        prompt: Pour une loi de Poisson de paramètre λ, que valent l'espérance et la variance ?
+        choices:
+          - text: Toutes deux λ
+            correct: true
+          - text: λ et λ²
+          - text: λ et √λ
+          - text: 1/λ et 1/λ²
+        explanation: L'égalité de la moyenne et de la variance est caractéristique de la loi de Poisson.
+        review: theorie
+      - type: single
+        prompt: Que renvoie `stats.norm.ppf(0.975)` ?
+        choices:
+          - text: Environ 1,96
+            correct: true
+          - text: Environ 0,975
+          - text: Environ 0,025
+          - text: Environ 2,58
+        explanation: ppf est la fonction quantile ; 97,5 % de la loi normale standard est sous 1,96.
+        review: theorie
+      - type: single
+        prompt: Selon le théorème central limite, comment évolue l'écart-type de la moyenne d'un échantillon de taille n ?
+        choices:
+          - text: Il vaut σ / √n.
+            correct: true
+          - text: Il vaut σ.
+          - text: Il vaut σ / n.
+          - text: Il vaut σ × √n.
+        explanation: C'est l'erreur standard ; elle diminue avec la racine de n.
+        review: theorie
+      - type: single
+        prompt: Les arrivées de clients suivent une loi de Poisson. Quelle loi suit la durée entre deux arrivées ?
+        choices:
+          - text: La loi exponentielle
+            correct: true
+          - text: La loi binomiale
+          - text: La loi normale
+          - text: La loi de Poisson
+        explanation: Nombre d'événements (Poisson) et durée entre événements (exponentielle) décrivent le même phénomène.
+        review: explications
+      - type: single
+        prompt: Que fait le bootstrap ?
+        choices:
+          - text: Il recalcule un indicateur sur de nombreux rééchantillonnages avec remise pour estimer son incertitude.
+            correct: true
+          - text: Il augmente la taille de l'échantillon en ajoutant des données réelles.
+          - text: Il supprime les valeurs extrêmes.
+          - text: Il transforme une loi quelconque en loi normale.
+        explanation: Il fonctionne pour la moyenne, la médiane, un centile ou n'importe quel indicateur.
+        review: code
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle est l'espérance d'une loi binomiale B(200, 0,05) ?
+        choices:
+          - text: "10"
+            correct: true
+          - text: "9,5"
+          - text: "200"
+          - text: "0,05"
+        explanation: E = n × p = 200 × 0,05.
+        review: theorie
+      - type: single
+        prompt: Pour une variable continue, que vaut P(X = 2,5) ?
+        choices:
+          - text: "0"
+            correct: true
+          - text: La densité en 2,5
+          - text: La fonction de répartition en 2,5
+          - text: "1"
+        explanation: Seuls les intervalles ont une probabilité non nulle ; elle vaut l'aire sous la densité.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          from scipy import stats
+          print(round(stats.norm.cdf(0), 2), round(stats.norm.cdf(1) - stats.norm.cdf(-1), 2))
+        choices:
+          - text: "`0.5 0.68`"
+            correct: true
+          - text: "`0.0 0.68`"
+          - text: "`0.5 0.95`"
+          - text: "`0.5 1.0`"
+        explanation: La loi normale standard est symétrique en 0 ; 68 % des valeurs sont à moins d'un écart-type.
+        review: theorie
+      - type: single
+        prompt: Des tailles suivent N(175, 7²). Quel est le score z d'une personne de 189 cm ?
+        choices:
+          - text: "2"
+            correct: true
+          - text: "14"
+          - text: "1,96"
+          - text: "-2"
+        explanation: z = (189 - 175) / 7.
+        review: theorie
+      - type: single
+        prompt: On observe sur des données de comptage une variance bien plus grande que la moyenne. Qu'en conclure ?
+        choices:
+          - text: Une loi de Poisson simple est probablement inadaptée (surdispersion).
+            correct: true
+          - text: La loi de Poisson est parfaitement adaptée.
+          - text: Les données sont normales.
+          - text: Il y a une erreur de calcul.
+        explanation: Pour une loi de Poisson, variance et moyenne sont égales.
+        review: explications
+      - type: single
+        prompt: Que signifie la propriété d'absence de mémoire de la loi exponentielle ?
+        choices:
+          - text: Avoir déjà attendu ne change pas la probabilité de devoir encore attendre une durée donnée.
+            correct: true
+          - text: La loi oublie ses paramètres.
+          - text: La durée moyenne diminue avec le temps.
+          - text: Les valeurs passées sont effacées.
+        explanation: P(T > s + t | T > s) = P(T > t).
+        review: explications
+      - type: single
+        prompt: Pour diviser par 2 la marge d'erreur d'un sondage, par combien faut-il multiplier la taille de l'échantillon ?
+        choices:
+          - text: "4"
+            correct: true
+          - text: "2"
+          - text: "√2"
+          - text: "8"
+        explanation: La marge d'erreur est proportionnelle à 1 / √n.
+        review: demo
+      - type: single
+        prompt: Que vaut la médiane d'une loi log-normale dont le logarithme suit N(μ, σ²) ?
+        choices:
+          - text: e^μ
+            correct: true
+          - text: μ
+          - text: e^(μ + σ²/2)
+          - text: σ
+        explanation: e^(μ + σ²/2) est la moyenne, supérieure à la médiane.
+        review: explications
+      - type: single
+        prompt: Qu'est-ce qu'un intervalle de confiance à 95 % ?
+        choices:
+          - text: Un intervalle construit par une méthode qui contient la vraie valeur dans 95 % des échantillons.
+            correct: true
+          - text: Un intervalle qui contient 95 % des données.
+          - text: Un intervalle dont la vraie valeur a 95 % de chances d'être le centre.
+          - text: Un intervalle qui contient toujours la vraie valeur.
+        explanation: La garantie porte sur la méthode, répétée sur de nombreux échantillons.
+        review: theorie
+      - type: multiple
+        prompt: Quels phénomènes une loi de Poisson modélise-t-elle souvent bien ?
+        choices:
+          - text: Le nombre d'appels reçus par heure
+            correct: true
+          - text: Le nombre de pannes par mois d'un parc de machines
+            correct: true
+          - text: Le nombre d'accidents par jour sur une route
+            correct: true
+          - text: La taille des adultes
+        explanation: La taille est une grandeur continue, plutôt normale.
+        review: theorie
+      - type: single
+        prompt: Pourquoi la loi normale peut-elle sous-estimer les risques financiers extrêmes ?
+        choices:
+          - text: Parce que les rendements réels ont des queues plus épaisses que la loi normale.
+            correct: true
+          - text: Parce qu'elle est asymétrique.
+          - text: Parce qu'elle n'a pas de moyenne.
+          - text: Parce qu'elle est discrète.
+        explanation: Les écarts de plus de 4 ou 5 écarts-types y sont bien plus fréquents que prévu.
+        review: demo
+      - type: truefalse
+        prompt: Le théorème central limite s'applique aux moyennes même si la loi des observations est très asymétrique, à condition que n soit assez grand.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Plus la loi de départ est asymétrique, plus il faut un n grand.
+        review: demo
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m03-c03-tp-embouteillage
+    kind: tp
+    title: Le contrôle qualité d'une usine d'embouteillage
+    expected: "Taux de bouteilles hors tolérance :"
+    estimated_hours: 2
+    context: |
+      Une usine d'eau minérale remplit des bouteilles de 1,5 L. La réglementation tolère un volume entre 1 485 et 1 515 mL. Le service qualité prélève des bouteilles chaque heure et compte les défauts d'étiquetage. Vous analysez une journée de production (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(17)
+      heures = np.repeat(np.arange(6, 22), 20)                        # 16 heures, 20 bouteilles prélevées par heure
+      derive = np.where(heures >= 17, 4.0, 0.0)                       # dérive de la machine en fin de journée
+      prelevements = pd.DataFrame({"heure": heures,
+                                   "volume_ml": rng.normal(1502 + derive, 6, len(heures)).round(1)})
+      defauts_etiquette = pd.Series(rng.poisson(1.8, 16), index=np.arange(6, 22), name="defauts")
+      print(prelevements.head())
+      print(defauts_etiquette.head())
+      ```
+    objectives:
+      - Modéliser un procédé par une loi normale et une loi de Poisson
+      - Calculer des taux de non-conformité et des intervalles de confiance
+      - Détecter une dérive grâce à l'erreur standard
+    steps:
+      - title: Modèle normal
+        instructions: |
+          Estimez la moyenne et l'écart-type du volume sur les heures 6 à 16. Avec la loi normale ajustée, calculez la proportion attendue de bouteilles hors tolérance.
+      - title: Intervalle de confiance
+        instructions: |
+          Donnez l'intervalle de confiance à 95 % du volume moyen sur cette période. Le procédé est-il centré sur 1 500 mL ?
+      - title: Carte de contrôle
+        instructions: |
+          Calculez la moyenne de chaque heure et les limites de contrôle μ ± 3 σ / √20. Quelles heures sortent des limites ?
+      - title: Défauts d'étiquetage
+        instructions: |
+          Estimez λ, comparez la moyenne et la variance, et calculez la probabilité qu'une heure compte 5 défauts ou plus.
+      - title: Bilan
+        instructions: |
+          Proportion de bouteilles hors tolérance sur toute la journée, observée et prévue après la dérive.
+    deliverables:
+      - Le notebook d'analyse avec la carte de contrôle
+      - Une note de deux paragraphes pour le responsable de production
+    criteria:
+      - {label: Ajustement des lois et calculs de probabilités, points: 35}
+      - {label: Intervalle de confiance et carte de contrôle, points: 30}
+      - {label: Détection et interprétation de la dérive, points: 20}
+      - {label: Clarté de la note, points: 15}
+    solution: |
+      **Résultat attendu** : le procédé est légèrement décentré (environ 1 502 mL) mais conforme le matin ; à partir de 17 h, la dérive de 4 mL fait sortir des moyennes horaires des limites de contrôle (18 h et 21 h sur cette journée) et multiplie par plus de trois le taux de bouteilles hors tolérance prévu par le modèle (de 1,8 % à 6,4 %).
+
+      ```python
+      import matplotlib.pyplot as plt
+      from scipy import stats
+
+      reference = prelevements[prelevements["heure"] <= 16]["volume_ml"]
+      mu, sigma = reference.mean(), reference.std()
+      loi = stats.norm(mu, sigma)
+      p_hors = loi.cdf(1485) + loi.sf(1515)
+      print(f"μ = {mu:.2f}, σ = {sigma:.2f}, hors tolérance attendu : {p_hors:.2%}")
+
+      marge = 1.96 * sigma / np.sqrt(len(reference))
+      print(f"IC 95 % du volume moyen : [{mu - marge:.2f} ; {mu + marge:.2f}]")
+
+      par_heure = prelevements.groupby("heure")["volume_ml"].mean()
+      lcl, ucl = mu - 3 * sigma / np.sqrt(20), mu + 3 * sigma / np.sqrt(20)
+      print("Heures hors contrôle :", par_heure[(par_heure < lcl) | (par_heure > ucl)].index.tolist())
+      plt.plot(par_heure, "o-")
+      plt.axhline(ucl, color="red", linestyle="--")
+      plt.axhline(lcl, color="red", linestyle="--")
+      plt.axhline(mu, color="grey")
+      plt.title("Carte de contrôle des moyennes horaires")
+      plt.show()
+
+      lam = defauts_etiquette.mean()
+      print(f"λ = {lam:.2f}, variance = {defauts_etiquette.var():.2f}, P(≥ 5 défauts) = {stats.poisson.sf(4, lam):.3f}")
+
+      hors = ~prelevements["volume_ml"].between(1485, 1515)
+      apres = stats.norm(mu + 4, sigma)
+      print(f"Hors tolérance prévu après dérive : {apres.cdf(1485) + apres.sf(1515):.2%}")
+      print(f"Taux de bouteilles hors tolérance : {hors.mean():.2%} (observé sur la journée)")
+      ```
+
+      **Explications**
+
+      - La loi normale ajustée sur une période **stable** sert de référence ; c'est elle qui fixe les limites de contrôle.
+      - Les limites portent sur des **moyennes** de 20 bouteilles : leur écart-type est σ / √20, d'où des limites bien plus serrées que la tolérance sur une bouteille.
+      - Un décalage de 4 mL est invisible sur une bouteille isolée, mais flagrant sur les moyennes horaires : c'est tout l'intérêt de l'erreur standard.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m03-c03-projet-centre-appels
+    kind: projet
+    title: Dimensionner un centre d'appels
+    expected: "Nombre de conseillers recommandé :"
+    estimated_hours: 3
+    context: |
+      Le service client d'un opérateur télécom reçoit des appels dont le nombre varie selon l'heure. La direction veut savoir combien de conseillers placer sur le créneau de pointe (18 h - 19 h) pour que **80 % des appels soient décrochés en moins de 30 secondes**. Vous disposez de l'historique d'un mois (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(10)
+      appels = []
+      for jour in range(30):
+          n = rng.poisson(110)                                      # appels entre 18 h et 19 h
+          arrivees = np.sort(rng.uniform(0, 3600, n))               # instants d'arrivée en secondes
+          durees = rng.exponential(4.5 * 60, n)                     # durées de conversation
+          appels.append(pd.DataFrame({"jour": jour, "arrivee_s": arrivees.round(1), "duree_s": durees.round(1)}))
+      historique = pd.concat(appels, ignore_index=True)
+      print(historique.groupby("jour").size().describe())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Vérifier que le **nombre d'appels** par jour est compatible avec une loi de Poisson (moyenne, variance, comparaison des fréquences) et estimer λ.
+      2. Vérifier que les **intervalles entre arrivées** et les **durées** sont compatibles avec des lois exponentielles (moyennes, médianes, histogrammes).
+      3. Écrire un **simulateur** de file d'attente : arrivées de Poisson, durées exponentielles, `c` conseillers, premier arrivé premier servi ; il renvoie le temps d'attente de chaque appel.
+      4. Pour `c` de 6 à 14, simuler 200 créneaux et estimer la proportion d'appels décrochés en moins de 30 secondes, avec un intervalle de confiance.
+      5. Recommander le plus petit nombre de conseillers qui atteint l'objectif, et le taux d'occupation correspondant.
+
+      **Bonus** : comparer avec la formule d'Erlang C, et étudier la sensibilité à une hausse de 20 % du nombre d'appels.
+    objectives:
+      - Identifier et ajuster des lois à partir de données réelles
+      - Construire une simulation à partir de lois de probabilité
+      - Transformer une estimation en décision chiffrée
+    deliverables:
+      - Le simulateur et l'analyse
+      - Une note de recommandation pour la direction
+    criteria:
+      - {label: Ajustement et vérification des lois, points: 25}
+      - {label: Simulateur correct, points: 35}
+      - {label: Estimation avec incertitude, points: 20}
+      - {label: Recommandation argumentée, points: 20}
+    solution: |
+      **Résultats de référence** : environ 108 appels par heure et 4,5 minutes de conversation en moyenne, soit une charge d'environ 8,2 conseillers occupés en permanence. L'objectif de 80 % n'est atteint qu'à partir de 11 conseillers (environ 86 % des appels décrochés en moins de 30 secondes, pour une occupation de 74 %).
+
+      ```python
+      import heapq
+      from scipy import stats
+
+      par_jour = historique.groupby("jour").size()
+      lam = par_jour.mean()
+      print(f"λ = {lam:.1f} appels/h, variance {par_jour.var():.1f}")
+      inter = historique.groupby("jour")["arrivee_s"].diff().dropna()
+      print(f"Intervalle moyen {inter.mean():.1f} s (médiane {inter.median():.1f}, théorie exponentielle {inter.mean() * np.log(2):.1f})")
+      duree_moy = historique["duree_s"].mean()
+      print(f"Durée moyenne {duree_moy:.0f} s ; charge = {lam * duree_moy / 3600:.2f} conseillers")
+
+      def simuler(c, lam, duree_moy, rng):
+          n = rng.poisson(lam)
+          arrivees = np.sort(rng.uniform(0, 3600, n))
+          durees = rng.exponential(duree_moy, n)
+          libres = [0.0] * c                                 # instant où chaque conseiller se libère
+          attentes = np.empty(n)
+          for i in range(n):
+              libre = heapq.heappop(libres)
+              debut = max(arrivees[i], libre)
+              attentes[i] = debut - arrivees[i]
+              heapq.heappush(libres, debut + durees[i])
+          return attentes
+
+      sim = np.random.default_rng(1)
+      resultats = []
+      for c in range(6, 15):
+          attentes = np.concatenate([simuler(c, lam, duree_moy, sim) for _ in range(200)])
+          p = np.mean(attentes <= 30)
+          resultats.append({"conseillers": c, "decroches_30s": p,
+                            "marge": 1.96 * np.sqrt(p * (1 - p) / len(attentes)),
+                            "occupation": lam * duree_moy / 3600 / c})
+      resultats = pd.DataFrame(resultats)
+      print(resultats.round(3))
+      recommande = int(resultats.loc[resultats["decroches_30s"] >= 0.8, "conseillers"].min())
+      print(f"Nombre de conseillers recommandé : {recommande}")
+      ```
+
+      **Points d'attention**
+
+      - Le simulateur garde dans un **tas** (`heapq`) l'instant où chaque conseiller se libère : chaque appel est pris par le premier conseiller disponible.
+      - Avec moins de conseillers que la charge moyenne (environ 8,2), la file s'allonge sans cesse : aucun objectif n'est atteignable.
+      - La relation entre le nombre de conseillers et le niveau de service est très **non linéaire** : passer de 9 à 11 conseillers fait monter le taux de 60 % à 86 %.
+      - La marge d'erreur de la simulation doit être petite devant l'écart à l'objectif de 80 % pour que la recommandation soit fiable.

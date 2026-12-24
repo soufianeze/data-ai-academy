@@ -1,0 +1,940 @@
+# Module 3, chapitre 6 : Algèbre linéaire
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les vecteurs, les matrices et l'analyse en composantes principales.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-norme-scalaire
+    title: Norme et produit scalaire à la main
+    difficulty: facile
+    objective: Programmer les opérations de base sur les vecteurs.
+    statement: |
+      Écrivez, **sans NumPy**, les fonctions :
+
+      - `produit_scalaire(u, v)` : la somme des produits terme à terme ;
+      - `norme(u)` : la racine carrée du produit scalaire de `u` avec lui-même ;
+      - `distance(u, v)` : la norme de la différence `u - v`.
+    starter_code: |
+      import math
+
+
+      def produit_scalaire(u, v):
+          return 0
+
+
+      def norme(u):
+          return 0
+
+
+      def distance(u, v):
+          return 0
+
+
+      print(produit_scalaire([1, 2, 3], [4, 5, 6]), norme([3, 4]), distance([1, 1], [4, 5]))
+    hints:
+      - "`sum(a * b for a, b in zip(u, v))` calcule le produit scalaire."
+      - "`math.sqrt(produit_scalaire(u, u))` donne la norme."
+      - "La différence : `[a - b for a, b in zip(u, v)]`."
+    solution: |
+      import math
+
+
+      def produit_scalaire(u, v):
+          return sum(a * b for a, b in zip(u, v))
+
+
+      def norme(u):
+          return math.sqrt(produit_scalaire(u, u))
+
+
+      def distance(u, v):
+          return norme([a - b for a, b in zip(u, v)])
+
+
+      print(produit_scalaire([1, 2, 3], [4, 5, 6]), norme([3, 4]), distance([1, 1], [4, 5]))
+    explanations:
+      1: "Le module math, pour la racine carrée."
+      4: "Le produit scalaire de deux vecteurs."
+      5: "La somme des produits des composantes de même rang."
+      8: "La norme d'un vecteur."
+      9: "La racine du produit scalaire du vecteur avec lui-même."
+      12: "La distance entre deux vecteurs."
+      13: "La norme de leur différence."
+      16: "Affiche 32, 5.0 et 5.0."
+    check: |
+      import numpy as np
+      assert produit_scalaire([1, 2, 3], [4, 5, 6]) == 32, "produit_scalaire([1, 2, 3], [4, 5, 6]) doit valoir 32."
+      assert abs(norme([3, 4]) - 5) < 1e-12, "norme([3, 4]) doit valoir 5."
+      assert abs(distance([1, 1], [4, 5]) - 5) < 1e-12, "distance([1, 1], [4, 5]) doit valoir 5."
+      u, v = [0.5, -2, 3, 1], [2, 1, -1, 4]
+      assert abs(distance(u, v) - np.linalg.norm(np.array(u) - np.array(v))) < 1e-12
+      assert "numpy" not in _code_, "Programmez sans NumPy."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-cosinus
+    title: Le client le plus proche
+    difficulty: facile
+    objective: Utiliser la similarité cosinus pour trouver un profil similaire.
+    statement: |
+      Écrivez la fonction `cosinus(u, v)` (avec NumPy), puis calculez `plus_proche` : le nom du client de `catalogue` dont le profil d'achat est le plus similaire (au sens du cosinus) à celui de `nouveau`.
+    starter_code: |
+      import numpy as np
+
+      # achats (en MAD) : livres, jeux vidéo, sport, cuisine
+      catalogue = {
+          "Nadia": np.array([800, 50, 120, 600]),
+          "Karim": np.array([100, 2400, 300, 50]),
+          "Leïla": np.array([150, 200, 1800, 250]),
+          "Omar": np.array([2600, 0, 400, 1700]),
+      }
+      nouveau = np.array([300, 10, 60, 220])
+
+
+      def cosinus(u, v):
+          return 0.0
+
+
+      plus_proche = None
+      print(plus_proche)
+    hints:
+      - "`u @ v / (np.linalg.norm(u) * np.linalg.norm(v))`."
+      - "`max(catalogue, key=lambda nom: cosinus(catalogue[nom], nouveau))` renvoie le nom qui maximise le cosinus."
+      - "Le nouveau client dépense peu, mais son profil ressemble à celui d'un gros acheteur de livres."
+    solution: |
+      import numpy as np
+
+      # achats (en MAD) : livres, jeux vidéo, sport, cuisine
+      catalogue = {
+          "Nadia": np.array([800, 50, 120, 600]),
+          "Karim": np.array([100, 2400, 300, 50]),
+          "Leïla": np.array([150, 200, 1800, 250]),
+          "Omar": np.array([2600, 0, 400, 1700]),
+      }
+      nouveau = np.array([300, 10, 60, 220])
+
+
+      def cosinus(u, v):
+          return float(u @ v / (np.linalg.norm(u) * np.linalg.norm(v)))
+
+
+      plus_proche = max(catalogue, key=lambda nom: cosinus(catalogue[nom], nouveau))
+      print(plus_proche)
+    explanations:
+      1: "Import de NumPy."
+      3: "Les quatre catégories de produits."
+      4: "Les profils d'achat de quatre clients."
+      5: "Une acheteuse de livres et d'articles de cuisine."
+      6: "Un acheteur de jeux vidéo."
+      7: "Une acheteuse d'articles de sport."
+      8: "Un très gros acheteur de livres et de cuisine."
+      9: "Fin du dictionnaire."
+      10: "Un nouveau client aux petits montants."
+      13: "La similarité cosinus de deux vecteurs."
+      14: "Le produit scalaire divisé par le produit des normes."
+      17: "Le client dont le profil a la même direction que celui du nouveau client."
+      18: "Affiche Nadia, dont les proportions sont les plus proches."
+    check: |
+      import numpy as np
+      assert abs(cosinus(np.array([1, 0]), np.array([0, 3]))) < 1e-12, "Deux vecteurs orthogonaux ont un cosinus nul."
+      assert abs(cosinus(np.array([1, 2]), np.array([3, 6])) - 1) < 1e-12, "Deux vecteurs proportionnels ont un cosinus de 1."
+      ref = max(catalogue, key=lambda n: catalogue[n] @ nouveau / (np.linalg.norm(catalogue[n]) * np.linalg.norm(nouveau)))
+      assert plus_proche == ref, f"plus_proche vaut {plus_proche!r}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-produit-matriciel
+    title: Un calcul de commandes
+    difficulty: facile
+    objective: Utiliser le produit matriciel pour agréger des données.
+    statement: |
+      La matrice `commandes` (magasins × produits) donne les quantités commandées, la matrice `caracteristiques` (produits × [prix unitaire, volume en m³]) décrit les produits. Calculez :
+
+      - `bilan` : la matrice magasins × [montant, volume] par un produit matriciel ;
+      - `magasin_max` : l'indice (0, 1 ou 2) du magasin dont la commande représente le plus grand volume.
+    starter_code: |
+      import numpy as np
+
+      commandes = np.array([[10, 5, 0, 2],
+                            [0, 8, 12, 1],
+                            [4, 0, 6, 10]])
+      caracteristiques = np.array([[250.0, 0.10],
+                                   [1200.0, 0.80],
+                                   [90.0, 0.05],
+                                   [450.0, 0.30]])
+
+      bilan = None
+      magasin_max = None
+      print(bilan, magasin_max)
+    hints:
+      - "Les dimensions : (3 × 4) @ (4 × 2) donne (3 × 2)."
+      - "`bilan = commandes @ caracteristiques`."
+      - "La colonne des volumes est `bilan[:, 1]` ; `np.argmax` donne l'indice du maximum."
+    solution: |
+      import numpy as np
+
+      commandes = np.array([[10, 5, 0, 2],
+                            [0, 8, 12, 1],
+                            [4, 0, 6, 10]])
+      caracteristiques = np.array([[250.0, 0.10],
+                                   [1200.0, 0.80],
+                                   [90.0, 0.05],
+                                   [450.0, 0.30]])
+
+      bilan = commandes @ caracteristiques
+      magasin_max = int(np.argmax(bilan[:, 1]))
+      print(bilan, magasin_max)
+    explanations:
+      1: "Import de NumPy."
+      3: "Les quantités commandées par le premier magasin."
+      4: "Par le deuxième."
+      5: "Par le troisième."
+      6: "Le prix et le volume du premier produit."
+      7: "Du deuxième produit."
+      8: "Du troisième."
+      9: "Du quatrième."
+      11: "Chaque ligne du résultat combine les quantités d'un magasin avec les caractéristiques des produits."
+      12: "L'indice du magasin au volume le plus élevé."
+      13: "Affiche le bilan et l'indice 1."
+    check: |
+      import numpy as np
+      assert bilan is not None and bilan.shape == (3, 2), "bilan doit être une matrice 3 × 2."
+      assert np.allclose(bilan, commandes @ caracteristiques), f"bilan : {bilan}."
+      assert magasin_max == int(np.argmax((commandes @ caracteristiques)[:, 1])), f"magasin_max vaut {magasin_max}."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-systeme
+    title: Un plan de production
+    difficulty: intermediaire
+    objective: Modéliser un problème sous forme de système linéaire et le résoudre.
+    statement: |
+      Un atelier fabrique des tables, des chaises et des étagères. Chaque produit demande des heures de découpe, d'assemblage et de finition :
+
+      | | Table | Chaise | Étagère | Heures disponibles |
+      |---|---|---|---|---|
+      | Découpe | 2 | 1 | 1,5 | 170 |
+      | Assemblage | 3 | 1,5 | 1 | 230 |
+      | Finition | 1 | 1 | 2 | 130 |
+
+      Calculez `production` : le tableau NumPy des quantités (tables, chaises, étagères) qui utilise **exactement** toutes les heures disponibles, avec `np.linalg.solve`. Calculez aussi `determinant`, le déterminant de la matrice des temps.
+    starter_code: |
+      import numpy as np
+
+      production = None
+      determinant = None
+      print(production, determinant)
+    hints:
+      - "Les lignes de la matrice sont les ateliers, les colonnes les produits."
+      - "Le second membre : `np.array([170, 230, 130])`."
+      - "`np.linalg.solve(temps, heures)` puis `np.linalg.det(temps)`."
+    solution: |
+      import numpy as np
+
+      temps = np.array([[2.0, 1.0, 1.5],
+                        [3.0, 1.5, 1.0],
+                        [1.0, 1.0, 2.0]])
+      heures = np.array([170.0, 230.0, 130.0])
+      production = np.linalg.solve(temps, heures)
+      determinant = np.linalg.det(temps)
+      print(production, determinant)
+    explanations:
+      1: "Import de NumPy."
+      3: "Les heures de découpe d'une table, d'une chaise et d'une étagère."
+      4: "Les heures d'assemblage."
+      5: "Les heures de finition."
+      6: "Les heures disponibles dans chaque atelier."
+      7: "La résolution donne les quantités qui saturent les trois ateliers."
+      8: "Un déterminant non nul garantit une solution unique."
+      9: "Affiche 50 tables, 40 chaises et 20 étagères."
+    check: |
+      import numpy as np
+      assert production is not None and np.allclose(production, [50, 40, 20]), f"production vaut {production}."
+      assert determinant is not None and abs(determinant - 1.25) < 1e-9, f"determinant vaut {determinant}."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-produit-main
+    title: Le produit matriciel à la main
+    difficulty: intermediaire
+    objective: Programmer la définition du produit matriciel et contrôler les dimensions.
+    statement: |
+      Écrivez la fonction `produit(A, B)` qui multiplie deux matrices données comme **listes de listes**, sans NumPy :
+
+      - si le nombre de colonnes de `A` diffère du nombre de lignes de `B`, levez une `ValueError` ;
+      - sinon renvoyez la matrice $C$ (liste de listes) avec $C_{ij} = \sum_k A_{ik} B_{kj}$.
+    starter_code: |
+      def produit(A, B):
+          return [[0] * len(B[0]) for _ in A]
+
+
+      print(produit([[1, 2], [3, 4]], [[5, 6], [7, 8]]))
+    hints:
+      - "Les dimensions : `len(A[0])` colonnes pour A, `len(B)` lignes pour B."
+      - "Trois boucles imbriquées, ou une compréhension : `sum(A[i][k] * B[k][j] for k in range(len(B)))`."
+      - "`[[... for j in range(len(B[0]))] for i in range(len(A))]` construit le résultat."
+    solution: |
+      def produit(A, B):
+          if len(A[0]) != len(B):
+              raise ValueError(f"Dimensions incompatibles : {len(A[0])} colonnes et {len(B)} lignes")
+          return [[sum(A[i][k] * B[k][j] for k in range(len(B))) for j in range(len(B[0]))]
+                  for i in range(len(A))]
+
+
+      print(produit([[1, 2], [3, 4]], [[5, 6], [7, 8]]))
+    explanations:
+      1: "La fonction reçoit deux matrices sous forme de listes de lignes."
+      2: "Le nombre de colonnes de A doit égaler le nombre de lignes de B."
+      3: "Sinon le produit n'est pas défini."
+      4: "Chaque coefficient est la somme des produits de la ligne i de A par la colonne j de B."
+      5: "Une ligne du résultat par ligne de A."
+      8: "Affiche [[19, 22], [43, 50]]."
+    check: |
+      import numpy as np
+      assert produit([[1, 2], [3, 4]], [[5, 6], [7, 8]]) == [[19, 22], [43, 50]]
+      A, B = [[1, 0, 2], [-1, 3, 1]], [[3, 1], [2, 1], [1, 0]]
+      assert produit(A, B) == (np.array(A) @ np.array(B)).tolist(), "Le produit d'une 2 × 3 par une 3 × 2 est faux."
+      assert produit(B, A) == (np.array(B) @ np.array(A)).tolist(), "Le produit d'une 3 × 2 par une 2 × 3 est faux."
+      try:
+          produit([[1, 2]], [[1, 2]])
+          assert False, "Des dimensions incompatibles doivent lever une ValueError."
+      except ValueError:
+          pass
+      assert "numpy" not in _code_ and "@" not in _code_, "Programmez la définition, sans NumPy."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-rang
+    title: Repérer les colonnes redondantes
+    difficulty: intermediaire
+    objective: Utiliser le rang pour détecter des variables combinaisons d'autres variables.
+    statement: |
+      Écrivez la fonction `colonnes_independantes(X, noms)` qui parcourt les colonnes **dans l'ordre** et ne garde une colonne que si elle **augmente le rang** de la sélection déjà retenue (`np.linalg.matrix_rank`). Elle renvoie la liste des noms retenus.
+    starter_code: |
+      import numpy as np
+
+      rng = np.random.default_rng(4)
+      n = 30
+      ht = rng.uniform(100, 1000, n)
+      remise = rng.uniform(0, 50, n)
+      livraison = rng.uniform(0, 30, n)
+      X = np.column_stack([ht, 1.2 * ht, remise, livraison, 1.2 * ht - remise + livraison])
+      noms = ["prix_ht", "prix_ttc", "remise", "livraison", "total_paye"]
+
+
+      def colonnes_independantes(X, noms):
+          return list(noms)
+
+
+      print(colonnes_independantes(X, noms))
+    hints:
+      - "Gardez une liste des indices retenus et le rang courant (0 au départ)."
+      - "Pour chaque colonne j : `r = np.linalg.matrix_rank(X[:, retenues + [j]])`."
+      - "Si `r` dépasse le rang courant, gardez la colonne et mettez le rang à jour."
+    solution: |
+      import numpy as np
+
+      rng = np.random.default_rng(4)
+      n = 30
+      ht = rng.uniform(100, 1000, n)
+      remise = rng.uniform(0, 50, n)
+      livraison = rng.uniform(0, 30, n)
+      X = np.column_stack([ht, 1.2 * ht, remise, livraison, 1.2 * ht - remise + livraison])
+      noms = ["prix_ht", "prix_ttc", "remise", "livraison", "total_paye"]
+
+
+      def colonnes_independantes(X, noms):
+          retenues, rang = [], 0
+          for j in range(X.shape[1]):
+              r = np.linalg.matrix_rank(X[:, retenues + [j]])
+              if r > rang:
+                  retenues.append(j)
+                  rang = r
+          return [noms[j] for j in retenues]
+
+
+      print(colonnes_independantes(X, noms))
+    explanations:
+      1: "Import de NumPy."
+      3: "Générateur reproductible."
+      4: "Trente commandes."
+      5: "Le prix hors taxes."
+      6: "La remise accordée."
+      7: "Les frais de livraison."
+      8: "Le prix TTC et le total payé sont des combinaisons des autres colonnes."
+      9: "Les noms des cinq colonnes."
+      12: "La fonction reçoit la matrice et les noms des colonnes."
+      13: "Aucune colonne retenue au départ, rang nul."
+      14: "Parcours des colonnes dans l'ordre."
+      15: "Le rang de la sélection si l'on ajoutait la colonne j."
+      16: "La colonne apporte une information nouvelle."
+      17: "On la garde."
+      18: "Le rang courant augmente."
+      19: "Les noms des colonnes retenues."
+      22: "Affiche prix_ht, remise et livraison."
+    check: |
+      import numpy as np
+      assert colonnes_independantes(X, noms) == ["prix_ht", "remise", "livraison"], f"Obtenu : {colonnes_independantes(X, noms)}."
+      Y = np.array([[1.0, 2, 0], [0, 0, 1], [1, 2, 1], [2, 4, 3]])
+      assert colonnes_independantes(Y, ["a", "b", "c"]) == ["a", "c"], "b = 2a doit être écartée."
+      Z = np.eye(3)
+      assert colonnes_independantes(Z, ["x", "y", "z"]) == ["x", "y", "z"]
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-puissance-iteree
+    title: La méthode de la puissance itérée
+    difficulty: avance
+    objective: Approcher la plus grande valeur propre par itérations.
+    statement: |
+      Écrivez la fonction `puissance_iteree(A, n_iter=200)` qui part du vecteur de 1 et répète `n_iter` fois :
+
+      1. $w = A v$ ;
+      2. $v = w / \|w\|$.
+
+      Elle renvoie le tuple `(valeur, vecteur)` : le vecteur `v` final (de norme 1) et la valeur propre estimée par le quotient de Rayleigh $\lambda = v \cdot (A v)$.
+    starter_code: |
+      import numpy as np
+
+
+      def puissance_iteree(A, n_iter=200):
+          v = np.ones(A.shape[0])
+          return 0.0, v
+
+
+      covariance = np.array([[4.0, 1.5, 0.5],
+                             [1.5, 3.0, 0.8],
+                             [0.5, 0.8, 1.0]])
+      print(puissance_iteree(covariance))
+    hints:
+      - "Dans la boucle : `w = A @ v` puis `v = w / np.linalg.norm(w)`."
+      - "Après la boucle : `valeur = v @ (A @ v)`."
+      - "Comparez avec `np.linalg.eigh(covariance)` : la dernière valeur propre est la plus grande."
+    solution: |
+      import numpy as np
+
+
+      def puissance_iteree(A, n_iter=200):
+          v = np.ones(A.shape[0])
+          for _ in range(n_iter):
+              w = A @ v
+              v = w / np.linalg.norm(w)
+          return float(v @ (A @ v)), v
+
+
+      covariance = np.array([[4.0, 1.5, 0.5],
+                             [1.5, 3.0, 0.8],
+                             [0.5, 0.8, 1.0]])
+      print(puissance_iteree(covariance))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit une matrice carrée et le nombre d'itérations."
+      5: "Le vecteur de départ."
+      6: "À chaque itération."
+      7: "On applique la transformation."
+      8: "On renormalise, pour que le vecteur ne diverge pas."
+      9: "La valeur propre estimée par le quotient de Rayleigh."
+      12: "Une matrice de covariance de trois variables."
+      13: "Sa deuxième ligne."
+      14: "Sa troisième ligne."
+      15: "Affiche la plus grande valeur propre, environ 5.4, et sa direction."
+    check: |
+      import numpy as np
+      valeur, vecteur = puissance_iteree(covariance)
+      vals, vecs = np.linalg.eigh(covariance)
+      assert abs(valeur - vals[-1]) < 1e-8, f"valeur vaut {valeur} au lieu de {vals[-1]:.6f}."
+      assert abs(np.linalg.norm(vecteur) - 1) < 1e-9, "Le vecteur doit être de norme 1."
+      assert abs(abs(vecteur @ vecs[:, -1]) - 1) < 1e-6, "Le vecteur doit être le vecteur propre dominant."
+      M = np.array([[2.0, 0.0], [0.0, 7.0]])
+      assert abs(puissance_iteree(M)[0] - 7) < 1e-8, "Sur diag(2, 7), la valeur dominante est 7."
+      assert "eig" not in _code_.split("def puissance_iteree")[1], "Programmez la méthode itérative."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-acp
+    title: Une ACP programmée
+    difficulty: avance
+    objective: Programmer une analyse en composantes principales avec les vecteurs propres.
+    statement: |
+      Écrivez la fonction `acp(X, k)` qui :
+
+      1. centre et réduit chaque colonne de `X` (écart-type avec `ddof=1`) ;
+      2. calcule les valeurs et vecteurs propres de la matrice de covariance des données réduites avec `np.linalg.eigh`, triés par valeur propre **décroissante** ;
+      3. renvoie le tuple `(parts, scores)` : le tableau des parts de variance de **toutes** les composantes, et la projection des données réduites sur les `k` premiers vecteurs (matrice $n \times k$).
+    starter_code: |
+      import numpy as np
+
+      rng = np.random.default_rng(10)
+      base = rng.normal(size=(150, 2))
+      X = np.column_stack([base[:, 0], 2 * base[:, 0] + 0.3 * rng.normal(size=150),
+                           base[:, 1], base[:, 1] - base[:, 0] + 0.5 * rng.normal(size=150)])
+
+
+      def acp(X, k):
+          return np.zeros(X.shape[1]), np.zeros((len(X), k))
+
+
+      parts, scores = acp(X, 2)
+      print(parts.round(3), scores.shape)
+    hints:
+      - "`Z = (X - X.mean(axis=0)) / X.std(axis=0, ddof=1)` puis `np.cov(Z, rowvar=False)`."
+      - "`ordre = np.argsort(valeurs)[::-1]` trie par ordre décroissant ; appliquez-le aux valeurs et aux colonnes des vecteurs."
+      - "Les scores : `Z @ vecteurs[:, :k]`."
+    solution: |
+      import numpy as np
+
+      rng = np.random.default_rng(10)
+      base = rng.normal(size=(150, 2))
+      X = np.column_stack([base[:, 0], 2 * base[:, 0] + 0.3 * rng.normal(size=150),
+                           base[:, 1], base[:, 1] - base[:, 0] + 0.5 * rng.normal(size=150)])
+
+
+      def acp(X, k):
+          Z = (X - X.mean(axis=0)) / X.std(axis=0, ddof=1)
+          valeurs, vecteurs = np.linalg.eigh(np.cov(Z, rowvar=False))
+          ordre = np.argsort(valeurs)[::-1]
+          valeurs, vecteurs = valeurs[ordre], vecteurs[:, ordre]
+          return valeurs / valeurs.sum(), Z @ vecteurs[:, :k]
+
+
+      parts, scores = acp(X, 2)
+      print(parts.round(3), scores.shape)
+    explanations:
+      1: "Import de NumPy."
+      3: "Générateur reproductible."
+      4: "Deux facteurs cachés."
+      5: "Quatre variables construites à partir de ces deux facteurs."
+      6: "La suite des quatre variables."
+      9: "La fonction reçoit les données et le nombre de composantes à garder."
+      10: "Chaque variable est centrée et réduite."
+      11: "Les valeurs et vecteurs propres de la matrice de covariance des données réduites."
+      12: "Les indices des valeurs propres, de la plus grande à la plus petite."
+      13: "Les valeurs et les vecteurs sont réordonnés ensemble."
+      14: "Les parts de variance et les coordonnées sur les k premiers axes."
+      17: "ACP en deux composantes."
+      18: "Affiche des parts dont les deux premières dépassent 95 % au total."
+    check: |
+      import numpy as np
+      from sklearn.decomposition import PCA
+      from sklearn.preprocessing import StandardScaler
+      p, s = acp(X, 2)
+      Z = (X - X.mean(axis=0)) / X.std(axis=0, ddof=1)
+      ref = PCA().fit(Z)
+      assert len(p) == 4 and abs(p.sum() - 1) < 1e-9, "parts doit contenir 4 valeurs de somme 1."
+      assert np.allclose(p, ref.explained_variance_ratio_), f"parts vaut {p}."
+      assert s.shape == (150, 2), f"scores doit être de forme (150, 2), obtenu {s.shape}."
+      assert np.allclose(np.abs(s), np.abs(ref.transform(Z)[:, :2]), atol=1e-8), "Les scores ne correspondent pas aux deux premières composantes."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Que vaut la norme du vecteur (6, 8) ?
+        choices:
+          - text: "10"
+            correct: true
+          - text: "14"
+          - text: "48"
+          - text: "100"
+        explanation: √(36 + 64) = √100 = 10.
+        review: theorie
+      - type: single
+        prompt: Deux clients ont une similarité cosinus de 1 mais une grande distance euclidienne. Que peut-on dire ?
+        choices:
+          - text: Ils ont le même profil (mêmes proportions), mais pas le même niveau de dépense.
+            correct: true
+          - text: Ce sont les mêmes clients.
+          - text: Leurs profils sont opposés.
+          - text: C'est impossible.
+        explanation: Le cosinus compare des directions, la distance des positions.
+        review: explications
+      - type: single
+        prompt: Quelle est la forme du produit d'une matrice 5 × 3 par une matrice 3 × 2 ?
+        choices:
+          - text: 5 × 2
+            correct: true
+          - text: 3 × 3
+          - text: 5 × 3
+          - text: Le produit n'est pas défini.
+        explanation: (m × n) @ (n × p) = (m × p).
+        review: theorie
+      - type: single
+        prompt: Que signifie un déterminant nul ?
+        choices:
+          - text: La matrice n'est pas inversible ; le système n'a pas de solution unique.
+            correct: true
+          - text: La matrice est l'identité.
+          - text: Toutes les valeurs de la matrice sont nulles.
+          - text: La matrice est symétrique.
+        explanation: La transformation écrase l'espace dans une dimension inférieure.
+        review: theorie
+      - type: single
+        prompt: Que représente le premier vecteur propre d'une matrice de covariance ?
+        choices:
+          - text: La direction dans laquelle les données varient le plus.
+            correct: true
+          - text: La moyenne des données.
+          - text: La variable la plus importante.
+          - text: La direction de plus faible variance.
+        explanation: Sa valeur propre est la variance des données projetées sur cette direction.
+        review: explications
+      - type: single
+        prompt: Pourquoi réduit-on les variables avant une ACP ?
+        choices:
+          - text: Pour qu'une variable mesurée sur une grande échelle ne domine pas l'analyse.
+            correct: true
+          - text: Pour supprimer les valeurs manquantes.
+          - text: Pour rendre la matrice inversible.
+          - text: Pour obtenir des valeurs entières.
+        explanation: Sans réduction, un revenu en MAD écraserait un âge en années.
+        review: code
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          print(np.array([1, 2, 3]) @ np.array([4, 0, -1]))
+        choices:
+          - text: "`1`"
+            correct: true
+          - text: "`[4 0 -3]`"
+          - text: "`5`"
+          - text: Une erreur
+        explanation: 1 × 4 + 2 × 0 + 3 × (-1) = 1.
+        review: theorie
+      - type: single
+        prompt: Que vaut le cosinus entre deux vecteurs orthogonaux ?
+        choices:
+          - text: "0"
+            correct: true
+          - text: "1"
+          - text: "-1"
+          - text: Il n'est pas défini.
+        explanation: Leur produit scalaire est nul.
+        review: theorie
+      - type: single
+        prompt: Le produit matriciel est-il commutatif ?
+        choices:
+          - text: Non, en général AB ≠ BA.
+            correct: true
+          - text: Oui, toujours.
+          - text: Oui, pour les matrices carrées.
+          - text: Seulement pour les vecteurs.
+        explanation: Appliquer une rotation puis un étirement ne donne pas le même résultat que l'inverse.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          A = np.array([[1, 2], [2, 4]])
+          print(np.linalg.matrix_rank(A))
+        choices:
+          - text: "`1`"
+            correct: true
+          - text: "`2`"
+          - text: "`0`"
+          - text: "`4`"
+        explanation: La deuxième ligne est le double de la première.
+        review: explications
+      - type: single
+        prompt: Pourquoi préférer `np.linalg.solve(A, b)` à `np.linalg.inv(A) @ b` ?
+        choices:
+          - text: C'est plus rapide et plus précis numériquement.
+            correct: true
+          - text: inv ne fonctionne pas sur les matrices carrées.
+          - text: solve donne une solution approchée seulement.
+          - text: Les deux sont interdits.
+        explanation: solve résout directement le système sans former l'inverse.
+        review: theorie
+      - type: single
+        prompt: Si Av = 3v, que dit-on de v ?
+        choices:
+          - text: C'est un vecteur propre de A, de valeur propre 3.
+            correct: true
+          - text: C'est l'inverse de A.
+          - text: v est nul.
+          - text: A vaut 3.
+        explanation: La transformation ne fait que dilater v d'un facteur 3.
+        review: theorie
+      - type: single
+        prompt: Dans une ACP, les valeurs propres de la covariance sont 4, 0,8 et 0,2. Quelle part de variance conservent les deux premières composantes ?
+        choices:
+          - text: 96 %
+            correct: true
+          - text: 80 %
+          - text: 48 %
+          - text: 100 %
+        explanation: (4 + 0,8) / 5 = 0,96.
+        review: code
+      - type: single
+        prompt: Que donne la SVD tronquée à k valeurs singulières ?
+        choices:
+          - text: La meilleure approximation de rang k de la matrice.
+            correct: true
+          - text: L'inverse de la matrice.
+          - text: Les k premières lignes de la matrice.
+          - text: Le déterminant de la matrice.
+        explanation: C'est la base de la compression et de la réduction de dimension.
+        review: explications
+      - type: single
+        prompt: Que se passe-t-il quand on applique de nombreuses fois une matrice à un vecteur, en le renormalisant ?
+        choices:
+          - text: Il converge vers le vecteur propre de plus grande valeur propre (en valeur absolue).
+            correct: true
+          - text: Il devient nul.
+          - text: Il oscille indéfiniment.
+          - text: Il redevient le vecteur de départ.
+        explanation: C'est la méthode de la puissance itérée, à la base de PageRank.
+        review: demo
+      - type: multiple
+        prompt: Quels usages relèvent de l'algèbre linéaire ?
+        choices:
+          - text: Comparer des documents par similarité cosinus
+            correct: true
+          - text: Réduire la dimension d'un jeu de données par ACP
+            correct: true
+          - text: Résoudre une régression multiple par moindres carrés
+            correct: true
+          - text: Trier une liste par ordre alphabétique
+        explanation: Le tri alphabétique n'utilise aucune opération vectorielle.
+        review: demo
+      - type: single
+        prompt: Que vaut le déterminant d'une matrice qui fait une rotation ?
+        choices:
+          - text: "1"
+            correct: true
+          - text: "0"
+          - text: "-1"
+          - text: Il dépend de l'angle.
+        explanation: Une rotation conserve les aires.
+        review: demo
+      - type: truefalse
+        prompt: "Le signe d'un vecteur propre est arbitraire : si v est un vecteur propre, -v l'est aussi."
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: A(-v) = -Av = λ(-v).
+        review: code
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m03-c06-tp-recommandation
+    kind: tp
+    title: Un moteur de recommandation de produits
+    expected: "Produits recommandés pour le client 0 :"
+    estimated_hours: 2
+    context: |
+      Une boutique en ligne veut suggérer des produits à ses clients. Vous disposez d'une matrice de notes (clients × produits), de 1 à 5, avec 0 quand le client n'a pas noté le produit (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(8)
+      produits = ["roman policier", "roman SF", "BD", "manga", "cuisine du monde", "pâtisserie",
+                  "jardinage", "bricolage", "yoga", "course à pied", "photographie", "voyage Asie"]
+      gouts = rng.normal(size=(120, 3))                      # trois goûts cachés par client
+      profils = np.array([[1.0, 0, 0], [1.2, 0, 0.2], [0.9, 0, 0], [1.0, 0, 0.1],
+                          [0, 1.0, 0], [0, 1.1, 0], [0, 0.9, 0.3], [0, 0.8, 0.2],
+                          [0, 0, 1.0], [0, 0, 1.1], [0.3, 0, 0.9], [0.4, 0.2, 0.8]])
+      notes_vraies = np.clip(3 + gouts @ profils.T + rng.normal(0, 0.4, (120, 12)), 1, 5)
+      observe = rng.random((120, 12)) < 0.45
+      notes = pd.DataFrame(np.where(observe, notes_vraies.round(), 0), columns=produits)
+      notes.iloc[0] = [5, 4, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0]  # un client amateur de romans
+      print(notes.head())
+      print(f"Taux de remplissage : {(notes > 0).mean().mean():.0%}")
+      ```
+    objectives:
+      - Représenter des préférences sous forme de matrice
+      - Mesurer la similarité de produits par le cosinus
+      - Approcher une matrice incomplète par une décomposition de faible rang
+    steps:
+      - title: Similarité entre produits
+        instructions: |
+          Calculez la matrice de similarité cosinus entre produits (colonnes) à partir de la matrice de notes, en un seul produit matriciel. Quels sont les deux produits les plus proches du « roman policier » ?
+      - title: Recommandation par voisinage
+        instructions: |
+          Pour le client 0, attribuez à chaque produit non noté un score égal à la moyenne de ses similarités avec les produits notés, pondérée par les notes. Recommandez les 3 meilleurs.
+      - title: Décomposition de faible rang
+        instructions: |
+          Remplacez les 0 par la moyenne de chaque produit, centrez, puis reconstruisez la matrice avec une SVD tronquée à 3 composantes. Comparez les recommandations obtenues.
+      - title: Évaluation
+        instructions: |
+          Masquez 20 % des notes connues, refaites la décomposition et mesurez l'erreur moyenne sur les notes masquées. Comparez avec la prédiction par la moyenne du produit et testez plusieurs rangs.
+    deliverables:
+      - Le notebook d'analyse
+      - Un court paragraphe sur le choix du nombre de composantes
+    criteria:
+      - {label: Similarités et voisinage corrects, points: 30}
+      - {label: Décomposition de faible rang, points: 30}
+      - {label: Évaluation rigoureuse, points: 25}
+      - {label: Interprétation, points: 15}
+    solution: |
+      **Résultat attendu** : les produits se regroupent par familles de goûts (romans et BD, cuisine et maison, bien-être et voyage). Les deux produits les plus proches du roman policier sont la BD et le manga ; le client 0, amateur de romans, se voit recommander le manga, la BD et la photographie. La décomposition de rang 3 est la meilleure : environ 0,68 point d'erreur moyenne sur les notes masquées, contre 0,81 pour la moyenne du produit ; au-delà, l'erreur remonte.
+
+      ```python
+      M = notes.to_numpy(dtype=float)
+      normes = np.linalg.norm(M, axis=0)
+      similarite = (M.T @ M) / np.outer(normes, normes)
+      sim = pd.DataFrame(similarite, index=produits, columns=produits)
+      print(sim["roman policier"].drop("roman policier").nlargest(2).round(3))
+
+      client = M[0]
+      notes_client = client > 0
+      scores = similarite[:, notes_client] @ client[notes_client] / similarite[:, notes_client].sum(axis=1)
+      scores[notes_client] = -np.inf
+      print("Voisinage :", [produits[i] for i in np.argsort(scores)[::-1][:3]])
+
+      def reconstruire(M, masque, k):
+          moyennes = np.nanmean(np.where(masque, M, np.nan), axis=0)
+          rempli = np.where(masque, M, moyennes)
+          U, s, Vt = np.linalg.svd(rempli - moyennes, full_matrices=False)
+          return moyennes + U[:, :k] @ np.diag(s[:k]) @ Vt[:k]
+
+      connu = M > 0
+      approx = reconstruire(M, connu, 3)
+      candidats = np.where(connu[0], -np.inf, approx[0])
+
+      rng_eval = np.random.default_rng(0)
+      test = connu & (rng_eval.random(M.shape) < 0.2)
+      for k in [1, 2, 3, 5, 8]:
+          pred = reconstruire(M, connu & ~test, k)
+          print(f"Rang {k} : erreur absolue moyenne {np.abs(pred[test] - M[test]).mean():.3f}")
+      moy = np.nanmean(np.where(connu & ~test, M, np.nan), axis=0)
+      print(f"Moyenne du produit : {np.abs(np.broadcast_to(moy, M.shape)[test] - M[test]).mean():.3f}")
+      print("Produits recommandés pour le client 0 :", [produits[i] for i in np.argsort(candidats)[::-1][:3]])
+      ```
+
+      **Explications**
+
+      - Normaliser les colonnes puis multiplier $M^T M$ donne d'un coup toutes les similarités cosinus entre produits.
+      - Les 0 ne sont pas des notes : on les remplace par la moyenne avant la SVD, sinon le modèle apprendrait que les clients détestent ce qu'ils n'ont pas vu.
+      - Un rang trop faible ne capte pas les goûts, un rang trop élevé reproduit le bruit : l'erreur sur les notes masquées permet de choisir.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m03-c06-projet-acp
+    kind: projet
+    title: Une ACP d'indicateurs régionaux
+    expected: "Part de variance des deux premières composantes :"
+    estimated_hours: 3
+    context: |
+      Un observatoire du développement territorial dispose de 10 indicateurs pour 60 provinces fictives. Il veut une carte de synthèse pour comparer les provinces et repérer des profils types (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(55)
+      n = 60
+      urbanisation = rng.uniform(0, 1, n)
+      tourisme = rng.uniform(0, 1, n)
+      agriculture = 1 - urbanisation + rng.normal(0, 0.15, n)
+      provinces = pd.DataFrame({
+          "pib_habitant": 25 + 40 * urbanisation + 10 * tourisme + rng.normal(0, 4, n),
+          "taux_chomage": 14 - 4 * urbanisation + 6 * (urbanisation > 0.8) - 2 * tourisme + rng.normal(0, 1.5, n),
+          "acces_internet": 45 + 45 * urbanisation + rng.normal(0, 5, n),
+          "medecins_10k": 3 + 12 * urbanisation + rng.normal(0, 1.5, n),
+          "scolarisation_sup": 15 + 35 * urbanisation + rng.normal(0, 4, n),
+          "part_agricole": np.clip(10 + 45 * agriculture + rng.normal(0, 4, n), 2, 70),
+          "nuitees_hotel": np.exp(8 + 3 * tourisme + rng.normal(0, 0.3, n)).round(),
+          "emplois_services": 30 + 25 * urbanisation + 20 * tourisme + rng.normal(0, 4, n),
+          "precipitations_mm": rng.uniform(150, 900, n).round(),
+          "densite_hab_km2": np.exp(3 + 4 * urbanisation + rng.normal(0, 0.4, n)).round(),
+      }, index=[f"P{i:02d}" for i in range(n)])
+      print(provinces.describe().round(1).T)
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. La **préparation** : transformation logarithmique des variables très asymétriques (nuitées, densité), centrage et réduction. Justifiez.
+      2. L'**ACP programmée** avec NumPy (vecteurs propres de la matrice de corrélation), vérifiée avec scikit-learn.
+      3. Le **choix du nombre de composantes** : éboulis des valeurs propres, critère de Kaiser (valeur propre > 1), part de variance cumulée.
+      4. L'**interprétation des axes** : cercle des corrélations (corrélation de chaque variable avec chaque composante), nom donné à chaque axe.
+      5. La **carte des provinces** sur le premier plan factoriel, avec repérage des provinces extrêmes.
+      6. La **qualité de représentation** : quelles provinces sont mal représentées sur le plan (cos² faible) ?
+      7. Une **note** pour l'observatoire : quels profils de provinces, quelles variables à surveiller ?
+
+      **Bonus** : regroupez les provinces en 4 profils avec un k-means sur les premières composantes.
+    objectives:
+      - Préparer des données pour une ACP
+      - Programmer et interpréter une ACP complète
+      - Communiquer une synthèse à des non-spécialistes
+    deliverables:
+      - Le notebook complet
+      - La note de synthèse (deux pages), avec la carte et le cercle des corrélations
+    criteria:
+      - {label: Préparation justifiée, points: 15}
+      - {label: ACP correcte et vérifiée, points: 30}
+      - {label: Interprétation des axes et des provinces, points: 30}
+      - {label: Synthèse, points: 25}
+    solution: |
+      **Résultats de référence** : le premier axe oppose les provinces urbaines (PIB, internet, médecins, densité, études supérieures) aux provinces agricoles ; le second est un axe touristique (nuitées, emplois de services). Les deux premières composantes conservent environ 75 % de la variance et le critère de Kaiser en retient 3. Les précipitations, sans lien avec le reste, ne sont bien représentées que sur un axe ultérieur.
+
+      ```python
+      import matplotlib.pyplot as plt
+      from sklearn.decomposition import PCA
+
+      donnees = provinces.copy()
+      donnees["nuitees_hotel"] = np.log(donnees["nuitees_hotel"])
+      donnees["densite_hab_km2"] = np.log(donnees["densite_hab_km2"])
+      Z = (donnees - donnees.mean()) / donnees.std()
+
+      correlation = Z.T @ Z / (len(Z) - 1)
+      valeurs, vecteurs = np.linalg.eigh(correlation)
+      ordre = np.argsort(valeurs)[::-1]
+      valeurs, vecteurs = valeurs[ordre], vecteurs[:, ordre]
+      part = valeurs / valeurs.sum()
+      print("Valeurs propres :", valeurs.round(2))
+      print("Kaiser (> 1) :", int((valeurs > 1).sum()), "composantes")
+      print("Vérification scikit-learn :", np.allclose(part, PCA().fit(Z).explained_variance_ratio_))
+
+      scores = Z.to_numpy() @ vecteurs
+      cercle = pd.DataFrame(vecteurs[:, :2] * np.sqrt(valeurs[:2]), index=Z.columns, columns=["F1", "F2"])
+      print(cercle.round(2))
+
+      fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+      ax1.scatter(scores[:, 0], scores[:, 1], s=15)
+      for nom, (x, y) in zip(Z.index, scores[:, :2]):
+          if abs(x) > 3 or abs(y) > 2.2:
+              ax1.annotate(nom, (x, y))
+      ax1.set_title("Carte des provinces")
+      ax2.add_patch(plt.Circle((0, 0), 1, fill=False))
+      for var, (x, y) in cercle.iterrows():
+          ax2.arrow(0, 0, x, y, head_width=0.03)
+          ax2.annotate(var, (x, y), fontsize=8)
+      ax2.set_aspect("equal")
+      ax2.set_title("Cercle des corrélations")
+      plt.show()
+
+      cos2 = (scores[:, :2] ** 2).sum(axis=1) / (scores ** 2).sum(axis=1)
+      print("Provinces mal représentées (cos² < 0,5) :", list(Z.index[cos2 < 0.5]))
+      print(f"Part de variance des deux premières composantes : {part[:2].sum():.1%}")
+      ```
+
+      **Points d'attention**
+
+      - Sans logarithme, quelques provinces très touristiques ou très denses domineraient les axes.
+      - Le cercle des corrélations donne le sens des axes : on les nomme à partir des variables proches du cercle.
+      - Une province proche du centre sur la carte peut être simplement **mal représentée** : vérifiez le cos² avant de conclure qu'elle est « moyenne ».

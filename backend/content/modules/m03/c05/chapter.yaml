@@ -1,0 +1,885 @@
+# Module 3, chapitre 5 : Tests statistiques
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les tests statistiques et l'analyse des tests A/B.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-student-un-echantillon
+    title: Les sachets sont-ils trop légers ?
+    difficulty: facile
+    objective: Appliquer un test de Student à un échantillon et conclure.
+    statement: |
+      Une machine doit remplir des sachets de 250 g. Le service qualité pèse 12 sachets. Avec `scipy.stats.ttest_1samp` (test bilatéral), calculez :
+
+      - `t_stat` et `p_valeur` ;
+      - `rejet` : `True` si l'on rejette, au seuil de 5 %, l'hypothèse que le poids moyen vaut 250 g.
+    starter_code: |
+      import numpy as np
+      from scipy import stats
+
+      poids = np.array([248.2, 251.0, 247.5, 249.1, 246.8, 250.2, 248.9, 247.0, 249.5, 248.0, 247.7, 250.5])
+
+      t_stat = None
+      p_valeur = None
+      rejet = None
+      print(t_stat, p_valeur, rejet)
+    hints:
+      - "`stats.ttest_1samp(poids, popmean=250)` renvoie la statistique et la p-valeur."
+      - "On rejette H0 si la p-valeur est inférieure au seuil."
+      - "`rejet = p_valeur < 0.05` donne un booléen."
+    solution: |
+      import numpy as np
+      from scipy import stats
+
+      poids = np.array([248.2, 251.0, 247.5, 249.1, 246.8, 250.2, 248.9, 247.0, 249.5, 248.0, 247.7, 250.5])
+
+      t_stat, p_valeur = stats.ttest_1samp(poids, popmean=250)
+      rejet = bool(p_valeur < 0.05)
+      print(t_stat, p_valeur, rejet)
+    explanations:
+      1: "Import de NumPy."
+      2: "Les tests statistiques de SciPy."
+      4: "Douze sachets pesés, en grammes."
+      6: "Le test compare la moyenne observée, environ 248.7 g, à la valeur de référence 250 g."
+      7: "La p-valeur est inférieure à 5 %, on rejette l'hypothèse d'un poids moyen de 250 g."
+      8: "Affiche une statistique t négative, une p-valeur d'environ 0.004 et True."
+    check: |
+      from scipy import stats
+      ref = stats.ttest_1samp(poids, popmean=250)
+      assert t_stat is not None and abs(t_stat - ref.statistic) < 1e-9, f"t_stat vaut {t_stat}."
+      assert p_valeur is not None and abs(p_valeur - ref.pvalue) < 1e-12, f"p_valeur vaut {p_valeur}."
+      assert rejet is True or rejet == True, f"rejet vaut {rejet}."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-welch
+    title: Comparer deux groupes indépendants
+    difficulty: facile
+    objective: Appliquer le test de Welch et formuler une conclusion.
+    statement: |
+      Deux équipes de support ont des temps de résolution (en heures) différents. Avec le test de Welch (`equal_var=False`), calculez :
+
+      - `p_valeur` ;
+      - `conclusion` : la chaîne `"différence significative"` si p < 0,05, sinon `"pas de différence significative"`.
+    starter_code: |
+      import numpy as np
+      from scipy import stats
+
+      equipe_a = np.array([5.2, 6.8, 4.9, 7.5, 6.1, 5.8, 8.2, 6.6, 5.5, 7.0, 6.3, 5.9])
+      equipe_b = np.array([4.1, 5.0, 3.8, 4.6, 5.5, 4.3, 3.9, 4.8, 5.2, 4.0])
+
+      p_valeur = None
+      conclusion = None
+      print(p_valeur, conclusion)
+    hints:
+      - "`stats.ttest_ind(equipe_a, equipe_b, equal_var=False)` effectue le test de Welch."
+      - "La p-valeur est l'attribut `.pvalue` du résultat."
+      - "Utilisez une expression conditionnelle pour la conclusion."
+    solution: |
+      import numpy as np
+      from scipy import stats
+
+      equipe_a = np.array([5.2, 6.8, 4.9, 7.5, 6.1, 5.8, 8.2, 6.6, 5.5, 7.0, 6.3, 5.9])
+      equipe_b = np.array([4.1, 5.0, 3.8, 4.6, 5.5, 4.3, 3.9, 4.8, 5.2, 4.0])
+
+      p_valeur = stats.ttest_ind(equipe_a, equipe_b, equal_var=False).pvalue
+      conclusion = "différence significative" if p_valeur < 0.05 else "pas de différence significative"
+      print(p_valeur, conclusion)
+    explanations:
+      1: "Import de NumPy."
+      2: "Les tests statistiques de SciPy."
+      4: "Douze temps de résolution pour l'équipe A."
+      5: "Dix pour l'équipe B, qui semble plus rapide."
+      7: "Le test de Welch ne suppose pas des variances égales dans les deux groupes."
+      8: "La conclusion découle de la comparaison au seuil fixé à l'avance."
+      9: "Affiche une p-valeur très faible et une différence significative."
+    check: |
+      from scipy import stats
+      ref = stats.ttest_ind(equipe_a, equipe_b, equal_var=False).pvalue
+      assert p_valeur is not None and abs(p_valeur - ref) < 1e-12, f"p_valeur vaut {p_valeur} ; avez-vous mis equal_var=False ?"
+      assert conclusion == "différence significative", f"conclusion vaut {conclusion!r}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-khi-deux
+    title: Le canal d'acquisition influence-t-il l'achat ?
+    difficulty: facile
+    objective: Réaliser un test du khi-deux d'indépendance sur une table de contingence.
+    statement: |
+      La table `contingence` croise le canal d'acquisition et le fait d'avoir acheté. Avec `stats.chi2_contingency`, calculez `chi2`, `p_valeur`, `ddl` (degrés de liberté) et `lien` (`True` si l'indépendance est rejetée au seuil de 5 %).
+    starter_code: |
+      import pandas as pd
+      from scipy import stats
+
+      contingence = pd.DataFrame({"achat": [120, 85, 40, 55], "pas_achat": [880, 615, 460, 445]},
+                                 index=["recherche", "réseaux", "e-mail", "direct"])
+
+      chi2 = None
+      p_valeur = None
+      ddl = None
+      lien = None
+      print(chi2, p_valeur, ddl, lien)
+    hints:
+      - "`stats.chi2_contingency(contingence)` renvoie quatre valeurs : statistique, p-valeur, degrés de liberté, effectifs attendus."
+      - "Les degrés de liberté valent (lignes - 1) × (colonnes - 1) = 3."
+      - "`lien = p_valeur < 0.05`."
+    solution: |
+      import pandas as pd
+      from scipy import stats
+
+      contingence = pd.DataFrame({"achat": [120, 85, 40, 55], "pas_achat": [880, 615, 460, 445]},
+                                 index=["recherche", "réseaux", "e-mail", "direct"])
+
+      chi2, p_valeur, ddl, attendus = stats.chi2_contingency(contingence)
+      lien = bool(p_valeur < 0.05)
+      print(chi2, p_valeur, ddl, lien)
+    explanations:
+      1: "Import de pandas."
+      2: "Les tests statistiques de SciPy."
+      4: "Les effectifs d'acheteurs et de non-acheteurs par canal."
+      5: "Les quatre canaux d'acquisition."
+      7: "Le test compare les effectifs observés à ceux attendus si le canal et l'achat étaient indépendants."
+      8: "Le lien est établi si la p-valeur est inférieure au seuil."
+      9: "Affiche la statistique, la p-valeur, 3 degrés de liberté et la conclusion."
+    check: |
+      from scipy import stats
+      r = stats.chi2_contingency(contingence)
+      assert chi2 is not None and abs(chi2 - r[0]) < 1e-9, f"chi2 vaut {chi2}."
+      assert p_valeur is not None and abs(p_valeur - r[1]) < 1e-12, f"p_valeur vaut {p_valeur}."
+      assert ddl == 3, f"ddl vaut {ddl}."
+      assert lien == (r[1] < 0.05), f"lien vaut {lien}."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-proportions
+    title: Un test de deux proportions
+    difficulty: intermediaire
+    objective: Programmer le test z de comparaison de deux proportions.
+    statement: |
+      Écrivez la fonction `test_proportions(x1, n1, x2, n2)` qui renvoie le tuple `(z, p)` du test bilatéral de l'égalité de deux proportions :
+
+      $$\hat{p} = \frac{x_1 + x_2}{n_1 + n_2} \qquad z = \frac{x_2/n_2 - x_1/n_1}{\sqrt{\hat{p}(1-\hat{p})\left(\frac{1}{n_1} + \frac{1}{n_2}\right)}} \qquad p = 2 \, P(Z > |z|)$$
+    starter_code: |
+      import math
+
+      from scipy import stats
+
+
+      def test_proportions(x1, n1, x2, n2):
+          return 0.0, 1.0
+
+
+      print(test_proportions(200, 5000, 245, 5000))
+    hints:
+      - "La proportion commune sous H0 regroupe les deux échantillons."
+      - "L'erreur standard : `math.sqrt(p * (1 - p) * (1 / n1 + 1 / n2))`."
+      - "La p-valeur bilatérale : `2 * stats.norm.sf(abs(z))`."
+    solution: |
+      import math
+
+      from scipy import stats
+
+
+      def test_proportions(x1, n1, x2, n2):
+          p_commun = (x1 + x2) / (n1 + n2)
+          se = math.sqrt(p_commun * (1 - p_commun) * (1 / n1 + 1 / n2))
+          z = (x2 / n2 - x1 / n1) / se
+          return z, 2 * stats.norm.sf(abs(z))
+
+
+      print(test_proportions(200, 5000, 245, 5000))
+    explanations:
+      1: "Le module math, pour la racine carrée."
+      3: "La loi normale de SciPy."
+      6: "La fonction reçoit le nombre de succès et l'effectif de chaque groupe."
+      7: "Sous H0, les deux groupes ont la même proportion, estimée sur l'ensemble."
+      8: "L'erreur standard de la différence sous H0."
+      9: "La différence observée, en nombre d'erreurs standard."
+      10: "La probabilité d'un écart au moins aussi grand, des deux côtés."
+      13: "4,0 % contre 4,9 %, un z d'environ 2.2 et une p-valeur d'environ 0.03."
+    check: |
+      import math
+      from scipy import stats
+      z, p = test_proportions(200, 5000, 245, 5000)
+      pc = 445 / 10000
+      z_ref = (0.049 - 0.04) / math.sqrt(pc * (1 - pc) * (2 / 5000))
+      assert abs(z - z_ref) < 1e-9, f"z vaut {z} au lieu de {z_ref:.4f}."
+      assert abs(p - 2 * stats.norm.sf(abs(z_ref))) < 1e-12, f"p vaut {p}."
+      z2, p2 = test_proportions(245, 5000, 200, 5000)
+      assert abs(z2 + z_ref) < 1e-9 and abs(p2 - p) < 1e-12, "Inverser les groupes change le signe de z, pas la p-valeur."
+      assert test_proportions(50, 1000, 50, 1000) == (0.0, 1.0), "Deux proportions égales donnent z = 0 et p = 1."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-apparie
+    title: Avant et après
+    difficulty: intermediaire
+    objective: Analyser des mesures appariées et donner la taille de l'effet.
+    statement: |
+      Dix commerciaux ont été mesurés avant et après une formation (ventes hebdomadaires). Calculez :
+
+      - `differences` : le tableau `apres - avant` ;
+      - `gain_moyen` : la moyenne des différences ;
+      - `p_valeur` : la p-valeur du test de Student **apparié** ;
+      - `ic` : le tuple `(bas, haut)` de l'intervalle de confiance à 95 % du gain moyen, avec le quantile de Student à $n - 1$ degrés de liberté : $\bar{d} \pm t_{0{,}975} \, s_d / \sqrt{n}$.
+    starter_code: |
+      import numpy as np
+      from scipy import stats
+
+      avant = np.array([12, 15, 9, 20, 14, 11, 17, 13, 16, 10])
+      apres = np.array([14, 16, 12, 21, 17, 11, 19, 15, 16, 13])
+
+      differences = None
+      gain_moyen = None
+      p_valeur = None
+      ic = None
+      print(differences, gain_moyen, p_valeur, ic)
+    hints:
+      - "`stats.ttest_rel(apres, avant).pvalue` donne la p-valeur du test apparié."
+      - "Le quantile : `stats.t.ppf(0.975, df=len(differences) - 1)`."
+      - "La marge vaut `t * differences.std(ddof=1) / np.sqrt(len(differences))`."
+    solution: |
+      import numpy as np
+      from scipy import stats
+
+      avant = np.array([12, 15, 9, 20, 14, 11, 17, 13, 16, 10])
+      apres = np.array([14, 16, 12, 21, 17, 11, 19, 15, 16, 13])
+
+      differences = apres - avant
+      gain_moyen = differences.mean()
+      p_valeur = stats.ttest_rel(apres, avant).pvalue
+      t_crit = stats.t.ppf(0.975, df=len(differences) - 1)
+      marge = t_crit * differences.std(ddof=1) / np.sqrt(len(differences))
+      ic = (gain_moyen - marge, gain_moyen + marge)
+      print(differences, gain_moyen, p_valeur, ic)
+    explanations:
+      1: "Import de NumPy."
+      2: "Les tests et lois de SciPy."
+      4: "Les ventes de dix commerciaux avant la formation."
+      5: "Les ventes des mêmes commerciaux après."
+      7: "Le gain individuel de chaque commercial."
+      8: "Le gain moyen, 1.7 vente par semaine."
+      9: "Le test apparié travaille sur les différences individuelles."
+      10: "Le quantile de Student à 9 degrés de liberté, environ 2.26."
+      11: "La marge d'erreur du gain moyen."
+      12: "L'intervalle de confiance à 95 % du gain moyen."
+      13: "Affiche les gains, leur moyenne, la p-valeur et l'intervalle."
+    check: |
+      import numpy as np
+      from scipy import stats
+      assert differences is not None and list(differences) == [2, 1, 3, 1, 3, 0, 2, 2, 0, 3], f"differences : {differences}."
+      assert abs(gain_moyen - 1.7) < 1e-12, f"gain_moyen vaut {gain_moyen}."
+      assert abs(p_valeur - stats.ttest_rel(apres, avant).pvalue) < 1e-12, f"p_valeur vaut {p_valeur} ; utilisez le test apparié."
+      d = np.array([2, 1, 3, 1, 3, 0, 2, 2, 0, 3])
+      m = stats.t.ppf(0.975, 9) * d.std(ddof=1) / np.sqrt(10)
+      assert ic is not None and abs(ic[0] - (1.7 - m)) < 1e-9 and abs(ic[1] - (1.7 + m)) < 1e-9, f"ic vaut {ic}."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-anova
+    title: Comparer trois groupes
+    difficulty: intermediaire
+    objective: Appliquer une ANOVA et son équivalent non paramétrique.
+    statement: |
+      Le dictionnaire `satisfaction` contient les notes (sur 10) de clients pour trois agences. Calculez :
+
+      - `f_stat` et `p_anova` avec `stats.f_oneway` ;
+      - `p_kruskal` avec `stats.kruskal` ;
+      - `meilleure` : le nom de l'agence à la moyenne la plus élevée.
+    starter_code: |
+      from scipy import stats
+
+      satisfaction = {
+          "Rabat": [7, 8, 6, 9, 7, 8, 7, 8, 9, 7],
+          "Fès": [6, 5, 7, 6, 5, 6, 7, 5, 6, 6],
+          "Tanger": [8, 9, 8, 7, 9, 8, 9, 10, 8, 9],
+      }
+
+      f_stat = None
+      p_anova = None
+      p_kruskal = None
+      meilleure = None
+      print(f_stat, p_anova, p_kruskal, meilleure)
+    hints:
+      - "`stats.f_oneway(*satisfaction.values())` passe les trois listes comme arguments séparés."
+      - "Même chose pour `stats.kruskal`."
+      - "`max(satisfaction, key=lambda a: sum(satisfaction[a]) / len(satisfaction[a]))`."
+    solution: |
+      from scipy import stats
+
+      satisfaction = {
+          "Rabat": [7, 8, 6, 9, 7, 8, 7, 8, 9, 7],
+          "Fès": [6, 5, 7, 6, 5, 6, 7, 5, 6, 6],
+          "Tanger": [8, 9, 8, 7, 9, 8, 9, 10, 8, 9],
+      }
+
+      f_stat, p_anova = stats.f_oneway(*satisfaction.values())
+      p_kruskal = stats.kruskal(*satisfaction.values()).pvalue
+      meilleure = max(satisfaction, key=lambda a: sum(satisfaction[a]) / len(satisfaction[a]))
+      print(f_stat, p_anova, p_kruskal, meilleure)
+    explanations:
+      1: "Les tests statistiques de SciPy."
+      3: "Les notes de satisfaction par agence."
+      4: "Dix notes pour Rabat."
+      5: "Dix notes pour Fès."
+      6: "Dix notes pour Tanger."
+      7: "Fin du dictionnaire."
+      9: "L'ANOVA compare la variabilité entre agences à la variabilité au sein des agences."
+      10: "Le test de Kruskal-Wallis fait la même comparaison sur les rangs."
+      11: "L'agence dont la note moyenne est la plus élevée."
+      12: "Affiche une statistique F élevée, deux p-valeurs très faibles et Tanger."
+    check: |
+      from scipy import stats
+      ref = stats.f_oneway(*satisfaction.values())
+      assert f_stat is not None and abs(f_stat - ref.statistic) < 1e-9, f"f_stat vaut {f_stat}."
+      assert abs(p_anova - ref.pvalue) < 1e-12, f"p_anova vaut {p_anova}."
+      assert abs(p_kruskal - stats.kruskal(*satisfaction.values()).pvalue) < 1e-12, f"p_kruskal vaut {p_kruskal}."
+      assert meilleure == "Tanger", f"meilleure vaut {meilleure!r}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-permutation
+    title: Un test par permutation
+    difficulty: avance
+    objective: Construire la loi d'une statistique sous H0 par simulation.
+    statement: |
+      Écrivez la fonction `p_permutation(a, b, n_perm, rng)` qui renvoie la p-valeur **bilatérale** d'un test par permutation sur la différence des moyennes :
+
+      1. calculez l'écart observé `mean(b) - mean(a)` ;
+      2. répétez `n_perm` fois : mélangez l'ensemble des valeurs avec `rng.permutation`, attribuez les `len(a)` premières au groupe A et le reste au groupe B, calculez l'écart ;
+      3. renvoyez la proportion des écarts simulés dont la valeur absolue est **supérieure ou égale** à celle de l'écart observé.
+    starter_code: |
+      import numpy as np
+
+      a = np.array([12.1, 14.3, 11.8, 13.5, 12.9, 15.0, 13.2, 12.4])
+      b = np.array([14.8, 15.9, 13.7, 16.2, 15.1, 14.4, 16.8])
+
+
+      def p_permutation(a, b, n_perm, rng):
+          return 1.0
+
+
+      print(p_permutation(a, b, 10_000, np.random.default_rng(0)))
+    hints:
+      - "`regroupe = np.concatenate([a, b])` réunit les valeurs."
+      - "Dans la boucle : `m = rng.permutation(regroupe)` puis `m[len(a):].mean() - m[:len(a)].mean()`."
+      - "La p-valeur : `np.mean(np.abs(ecarts) >= abs(observe))`."
+    solution: |
+      import numpy as np
+
+      a = np.array([12.1, 14.3, 11.8, 13.5, 12.9, 15.0, 13.2, 12.4])
+      b = np.array([14.8, 15.9, 13.7, 16.2, 15.1, 14.4, 16.8])
+
+
+      def p_permutation(a, b, n_perm, rng):
+          observe = b.mean() - a.mean()
+          regroupe = np.concatenate([a, b])
+          ecarts = np.empty(n_perm)
+          for i in range(n_perm):
+              m = rng.permutation(regroupe)
+              ecarts[i] = m[len(a):].mean() - m[:len(a)].mean()
+          return float(np.mean(np.abs(ecarts) >= abs(observe)))
+
+
+      print(p_permutation(a, b, 10_000, np.random.default_rng(0)))
+    explanations:
+      1: "Import de NumPy."
+      3: "Huit mesures dans le groupe A."
+      4: "Sept mesures dans le groupe B, plus élevées."
+      7: "La fonction reçoit les deux groupes, le nombre de permutations et le générateur."
+      8: "L'écart réellement observé."
+      9: "Sous H0, les étiquettes sont interchangeables ; on réunit les valeurs."
+      10: "Le tableau des écarts simulés."
+      11: "Pour chaque permutation."
+      12: "Un mélange aléatoire de toutes les valeurs."
+      13: "L'écart entre les deux pseudo-groupes de mêmes tailles que les vrais."
+      14: "La proportion d'écarts simulés au moins aussi extrêmes que l'écart observé."
+      17: "Affiche une p-valeur très faible, environ 0.001."
+    check: |
+      import numpy as np
+      from scipy import stats
+      p = p_permutation(a, b, 5000, np.random.default_rng(0))
+      assert p == p_permutation(a, b, 5000, np.random.default_rng(0)), "Utilisez le générateur rng reçu en paramètre."
+      assert p < 0.01, f"p vaut {p} ; l'écart est pourtant net."
+      x = np.array([1.0, 2.0, 3.0, 4.0])
+      assert p_permutation(x, x.copy(), 500, np.random.default_rng(1)) == 1.0, "Deux groupes identiques donnent p = 1."
+      rng = np.random.default_rng(5)
+      c, d = rng.normal(0, 1, 30), rng.normal(0.4, 1, 30)
+      assert abs(p_permutation(c, d, 4000, np.random.default_rng(2)) - stats.ttest_ind(c, d).pvalue) < 0.05, "La p-valeur doit être proche de celle du test de Student."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-benjamini-hochberg
+    title: Corriger des tests multiples
+    difficulty: avance
+    objective: Programmer la procédure de Benjamini-Hochberg.
+    statement: |
+      Écrivez la fonction `benjamini_hochberg(p_valeurs, alpha)` qui renvoie une liste de booléens (dans l'ordre d'origine) indiquant les hypothèses rejetées :
+
+      1. triez les $m$ p-valeurs par ordre croissant : $p_{(1)} \le \dots \le p_{(m)}$ ;
+      2. trouvez le plus grand rang $k$ tel que $p_{(k)} \le \frac{k}{m} \alpha$ ;
+      3. rejetez les hypothèses de rang 1 à $k$ (aucune si un tel $k$ n'existe pas).
+    starter_code: |
+      def benjamini_hochberg(p_valeurs, alpha):
+          return [p < alpha for p in p_valeurs]
+
+
+      p_valeurs = [0.001, 0.008, 0.039, 0.041, 0.042, 0.06, 0.074, 0.205, 0.212, 0.216]
+      print(benjamini_hochberg(p_valeurs, 0.05))
+    hints:
+      - "`ordre = sorted(range(m), key=lambda i: p_valeurs[i])` donne les indices triés par p-valeur."
+      - "Parcourez les rangs `k` de 1 à m et retenez le dernier qui vérifie la condition."
+      - "Construisez la réponse : `rejets[ordre[j]] = True` pour j < k."
+    solution: |
+      def benjamini_hochberg(p_valeurs, alpha):
+          m = len(p_valeurs)
+          ordre = sorted(range(m), key=lambda i: p_valeurs[i])
+          k_max = 0
+          for k in range(1, m + 1):
+              if p_valeurs[ordre[k - 1]] <= k / m * alpha:
+                  k_max = k
+          rejets = [False] * m
+          for j in range(k_max):
+              rejets[ordre[j]] = True
+          return rejets
+
+
+      p_valeurs = [0.001, 0.008, 0.039, 0.041, 0.042, 0.06, 0.074, 0.205, 0.212, 0.216]
+      print(benjamini_hochberg(p_valeurs, 0.05))
+    explanations:
+      1: "La fonction reçoit les p-valeurs et le taux de fausses découvertes visé."
+      2: "Le nombre de tests."
+      3: "Les indices des tests, triés par p-valeur croissante."
+      4: "Le plus grand rang qui vérifie la condition, 0 par défaut."
+      5: "Parcours de tous les rangs."
+      6: "La p-valeur de rang k est comparée à un seuil croissant avec k."
+      7: "On retient le dernier rang qui passe, même si des rangs intermédiaires échouent."
+      8: "Aucune hypothèse rejetée au départ."
+      9: "Les k_max plus petites p-valeurs."
+      10: "Leur hypothèse est rejetée, à sa position d'origine."
+      11: "Renvoie la liste dans l'ordre d'origine."
+      14: "Dix p-valeurs, dont cinq inférieures à 0,05."
+      15: "Seules les deux premières sont retenues après correction."
+    check: |
+      r = benjamini_hochberg([0.001, 0.008, 0.039, 0.041, 0.042, 0.06, 0.074, 0.205, 0.212, 0.216], 0.05)
+      assert r == [True, True] + [False] * 8, f"Obtenu : {r}."
+      assert benjamini_hochberg([0.04, 0.01, 0.03], 0.05) == [True, True, True], "Le résultat doit respecter l'ordre d'origine."
+      assert benjamini_hochberg([0.02, 0.5, 0.03], 0.05) == [True, False, True], "Retenez le plus grand rang k qui vérifie la condition."
+      assert benjamini_hochberg([0.2, 0.3], 0.05) == [False, False]
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Que représente une p-valeur de 0,03 ?
+        choices:
+          - text: Si H0 était vraie, on observerait un écart au moins aussi grand dans 3 % des cas.
+            correct: true
+          - text: H0 a 3 % de chances d'être vraie.
+          - text: L'effet vaut 3 %.
+          - text: Le test se trompe dans 3 % des cas.
+        explanation: La p-valeur se calcule en supposant H0 vraie ; elle ne donne pas la probabilité de H0.
+        review: theorie
+      - type: single
+        prompt: Qu'est-ce qu'une erreur de type I ?
+        choices:
+          - text: Rejeter H0 alors qu'elle est vraie (faux positif).
+            correct: true
+          - text: Ne pas rejeter H0 alors qu'elle est fausse.
+          - text: Une erreur de calcul.
+          - text: Choisir un mauvais test.
+        explanation: Sa probabilité est le seuil α.
+        review: theorie
+      - type: single
+        prompt: Quel test utiliser pour comparer le score de mêmes salariés avant et après une formation ?
+        choices:
+          - text: Le test de Student apparié
+            correct: true
+          - text: Le test de Welch
+          - text: Le khi-deux
+          - text: L'ANOVA
+        explanation: Les mesures portent sur les mêmes individus ; on teste leurs différences.
+        review: explications
+      - type: single
+        prompt: Quel test utiliser pour savoir si le type d'abonnement et la résiliation sont liés ?
+        choices:
+          - text: Le test du khi-deux d'indépendance
+            correct: true
+          - text: Le test de Student
+          - text: L'ANOVA
+          - text: Le test de Wilcoxon
+        explanation: Les deux variables sont qualitatives ; on compare des effectifs.
+        review: theorie
+      - type: single
+        prompt: Un test ne rejette pas H0 (p = 0,30). Que peut-on conclure ?
+        choices:
+          - text: Les données ne permettent pas de mettre en évidence un effet ; cela ne prouve pas qu'il n'existe pas.
+            correct: true
+          - text: L'effet n'existe pas.
+          - text: H0 est vraie avec une probabilité de 70 %.
+          - text: Le test est faux.
+        explanation: Un test peu puissant peut manquer un effet réel.
+        review: theorie
+      - type: single
+        prompt: Pourquoi utiliser Mann-Whitney plutôt que Welch sur des paniers d'achat ?
+        choices:
+          - text: Parce que les données sont très asymétriques et sensibles aux valeurs extrêmes.
+            correct: true
+          - text: Parce que Mann-Whitney est toujours plus puissant.
+          - text: Parce que les groupes ont la même taille.
+          - text: Parce que les paniers sont qualitatifs.
+        explanation: Les tests sur les rangs résistent aux valeurs extrêmes.
+        review: explications
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Dans un test A/B, quelle est l'hypothèse nulle ?
+        choices:
+          - text: Les deux versions ont le même taux de conversion.
+            correct: true
+          - text: La version B est meilleure.
+          - text: La version A est meilleure.
+          - text: Les deux versions ont des visiteurs différents.
+        explanation: H0 est l'hypothèse d'absence d'effet.
+        review: theorie
+      - type: single
+        prompt: Qu'est-ce que la puissance d'un test ?
+        choices:
+          - text: La probabilité de rejeter H0 quand un effet existe réellement.
+            correct: true
+          - text: La probabilité de rejeter H0 quand elle est vraie.
+          - text: La valeur de la statistique de test.
+          - text: La taille de l'échantillon.
+        explanation: Puissance = 1 - β ; elle augmente avec l'effet et la taille de l'échantillon.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          from scipy import stats
+          r = stats.ttest_1samp([10, 10, 10, 10.0001], popmean=10)
+          print(r.pvalue > 0.05)
+        choices:
+          - text: "`True`"
+            correct: true
+          - text: "`False`"
+          - text: Une erreur
+          - text: "`nan`"
+        explanation: La moyenne est presque exactement 10 ; l'écart observé est compatible avec H0.
+        review: explications
+      - type: single
+        prompt: On compare 4 groupes. Pourquoi une ANOVA plutôt que 6 tests de Student deux à deux ?
+        choices:
+          - text: Pour éviter d'accumuler les risques de faux positifs.
+            correct: true
+          - text: Parce que Student est interdit pour plus de deux groupes.
+          - text: Parce que l'ANOVA est plus rapide à écrire.
+          - text: Parce que l'ANOVA donne les groupes qui diffèrent.
+        explanation: Six tests à 5 % donnent environ 26 % de risque d'au moins un faux positif.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          print(round(1 - 0.95 ** 10, 2))
+        choices:
+          - text: "`0.4`"
+            correct: true
+          - text: "`0.05`"
+          - text: "`0.5`"
+          - text: "`0.95`"
+        explanation: C'est la probabilité d'au moins un faux positif sur 10 tests indépendants à 5 %.
+        review: demo
+      - type: single
+        prompt: Que fait la correction de Bonferroni ?
+        choices:
+          - text: Elle divise le seuil α par le nombre de tests.
+            correct: true
+          - text: Elle multiplie les p-valeurs par 2.
+          - text: Elle supprime les tests non significatifs.
+          - text: Elle augmente la taille des échantillons.
+        explanation: Elle contrôle le risque d'au moins un faux positif, au prix d'une perte de puissance.
+        review: demo
+      - type: single
+        prompt: Pourquoi ne faut-il pas arrêter un test A/B dès que la p-valeur passe sous 0,05 ?
+        choices:
+          - text: Parce que consulter le test à répétition augmente fortement le risque de faux positif.
+            correct: true
+          - text: Parce que la p-valeur ne peut que diminuer.
+          - text: Parce qu'il faut toujours attendre un an.
+          - text: Parce que la p-valeur est calculée une seule fois.
+        explanation: On fixe la taille ou la durée à l'avance.
+        review: demo
+      - type: single
+        prompt: Un test sur 2 millions de clients montre une différence de 0,1 % du panier moyen avec p = 0,0001. Que conclure ?
+        choices:
+          - text: L'effet est statistiquement significatif mais probablement sans importance pratique.
+            correct: true
+          - text: L'effet est très important.
+          - text: Le test est faux.
+          - text: Il faut refaire le test avec moins de clients.
+        explanation: Significatif ne veut pas dire important ; regardez la taille de l'effet.
+        review: theorie
+      - type: single
+        prompt: Que suppose le test par permutation sous H0 ?
+        choices:
+          - text: Que les étiquettes de groupe sont interchangeables.
+            correct: true
+          - text: Que les données suivent une loi normale.
+          - text: Que les variances sont égales.
+          - text: Que les groupes ont la même taille.
+        explanation: Il ne suppose aucune loi particulière.
+        review: code
+      - type: multiple
+        prompt: Qu'est-ce qui augmente la puissance d'un test ?
+        choices:
+          - text: Un échantillon plus grand
+            correct: true
+          - text: Un effet réel plus grand
+            correct: true
+          - text: Une variabilité plus faible des mesures
+            correct: true
+          - text: Un seuil α plus petit
+        explanation: Un seuil plus strict réduit les faux positifs mais aussi la puissance.
+        review: code
+      - type: single
+        prompt: Que doit-on toujours rapporter en plus de la p-valeur ?
+        choices:
+          - text: La taille de l'effet avec son intervalle de confiance.
+            correct: true
+          - text: Le nom du logiciel utilisé.
+          - text: La valeur de α au carré.
+          - text: Le nombre de décimales.
+        explanation: L'intervalle de confiance montre l'ampleur plausible de l'effet.
+        review: explications
+      - type: truefalse
+        prompt: La p-valeur est la probabilité que l'hypothèse nulle soit vraie.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: C'est la probabilité d'un écart au moins aussi grand si H0 était vraie.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m03-c05-tp-ab
+    kind: tp
+    title: L'analyse d'un test A/B sur une page de paiement
+    expected: "Décision :"
+    estimated_hours: 2
+    context: |
+      Un site e-commerce a testé pendant trois semaines une nouvelle page de paiement (B) contre l'ancienne (A). Les visiteurs ont été répartis au hasard. L'équipe produit attend votre recommandation : faut-il déployer B ? (données fictives générées ci-dessous)
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(2024)
+      n = 80_000
+      groupe = rng.choice(["A", "B"], n)
+      appareil = rng.choice(["mobile", "ordinateur"], n, p=[0.65, 0.35])
+      base = np.where(appareil == "mobile", 0.028, 0.055)
+      effet = np.where((groupe == "B") & (appareil == "mobile"), 0.008, 0.0)        # B aide surtout sur mobile
+      achat = rng.random(n) < base + effet
+      panier = np.where(achat, rng.lognormal(5.6, 0.7, n), 0.0).round(2)
+      visites = pd.DataFrame({"groupe": groupe, "appareil": appareil, "achat": achat, "panier": panier})
+      print(visites.groupby("groupe")[["achat"]].agg(["count", "mean"]))
+      ```
+    objectives:
+      - Formuler les hypothèses et choisir les tests adaptés
+      - Mesurer l'effet avec un intervalle de confiance
+      - Analyser des segments sans tomber dans le piège des tests multiples
+    steps:
+      - title: Contrôle de la répartition
+        instructions: |
+          Vérifiez que la répartition entre A et B est équilibrée (test du khi-deux d'ajustement 50/50) et que la part de mobiles est la même dans les deux groupes.
+      - title: Taux de conversion
+        instructions: |
+          Test de deux proportions, écart et intervalle de confiance à 95 %.
+      - title: Panier moyen
+        instructions: |
+          Parmi les acheteurs, comparez les paniers avec Welch et Mann-Whitney.
+      - title: Revenu par visiteur
+        instructions: |
+          Comparez le revenu par visiteur (panier, 0 sans achat) avec un test par permutation (2 000 permutations).
+      - title: Segments
+        instructions: |
+          Refaites le test de conversion par appareil, avec une correction de Bonferroni. Concluez et formulez une décision.
+    deliverables:
+      - Le notebook d'analyse
+      - Une recommandation d'une page pour l'équipe produit
+    criteria:
+      - {label: Contrôles préalables, points: 15}
+      - {label: Choix et exactitude des tests, points: 35}
+      - {label: Tailles d'effet et intervalles, points: 25}
+      - {label: Segments, tests multiples et décision, points: 25}
+    solution: |
+      **Résultat attendu** : la répartition est équilibrée. B améliore significativement la conversion (environ +0,6 point, de 3,7 % à 4,3 %), sans changer le panier moyen des acheteurs, ce qui augmente le revenu par visiteur d'environ 2,4 MAD. L'analyse par appareil montre que le gain vient du mobile (+0,8 point) ; sur ordinateur, l'écart n'est pas significatif. Décision : déployer B.
+
+      ```python
+      import math
+      from scipy import stats
+
+      effectifs = visites["groupe"].value_counts().sort_index()
+      print("Équilibre 50/50 : p =", round(stats.chisquare(effectifs).pvalue, 3))
+      print("Mobile × groupe : p =", round(stats.chi2_contingency(pd.crosstab(visites["groupe"], visites["appareil"]))[1], 3))
+
+      def test_conversion(df):
+          a, b = df[df["groupe"] == "A"]["achat"], df[df["groupe"] == "B"]["achat"]
+          pc = (a.sum() + b.sum()) / (len(a) + len(b))
+          z = (b.mean() - a.mean()) / math.sqrt(pc * (1 - pc) * (1 / len(a) + 1 / len(b)))
+          se = math.sqrt(a.mean() * (1 - a.mean()) / len(a) + b.mean() * (1 - b.mean()) / len(b))
+          ecart = b.mean() - a.mean()
+          return ecart, (ecart - 1.96 * se, ecart + 1.96 * se), 2 * stats.norm.sf(abs(z))
+
+      ecart, ic, p_global = test_conversion(visites)
+      print(f"Conversion : écart {ecart:+.2%}, IC [{ic[0]:+.2%} ; {ic[1]:+.2%}], p = {p_global:.4f}")
+
+      acheteurs = visites[visites["achat"]]
+      pa, pb = acheteurs[acheteurs["groupe"] == "A"]["panier"], acheteurs[acheteurs["groupe"] == "B"]["panier"]
+      print(f"Panier : Welch p = {stats.ttest_ind(pa, pb, equal_var=False).pvalue:.3f}, "
+            f"Mann-Whitney p = {stats.mannwhitneyu(pa, pb).pvalue:.3f}")
+
+      rng_perm = np.random.default_rng(0)
+      revenu = visites["panier"].to_numpy()
+      est_b = (visites["groupe"] == "B").to_numpy()
+      observe = revenu[est_b].mean() - revenu[~est_b].mean()
+      ecarts = []
+      for _ in range(2000):
+          m = rng_perm.permutation(est_b)
+          ecarts.append(revenu[m].mean() - revenu[~m].mean())
+      print(f"Revenu par visiteur : {observe:+.2f} MAD, p (permutation) = {np.mean(np.abs(ecarts) >= abs(observe)):.4f}")
+
+      for appareil, segment in visites.groupby("appareil"):
+          e, ic, p = test_conversion(segment)
+          print(f"{appareil:<11} écart {e:+.2%} | p = {p:.4f} | significatif après Bonferroni : {p < 0.05 / 2}")
+      print("Décision :", "déployer B" if p_global < 0.05 else "ne pas déployer B")
+      ```
+
+      **Explications**
+
+      - Le contrôle de la répartition (*sample ratio mismatch*) détecte un problème technique d'affectation avant toute analyse.
+      - Le revenu par visiteur combine conversion et panier ; sa distribution, pleine de zéros, justifie un test par permutation.
+      - Deux segments, deux tests : la correction de Bonferroni fixe le seuil à 2,5 %. Une analyse par segment décidée **après** avoir vu les résultats doit être présentée comme exploratoire.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m03-c05-projet-formation
+    kind: projet
+    title: L'évaluation d'un programme de formation
+    expected: "Effet du programme :"
+    estimated_hours: 3
+    context: |
+      Un groupe bancaire a lancé un programme de formation à l'analyse de données pour ses chargés de clientèle. 300 volontaires ont été tirés au sort : 150 ont suivi la formation (en présentiel, en ligne ou en format hybride), 150 forment un groupe témoin. Un test de compétences a été passé avant et six mois après, et l'on a relevé qui a obtenu une promotion (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(80)
+      n = 300
+      groupe = np.array(["formation"] * 150 + ["témoin"] * 150)
+      format_ = np.where(groupe == "formation", rng.choice(["présentiel", "en ligne", "hybride"], n), "aucun")
+      niveau = rng.normal(55, 12, n)
+      gain = np.select([format_ == "présentiel", format_ == "en ligne", format_ == "hybride"], [8.0, 4.0, 7.0], 1.0)
+      salaries = pd.DataFrame({
+          "groupe": groupe,
+          "format": format_,
+          "agence": rng.choice(["Casablanca", "Rabat", "Fès", "Marrakech"], n),
+          "score_avant": (niveau + rng.normal(0, 4, n)).round(1),
+          "score_apres": (niveau + gain + rng.normal(0, 4, n)).round(1),
+      })
+      p_promo = np.where(groupe == "formation", 0.22, 0.12)
+      salaries["promotion"] = rng.random(n) < p_promo
+      print(salaries.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. La **vérification du tirage au sort** : les deux groupes ont-ils le même niveau initial et la même répartition par agence ?
+      2. La **progression** du groupe formé : test apparié avant / après, gain moyen et intervalle de confiance. Pourquoi ce test seul ne suffit-il pas à prouver l'effet de la formation ?
+      3. L'**effet causal** : comparez les gains (après - avant) du groupe formé et du groupe témoin (Welch et Mann-Whitney), avec la taille d'effet (d de Cohen).
+      4. Les **formats** : ANOVA puis comparaisons deux à deux avec correction de Bonferroni.
+      5. La **promotion** : test du khi-deux et écart de taux avec intervalle de confiance.
+      6. La **puissance** : par simulation, quelle était la probabilité de détecter l'effet du format « en ligne » contre le témoin avec 50 personnes ? Combien en faudrait-il pour 80 % de puissance ?
+      7. Une **note de synthèse** pour la direction des ressources humaines.
+
+      **Bonus** : refaites la comparaison des gains par un test par permutation.
+    objectives:
+      - Distinguer progression et effet causal grâce au groupe témoin
+      - Choisir les tests adaptés à chaque question
+      - Raisonner sur la puissance et les tests multiples
+    deliverables:
+      - Le notebook complet
+      - La note de synthèse (deux pages)
+    criteria:
+      - {label: Vérification de la randomisation, points: 15}
+      - {label: Tests (apparié, groupes, ANOVA, khi-deux) corrects, points: 35}
+      - {label: Tailles d'effet, puissance et tests multiples, points: 25}
+      - {label: Synthèse et recommandations, points: 25}
+    solution: |
+      **Résultats de référence** : les groupes sont comparables au départ. Le groupe témoin progresse aussi un peu (effet de re-test) : seul l'écart des gains avec le témoin mesure l'effet de la formation. La formation apporte environ 4,8 points de plus que le témoin (d ≈ 0,9) et le taux de promotion passe d'environ 8 % à 25 %. Le format présentiel est significativement plus efficace que les formats en ligne et hybride, qui ne se distinguent pas entre eux.
+
+      ```python
+      from itertools import combinations
+      from scipy import stats
+
+      f, t = salaries[salaries["groupe"] == "formation"], salaries[salaries["groupe"] == "témoin"]
+      print(f"Niveau initial : p = {stats.ttest_ind(f['score_avant'], t['score_avant'], equal_var=False).pvalue:.3f}")
+      print(f"Agences : p = {stats.chi2_contingency(pd.crosstab(salaries['groupe'], salaries['agence']))[1]:.3f}")
+
+      d = f["score_apres"] - f["score_avant"]
+      marge = stats.t.ppf(0.975, len(d) - 1) * d.std(ddof=1) / np.sqrt(len(d))
+      print(f"Progression du groupe formé : {d.mean():.2f} points [{d.mean() - marge:.2f} ; {d.mean() + marge:.2f}], "
+            f"p = {stats.ttest_rel(f['score_apres'], f['score_avant']).pvalue:.2e}")
+
+      salaries["gain"] = salaries["score_apres"] - salaries["score_avant"]
+      gf, gt = salaries.loc[salaries["groupe"] == "formation", "gain"], salaries.loc[salaries["groupe"] == "témoin", "gain"]
+      ecart = gf.mean() - gt.mean()
+      cohen = ecart / np.sqrt((gf.var() + gt.var()) / 2)
+      print(f"Écart des gains : {ecart:.2f} | Welch p = {stats.ttest_ind(gf, gt, equal_var=False).pvalue:.2e} | "
+            f"Mann-Whitney p = {stats.mannwhitneyu(gf, gt).pvalue:.2e} | d = {cohen:.2f}")
+
+      formats = {k: g["gain"] for k, g in salaries[salaries["groupe"] == "formation"].groupby("format")}
+      print(f"ANOVA : p = {stats.f_oneway(*formats.values()).pvalue:.4f}")
+      for (a, ga), (b, gb) in combinations(formats.items(), 2):
+          p = stats.ttest_ind(ga, gb, equal_var=False).pvalue
+          print(f"  {a} / {b} : écart {ga.mean() - gb.mean():+.2f}, p = {p:.4f}, significatif (Bonferroni) : {p < 0.05 / 3}")
+
+      table = pd.crosstab(salaries["groupe"], salaries["promotion"])
+      taux = salaries.groupby("groupe")["promotion"].mean()
+      print(f"Promotion : {taux.to_dict()} | p = {stats.chi2_contingency(table)[1]:.4f}")
+
+      sim = np.random.default_rng(0)
+      sd = gt.std()
+      def puissance(n, effet=3.0, rep=2000):
+          return np.mean([stats.ttest_ind(sim.normal(effet, sd, n), sim.normal(0, sd, n)).pvalue < 0.05 for _ in range(rep)])
+      print(f"Puissance avec 50 par groupe : {puissance(50):.2f}")
+      n_80 = next(n for n in range(10, 400, 10) if puissance(n, rep=500) >= 0.8)
+      print(f"Taille pour 80 % de puissance : environ {n_80} par groupe")
+      print(f"Effet du programme : +{ecart:.1f} points de compétence (d = {cohen:.2f})")
+      ```
+
+      **Points d'attention**
+
+      - Le test apparié du groupe formé mesure une **progression**, pas un effet causal : le témoin progresse aussi (habitude du test, évolution naturelle). Le tirage au sort et le groupe témoin permettent d'attribuer l'**écart** à la formation.
+      - Trois comparaisons de formats : le seuil corrigé est 0,05 / 3 ≈ 0,017.
+      - L'écart de promotion est encourageant, mais six mois est un délai court et les effectifs sont modestes : l'intervalle de confiance est large.

@@ -1,0 +1,902 @@
+# Module 3, chapitre 7 : Calcul différentiel
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les dérivées, le gradient et la descente de gradient.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-derivee-numerique
+    title: Une dérivée numérique
+    difficulty: facile
+    objective: Approcher une dérivée par la différence centrée.
+    statement: |
+      Écrivez la fonction `derivee(f, x, h=1e-5)` qui renvoie la **différence centrée** $\frac{f(x + h) - f(x - h)}{2h}$.
+
+      Calculez ensuite `pente`, la dérivée de $g(x) = x^3 - 2x$ en $x = 2$ à l'aide de votre fonction.
+    starter_code: |
+      def derivee(f, x, h=1e-5):
+          return 0.0
+
+
+      def g(x):
+          return x ** 3 - 2 * x
+
+
+      pente = None
+      print(pente)
+    hints:
+      - "Appliquez directement la formule avec `f(x + h)` et `f(x - h)`."
+      - "La dérivée exacte de g est 3x² - 2, soit 10 en x = 2."
+      - "`pente = derivee(g, 2)`."
+    solution: |
+      def derivee(f, x, h=1e-5):
+          return (f(x + h) - f(x - h)) / (2 * h)
+
+
+      def g(x):
+          return x ** 3 - 2 * x
+
+
+      pente = derivee(g, 2)
+      print(pente)
+    explanations:
+      1: "La fonction reçoit une fonction, un point et un petit écart."
+      2: "Le taux de variation entre x - h et x + h, plus précis que la différence simple."
+      5: "Une fonction cubique."
+      6: "Sa valeur en x."
+      9: "La dérivée numérique de g en 2."
+      10: "Affiche une valeur très proche de 10."
+    check: |
+      import math
+      assert pente is not None and abs(pente - 10) < 1e-6, f"pente vaut {pente}."
+      assert abs(derivee(math.sin, 0.3) - math.cos(0.3)) < 1e-8, "La dérivée de sin doit être cos."
+      assert abs(derivee(math.exp, 1.0) - math.e) < 1e-7, "La dérivée de exp en 1 vaut e."
+      assert abs(derivee(lambda t: t ** 2, 3, h=0.5) - 6) < 1e-12, "La différence centrée est exacte pour x² ; vérifiez la formule."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-polynome
+    title: Dériver un polynôme
+    difficulty: facile
+    objective: Appliquer la règle de dérivation des puissances.
+    statement: |
+      Un polynôme est représenté par la liste de ses coefficients **par degré croissant** : `[7, -4, 1]` représente $7 - 4x + x^2$.
+
+      Écrivez la fonction `deriver(coefs)` qui renvoie la liste des coefficients de la dérivée (`[-4, 2]` pour l'exemple). La dérivée d'une constante est `[0]`.
+    starter_code: |
+      def deriver(coefs):
+          return list(coefs)
+
+
+      print(deriver([7, -4, 1]), deriver([5]), deriver([1, 0, 0, 2]))
+    hints:
+      - "Le terme $a_k x^k$ a pour dérivée $k \\, a_k x^{k-1}$."
+      - "`[k * coefs[k] for k in range(1, len(coefs))]`."
+      - "Si le résultat est vide (polynôme constant), renvoyez `[0]`."
+    solution: |
+      def deriver(coefs):
+          derivee = [k * coefs[k] for k in range(1, len(coefs))]
+          return derivee if derivee else [0]
+
+
+      print(deriver([7, -4, 1]), deriver([5]), deriver([1, 0, 0, 2]))
+    explanations:
+      1: "La fonction reçoit les coefficients par degré croissant."
+      2: "Chaque coefficient de degré k est multiplié par k et descend d'un degré ; la constante disparaît."
+      3: "Un polynôme constant a une dérivée nulle."
+      6: "Affiche [-4, 2], [0] et [0, 0, 6]."
+    check: |
+      assert deriver([7, -4, 1]) == [-4, 2], f"deriver([7, -4, 1]) donne {deriver([7, -4, 1])}."
+      assert deriver([5]) == [0], "La dérivée d'une constante est [0]."
+      assert deriver([1, 0, 0, 2]) == [0, 0, 6]
+      assert deriver([0, 3, -1, 0.5, 2]) == [3, -2, 1.5, 8]
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-prix-optimal
+    title: Le prix qui maximise le profit
+    difficulty: facile
+    objective: Trouver un optimum en annulant la dérivée.
+    statement: |
+      Un produit coûte 20 MAD à fabriquer. À un prix $p$, on en vend $q(p) = 1000 - 25p$ unités. Le profit vaut donc :
+
+      $$\pi(p) = (p - 20)(1000 - 25p)$$
+
+      Calculez **à la main** la dérivée $\pi'(p)$, puis renseignez :
+
+      - `prix_optimal` : le prix qui annule la dérivée ;
+      - `profit_max` : le profit à ce prix ;
+      - `derivee_25` : la valeur de $\pi'(25)$.
+    starter_code: |
+      def profit(p):
+          return (p - 20) * (1000 - 25 * p)
+
+
+      def derivee_profit(p):
+          return 0.0
+
+
+      prix_optimal = None
+      profit_max = None
+      derivee_25 = None
+      print(prix_optimal, profit_max, derivee_25)
+    hints:
+      - "Développez : π(p) = -25p² + 1500p - 20 000."
+      - "π'(p) = -50p + 1500 ; elle s'annule pour p = 30."
+      - "`profit_max = profit(prix_optimal)` et `derivee_25 = derivee_profit(25)`."
+    solution: |
+      def profit(p):
+          return (p - 20) * (1000 - 25 * p)
+
+
+      def derivee_profit(p):
+          return -50 * p + 1500
+
+
+      prix_optimal = 1500 / 50
+      profit_max = profit(prix_optimal)
+      derivee_25 = derivee_profit(25)
+      print(prix_optimal, profit_max, derivee_25)
+    explanations:
+      1: "Le profit pour un prix p."
+      2: "La marge unitaire multipliée par la quantité vendue."
+      5: "La dérivée du profit."
+      6: "Le profit développé vaut -25p² + 1500p - 20 000 ; sa dérivée est -50p + 1500."
+      9: "La dérivée s'annule pour p = 30 MAD."
+      10: "Le profit maximal, 2 500 MAD."
+      11: "À 25 MAD la dérivée est positive, augmenter le prix est encore rentable."
+      12: "Affiche 30.0, 2500.0 et 250."
+    check: |
+      assert prix_optimal == 30, f"prix_optimal vaut {prix_optimal}."
+      assert profit_max == 2500, f"profit_max vaut {profit_max}."
+      assert derivee_25 == 250, f"derivee_25 vaut {derivee_25}."
+      h = 1e-6
+      for p in (10, 27, 41):
+          assert abs(derivee_profit(p) - (profit(p + h) - profit(p - h)) / (2 * h)) < 1e-4, f"derivee_profit({p}) est fausse."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-gradient-numerique
+    title: Un gradient numérique
+    difficulty: intermediaire
+    objective: Approcher le gradient d'une fonction de plusieurs variables.
+    statement: |
+      Écrivez la fonction `gradient(f, p, h=1e-5)` qui reçoit une fonction `f` d'un tableau NumPy et un point `p`, et renvoie le tableau des dérivées partielles, chacune approchée par une différence centrée : on ne fait varier **qu'une coordonnée à la fois**.
+    starter_code: |
+      import numpy as np
+
+
+      def gradient(f, p, h=1e-5):
+          return np.zeros(len(p))
+
+
+      def cout(p):
+          x, y, z = p
+          return x ** 2 + 3 * x * y + np.exp(z) - 2 * y
+
+
+      print(gradient(cout, np.array([1.0, 2.0, 0.0])))
+    hints:
+      - "Créez le vecteur `e = np.zeros(len(p))` puis `e[i] = h` pour la coordonnée i."
+      - "La dérivée partielle i : `(f(p + e) - f(p - e)) / (2 * h)`."
+      - "Le gradient exact de `cout` est (2x + 3y, 3x - 2, e^z), soit (8, 1, 1) au point (1, 2, 0)."
+    solution: |
+      import numpy as np
+
+
+      def gradient(f, p, h=1e-5):
+          p = np.asarray(p, dtype=float)
+          resultat = np.zeros(len(p))
+          for i in range(len(p)):
+              e = np.zeros(len(p))
+              e[i] = h
+              resultat[i] = (f(p + e) - f(p - e)) / (2 * h)
+          return resultat
+
+
+      def cout(p):
+          x, y, z = p
+          return x ** 2 + 3 * x * y + np.exp(z) - 2 * y
+
+
+      print(gradient(cout, np.array([1.0, 2.0, 0.0])))
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit une fonction de plusieurs variables et un point."
+      5: "Conversion en tableau de nombres décimaux."
+      6: "Le gradient, initialisé à zéro."
+      7: "Une dérivée partielle par coordonnée."
+      8: "Un vecteur de déplacement nul…"
+      9: "…sauf sur la coordonnée i."
+      10: "La différence centrée selon la seule coordonnée i."
+      11: "Renvoie le vecteur des dérivées partielles."
+      14: "Une fonction de trois variables."
+      15: "Décomposition du point en ses coordonnées."
+      16: "Un mélange de termes quadratiques, croisés et exponentiels."
+      19: "Affiche un gradient proche de [8, 1, 1]."
+    check: |
+      import numpy as np
+      g = gradient(cout, np.array([1.0, 2.0, 0.0]))
+      assert np.allclose(g, [8, 1, 1], atol=1e-6), f"Obtenu {g}."
+      g2 = gradient(lambda q: np.sum(q ** 2), np.array([1.0, -2.0, 3.0, 0.5]))
+      assert np.allclose(g2, [2, -4, 6, 1], atol=1e-6), "Le gradient de la somme des carrés est 2p."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-descente-1d
+    title: Une descente de gradient avec arrêt
+    difficulty: intermediaire
+    objective: Programmer la descente de gradient et son critère d'arrêt.
+    statement: |
+      Écrivez la fonction `descente(df, x0, eta, tolerance=1e-8, max_iter=10_000)` qui part de `x0` et applique $x \leftarrow x - \eta \, f'(x)$ **tant que** $|f'(x)| \ge$ `tolerance` et que le nombre d'itérations est inférieur à `max_iter`.
+
+      Elle renvoie le tuple `(x, iterations)` : la position finale et le nombre de mises à jour effectuées.
+    starter_code: |
+      def descente(df, x0, eta, tolerance=1e-8, max_iter=10_000):
+          return x0, 0
+
+
+      # f(x) = (x - 4)² + 1, donc f'(x) = 2 (x - 4)
+      print(descente(lambda x: 2 * (x - 4), x0=0.0, eta=0.1))
+    hints:
+      - "Initialisez `x = x0` et `iterations = 0`."
+      - "`while abs(df(x)) >= tolerance and iterations < max_iter:`."
+      - "Dans la boucle : `x -= eta * df(x)` puis `iterations += 1`."
+    solution: |
+      def descente(df, x0, eta, tolerance=1e-8, max_iter=10_000):
+          x, iterations = x0, 0
+          while abs(df(x)) >= tolerance and iterations < max_iter:
+              x -= eta * df(x)
+              iterations += 1
+          return x, iterations
+
+
+      # f(x) = (x - 4)² + 1, donc f'(x) = 2 (x - 4)
+      print(descente(lambda x: 2 * (x - 4), x0=0.0, eta=0.1))
+    explanations:
+      1: "La fonction reçoit la dérivée, le point de départ, le taux d'apprentissage et les critères d'arrêt."
+      2: "La position courante et le compteur d'itérations."
+      3: "On continue tant que la pente n'est pas presque nulle et que la limite n'est pas atteinte."
+      4: "Un pas dans la direction opposée à la pente."
+      5: "Une itération de plus."
+      6: "Renvoie la position atteinte et le nombre de pas."
+      9: "La fonction à minimiser et sa dérivée."
+      10: "Le minimum est en 4, atteint en une centaine d'itérations avec un taux de 0,1."
+    check: |
+      x, it = descente(lambda t: 2 * (t - 4), x0=0.0, eta=0.1)
+      assert abs(x - 4) < 1e-8, f"x vaut {x}."
+      assert 80 <= it <= 120, f"Nombre d'itérations : {it}."
+      x2, it2 = descente(lambda t: 2 * (t - 4), x0=0.0, eta=0.5)
+      assert abs(x2 - 4) < 1e-12 and it2 == 1, f"Avec η = 0,5, une seule itération suffit (obtenu {it2})."
+      x3, it3 = descente(lambda t: 2 * t, x0=1.0, eta=1.5, max_iter=50)
+      assert it3 == 50, "En cas de divergence, la boucle doit s'arrêter à max_iter."
+      assert descente(lambda t: 2 * t, x0=0.0, eta=0.1) == (0.0, 0), "Au minimum, aucune itération n'est nécessaire."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-chaine
+    title: La règle de la chaîne pour un neurone
+    difficulty: intermediaire
+    objective: Calculer à la main les gradients d'un neurone.
+    statement: |
+      Un neurone calcule $a = \sigma(w x + b)$ et son erreur vaut $L = (a - y)^2$. Écrivez la fonction `gradients(w, b, x, y)` qui renvoie le tuple `(dL_dw, dL_db)` avec la règle de la chaîne :
+
+      $$\frac{\partial L}{\partial w} = 2(a - y) \times a(1 - a) \times x \qquad \frac{\partial L}{\partial b} = 2(a - y) \times a(1 - a)$$
+    starter_code: |
+      import math
+
+
+      def gradients(w, b, x, y):
+          return 0.0, 0.0
+
+
+      print(gradients(0.5, -0.3, 2.0, 1.0))
+    hints:
+      - "Calculez d'abord `z = w * x + b` puis `a = 1 / (1 + math.exp(-z))`."
+      - "Le terme commun : `delta = 2 * (a - y) * a * (1 - a)`."
+      - "Renvoyez `(delta * x, delta)`."
+    solution: |
+      import math
+
+
+      def gradients(w, b, x, y):
+          a = 1 / (1 + math.exp(-(w * x + b)))
+          delta = 2 * (a - y) * a * (1 - a)
+          return delta * x, delta
+
+
+      print(gradients(0.5, -0.3, 2.0, 1.0))
+    explanations:
+      1: "Le module math, pour l'exponentielle."
+      4: "La fonction reçoit les paramètres du neurone et un exemple."
+      5: "La sortie du neurone, la sigmoïde de la combinaison linéaire."
+      6: "Le produit des dérivées de l'erreur et de la sigmoïde, commun aux deux gradients."
+      7: "La dérivée de z par rapport à w vaut x, par rapport à b vaut 1."
+      10: "Affiche deux gradients négatifs, car la sortie est inférieure à la cible."
+    check: |
+      import math
+      def perte(w, b, x, y):
+          return (1 / (1 + math.exp(-(w * x + b))) - y) ** 2
+      for w, b, x, y in [(0.5, -0.3, 2.0, 1.0), (-1.2, 0.8, 0.5, 0.0), (2.0, 1.0, -1.5, 1.0)]:
+          gw, gb = gradients(w, b, x, y)
+          h = 1e-6
+          nw = (perte(w + h, b, x, y) - perte(w - h, b, x, y)) / (2 * h)
+          nb = (perte(w, b + h, x, y) - perte(w, b - h, x, y)) / (2 * h)
+          assert abs(gw - nw) < 1e-7 and abs(gb - nb) < 1e-7, f"Gradients faux pour (w={w}, b={b}, x={x}, y={y}) : {gw, gb} au lieu de {nw, nb}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-regression-gradient
+    title: Entraîner une régression linéaire
+    difficulty: avance
+    objective: Entraîner une régression multiple par descente de gradient vectorisée.
+    statement: |
+      Écrivez la fonction `entrainer(X, y, eta=0.1, n_iter=3000)` qui ajuste $\hat{y} = X w + b$ en minimisant l'erreur quadratique moyenne par descente de gradient, en partant de $w = 0$ et $b = 0$ :
+
+      $$\nabla_w = \frac{2}{n} X^T (\hat{y} - y) \qquad \nabla_b = \frac{2}{n} \sum (\hat{y} - y)$$
+
+      Elle renvoie le tuple `(w, b)`.
+    starter_code: |
+      import numpy as np
+
+      rng = np.random.default_rng(6)
+      X = rng.normal(size=(300, 3))
+      y = X @ np.array([1.5, -2.0, 0.7]) + 4 + rng.normal(0, 0.3, 300)
+
+
+      def entrainer(X, y, eta=0.1, n_iter=3000):
+          return np.zeros(X.shape[1]), 0.0
+
+
+      w, b = entrainer(X, y)
+      print(w.round(3), round(b, 3))
+    hints:
+      - "Dans la boucle : `erreur = X @ w + b - y`."
+      - "`w = w - eta * 2 * X.T @ erreur / len(y)` et `b = b - eta * 2 * erreur.mean()`."
+      - "Le résultat doit coïncider avec `LinearRegression` de scikit-learn."
+    solution: |
+      import numpy as np
+
+      rng = np.random.default_rng(6)
+      X = rng.normal(size=(300, 3))
+      y = X @ np.array([1.5, -2.0, 0.7]) + 4 + rng.normal(0, 0.3, 300)
+
+
+      def entrainer(X, y, eta=0.1, n_iter=3000):
+          w, b = np.zeros(X.shape[1]), 0.0
+          for _ in range(n_iter):
+              erreur = X @ w + b - y
+              w = w - eta * 2 * X.T @ erreur / len(y)
+              b = b - eta * 2 * erreur.mean()
+          return w, b
+
+
+      w, b = entrainer(X, y)
+      print(w.round(3), round(b, 3))
+    explanations:
+      1: "Import de NumPy."
+      3: "Générateur reproductible."
+      4: "Trois cents exemples à trois variables."
+      5: "La cible, combinaison linéaire des variables avec une constante de 4 et un bruit."
+      8: "La fonction reçoit les données et les réglages de la descente."
+      9: "Les paramètres de départ."
+      10: "À chaque itération."
+      11: "L'écart entre les prédictions et les valeurs réelles, pour tous les exemples à la fois."
+      12: "Le gradient par rapport aux coefficients, calculé par un produit matriciel."
+      13: "Le gradient par rapport à la constante."
+      14: "Renvoie les paramètres appris."
+      17: "Entraînement du modèle."
+      18: "Affiche des coefficients proches de 1.5, -2.0, 0.7 et une constante proche de 4."
+    check: |
+      import numpy as np
+      from sklearn.linear_model import LinearRegression
+      w1, b1 = entrainer(X, y)
+      ref = LinearRegression().fit(X, y)
+      assert np.allclose(w1, ref.coef_, atol=1e-6) and abs(b1 - ref.intercept_) < 1e-6, f"Obtenu {w1}, {b1}."
+      w2, b2 = entrainer(X, y, n_iter=1)
+      assert np.allclose(w2, 0.2 * X.T @ y / len(y)) and abs(b2 - 0.2 * y.mean()) < 1e-12, "La première itération est fausse ; vérifiez le facteur 2 et la division par n."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-logistique
+    title: Entraîner une régression logistique
+    difficulty: avance
+    objective: Programmer l'apprentissage d'un classifieur par descente de gradient.
+    statement: |
+      Écrivez la fonction `entrainer_logistique(X, y, eta=0.5, n_iter=3000)` qui part de $w = 0$, $b = 0$ et répète :
+
+      1. $p = \sigma(X w + b)$ ;
+      2. $w \leftarrow w - \eta \, X^T (p - y) / n$ ;
+      3. $b \leftarrow b - \eta \, \text{moyenne}(p - y)$.
+
+      Elle renvoie `(w, b)`. Calculez ensuite `exactitude`, la proportion d'exemples bien classés (prédiction 1 si $p > 0{,}5$).
+    starter_code: |
+      import numpy as np
+
+      rng = np.random.default_rng(9)
+      n = 600
+      X = rng.normal(size=(n, 3))
+      z = X @ np.array([1.8, -1.2, 0.0]) - 0.4
+      y = (rng.random(n) < 1 / (1 + np.exp(-z))).astype(float)
+
+
+      def entrainer_logistique(X, y, eta=0.5, n_iter=3000):
+          return np.zeros(X.shape[1]), 0.0
+
+
+      w, b = entrainer_logistique(X, y)
+      exactitude = None
+      print(w.round(3), round(b, 3), exactitude)
+    hints:
+      - "La sigmoïde : `1 / (1 + np.exp(-(X @ w + b)))`."
+      - "Le gradient des coefficients : `X.T @ (p - y) / len(y)`."
+      - "`exactitude = np.mean(((1 / (1 + np.exp(-(X @ w + b)))) > 0.5) == y)`."
+    solution: |
+      import numpy as np
+
+      rng = np.random.default_rng(9)
+      n = 600
+      X = rng.normal(size=(n, 3))
+      z = X @ np.array([1.8, -1.2, 0.0]) - 0.4
+      y = (rng.random(n) < 1 / (1 + np.exp(-z))).astype(float)
+
+
+      def entrainer_logistique(X, y, eta=0.5, n_iter=3000):
+          w, b = np.zeros(X.shape[1]), 0.0
+          for _ in range(n_iter):
+              p = 1 / (1 + np.exp(-(X @ w + b)))
+              w = w - eta * X.T @ (p - y) / len(y)
+              b = b - eta * np.mean(p - y)
+          return w, b
+
+
+      w, b = entrainer_logistique(X, y)
+      exactitude = float(np.mean((1 / (1 + np.exp(-(X @ w + b))) > 0.5) == y))
+      print(w.round(3), round(b, 3), exactitude)
+    explanations:
+      1: "Import de NumPy."
+      3: "Générateur reproductible."
+      4: "Six cents exemples."
+      5: "Trois variables, dont la troisième n'a aucun effet."
+      6: "Le score qui détermine la probabilité de la classe 1."
+      7: "Les classes tirées selon la probabilité sigmoïde du score."
+      10: "La fonction reçoit les données et les réglages."
+      11: "Les paramètres de départ."
+      12: "À chaque itération."
+      13: "Les probabilités prédites."
+      14: "Le gradient de l'entropie croisée par rapport aux coefficients."
+      15: "Le gradient par rapport à la constante."
+      16: "Renvoie les paramètres appris."
+      19: "Entraînement du modèle."
+      20: "La proportion de prédictions correctes."
+      21: "Affiche des coefficients proches de 1.8, -1.2 et 0, et une exactitude d'environ 80 %."
+    check: |
+      import numpy as np
+      from sklearn.linear_model import LogisticRegression
+      w1, b1 = entrainer_logistique(X, y)
+      ref = LogisticRegression(C=1e12, max_iter=1000).fit(X, y)
+      assert np.allclose(w1, ref.coef_[0], atol=1e-3) and abs(b1 - ref.intercept_[0]) < 1e-3, f"Obtenu {w1}, {b1} au lieu de {ref.coef_[0]}, {ref.intercept_[0]}."
+      w2, b2 = entrainer_logistique(X, y, n_iter=1)
+      assert np.allclose(w2, -0.5 * X.T @ (0.5 - y) / len(y)), "La première itération est fausse."
+      assert exactitude is not None and abs(exactitude - np.mean((ref.predict_proba(X)[:, 1] > 0.5) == y)) < 0.01, f"exactitude vaut {exactitude}."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Que représente la dérivée f'(x) ?
+        choices:
+          - text: La pente de la tangente à la courbe, c'est-à-dire le taux de variation instantané.
+            correct: true
+          - text: L'aire sous la courbe.
+          - text: La valeur moyenne de f.
+          - text: Le maximum de f.
+        explanation: C'est la limite du taux de variation quand l'écart tend vers 0.
+        review: theorie
+      - type: single
+        prompt: Quelle est la dérivée de 3x² + 5x - 2 ?
+        choices:
+          - text: 6x + 5
+            correct: true
+          - text: 3x + 5
+          - text: 6x² + 5
+          - text: 6x - 2
+        explanation: La dérivée de x² est 2x, celle de x est 1, celle d'une constante est 0.
+        review: theorie
+      - type: single
+        prompt: Que vaut la dérivée de (2x + 1)³ ?
+        choices:
+          - text: 6 (2x + 1)²
+            correct: true
+          - text: 3 (2x + 1)²
+          - text: (2x + 1)²
+          - text: 6x²
+        explanation: Règle de la chaîne, 3 (2x + 1)² × 2.
+        review: theorie
+      - type: single
+        prompt: Dans quelle direction pointe le gradient d'une fonction ?
+        choices:
+          - text: Vers la plus forte augmentation de la fonction.
+            correct: true
+          - text: Vers le minimum.
+          - text: Vers l'origine.
+          - text: Perpendiculairement à la plus forte augmentation.
+        explanation: Pour minimiser, on avance dans la direction opposée.
+        review: theorie
+      - type: single
+        prompt: Que se passe-t-il si le taux d'apprentissage est beaucoup trop grand ?
+        choices:
+          - text: L'algorithme dépasse le minimum, oscille, voire diverge.
+            correct: true
+          - text: La convergence est plus lente.
+          - text: Le minimum trouvé est toujours meilleur.
+          - text: Rien de particulier.
+        explanation: Chaque pas « saute » de l'autre côté de la vallée.
+        review: explications
+      - type: single
+        prompt: Pourquoi utilise-t-on la différence centrée (f(x+h) - f(x-h)) / 2h ?
+        choices:
+          - text: Elle est plus précise que la différence simple pour un même h.
+            correct: true
+          - text: Elle est exacte pour toutes les fonctions.
+          - text: Elle évite de choisir h.
+          - text: Elle calcule la dérivée seconde.
+        explanation: Son erreur est proportionnelle à h² au lieu de h.
+        review: explications
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du module
+    description: Douze questions. Le score minimum affiché en haut du chapitre valide le module.
+    questions:
+      - type: single
+        prompt: Que vaut la dérivée de e^(2x) ?
+        choices:
+          - text: 2 e^(2x)
+            correct: true
+          - text: e^(2x)
+          - text: 2x e^(2x - 1)
+          - text: e^2
+        explanation: Règle de la chaîne, e^(2x) × 2.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          f = lambda x: x ** 2
+          h = 0.001
+          print(round((f(3 + h) - f(3 - h)) / (2 * h), 6))
+        choices:
+          - text: "`6.0`"
+            correct: true
+          - text: "`9.0`"
+          - text: "`3.0`"
+          - text: "`6.001`"
+        explanation: La différence centrée est exacte pour un polynôme de degré 2 ; la dérivée de x² en 3 vaut 6.
+        review: explications
+      - type: single
+        prompt: Un point où la dérivée s'annule est forcément…
+        choices:
+          - text: un candidat (minimum, maximum ou palier) qu'il faut vérifier.
+            correct: true
+          - text: un minimum.
+          - text: un maximum.
+          - text: le point de départ.
+        explanation: x³ a une dérivée nulle en 0 sans y avoir d'extremum.
+        review: demo
+      - type: single
+        prompt: Quelle est la dérivée de la sigmoïde σ(z) ?
+        choices:
+          - text: σ(z) (1 - σ(z))
+            correct: true
+          - text: σ(z)²
+          - text: 1 - σ(z)
+          - text: e^(-z)
+        explanation: Cette forme rend le calcul du gradient très économique.
+        review: theorie
+      - type: single
+        prompt: Quelle est la formule de mise à jour de la descente de gradient ?
+        choices:
+          - text: θ ← θ - η ∇f(θ)
+            correct: true
+          - text: θ ← θ + η ∇f(θ)
+          - text: θ ← η ∇f(θ)
+          - text: θ ← θ / ∇f(θ)
+        explanation: On se déplace dans la direction opposée au gradient.
+        review: theorie
+      - type: single
+        prompt: Que vaut le gradient de f(x, y) = x² + 3xy au point (1, 2) ?
+        choices:
+          - text: (8, 3)
+            correct: true
+          - text: (2, 3)
+          - text: (5, 6)
+          - text: (8, 6)
+        explanation: ∂f/∂x = 2x + 3y = 8 ; ∂f/∂y = 3x = 3.
+        review: explications
+      - type: single
+        prompt: Pourquoi standardiser les variables avant une descente de gradient ?
+        choices:
+          - text: Pour que les paramètres aient des gradients d'échelles comparables et que la convergence soit plus rapide.
+            correct: true
+          - text: Pour obtenir un R² plus élevé.
+          - text: Parce que la descente de gradient ne fonctionne qu'entre 0 et 1.
+          - text: Pour supprimer la constante.
+        explanation: Des échelles très différentes créent une vallée allongée où l'algorithme zigzague.
+        review: code
+      - type: single
+        prompt: Qu'est-ce que la rétropropagation ?
+        choices:
+          - text: L'application de la règle de la chaîne pour calculer les gradients d'un réseau, de la sortie vers l'entrée.
+            correct: true
+          - text: Un algorithme de tri.
+          - text: Le retour à l'étape précédente quand l'erreur augmente.
+          - text: Une méthode pour choisir le taux d'apprentissage.
+        explanation: Les dérivées locales de chaque couche se multiplient.
+        review: theorie
+      - type: single
+        prompt: Quel est l'intérêt de la descente de gradient stochastique ?
+        choices:
+          - text: Chaque pas utilise un petit lot d'exemples, ce qui est bien moins coûteux sur de gros volumes.
+            correct: true
+          - text: Elle trouve toujours le minimum global.
+          - text: Elle n'a pas besoin de gradient.
+          - text: Elle supprime le taux d'apprentissage.
+        explanation: Le gradient est estimé de manière bruitée mais rapide.
+        review: demo
+      - type: multiple
+        prompt: Quels modèles s'entraînent par descente de gradient (ou une variante) ?
+        choices:
+          - text: La régression logistique
+            correct: true
+          - text: Les réseaux de neurones
+            correct: true
+          - text: La régression linéaire (même si elle a aussi une formule exacte)
+            correct: true
+          - text: Le calcul d'une médiane
+        explanation: La médiane se calcule par un tri, sans optimisation.
+        review: code
+      - type: single
+        prompt: Pourquoi une descente de gradient peut-elle donner des résultats différents selon le point de départ ?
+        choices:
+          - text: Parce que la fonction peut avoir plusieurs minimums locaux.
+            correct: true
+          - text: Parce que le gradient est aléatoire.
+          - text: Parce que le taux d'apprentissage change.
+          - text: C'est impossible.
+        explanation: Sur une fonction convexe, en revanche, le minimum est unique.
+        review: demo
+      - type: truefalse
+        prompt: Pour la régression logistique, il existe une formule exacte des coefficients, comme pour la régression linéaire.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Il faut une méthode itérative, comme la descente de gradient.
+        review: code
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m03-c07-tp-prix
+    kind: tp
+    title: L'optimisation d'un prix de vente
+    expected: "Prix optimal :"
+    estimated_hours: 2
+    context: |
+      Une marque de cosmétiques a fait varier le prix d'un sérum dans 80 points de vente pendant un trimestre. Elle veut fixer le prix qui maximise son profit. Le coût de revient est de 45 MAD par flacon (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(13)
+      prix = rng.uniform(70, 190, 80).round()
+      ventes = (9e5 * prix ** -1.8 * rng.lognormal(0, 0.12, 80)).round()
+      essais = pd.DataFrame({"prix": prix, "ventes_hebdo": ventes})
+      cout_unitaire = 45
+      print(essais.describe().round(1))
+      ```
+    objectives:
+      - Estimer une courbe de demande
+      - Exprimer un profit et sa dérivée
+      - Trouver un optimum par le calcul et par descente de gradient
+    steps:
+      - title: Modéliser la demande
+        instructions: |
+          Ajustez le modèle $\ln(q) = \ln(A) + \varepsilon \ln(p)$ par régression. Interprétez l'**élasticité** $\varepsilon$ : de combien de pourcents baissent les ventes quand le prix augmente de 1 % ?
+      - title: Profit et dérivée
+        instructions: |
+          Écrivez le profit $\pi(p) = (p - c) \, A p^{\varepsilon}$ et sa dérivée (règle du produit). Vérifiez-la numériquement.
+      - title: L'optimum par le calcul
+        instructions: |
+          Montrez que la dérivée s'annule pour $p^* = c \frac{\varepsilon}{1 + \varepsilon}$ et calculez ce prix.
+      - title: L'optimum par descente de gradient
+        instructions: |
+          Retrouvez ce prix par une montée de gradient sur le profit (on **monte** pour maximiser). Choisissez un taux adapté.
+      - title: Recommandation
+        instructions: |
+          Tracez le profit en fonction du prix. Quel profit perd-on si l'on fixe le prix 10 % au-dessus ou en dessous de l'optimum ?
+    deliverables:
+      - Le notebook d'analyse
+      - Une note d'une page pour l'équipe marketing
+    criteria:
+      - {label: Modèle de demande et élasticité, points: 25}
+      - {label: Dérivée correcte et vérifiée, points: 25}
+      - {label: Optimum par le calcul et par gradient, points: 30}
+      - {label: Recommandation, points: 20}
+    solution: |
+      **Résultat attendu** : l'élasticité estimée est proche de -1,8 (une hausse de prix de 1 % fait baisser les ventes d'environ 1,8 %). Le prix optimal se situe autour de 100 MAD, pour un profit d'environ 12 600 MAD par semaine. Le profit varie peu autour de l'optimum : s'écarter de 10 % coûte moins de 1 % du profit.
+
+      ```python
+      import matplotlib.pyplot as plt
+
+      eps, lnA = np.polyfit(np.log(essais["prix"]), np.log(essais["ventes_hebdo"]), 1)
+      A = np.exp(lnA)
+      print(f"Élasticité : {eps:.2f}")
+
+      def profit(p):
+          return (p - cout_unitaire) * A * p ** eps
+
+      def derivee(p):
+          return A * p ** eps + (p - cout_unitaire) * A * eps * p ** (eps - 1)
+
+      h = 1e-4
+      print("Vérification :", round(derivee(120), 4), round((profit(120 + h) - profit(120 - h)) / (2 * h), 4))
+
+      p_calcul = cout_unitaire * eps / (1 + eps)
+
+      p = 150.0
+      for _ in range(5000):
+          p += 0.5 * derivee(p)
+      print(f"Montée de gradient : {p:.2f} MAD")
+
+      grille = np.linspace(60, 200, 300)
+      plt.plot(grille, profit(grille))
+      plt.axvline(p_calcul, color="crimson", linestyle="--")
+      plt.xlabel("prix (MAD)")
+      plt.ylabel("profit hebdomadaire (MAD)")
+      plt.show()
+      for f in (0.9, 1.1):
+          print(f"Prix × {f} : perte de {1 - profit(f * p_calcul) / profit(p_calcul):.2%} du profit")
+      print(f"Prix optimal : {p_calcul:.2f} MAD (profit {profit(p_calcul):,.0f} MAD par semaine)")
+      ```
+
+      **Explications**
+
+      - Le modèle log-log transforme une demande à élasticité constante en droite : la pente est l'élasticité.
+      - La dérivée du profit s'obtient avec la règle du produit ; la vérification numérique protège des erreurs de calcul.
+      - La montée de gradient converge vers le même prix ; son intérêt apparaît quand le profit n'a pas de formule d'optimum (plusieurs produits, contraintes).
+      - Le sommet de la courbe est plat : une petite erreur de prix coûte peu, ce qui rend la recommandation robuste.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m03-c07-projet-resiliation
+    kind: projet
+    title: Un modèle de résiliation entraîné à la main
+    expected: "Exactitude sur les données de test :"
+    estimated_hours: 3
+    context: |
+      Un opérateur de télécommunications veut prédire les clients sur le point de résilier leur abonnement, pour leur faire une offre. Vous allez construire le modèle **sans bibliothèque de machine learning** : une régression logistique entraînée par descente de gradient, que vous comparerez ensuite à scikit-learn (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(42)
+      n = 3000
+      clients = pd.DataFrame({
+          "anciennete_mois": rng.integers(1, 72, n),
+          "facture_mensuelle": rng.uniform(49, 499, n).round(),
+          "appels_service_client": rng.poisson(1.5, n),
+          "engagement": rng.choice(["sans", "12 mois", "24 mois"], n, p=[0.45, 0.35, 0.2]),
+          "fibre": rng.random(n) < 0.4,
+          "retards_paiement": rng.poisson(0.4, n),
+      })
+      score = (-1.2 - 0.04 * clients["anciennete_mois"] + 0.004 * clients["facture_mensuelle"]
+               + 0.45 * clients["appels_service_client"] + 0.5 * clients["retards_paiement"]
+               - 0.3 * clients["fibre"]
+               + clients["engagement"].map({"sans": 0.9, "12 mois": 0.0, "24 mois": -0.8}))
+      clients["resilie"] = rng.random(n) < 1 / (1 + np.exp(-score))
+      print(clients.head())
+      print(f"Taux de résiliation : {clients['resilie'].mean():.1%}")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. La **préparation** : encodage de l'engagement (indicatrices, référence « 12 mois »), standardisation des variables numériques **avec les paramètres des données d'entraînement**, séparation entraînement / test (75 / 25).
+      2. Les fonctions **sigmoïde**, **perte** (entropie croisée) et **gradient** ; vérification du gradient par différences finies.
+      3. L'**entraînement** par descente de gradient, avec la courbe de la perte en fonction des itérations ; testez trois taux d'apprentissage.
+      4. Une **régularisation L2** : ajoutez $\frac{\lambda}{2} \|w\|^2$ à la perte et adaptez le gradient.
+      5. L'**évaluation** sur les données de test : exactitude, matrice de confusion, rappel des résiliations ; comparaison avec `LogisticRegression` de scikit-learn.
+      6. L'**interprétation** : rapports de cotes $e^{w_j}$ ; quels leviers réduisent le risque ?
+      7. Une **stratégie** : si une offre de rétention coûte 150 MAD et sauve 30 % des clients ciblés dont la valeur est de 2 400 MAD, quel seuil de probabilité choisir pour cibler ?
+
+      **Bonus** : programmez une descente de gradient stochastique par mini-lots et comparez la vitesse de convergence.
+    objectives:
+      - Programmer de bout en bout l'apprentissage d'un modèle
+      - Vérifier un gradient et régler la descente
+      - Évaluer et interpréter un classifieur
+    deliverables:
+      - Le notebook complet
+      - Une note de deux pages pour la direction commerciale
+    criteria:
+      - {label: Préparation sans fuite de données, points: 15}
+      - {label: Perte, gradient et vérification, points: 25}
+      - {label: Entraînement et régularisation, points: 25}
+      - {label: Évaluation, interprétation et stratégie, points: 35}
+    solution: |
+      **Résultats de référence** : le modèle programmé à la main retrouve les coefficients de scikit-learn et atteint environ 74 % d'exactitude sur les données de test, avec un rappel des résiliations d'environ 64 %. L'ancienneté et l'engagement 24 mois réduisent fortement le risque ; les appels au service client, les retards de paiement et l'absence d'engagement l'augmentent.
+
+      ```python
+      from sklearn.linear_model import LogisticRegression
+
+      X = pd.get_dummies(clients.drop(columns="resilie"), columns=["engagement"], dtype=float)
+      X = X.drop(columns="engagement_12 mois")
+      X["fibre"] = X["fibre"].astype(float)
+      y = clients["resilie"].to_numpy(dtype=float)
+      melange = np.random.default_rng(0).permutation(n)
+      app, test = melange[: int(0.75 * n)], melange[int(0.75 * n):]
+      num = ["anciennete_mois", "facture_mensuelle", "appels_service_client", "retards_paiement"]
+      moy, ecart = X.iloc[app][num].mean(), X.iloc[app][num].std()
+      X[num] = (X[num] - moy) / ecart
+      Xa, Xt, ya, yt = X.to_numpy()[app], X.to_numpy()[test], y[app], y[test]
+
+      def sigmoide(z):
+          return 1 / (1 + np.exp(-z))
+
+      def perte(theta, X, y, lam=0.0):
+          p = np.clip(sigmoide(X @ theta[:-1] + theta[-1]), 1e-12, 1 - 1e-12)
+          return -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)) + lam / 2 * np.sum(theta[:-1] ** 2)
+
+      def gradient(theta, X, y, lam=0.0):
+          ecart_p = sigmoide(X @ theta[:-1] + theta[-1]) - y
+          return np.append(X.T @ ecart_p / len(y) + lam * theta[:-1], ecart_p.mean())
+
+      theta = np.random.default_rng(1).normal(0, 0.1, Xa.shape[1] + 1)
+      num_grad = np.array([(perte(theta + e, Xa, ya) - perte(theta - e, Xa, ya)) / 2e-6
+                           for e in np.eye(len(theta)) * 1e-6])
+      print("Écart max gradient / différences finies :", np.abs(num_grad - gradient(theta, Xa, ya)).max())
+
+      def entrainer(eta, lam=0.0, n_iter=3000):
+          theta, historique = np.zeros(Xa.shape[1] + 1), []
+          for _ in range(n_iter):
+              theta -= eta * gradient(theta, Xa, ya, lam)
+              historique.append(perte(theta, Xa, ya, lam))
+          return theta, historique
+
+      for eta in (0.01, 0.1, 1.0):
+          print(f"η = {eta} : perte finale {entrainer(eta)[1][-1]:.4f}")
+      theta, _ = entrainer(1.0, lam=0.001)
+
+      pred = sigmoide(Xt @ theta[:-1] + theta[-1]) > 0.5
+      vp, fn = np.sum(pred & (yt == 1)), np.sum(~pred & (yt == 1))
+      ref = LogisticRegression(C=1 / (0.001 * len(ya))).fit(Xa, ya)
+      print("Coefficients maison vs scikit-learn :", np.abs(theta[:-1] - ref.coef_[0]).max().round(3))
+      print(pd.Series(np.exp(theta[:-1]), index=X.columns).round(2).rename("rapport de cotes"))
+      print(f"Rappel des résiliations : {vp / (vp + fn):.1%}")
+
+      proba = sigmoide(Xt @ theta[:-1] + theta[-1])
+      seuils = np.linspace(0.05, 0.9, 50)
+      gain = [np.sum(np.where(proba > s, yt * 0.3 * 2400 - 150, 0)) for s in seuils]
+      print(f"Seuil de ciblage le plus rentable : {seuils[int(np.argmax(gain))]:.2f}")
+      print(f"Exactitude sur les données de test : {np.mean(pred == yt):.1%}")
+      ```
+
+      **Points d'attention**
+
+      - La standardisation utilise la moyenne et l'écart-type des **seules** données d'entraînement : sinon des informations du test « fuient » dans le modèle.
+      - La vérification par différences finies est le meilleur moyen de détecter une erreur dans un gradient programmé à la main.
+      - Le seuil de 0,5 maximise l'exactitude, pas le profit : avec une offre peu chère et des clients précieux, on cible bien plus largement (ici un seuil d'environ 0,2).

@@ -1,0 +1,935 @@
+# Module 3, chapitre 4 : Corrélation et régression
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la corrélation et la régression linéaire.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-pearson-main
+    title: Covariance et corrélation à la main
+    difficulty: facile
+    objective: Programmer les formules de la covariance et du coefficient de Pearson.
+    statement: |
+      Calculez **sans `np.cov`, `np.corrcoef` ni scipy** :
+
+      - `covariance` : la covariance d'échantillon (division par $n - 1$) entre `temperature` et `ventes` ;
+      - `r` : le coefficient de corrélation de Pearson.
+    starter_code: |
+      import math
+
+      temperature = [18, 22, 25, 28, 31, 35]
+      ventes = [120, 150, 160, 210, 230, 260]
+
+      covariance = None
+      r = None
+      print(covariance, r)
+    hints:
+      - "Calculez les moyennes `mx` et `my`, puis `sum((x - mx) * (y - my) for x, y in zip(temperature, ventes)) / (n - 1)`."
+      - "L'écart-type d'échantillon : `math.sqrt(sum((x - mx) ** 2 for x in temperature) / (n - 1))`."
+      - "`r = covariance / (sx * sy)`."
+    solution: |
+      import math
+
+      temperature = [18, 22, 25, 28, 31, 35]
+      ventes = [120, 150, 160, 210, 230, 260]
+
+      n = len(temperature)
+      mx, my = sum(temperature) / n, sum(ventes) / n
+      covariance = sum((x - mx) * (y - my) for x, y in zip(temperature, ventes)) / (n - 1)
+      sx = math.sqrt(sum((x - mx) ** 2 for x in temperature) / (n - 1))
+      sy = math.sqrt(sum((y - my) ** 2 for y in ventes) / (n - 1))
+      r = covariance / (sx * sy)
+      print(covariance, r)
+    explanations:
+      1: "Le module math, pour la racine carrée."
+      3: "Six journées de température."
+      4: "Les ventes correspondantes."
+      6: "Le nombre d'observations."
+      7: "Les deux moyennes."
+      8: "La moyenne des produits des écarts, avec n moins 1 au dénominateur."
+      9: "L'écart-type d'échantillon des températures."
+      10: "L'écart-type d'échantillon des ventes."
+      11: "La corrélation est la covariance normalisée, sans unité."
+      12: "Affiche une covariance d'environ 291 et une corrélation d'environ 0.99."
+    check: |
+      import numpy as np
+      assert covariance is not None and r is not None, "Calculez covariance et r."
+      assert abs(covariance - np.cov(temperature, ventes)[0, 1]) < 1e-9, f"covariance vaut {covariance}."
+      assert abs(r - np.corrcoef(temperature, ventes)[0, 1]) < 1e-9, f"r vaut {r}."
+      assert "np.cov" not in _code_ and "corrcoef" not in _code_ and "scipy" not in _code_, "Programmez les formules."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-pearson-spearman
+    title: Pearson ou Spearman ?
+    difficulty: facile
+    objective: Comparer les deux coefficients sur une relation monotone non linéaire et sur une valeur extrême.
+    statement: |
+      Avec `scipy.stats`, calculez :
+
+      - `pearson_satur` et `spearman_satur` pour la relation de saturation entre `depense` et `clics` ;
+      - `pearson_extreme` et `spearman_extreme` pour `a` et `b`, deux séries sans lien sauf une valeur extrême commune.
+    starter_code: |
+      import numpy as np
+      from scipy import stats
+
+      depense = np.arange(1, 31)
+      clics = 1000 * (1 - np.exp(-depense / 6))
+      a = np.array([3, 7, 1, 9, 4, 6, 2, 8, 5, 100])
+      b = np.array([8, 2, 6, 1, 9, 3, 7, 4, 5, 100])
+
+      pearson_satur = None
+      spearman_satur = None
+      pearson_extreme = None
+      spearman_extreme = None
+      print(pearson_satur, spearman_satur, pearson_extreme, spearman_extreme)
+    hints:
+      - "`stats.pearsonr(x, y)[0]` renvoie le coefficient de Pearson."
+      - "`stats.spearmanr(x, y)[0]` renvoie celui de Spearman."
+      - "La relation de saturation est strictement croissante : Spearman vaut exactement 1."
+    solution: |
+      import numpy as np
+      from scipy import stats
+
+      depense = np.arange(1, 31)
+      clics = 1000 * (1 - np.exp(-depense / 6))
+      a = np.array([3, 7, 1, 9, 4, 6, 2, 8, 5, 100])
+      b = np.array([8, 2, 6, 1, 9, 3, 7, 4, 5, 100])
+
+      pearson_satur = stats.pearsonr(depense, clics)[0]
+      spearman_satur = stats.spearmanr(depense, clics)[0]
+      pearson_extreme = stats.pearsonr(a, b)[0]
+      spearman_extreme = stats.spearmanr(a, b)[0]
+      print(pearson_satur, spearman_satur, pearson_extreme, spearman_extreme)
+    explanations:
+      1: "Import de NumPy."
+      2: "Les tests et coefficients de SciPy."
+      4: "Une dépense publicitaire croissante."
+      5: "Les clics augmentent puis saturent, une relation croissante mais courbe."
+      6: "Neuf valeurs sans lien et une valeur extrême."
+      7: "La même valeur extrême dans la seconde série."
+      9: "Pearson est inférieur à 1, car la relation n'est pas linéaire."
+      10: "Spearman vaut 1, car la relation est parfaitement monotone."
+      11: "La valeur extrême crée à elle seule une corrélation de Pearson proche de 1."
+      12: "Spearman, calculé sur les rangs, y est bien moins sensible."
+      13: "Affiche les quatre coefficients."
+    check: |
+      import numpy as np
+      assert None not in (pearson_satur, spearman_satur, pearson_extreme, spearman_extreme), "Calculez les quatre coefficients."
+      assert abs(spearman_satur - 1) < 1e-12 and pearson_satur < 0.95, f"Saturation : Pearson {pearson_satur:.3f}, Spearman {spearman_satur:.3f}."
+      assert pearson_extreme > 0.95, f"pearson_extreme vaut {pearson_extreme:.3f}."
+      assert spearman_extreme < 0.2, f"spearman_extreme vaut {spearman_extreme:.3f}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-matrice
+    title: Une matrice de corrélation
+    difficulty: facile
+    objective: Repérer la variable la plus liée à une cible dans une matrice de corrélation.
+    statement: |
+      À partir du DataFrame `magasins`, calculez :
+
+      - `correlations` : la Series des corrélations de Pearson de chaque variable avec `ca`, **sans** `ca` lui-même, triée par **valeur absolue** décroissante ;
+      - `meilleure` : le nom de la variable la plus fortement liée à `ca` (en valeur absolue).
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(2)
+      n = 80
+      magasins = pd.DataFrame({
+          "surface": rng.uniform(200, 1500, n),
+          "concurrents": rng.integers(0, 10, n),
+          "employes": rng.integers(5, 40, n),
+          "parking": rng.integers(0, 200, n),
+      })
+      magasins["ca"] = (3 * magasins["surface"] - 450 * magasins["concurrents"]
+                        + 40 * magasins["employes"] + rng.normal(0, 800, n))
+
+      correlations = None
+      meilleure = None
+      print(correlations, meilleure)
+    hints:
+      - "`magasins.corr()[\"ca\"]` donne la colonne des corrélations avec `ca`."
+      - "Retirez `ca` avec `.drop(\"ca\")`."
+      - "Triez par valeur absolue : `.sort_values(key=abs, ascending=False)`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(2)
+      n = 80
+      magasins = pd.DataFrame({
+          "surface": rng.uniform(200, 1500, n),
+          "concurrents": rng.integers(0, 10, n),
+          "employes": rng.integers(5, 40, n),
+          "parking": rng.integers(0, 200, n),
+      })
+      magasins["ca"] = (3 * magasins["surface"] - 450 * magasins["concurrents"]
+                        + 40 * magasins["employes"] + rng.normal(0, 800, n))
+
+      correlations = magasins.corr()["ca"].drop("ca").sort_values(key=abs, ascending=False)
+      meilleure = correlations.index[0]
+      print(correlations, meilleure)
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Générateur reproductible."
+      5: "Quatre-vingts magasins."
+      6: "Construction des variables explicatives."
+      7: "La surface de vente en m²."
+      8: "Le nombre de concurrents à proximité."
+      9: "Le nombre d'employés."
+      10: "Le nombre de places de parking, sans effet dans la simulation."
+      11: "Fin du DataFrame."
+      12: "Le chiffre d'affaires dépend de la surface, des concurrents et des employés."
+      13: "Suite de la formule, avec un bruit aléatoire."
+      15: "La colonne ca de la matrice de corrélation, sans elle-même, triée par force de la liaison."
+      16: "La première variable est la plus liée, ici le nombre de concurrents, avec une corrélation négative."
+      17: "Affiche les corrélations triées et le nom de la variable la plus liée."
+    check: |
+      import pandas as pd
+      assert isinstance(correlations, pd.Series), "correlations doit être une Series."
+      assert "ca" not in correlations.index, "Retirez ca de la Series."
+      assert list(correlations.index) == list(magasins.corr()["ca"].drop("ca").abs().sort_values(ascending=False).index), f"Ordre : {list(correlations.index)}."
+      assert meilleure == "concurrents", f"meilleure vaut {meilleure!r}."
+      assert correlations["concurrents"] < 0, "Le signe doit être conservé."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-moindres-carres
+    title: La droite des moindres carrés
+    difficulty: intermediaire
+    objective: Calculer la pente et la constante d'une régression simple.
+    statement: |
+      Écrivez la fonction `droite(x, y)` qui renvoie le tuple `(pente, constante)` de la régression linéaire des moindres carrés, **sans** `np.polyfit` ni scikit-learn :
+
+      $$a = \frac{\sum (x_i - \bar{x})(y_i - \bar{y})}{\sum (x_i - \bar{x})^2} \qquad b = \bar{y} - a\bar{x}$$
+    starter_code: |
+      import numpy as np
+
+
+      def droite(x, y):
+          return 0.0, float(np.mean(y))
+
+
+      surface = np.array([35, 48, 60, 72, 85, 100, 120])
+      loyer = np.array([3100, 3900, 4600, 5300, 6100, 7000, 8300])
+      a, b = droite(surface, loyer)
+      print(a, b, a * 90 + b)
+    hints:
+      - "Convertissez en tableaux : `x, y = np.asarray(x, float), np.asarray(y, float)`."
+      - "`dx = x - x.mean()` et `dy = y - y.mean()`."
+      - "`a = (dx * dy).sum() / (dx ** 2).sum()`."
+    solution: |
+      import numpy as np
+
+
+      def droite(x, y):
+          x, y = np.asarray(x, float), np.asarray(y, float)
+          dx, dy = x - x.mean(), y - y.mean()
+          a = (dx * dy).sum() / (dx ** 2).sum()
+          b = y.mean() - a * x.mean()
+          return a, b
+
+
+      surface = np.array([35, 48, 60, 72, 85, 100, 120])
+      loyer = np.array([3100, 3900, 4600, 5300, 6100, 7000, 8300])
+      a, b = droite(surface, loyer)
+      print(a, b, a * 90 + b)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les deux séries."
+      5: "Conversion en tableaux de nombres décimaux."
+      6: "Les écarts à la moyenne de chaque série."
+      7: "La pente est la covariance divisée par la variance de x ; les facteurs n moins 1 se simplifient."
+      8: "La droite passe par le point moyen."
+      9: "Renvoie la pente et la constante."
+      12: "Les surfaces de sept appartements."
+      13: "Leurs loyers mensuels."
+      14: "Ajustement de la droite."
+      15: "Une pente d'environ 61 MAD par m² et un loyer prédit d'environ 6 400 MAD pour 90 m²."
+    check: |
+      import numpy as np
+      a1, b1 = droite(surface, loyer)
+      ref = np.polyfit(surface, loyer, 1)
+      assert abs(a1 - ref[0]) < 1e-9 and abs(b1 - ref[1]) < 1e-6, f"Obtenu ({a1}, {b1}) au lieu de {tuple(ref)}."
+      a2, b2 = droite([0, 1, 2], [1, 3, 5])
+      assert abs(a2 - 2) < 1e-12 and abs(b2 - 1) < 1e-12, "Sur y = 2x + 1, la droite doit être exacte."
+      assert "polyfit" not in _code_ and "sklearn" not in _code_, "Programmez la formule."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-r2
+    title: Le coefficient de détermination
+    difficulty: intermediaire
+    objective: Programmer R² et vérifier qu'il vaut r² en régression simple.
+    statement: |
+      Écrivez la fonction `r2(y, y_pred)` qui renvoie le coefficient de détermination :
+
+      $$R^2 = 1 - \frac{\sum (y_i - \hat{y}_i)^2}{\sum (y_i - \bar{y})^2}$$
+
+      Puis calculez `r2_modele`, le R² de la droite $\hat{y} = 0{,}8 \, x + 12$ sur les données fournies, et `r2_moyenne`, le R² d'un « modèle » qui prédit toujours la moyenne de `y`.
+    starter_code: |
+      import numpy as np
+
+
+      def r2(y, y_pred):
+          return 1.0
+
+
+      x = np.array([10, 20, 30, 40, 50, 60])
+      y = np.array([19, 29, 35, 45, 52, 60])
+
+      r2_modele = None
+      r2_moyenne = None
+      print(r2_modele, r2_moyenne)
+    hints:
+      - "Somme des carrés des résidus : `((y - y_pred) ** 2).sum()`."
+      - "Somme des carrés totale : `((y - y.mean()) ** 2).sum()`."
+      - "Le modèle constant prédit `np.full(len(y), y.mean())`."
+    solution: |
+      import numpy as np
+
+
+      def r2(y, y_pred):
+          y, y_pred = np.asarray(y, float), np.asarray(y_pred, float)
+          return 1 - ((y - y_pred) ** 2).sum() / ((y - y.mean()) ** 2).sum()
+
+
+      x = np.array([10, 20, 30, 40, 50, 60])
+      y = np.array([19, 29, 35, 45, 52, 60])
+
+      r2_modele = r2(y, 0.8 * x + 12)
+      r2_moyenne = r2(y, np.full(len(y), y.mean()))
+      print(r2_modele, r2_moyenne)
+    explanations:
+      1: "Import de NumPy."
+      4: "La fonction reçoit les valeurs observées et prédites."
+      5: "Conversion en tableaux de nombres décimaux."
+      6: "Un moins la part de variance non expliquée."
+      9: "Six observations."
+      10: "Les valeurs de la variable à prédire."
+      12: "Le R² de la droite proposée, environ 0.99."
+      13: "Prédire la moyenne n'explique rien, le R² vaut 0."
+      14: "Affiche les deux valeurs."
+    check: |
+      import numpy as np
+      from sklearn.metrics import r2_score
+      assert abs(r2(y, 0.8 * x + 12) - r2_score(y, 0.8 * x + 12)) < 1e-12, "r2 ne donne pas le bon résultat."
+      assert r2_modele is not None and abs(r2_modele - r2_score(y, 0.8 * x + 12)) < 1e-12, f"r2_modele vaut {r2_modele}."
+      assert r2_moyenne is not None and abs(r2_moyenne) < 1e-12, f"r2_moyenne vaut {r2_moyenne}."
+      a, b = np.polyfit(x, y, 1)
+      assert abs(r2(y, a * x + b) - np.corrcoef(x, y)[0, 1] ** 2) < 1e-12, "Pour la droite des moindres carrés, R² doit valoir r²."
+      assert r2([1, 2, 3], [3, 2, 1]) < 0, "Un modèle pire que la moyenne a un R² négatif."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-multiple
+    title: Une régression multiple avec NumPy
+    difficulty: intermediaire
+    objective: Résoudre une régression multiple par les moindres carrés matriciels.
+    statement: |
+      À partir de `biens`, estimez le modèle $\text{prix} = b + a_1 \times \text{surface} + a_2 \times \text{chambres}$ avec `np.linalg.lstsq`. Calculez :
+
+      - `coefficients` : le tableau NumPy `[b, a1, a2]` ;
+      - `prediction` : le prix prédit pour un bien de 95 m² avec 3 chambres.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      biens = pd.DataFrame({
+          "surface": [55, 70, 82, 95, 110, 64, 120, 78, 140, 88],
+          "chambres": [1, 2, 2, 3, 3, 2, 4, 2, 4, 3],
+          "prix": [610, 760, 870, 1010, 1150, 700, 1270, 830, 1460, 940],
+      })
+
+      coefficients = None
+      prediction = None
+      print(coefficients, prediction)
+    hints:
+      - "Ajoutez une colonne de 1 : `X = np.column_stack([np.ones(len(biens)), biens[[\"surface\", \"chambres\"]]])`."
+      - "`coefficients, *_ = np.linalg.lstsq(X, biens[\"prix\"], rcond=None)`."
+      - "La prédiction est le produit scalaire `np.array([1, 95, 3]) @ coefficients`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      biens = pd.DataFrame({
+          "surface": [55, 70, 82, 95, 110, 64, 120, 78, 140, 88],
+          "chambres": [1, 2, 2, 3, 3, 2, 4, 2, 4, 3],
+          "prix": [610, 760, 870, 1010, 1150, 700, 1270, 830, 1460, 940],
+      })
+
+      X = np.column_stack([np.ones(len(biens)), biens[["surface", "chambres"]]])
+      coefficients, *_ = np.linalg.lstsq(X, biens["prix"].to_numpy(dtype=float), rcond=None)
+      prediction = np.array([1, 95, 3]) @ coefficients
+      print(coefficients, prediction)
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Dix biens immobiliers."
+      5: "Leur surface en m²."
+      6: "Leur nombre de chambres."
+      7: "Leur prix en milliers de MAD."
+      8: "Fin du DataFrame."
+      10: "La matrice des variables explicatives, précédée d'une colonne de 1 pour la constante."
+      11: "La résolution des moindres carrés renvoie les trois coefficients."
+      12: "La prédiction est la combinaison des coefficients avec les caractéristiques du bien."
+      13: "Affiche les coefficients et un prix prédit d'environ 1 000 milliers de MAD."
+    check: |
+      import numpy as np
+      from sklearn.linear_model import LinearRegression
+      ref = LinearRegression().fit(biens[["surface", "chambres"]], biens["prix"])
+      assert coefficients is not None and len(coefficients) == 3, "coefficients doit contenir 3 valeurs."
+      assert np.allclose(coefficients, [ref.intercept_, *ref.coef_]), f"coefficients : {coefficients}."
+      assert prediction is not None and abs(prediction - ref.predict(np.array([[95, 3]]))[0]) < 1e-6, f"prediction vaut {prediction}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-categorielle
+    title: Une variable catégorielle
+    difficulty: avance
+    objective: Encoder une variable qualitative et interpréter son coefficient.
+    statement: |
+      Le DataFrame `livraisons` contient la distance (km), le mode de transport et la durée de livraison (minutes). Ajustez une régression linéaire scikit-learn de `duree` sur `distance` et `mode`, avec un encodage indicateur qui prend **`velo`** comme modalité de référence. Calculez :
+
+      - `effets` : une Series des coefficients indexée par les noms des colonnes de la matrice de variables ;
+      - `ecart_scooter` : de combien de minutes le scooter est plus rapide (valeur positive) que le vélo à distance égale, arrondi à 1 décimale.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.linear_model import LinearRegression
+
+      rng = np.random.default_rng(12)
+      n = 300
+      livraisons = pd.DataFrame({"distance": rng.uniform(0.5, 12, n),
+                                 "mode": rng.choice(["velo", "scooter", "voiture"], n)})
+      vitesse = livraisons["mode"].map({"velo": 4.0, "scooter": 2.5, "voiture": 3.0})   # minutes par km
+      fixe = livraisons["mode"].map({"velo": 5.0, "scooter": 6.0, "voiture": 12.0})      # temps fixe (stationnement)
+      livraisons["duree"] = fixe + vitesse * livraisons["distance"] + rng.normal(0, 2, n)
+
+      effets = None
+      ecart_scooter = None
+      print(effets, ecart_scooter)
+    hints:
+      - "`pd.get_dummies(livraisons[\"mode\"], dtype=float).drop(columns=\"velo\")` crée les indicatrices sans la référence."
+      - "Ajoutez la distance : `X = pd.concat([livraisons[[\"distance\"]], indicatrices], axis=1)`."
+      - "Le coefficient de `scooter` est l'écart moyen avec le vélo à distance égale ; ici il est négatif."
+    solution: |
+      import numpy as np
+      import pandas as pd
+      from sklearn.linear_model import LinearRegression
+
+      rng = np.random.default_rng(12)
+      n = 300
+      livraisons = pd.DataFrame({"distance": rng.uniform(0.5, 12, n),
+                                 "mode": rng.choice(["velo", "scooter", "voiture"], n)})
+      vitesse = livraisons["mode"].map({"velo": 4.0, "scooter": 2.5, "voiture": 3.0})   # minutes par km
+      fixe = livraisons["mode"].map({"velo": 5.0, "scooter": 6.0, "voiture": 12.0})      # temps fixe (stationnement)
+      livraisons["duree"] = fixe + vitesse * livraisons["distance"] + rng.normal(0, 2, n)
+
+      indicatrices = pd.get_dummies(livraisons["mode"], dtype=float).drop(columns="velo")
+      X = pd.concat([livraisons[["distance"]], indicatrices], axis=1)
+      modele = LinearRegression().fit(X, livraisons["duree"])
+      effets = pd.Series(modele.coef_, index=X.columns)
+      ecart_scooter = round(-effets["scooter"], 1)
+      print(effets, ecart_scooter)
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      3: "La régression linéaire de scikit-learn."
+      5: "Générateur reproductible."
+      6: "Trois cents livraisons."
+      7: "La distance et le mode de transport de chaque livraison."
+      8: "Suite du DataFrame."
+      9: "Le temps par kilomètre dépend du mode."
+      10: "Un temps fixe dépend aussi du mode."
+      11: "La durée combine les deux, avec un bruit aléatoire."
+      13: "Une colonne 0/1 par mode, sans le vélo qui sert de référence."
+      14: "La matrice des variables explicatives."
+      15: "Ajustement du modèle."
+      16: "Les coefficients nommés."
+      17: "Le coefficient du scooter est négatif, on renvoie l'écart positif."
+      18: "Affiche les effets et l'écart moyen de quelques minutes."
+    check: |
+      import pandas as pd
+      from sklearn.linear_model import LinearRegression
+      assert isinstance(effets, pd.Series), "effets doit être une Series."
+      assert set(effets.index) == {"distance", "scooter", "voiture"}, f"Index : {list(effets.index)} (le vélo est la référence)."
+      ind = pd.get_dummies(livraisons["mode"], dtype=float).drop(columns="velo")
+      Xr = pd.concat([livraisons[["distance"]], ind], axis=1)
+      ref = pd.Series(LinearRegression().fit(Xr, livraisons["duree"]).coef_, index=Xr.columns)
+      assert abs(effets["scooter"] - ref["scooter"]) < 1e-9 and abs(effets["distance"] - ref["distance"]) < 1e-9, f"effets : {effets.to_dict()}."
+      assert ecart_scooter == round(-ref["scooter"], 1), f"ecart_scooter vaut {ecart_scooter}."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-croissance
+    title: Modéliser une croissance
+    difficulty: avance
+    objective: Linéariser une croissance exponentielle par le logarithme.
+    statement: |
+      Écrivez la fonction `croissance(t, y)` qui ajuste le modèle $\log(y) = a \, t + b$ par moindres carrés (`np.polyfit` est autorisé) et renvoie un dictionnaire :
+
+      - `"taux"` : le taux de croissance par période, $e^a - 1$ ;
+      - `"depart"` : la valeur estimée à $t = 0$, $e^b$ ;
+      - `"doublement"` : le nombre de périodes pour doubler, $\ln(2) / a$.
+    starter_code: |
+      import numpy as np
+
+      semaines = np.arange(0, 16)
+      inscrits = np.array([510, 556, 601, 660, 709, 770, 845, 910, 990, 1081, 1170, 1270, 1390, 1500, 1625, 1770])
+
+
+      def croissance(t, y):
+          return {"taux": 0.0, "depart": float(y[0]), "doublement": float("inf")}
+
+
+      print(croissance(semaines, inscrits))
+    hints:
+      - "`a, b = np.polyfit(t, np.log(y), 1)` ajuste la droite sur le logarithme."
+      - "Le taux par période vaut `np.exp(a) - 1`."
+      - "Le temps de doublement vaut `np.log(2) / a`."
+    solution: |
+      import numpy as np
+
+      semaines = np.arange(0, 16)
+      inscrits = np.array([510, 556, 601, 660, 709, 770, 845, 910, 990, 1081, 1170, 1270, 1390, 1500, 1625, 1770])
+
+
+      def croissance(t, y):
+          a, b = np.polyfit(t, np.log(y), 1)
+          return {"taux": float(np.exp(a) - 1), "depart": float(np.exp(b)), "doublement": float(np.log(2) / a)}
+
+
+      print(croissance(semaines, inscrits))
+    explanations:
+      1: "Import de NumPy."
+      3: "Seize semaines d'observation."
+      4: "Le nombre d'inscrits à une plateforme, en croissance régulière."
+      7: "La fonction reçoit les périodes et les valeurs."
+      8: "Une droite ajustée sur le logarithme transforme la croissance exponentielle en relation linéaire."
+      9: "Les trois indicateurs se déduisent de la pente et de la constante."
+      12: "Affiche une croissance d'environ 8,6 % par semaine et un doublement en un peu plus de 8 semaines."
+    check: |
+      import numpy as np
+      r = croissance(semaines, inscrits)
+      a, b = np.polyfit(semaines, np.log(inscrits), 1)
+      assert abs(r["taux"] - (np.exp(a) - 1)) < 1e-9, f"taux vaut {r['taux']}."
+      assert abs(r["depart"] - np.exp(b)) < 1e-6, f"depart vaut {r['depart']}."
+      assert abs(r["doublement"] - np.log(2) / a) < 1e-9, f"doublement vaut {r['doublement']}."
+      t = np.arange(10)
+      r2 = croissance(t, 100 * 1.25 ** t)
+      assert abs(r2["taux"] - 0.25) < 1e-9 and abs(r2["depart"] - 100) < 1e-6, "Sur une croissance exacte de 25 %, le modèle doit retrouver les paramètres."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Un coefficient de Pearson de -0,9 indique…
+        choices:
+          - text: une forte liaison linéaire décroissante.
+            correct: true
+          - text: une absence de liaison.
+          - text: une erreur de calcul.
+          - text: une faible liaison croissante.
+        explanation: Le signe donne le sens, la valeur absolue la force de la liaison linéaire.
+        review: theorie
+      - type: single
+        prompt: Pourquoi le coefficient de Spearman est-il plus robuste que celui de Pearson ?
+        choices:
+          - text: Parce qu'il est calculé sur les rangs des valeurs.
+            correct: true
+          - text: Parce qu'il utilise la médiane.
+          - text: Parce qu'il ignore les valeurs négatives.
+          - text: Parce qu'il est toujours plus élevé.
+        explanation: Une valeur extrême n'a qu'un rang, quelle que soit sa distance aux autres.
+        review: theorie
+      - type: single
+        prompt: Les ventes de parapluies et les accidents de la route sont corrélées. Quelle est l'explication la plus probable ?
+        choices:
+          - text: Une variable de confusion, la pluie, agit sur les deux.
+            correct: true
+          - text: Les parapluies provoquent des accidents.
+          - text: Les accidents font acheter des parapluies.
+          - text: C'est forcément le hasard.
+        explanation: Corrélation n'est pas causalité.
+        review: theorie
+      - type: single
+        prompt: Dans une régression simple, que représente la pente ?
+        choices:
+          - text: La variation moyenne de y quand x augmente d'une unité.
+            correct: true
+          - text: La valeur de y quand x vaut 0.
+          - text: La corrélation entre x et y.
+          - text: La part de variance expliquée.
+        explanation: La constante est la valeur prédite pour x = 0 ; R² est la part de variance expliquée.
+        review: theorie
+      - type: single
+        prompt: Les résidus d'une régression forment un U quand on les trace en fonction des prédictions. Qu'en conclure ?
+        choices:
+          - text: La relation n'est pas linéaire ; il faut transformer les variables ou ajouter un terme.
+            correct: true
+          - text: Le modèle est parfait.
+          - text: Il faut supprimer les données.
+          - text: La variance des résidus est constante.
+        explanation: Des résidus structurés révèlent ce que le modèle n'a pas capté.
+        review: explications
+      - type: single
+        prompt: Que signifie « toutes choses égales par ailleurs » pour un coefficient de régression multiple ?
+        choices:
+          - text: C'est l'effet d'une variable lorsque les autres variables du modèle restent fixes.
+            correct: true
+          - text: Toutes les variables ont le même effet.
+          - text: Les variables sont indépendantes.
+          - text: Le coefficient est identique dans tous les échantillons.
+        explanation: Cela permet d'isoler l'effet propre d'une variable.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Un coefficient de Pearson proche de 0 signifie-t-il qu'il n'existe aucune relation entre x et y ?
+        choices:
+          - text: Non, il peut exister une relation non linéaire.
+            correct: true
+          - text: Oui, toujours.
+          - text: Oui, si les données sont nombreuses.
+          - text: Non, cela signifie une relation parfaite.
+        explanation: Une relation en U peut avoir une corrélation de Pearson nulle.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          x = np.array([1, 2, 3, 4])
+          y = 3 * x + 2
+          print(np.polyfit(x, y, 1).round(2))
+        choices:
+          - text: "`[3. 2.]`"
+            correct: true
+          - text: "`[2. 3.]`"
+          - text: "`[1. 0.]`"
+          - text: "`[3. 0.]`"
+        explanation: polyfit renvoie la pente puis la constante ; les points sont exactement sur y = 3x + 2.
+        review: theorie
+      - type: single
+        prompt: En régression linéaire simple, quelle relation lie R² et le coefficient de Pearson r ?
+        choices:
+          - text: R² = r²
+            correct: true
+          - text: R² = r
+          - text: R² = √r
+          - text: R² = 1 - r
+        explanation: Un r de 0,8 correspond à 64 % de variance expliquée.
+        review: theorie
+      - type: single
+        prompt: Que montre le quartet d'Anscombe ?
+        choices:
+          - text: Des jeux de données aux statistiques identiques peuvent avoir des formes très différentes.
+            correct: true
+          - text: La régression linéaire est toujours fiable.
+          - text: La corrélation est toujours nulle.
+          - text: Il faut quatre variables pour une régression.
+        explanation: Il faut toujours visualiser les données avant de résumer une relation.
+        review: explications
+      - type: single
+        prompt: Deux séries qui augmentent toutes deux avec le temps sont fortement corrélées. Comment vérifier un lien réel ?
+        choices:
+          - text: Corréler leurs variations d'une période à l'autre plutôt que leurs niveaux.
+            correct: true
+          - text: Calculer le coefficient de Spearman.
+          - text: Ajouter des données.
+          - text: Calculer la covariance.
+        explanation: Les variations éliminent la tendance commune.
+        review: explications
+      - type: single
+        prompt: Pourquoi modéliser le logarithme d'un prix plutôt que le prix lui-même ?
+        choices:
+          - text: Pour que les effets soient multiplicatifs (en pourcentage) et réduire l'effet de l'asymétrie.
+            correct: true
+          - text: Pour obtenir un R² égal à 1.
+          - text: Parce que les prix sont négatifs.
+          - text: Pour supprimer la constante.
+        explanation: Un coefficient a sur le log correspond à un effet de 100 × (e^a - 1) %.
+        review: code
+      - type: single
+        prompt: Qu'est-ce qu'un point influent en régression ?
+        choices:
+          - text: Un point éloigné sur l'axe des x qui peut modifier fortement la pente.
+            correct: true
+          - text: Un point situé exactement sur la droite.
+          - text: Le point moyen.
+          - text: Un point avec une valeur manquante.
+        explanation: Les moindres carrés élèvent les écarts au carré, ce qui donne beaucoup de poids aux points lointains.
+        review: explications
+      - type: single
+        prompt: Dans un modèle avec la modalité « centre » comme référence, le coefficient de « périphérie » vaut -1 800. Comment l'interpréter ?
+        choices:
+          - text: À autres variables égales, un bien en périphérie vaut en moyenne 1 800 de moins qu'au centre.
+            correct: true
+          - text: Un bien en périphérie vaut 1 800.
+          - text: La périphérie compte 1 800 biens de moins.
+          - text: Le centre vaut 1 800 de moins.
+        explanation: Les coefficients des indicatrices sont des écarts à la modalité de référence.
+        review: theorie
+      - type: single
+        prompt: Quel est le symptôme typique de la multicolinéarité ?
+        choices:
+          - text: Des coefficients instables d'un échantillon à l'autre, parfois de signe absurde.
+            correct: true
+          - text: Un R² nul.
+          - text: Des prédictions toujours fausses.
+          - text: Des résidus en forme de U.
+        explanation: Le modèle ne sait pas à quelle variable redondante attribuer l'effet.
+        review: demo
+      - type: multiple
+        prompt: Quelles situations peuvent produire une corrélation sans lien de cause à effet direct ?
+        choices:
+          - text: Une variable de confusion commune
+            correct: true
+          - text: Une tendance temporelle commune
+            correct: true
+          - text: Le hasard, quand on teste beaucoup de paires
+            correct: true
+          - text: Une expérience contrôlée randomisée
+        explanation: Une expérience randomisée est justement l'outil qui permet de conclure à une causalité.
+        review: theorie
+      - type: single
+        prompt: Que se passe-t-il quand on ajoute des variables sans lien avec la cible à une régression ?
+        choices:
+          - text: Le R² d'apprentissage augmente, mais les performances sur de nouvelles données se dégradent.
+            correct: true
+          - text: Le R² d'apprentissage diminue.
+          - text: Le modèle devient plus fiable.
+          - text: Rien ne change.
+        explanation: C'est le surapprentissage ; on évalue toujours sur des données non vues.
+        review: demo
+      - type: truefalse
+        prompt: Un modèle de taille en fonction de l'âge estimé sur des enfants de 2 à 12 ans peut être utilisé pour prédire la taille d'un adulte de 40 ans.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Extrapoler hors du domaine des données d'apprentissage est dangereux.
+        review: demo
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m03-c04-tp-immobilier
+    kind: tp
+    title: Les prix de l'immobilier d'une grande ville
+    expected: "R² du modèle multiple :"
+    estimated_hours: 2
+    context: |
+      Une agence immobilière veut un outil d'estimation des appartements à la vente. Elle vous fournit 600 transactions récentes (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(21)
+      n = 600
+      quartier = rng.choice(["Maarif", "Ain Diab", "Hay Hassani", "Sidi Maarouf", "Centre"], n, p=[0.25, 0.15, 0.25, 0.2, 0.15])
+      prix_m2_quartier = pd.Series(quartier).map({"Maarif": 17000, "Ain Diab": 22000, "Hay Hassani": 10000,
+                                                   "Sidi Maarouf": 12500, "Centre": 14500}).to_numpy()
+      surface = rng.uniform(45, 220, n).round()
+      age = rng.integers(0, 45, n)
+      etage = rng.integers(0, 12, n)
+      ascenseur = (etage > 3) | (rng.random(n) < 0.3)
+      chambres = np.clip((surface / 35).round() + rng.integers(-1, 2, n), 1, 6)
+      prix = (prix_m2_quartier * surface * (1 - 0.006 * age) * (1 + 0.012 * etage * ascenseur)
+              * rng.lognormal(0, 0.1, n))
+      ventes = pd.DataFrame({"quartier": quartier, "surface": surface, "chambres": chambres, "age": age,
+                             "etage": etage, "ascenseur": ascenseur, "prix": (prix / 1000).round()})   # milliers de MAD
+      print(ventes.head())
+      ```
+    objectives:
+      - Explorer les liaisons entre variables avant de modéliser
+      - Construire et interpréter des régressions simple et multiple
+      - Évaluer un modèle avec R², l'erreur moyenne et les résidus
+    steps:
+      - title: Exploration
+        instructions: |
+          Matrice de corrélation des variables numériques, nuage de points prix / surface. Quelle variable est la plus liée au prix ? Repérez la redondance entre `surface` et `chambres`.
+      - title: Régression simple
+        instructions: |
+          Régressez le prix sur la surface. Interprétez la pente et le R².
+      - title: Régression multiple
+        instructions: |
+          Ajoutez l'âge, l'étage, l'ascenseur et le quartier (indicatrices, « Hay Hassani » en référence). Interprétez chaque coefficient.
+      - title: Le logarithme
+        instructions: |
+          Modélisez `log(prix)`. Comparez l'erreur absolue moyenne des deux modèles sur une partie des données mise de côté (20 %).
+      - title: Résidus et estimation
+        instructions: |
+          Tracez les résidus du meilleur modèle et estimez le prix d'un 110 m², 3 chambres, 8 ans, 5e étage avec ascenseur, à Maarif.
+    deliverables:
+      - Le notebook d'analyse
+      - Une fiche d'une page expliquant le modèle à un agent immobilier
+    criteria:
+      - {label: Exploration et choix des variables, points: 20}
+      - {label: Régressions correctes, points: 35}
+      - {label: Évaluation (données mises de côté, résidus), points: 25}
+      - {label: Interprétation et fiche, points: 20}
+    solution: |
+      **Résultat attendu** : la surface est de loin la variable la plus liée au prix et `chambres` lui est très corrélée (redondance) ; le quartier explique une grande partie de ce qui reste. Le modèle sur le logarithme du prix, qui rend les effets multiplicatifs, est le plus précis.
+
+      ```python
+      import matplotlib.pyplot as plt
+      from sklearn.linear_model import LinearRegression
+      from sklearn.metrics import mean_absolute_error
+      from sklearn.model_selection import train_test_split
+
+      print(ventes.drop(columns="quartier").corr()["prix"].round(2).sort_values(ascending=False))
+      print(f"Corrélation surface / chambres : {ventes['surface'].corr(ventes['chambres']):.2f}")
+
+      simple = LinearRegression().fit(ventes[["surface"]], ventes["prix"])
+      print(f"Simple : prix ≈ {simple.coef_[0]:.1f} × surface + {simple.intercept_:.0f} | R² = {simple.score(ventes[['surface']], ventes['prix']):.3f}")
+
+      X = pd.get_dummies(ventes[["surface", "age", "etage", "ascenseur", "quartier"]], dtype=float)
+      X = X.drop(columns="quartier_Hay Hassani")
+      X_app, X_test, y_app, y_test = train_test_split(X, ventes["prix"], test_size=0.2, random_state=0)
+      lineaire = LinearRegression().fit(X_app, y_app)
+      logarithme = LinearRegression().fit(X_app, np.log(y_app))
+      print(pd.Series(lineaire.coef_, index=X.columns).round(1))
+      mae_lin = mean_absolute_error(y_test, lineaire.predict(X_test))
+      mae_log = mean_absolute_error(y_test, np.exp(logarithme.predict(X_test)))
+      print(f"Erreur absolue moyenne : linéaire {mae_lin:.0f} k MAD | log {mae_log:.0f} k MAD")
+
+      residus = np.log(y_test) - logarithme.predict(X_test)
+      plt.scatter(logarithme.predict(X_test), residus, s=10)
+      plt.axhline(0, color="black")
+      plt.title("Résidus du modèle sur le logarithme")
+      plt.show()
+
+      bien = pd.DataFrame([dict.fromkeys(X.columns, 0.0)])
+      bien[["surface", "age", "etage", "ascenseur", "quartier_Maarif"]] = [110, 8, 5, 1, 1]
+      print(f"Estimation : {np.exp(logarithme.predict(bien))[0]:,.0f} k MAD")
+      print(f"R² du modèle multiple : {lineaire.score(X_test, y_test):.3f} (sur les données de test)")
+      ```
+
+      **Explications**
+
+      - La variable `chambres` n'apporte presque rien une fois la surface connue, et rendrait les coefficients instables : on la laisse de côté.
+      - Dans le modèle linéaire, les coefficients des quartiers sont des écarts de prix en milliers de MAD par rapport à Hay Hassani, à surface, âge et étage égaux.
+      - Le prix dépend du produit (prix au m² × surface) : un effet de quartier est donc proportionnel à la surface. Le modèle sur le logarithme capte cette structure multiplicative, d'où son erreur plus faible.
+      - L'évaluation se fait sur des données **mises de côté**, jamais sur celles qui ont servi à ajuster le modèle.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m03-c04-projet-energie
+    kind: projet
+    title: La consommation énergétique de bâtiments tertiaires
+    expected: "Variable la plus influente :"
+    estimated_hours: 3
+    context: |
+      Une société de gestion de 400 bâtiments de bureaux veut comprendre ce qui détermine leur consommation électrique annuelle, pour cibler ses investissements de rénovation (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(31)
+      n = 400
+      batiments = pd.DataFrame({
+          "surface_m2": rng.uniform(800, 12000, n).round(-1),
+          "annee_construction": rng.integers(1965, 2024, n),
+          "occupants": rng.integers(30, 900, n),
+          "vitrage_pct": rng.uniform(15, 80, n).round(),
+          "climatisation": rng.choice(["aucune", "ancienne", "récente"], n, p=[0.15, 0.5, 0.35]),
+          "ville": rng.choice(["Casablanca", "Rabat", "Marrakech", "Tanger"], n),
+      })
+      batiments["occupants"] = np.minimum(batiments["occupants"], (batiments["surface_m2"] / 10).astype(int))
+      clim = batiments["climatisation"].map({"aucune": 0.75, "ancienne": 1.25, "récente": 1.0})
+      chaleur = batiments["ville"].map({"Casablanca": 1.0, "Rabat": 0.97, "Marrakech": 1.25, "Tanger": 0.92})
+      age = (2025 - batiments["annee_construction"]) / 10
+      intensite = 95 * clim * chaleur * (1 + 0.06 * age) * (1 + 0.004 * (batiments["vitrage_pct"] - 40))
+      batiments["kwh_an"] = (intensite * batiments["surface_m2"] + 350 * batiments["occupants"]) * rng.lognormal(0, 0.12, n)
+      batiments.loc[rng.choice(n, 5, replace=False), "kwh_an"] *= 4                  # compteurs défaillants
+      print(batiments.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Une **exploration** : corrélations de Pearson et de Spearman avec la consommation, nuages de points. Repérez les compteurs défaillants (consommation par m² aberrante) et justifiez leur exclusion.
+      2. Le choix de la **cible** : consommation totale ou **intensité énergétique** (kWh par m²) ? Argumentez.
+      3. Une **régression multiple** sur la cible choisie, avec les variables numériques et catégorielles (références : climatisation « récente », ville « Casablanca »).
+      4. Une **transformation logarithmique** et la comparaison des modèles sur des données mises de côté (erreur absolue moyenne, R²).
+      5. L'**analyse des résidus** et l'interprétation des coefficients en pourcentage.
+      6. Une **recommandation** : quels bâtiments rénover en priorité, et quel gain attendre du remplacement d'une climatisation ancienne par une récente ?
+
+      **Bonus** : comparez l'importance des variables en standardisant les variables explicatives (coefficients sur des variables centrées-réduites).
+    objectives:
+      - Choisir une cible pertinente et des transformations adaptées
+      - Construire, évaluer et interpréter une régression multiple
+      - Transformer un modèle statistique en recommandation
+    deliverables:
+      - Le notebook complet
+      - Une note de recommandation de deux pages
+    criteria:
+      - {label: Exploration et nettoyage justifiés, points: 20}
+      - {label: Modélisation (cible, variables, transformation), points: 35}
+      - {label: Évaluation et résidus, points: 20}
+      - {label: Interprétation et recommandation, points: 25}
+    solution: |
+      **Résultats de référence** : rapportée à la surface, la consommation devient comparable entre bâtiments ; les compteurs défaillants ressortent nettement. Sur le logarithme de l'intensité, les coefficients s'interprètent en pourcentages : une climatisation ancienne consomme environ 20 % de plus qu'une récente, Marrakech environ 22 % de plus que Casablanca, et chaque décennie d'âge ajoute environ 4 %. Une fois standardisées, la climatisation ancienne, la ville de Marrakech et la densité d'occupation ressortent comme les variables les plus influentes.
+
+      ```python
+      from sklearn.linear_model import LinearRegression
+      from sklearn.metrics import mean_absolute_error
+      from sklearn.model_selection import train_test_split
+
+      b = batiments.assign(intensite=batiments["kwh_an"] / batiments["surface_m2"])
+      q1, q3 = b["intensite"].quantile([0.25, 0.75])
+      aberrants = b["intensite"] > q3 + 3 * (q3 - q1)
+      print(f"Compteurs exclus : {aberrants.sum()}")
+      b = b[~aberrants].copy()
+      b["occupants_par_100m2"] = 100 * b["occupants"] / b["surface_m2"]
+      b["age"] = 2025 - b["annee_construction"]
+
+      num = ["surface_m2", "age", "occupants_par_100m2", "vitrage_pct"]
+      print(pd.DataFrame({"pearson": b[num].corrwith(b["intensite"]),
+                          "spearman": b[num].corrwith(b["intensite"], method="spearman")}).round(2))
+
+      X = pd.get_dummies(b[num + ["climatisation", "ville"]], dtype=float)
+      X = X.drop(columns=["climatisation_récente", "ville_Casablanca"])
+      X_app, X_test, y_app, y_test = train_test_split(X, b["intensite"], test_size=0.25, random_state=1)
+      lin = LinearRegression().fit(X_app, y_app)
+      log = LinearRegression().fit(X_app, np.log(y_app))
+      print(f"MAE linéaire {mean_absolute_error(y_test, lin.predict(X_test)):.2f} | "
+            f"MAE log {mean_absolute_error(y_test, np.exp(log.predict(X_test))):.2f} kWh/m²")
+
+      effets = (100 * (np.exp(pd.Series(log.coef_, index=X.columns)) - 1)).round(2)
+      print(effets.rename("effet en %"))
+
+      Xs = (X - X.mean()) / X.std()
+      standard = pd.Series(LinearRegression().fit(Xs, np.log(b["intensite"])).coef_, index=X.columns)
+      print(standard.abs().sort_values(ascending=False).round(3))
+      print("Variable la plus influente :", standard.abs().idxmax())
+      ```
+
+      **Points d'attention**
+
+      - La consommation **totale** est dominée par la surface : un modèle sur le total « découvre » surtout que les grands bâtiments consomment plus. L'**intensité** (kWh/m²) isole la performance du bâtiment.
+      - Les compteurs défaillants sont exclus **parce que** leur intensité est physiquement improbable et qu'ils fausseraient les coefficients ; on les signale à l'équipe technique.
+      - Les coefficients sur le logarithme se lisent en pourcentage ; les coefficients standardisés comparent l'importance de variables d'unités différentes.
+      - La priorité de rénovation se calcule en combinant l'effet (en %) et la consommation actuelle du bâtiment : le gain absolu est plus grand pour les gros consommateurs.

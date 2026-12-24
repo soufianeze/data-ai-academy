@@ -1,0 +1,865 @@
+# Module 3, chapitre 2 : Probabilités
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les probabilités conditionnelles et le théorème de Bayes.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-evenements
+    title: Calculer avec des événements
+    difficulty: facile
+    objective: Utiliser les ensembles Python et les fractions pour calculer des probabilités exactes.
+    statement: |
+      Un ticket est tiré au hasard parmi les tickets numérotés de 1 à 20. On note $A$ = « le numéro est un multiple de 3 » et $B$ = « le numéro est supérieur ou égal à 15 ». Calculez sous forme de `Fraction` :
+
+      - `p_a`, `p_b` ;
+      - `p_a_et_b` = $P(A \cap B)$ ;
+      - `p_a_ou_b` = $P(A \cup B)$.
+    starter_code: |
+      from fractions import Fraction
+
+      omega = set(range(1, 21))
+
+      p_a = None
+      p_b = None
+      p_a_et_b = None
+      p_a_ou_b = None
+      print(p_a, p_b, p_a_et_b, p_a_ou_b)
+    hints:
+      - "`A = {x for x in omega if x % 3 == 0}` construit l'événement A."
+      - "`Fraction(len(A), len(omega))` donne une probabilité exacte."
+      - "`A & B` est l'intersection, `A | B` l'union."
+    solution: |
+      from fractions import Fraction
+
+      omega = set(range(1, 21))
+
+      A = {x for x in omega if x % 3 == 0}
+      B = {x for x in omega if x >= 15}
+      p_a = Fraction(len(A), len(omega))
+      p_b = Fraction(len(B), len(omega))
+      p_a_et_b = Fraction(len(A & B), len(omega))
+      p_a_ou_b = Fraction(len(A | B), len(omega))
+      print(p_a, p_b, p_a_et_b, p_a_ou_b)
+    explanations:
+      1: "Le type Fraction donne des résultats exacts."
+      3: "L'univers, les vingt tickets."
+      5: "Les multiples de 3, six tickets."
+      6: "Les tickets de 15 à 20, six tickets."
+      7: "Cas favorables sur cas possibles, 3/10."
+      8: "De même, 3/10."
+      9: "L'intersection contient 15 et 18, soit 1/10."
+      10: "L'union contient 10 tickets, soit 1/2, ce qui vérifie P(A) + P(B) - P(A et B)."
+      11: "Affiche 3/10 3/10 1/10 1/2."
+    check: |
+      from fractions import Fraction
+      assert p_a == Fraction(3, 10) and p_b == Fraction(3, 10), f"p_a = {p_a}, p_b = {p_b}."
+      assert p_a_et_b == Fraction(1, 10), f"p_a_et_b vaut {p_a_et_b}."
+      assert p_a_ou_b == Fraction(1, 2), f"p_a_ou_b vaut {p_a_ou_b}."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-denombrement
+    title: Dénombrer
+    difficulty: facile
+    objective: Choisir entre arrangement, combinaison et tirage avec remise.
+    statement: |
+      Calculez avec le module `math` :
+
+      - `n_codes` : le nombre d'identifiants formés de 3 lettres majuscules (26 possibles) suivies de 2 chiffres, répétitions autorisées ;
+      - `n_podiums` : le nombre de podiums (1er, 2e, 3e) possibles avec 12 participants ;
+      - `n_comites` : le nombre de comités de 3 personnes choisies parmi 12 ;
+      - `p_deux_femmes` : la probabilité (en `Fraction`) qu'un comité de 3 tiré au hasard parmi 12 personnes, dont 5 femmes, contienne **exactement** 2 femmes.
+    starter_code: |
+      import math
+      from fractions import Fraction
+
+      n_codes = None
+      n_podiums = None
+      n_comites = None
+      p_deux_femmes = None
+      print(n_codes, n_podiums, n_comites, p_deux_femmes)
+    hints:
+      - "Avec remise et avec ordre : `26 ** 3 * 10 ** 2`."
+      - "Avec ordre sans remise : `math.perm(12, 3)` ; sans ordre : `math.comb(12, 3)`."
+      - "Exactement 2 femmes : choisir 2 femmes parmi 5 **et** 1 homme parmi 7."
+    solution: |
+      import math
+      from fractions import Fraction
+
+      n_codes = 26 ** 3 * 10 ** 2
+      n_podiums = math.perm(12, 3)
+      n_comites = math.comb(12, 3)
+      p_deux_femmes = Fraction(math.comb(5, 2) * math.comb(7, 1), math.comb(12, 3))
+      print(n_codes, n_podiums, n_comites, p_deux_femmes)
+    explanations:
+      1: "Le module math fournit perm et comb."
+      2: "Le type Fraction pour une probabilité exacte."
+      4: "Trois lettres puis deux chiffres, chaque position étant indépendante, soit 1 757 600 identifiants."
+      5: "L'ordre compte et un participant ne peut occuper deux places, soit 12 × 11 × 10 = 1 320."
+      6: "L'ordre ne compte pas, soit 220 comités."
+      7: "Les comités favorables sur tous les comités possibles, soit 70/220 = 7/22."
+      8: "Affiche les quatre résultats."
+    check: |
+      from fractions import Fraction
+      assert n_codes == 1757600, f"n_codes vaut {n_codes}."
+      assert n_podiums == 1320, f"n_podiums vaut {n_podiums}."
+      assert n_comites == 220, f"n_comites vaut {n_comites}."
+      assert p_deux_femmes == Fraction(7, 22), f"p_deux_femmes vaut {p_deux_femmes}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-conditionnelle
+    title: Des probabilités conditionnelles
+    difficulty: facile
+    objective: Calculer P(A | B) et P(B | A) à partir de données individuelles.
+    statement: |
+      Le DataFrame `prets` décrit 1 000 crédits : l'emprunteur a-t-il moins de 25 ans (`jeune`) et le crédit a-t-il fait défaut (`defaut`) ? Calculez, arrondies à 3 décimales :
+
+      - `p_defaut` : la probabilité de défaut ;
+      - `p_defaut_sachant_jeune` : la probabilité de défaut sachant que l'emprunteur est jeune ;
+      - `p_jeune_sachant_defaut` : la probabilité que l'emprunteur soit jeune sachant qu'il y a eu défaut.
+    starter_code: |
+      import pandas as pd
+
+      prets = pd.DataFrame({
+          "jeune": [True] * 200 + [False] * 800,
+          "defaut": [True] * 30 + [False] * 170 + [True] * 40 + [False] * 760,
+      })
+
+      p_defaut = None
+      p_defaut_sachant_jeune = None
+      p_jeune_sachant_defaut = None
+      print(p_defaut, p_defaut_sachant_jeune, p_jeune_sachant_defaut)
+    hints:
+      - "La moyenne d'une colonne booléenne est une proportion : `prets[\"defaut\"].mean()`."
+      - "Conditionner, c'est filtrer : `prets.loc[prets[\"jeune\"], \"defaut\"].mean()`."
+      - "Pour P(jeune | défaut), filtrez sur `defaut` et prenez la moyenne de `jeune`."
+    solution: |
+      import pandas as pd
+
+      prets = pd.DataFrame({
+          "jeune": [True] * 200 + [False] * 800,
+          "defaut": [True] * 30 + [False] * 170 + [True] * 40 + [False] * 760,
+      })
+
+      p_defaut = round(prets["defaut"].mean(), 3)
+      p_defaut_sachant_jeune = round(prets.loc[prets["jeune"], "defaut"].mean(), 3)
+      p_jeune_sachant_defaut = round(prets.loc[prets["defaut"], "jeune"].mean(), 3)
+      print(p_defaut, p_defaut_sachant_jeune, p_jeune_sachant_defaut)
+    explanations:
+      1: "Import de pandas."
+      3: "Mille crédits décrits par deux variables booléennes."
+      4: "Deux cents jeunes emprunteurs."
+      5: "Trente défauts chez les jeunes, quarante chez les autres."
+      6: "Fin du DataFrame."
+      8: "Soixante-dix défauts sur mille crédits, soit 0.07."
+      9: "On restreint aux jeunes, 30 défauts sur 200, soit 0.15."
+      10: "On restreint aux défauts, 30 jeunes sur 70, soit 0.429 ; c'est une tout autre probabilité."
+      11: "Affiche 0.07 0.15 0.429."
+    check: |
+      assert p_defaut == 0.07, f"p_defaut vaut {p_defaut}."
+      assert p_defaut_sachant_jeune == 0.15, f"p_defaut_sachant_jeune vaut {p_defaut_sachant_jeune}."
+      assert p_jeune_sachant_defaut == 0.429, f"p_jeune_sachant_defaut vaut {p_jeune_sachant_defaut}."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-bayes
+    title: Le théorème de Bayes
+    difficulty: intermediaire
+    objective: Calculer la probabilité a posteriori d'un test de dépistage.
+    statement: |
+      Écrivez la fonction `p_malade_si_positif(prevalence, sensibilite, specificite)` qui renvoie la probabilité d'être malade sachant que le test est positif :
+
+      - `prevalence` = P(malade) ;
+      - `sensibilite` = P(positif | malade) ;
+      - `specificite` = P(négatif | sain), donc P(positif | sain) = 1 - spécificité.
+    starter_code: |
+      def p_malade_si_positif(prevalence, sensibilite, specificite):
+          return sensibilite
+
+
+      print(round(p_malade_si_positif(0.01, 0.95, 0.95), 3))
+      print(round(p_malade_si_positif(0.20, 0.95, 0.95), 3))
+    hints:
+      - "Probabilités totales : P(positif) = sensibilité × prévalence + (1 - spécificité) × (1 - prévalence)."
+      - "Bayes : P(malade | positif) = sensibilité × prévalence / P(positif)."
+      - "Vérifiez : avec une prévalence de 1 %, le résultat est d'environ 0,16."
+    solution: |
+      def p_malade_si_positif(prevalence, sensibilite, specificite):
+          p_positif = sensibilite * prevalence + (1 - specificite) * (1 - prevalence)
+          return sensibilite * prevalence / p_positif
+
+
+      print(round(p_malade_si_positif(0.01, 0.95, 0.95), 3))
+      print(round(p_malade_si_positif(0.20, 0.95, 0.95), 3))
+    explanations:
+      1: "La fonction reçoit les trois caractéristiques du test et de la population."
+      2: "Les positifs viennent des malades détectés et des sains à tort positifs."
+      3: "Le théorème de Bayes inverse le conditionnement."
+      6: "Une maladie rare, environ 0.161."
+      7: "La même maladie dans une population à risque, environ 0.826."
+    check: |
+      assert abs(p_malade_si_positif(0.01, 0.95, 0.95) - 0.0095 / 0.059) < 1e-9, f"Obtenu : {p_malade_si_positif(0.01, 0.95, 0.95)}."
+      assert abs(p_malade_si_positif(0.5, 0.9, 0.9) - 0.9) < 1e-9, "Avec une prévalence de 50 %, le résultat doit valoir 0,9."
+      assert abs(p_malade_si_positif(0.001, 0.99, 0.99) - 0.00099 / (0.00099 + 0.00999)) < 1e-9
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-independance
+    title: Tester l'indépendance
+    difficulty: intermediaire
+    objective: Vérifier l'indépendance de deux événements à partir d'une table de contingence.
+    statement: |
+      Une table de contingence 2 × 2 contient les effectifs `n11` (A et B), `n12` (A et non B), `n21` (non A et B), `n22` (non A et non B). Écrivez la fonction `independants(n11, n12, n21, n22)` qui renvoie `True` si $P(A \cap B) = P(A) \times P(B)$ **exactement**, `False` sinon. Utilisez `Fraction` pour éviter les erreurs d'arrondi.
+    starter_code: |
+      from fractions import Fraction
+
+
+      def independants(n11, n12, n21, n22):
+          return True
+
+
+      print(independants(20, 80, 60, 240))
+      print(independants(30, 70, 50, 250))
+    hints:
+      - "L'effectif total vaut `n = n11 + n12 + n21 + n22`."
+      - "`P(A) = Fraction(n11 + n12, n)` et `P(B) = Fraction(n11 + n21, n)`."
+      - "Comparez `Fraction(n11, n)` à `p_a * p_b`."
+    solution: |
+      from fractions import Fraction
+
+
+      def independants(n11, n12, n21, n22):
+          n = n11 + n12 + n21 + n22
+          p_a = Fraction(n11 + n12, n)
+          p_b = Fraction(n11 + n21, n)
+          return Fraction(n11, n) == p_a * p_b
+
+
+      print(independants(20, 80, 60, 240))
+      print(independants(30, 70, 50, 250))
+    explanations:
+      1: "Le type Fraction pour des comparaisons exactes."
+      4: "La fonction reçoit les quatre effectifs de la table."
+      5: "L'effectif total."
+      6: "La probabilité de A, première ligne de la table."
+      7: "La probabilité de B, première colonne de la table."
+      8: "A et B sont indépendants si la probabilité conjointe est le produit des probabilités."
+      11: "Ici P(B | A) = 20/100 = P(B) = 80/400, les événements sont indépendants."
+      12: "Ici P(B | A) = 0,3 et P(B) = 0,2, ils ne le sont pas."
+    check: |
+      assert independants(20, 80, 60, 240) is True, "La première table est indépendante."
+      assert independants(30, 70, 50, 250) is False, "La seconde table n'est pas indépendante."
+      assert independants(1, 2, 3, 6) is True and independants(0, 5, 5, 0) is False
+      assert independants(1, 1, 1, 1) is True
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-monte-carlo
+    title: Exact contre simulé
+    difficulty: intermediaire
+    objective: Comparer un calcul exact et une estimation de Monte-Carlo.
+    statement: |
+      Pour un groupe de 23 personnes (anniversaires uniformes sur 365 jours) :
+
+      - `exacte` : la probabilité exacte qu'au moins deux personnes aient le même anniversaire ;
+      - `estimee` : son estimation par simulation de 20 000 groupes avec `rng = np.random.default_rng(0)`.
+    starter_code: |
+      import math
+
+      import numpy as np
+
+      rng = np.random.default_rng(0)
+      n, essais = 23, 20_000
+
+      exacte = None
+      estimee = None
+      print(exacte, estimee)
+    hints:
+      - "P(tous différents) = 365/365 × 364/365 × … : `math.prod((365 - i) / 365 for i in range(n))`."
+      - "`rng.integers(0, 365, size=(essais, n))` simule tous les groupes d'un coup."
+      - "Après `np.sort(..., axis=1)`, deux anniversaires égaux sont voisins : `(np.diff(tries, axis=1) == 0).any(axis=1)`."
+    solution: |
+      import math
+
+      import numpy as np
+
+      rng = np.random.default_rng(0)
+      n, essais = 23, 20_000
+
+      exacte = 1 - math.prod((365 - i) / 365 for i in range(n))
+      groupes = np.sort(rng.integers(0, 365, size=(essais, n)), axis=1)
+      estimee = (np.diff(groupes, axis=1) == 0).any(axis=1).mean()
+      print(exacte, estimee)
+    explanations:
+      1: "Le module math, pour le produit."
+      3: "Import de NumPy."
+      5: "Générateur aléatoire reproductible."
+      6: "La taille du groupe et le nombre de groupes simulés."
+      8: "Le complémentaire de « tous différents », environ 0.507."
+      9: "Chaque ligne est un groupe de 23 anniversaires, triés."
+      10: "Un écart nul entre deux voisins signale un anniversaire commun ; la moyenne donne la fréquence."
+      11: "Les deux valeurs sont proches de 0,5."
+    check: |
+      assert exacte is not None and estimee is not None, "Calculez exacte et estimee."
+      assert abs(exacte - 0.5072972343) < 1e-6, f"exacte vaut {exacte}."
+      assert abs(estimee - exacte) < 0.02, f"estimee ({estimee}) est trop loin de la valeur exacte."
+      assert "rng." in _code_, "Utilisez le générateur rng pour la simulation."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-esperance
+    title: Espérance et variance d'une loi discrète
+    difficulty: avance
+    objective: Calculer les moments d'une variable aléatoire et valider sa loi.
+    statement: |
+      Écrivez la fonction `moments(loi)` qui reçoit un dictionnaire `valeur -> probabilité` et renvoie le tuple `(esperance, variance)`.
+
+      Elle lève une `ValueError` si une probabilité est négative ou si les probabilités ne somment pas à 1 (à $10^{-9}$ près).
+    starter_code: |
+      def moments(loi):
+          return 0, 0
+
+
+      commandes_par_jour = {0: 0.1, 1: 0.3, 2: 0.4, 3: 0.2}
+      print(moments(commandes_par_jour))
+    hints:
+      - "Validez d'abord : `any(p < 0 for p in loi.values())` et `abs(sum(loi.values()) - 1) > 1e-9`."
+      - "Espérance : `sum(x * p for x, p in loi.items())`."
+      - "Variance : `sum((x - e) ** 2 * p for x, p in loi.items())`."
+    solution: |
+      def moments(loi):
+          if any(p < 0 for p in loi.values()) or abs(sum(loi.values()) - 1) > 1e-9:
+              raise ValueError("Loi de probabilité invalide")
+          esperance = sum(x * p for x, p in loi.items())
+          variance = sum((x - esperance) ** 2 * p for x, p in loi.items())
+          return esperance, variance
+
+
+      commandes_par_jour = {0: 0.1, 1: 0.3, 2: 0.4, 3: 0.2}
+      print(moments(commandes_par_jour))
+    explanations:
+      1: "La fonction reçoit la loi sous forme de dictionnaire."
+      2: "Une loi valide a des probabilités positives dont la somme vaut 1."
+      3: "Sinon, on refuse de calculer."
+      4: "L'espérance est la moyenne des valeurs pondérée par leurs probabilités."
+      5: "La variance est l'espérance du carré de l'écart à l'espérance."
+      6: "Renvoie les deux moments."
+      9: "Le nombre de commandes reçues par jour par un petit commerçant."
+      10: "Affiche une espérance de 1.7 et une variance de 0.81."
+    check: |
+      e, v = moments({0: 0.1, 1: 0.3, 2: 0.4, 3: 0.2})
+      assert abs(e - 1.7) < 1e-9 and abs(v - 0.81) < 1e-9, f"Obtenu : ({e}, {v})."
+      e2, v2 = moments({10: 1.0})
+      assert e2 == 10 and v2 == 0, "Une variable constante a une variance nulle."
+      for invalide in ({1: 0.5, 2: 0.4}, {1: 1.2, 2: -0.2}):
+          try:
+              moments(invalide)
+          except ValueError:
+              pass
+          else:
+              raise AssertionError(f"{invalide} doit lever une ValueError.")
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-bayes-naif
+    title: Un classifieur bayésien naïf
+    difficulty: avance
+    objective: Appliquer Bayes avec lissage de Laplace pour classer des messages.
+    statement: |
+      Écrivez la fonction `proba_spam(texte)` qui renvoie la probabilité qu'un message soit un spam selon un modèle bayésien naïf entraîné sur `corpus` :
+
+      - probabilité a priori de chaque classe = proportion de messages de la classe ;
+      - $P(\text{mot} \mid \text{classe}) = \frac{\text{occurrences du mot dans la classe} + 1}{\text{nombre total de mots de la classe} + \text{taille du vocabulaire}}$ (vocabulaire = mots distincts du corpus) ;
+      - les mots sont obtenus avec `texte.split()` ;
+      - le résultat vaut $\frac{s}{s + h}$, où $s$ et $h$ sont les produits de l'a priori et des probabilités des mots pour chaque classe.
+    starter_code: |
+      from collections import Counter
+
+      corpus = [
+          ("promo gratuite cliquez vite", "spam"),
+          ("gagnez gratuit cliquez", "spam"),
+          ("réunion budget lundi", "ham"),
+          ("budget data validé lundi", "ham"),
+          ("cliquez pour le rapport data", "ham"),
+      ]
+
+
+      def proba_spam(texte):
+          return 0.5
+
+
+      print(round(proba_spam("cliquez gratuit"), 3), round(proba_spam("budget data lundi"), 3))
+    hints:
+      - "Comptez les mots par classe avec `Counter` et le nombre de messages par classe."
+      - "Pour chaque classe, partez de l'a priori puis multipliez par la probabilité lissée de chaque mot du texte."
+      - "Un mot absent du corpus reçoit la probabilité `1 / (total + taille du vocabulaire)` : le lissage l'autorise."
+    solution: |
+      from collections import Counter
+
+      corpus = [
+          ("promo gratuite cliquez vite", "spam"),
+          ("gagnez gratuit cliquez", "spam"),
+          ("réunion budget lundi", "ham"),
+          ("budget data validé lundi", "ham"),
+          ("cliquez pour le rapport data", "ham"),
+      ]
+
+
+      def proba_spam(texte):
+          mots_classe = {"spam": Counter(), "ham": Counter()}
+          messages = Counter()
+          for message, classe in corpus:
+              messages[classe] += 1
+              mots_classe[classe].update(message.split())
+          vocabulaire = set(mots_classe["spam"]) | set(mots_classe["ham"])
+          scores = {}
+          for classe in ("spam", "ham"):
+              total = sum(mots_classe[classe].values())
+              score = messages[classe] / len(corpus)
+              for mot in texte.split():
+                  score *= (mots_classe[classe][mot] + 1) / (total + len(vocabulaire))
+              scores[classe] = score
+          return scores["spam"] / (scores["spam"] + scores["ham"])
+
+
+      print(round(proba_spam("cliquez gratuit"), 3), round(proba_spam("budget data lundi"), 3))
+    explanations:
+      1: "Counter compte les occurrences."
+      3: "Un petit corpus de messages étiquetés."
+      4: "Premier spam."
+      5: "Second spam."
+      6: "Premier message légitime."
+      7: "Deuxième message légitime."
+      8: "Un message légitime qui contient aussi le mot cliquez."
+      9: "Fin du corpus."
+      12: "La fonction reçoit le texte à classer."
+      13: "Les occurrences des mots dans chaque classe."
+      14: "Le nombre de messages de chaque classe."
+      15: "Parcours du corpus."
+      16: "Un message de plus dans sa classe."
+      17: "Ses mots sont ajoutés aux compteurs de la classe."
+      18: "Le vocabulaire est l'ensemble des mots distincts."
+      19: "Le score de chaque classe."
+      20: "Pour chacune des deux classes."
+      21: "Le nombre total de mots de la classe."
+      22: "Le score part de la probabilité a priori."
+      23: "Pour chaque mot du texte."
+      24: "On multiplie par la probabilité lissée du mot dans la classe."
+      25: "Score final de la classe."
+      26: "Normalisation, qui applique le théorème de Bayes."
+      29: "Affiche environ 0.74 pour le premier message et 0.03 pour le second."
+    check: |
+      from collections import Counter
+      def ref(texte):
+          mc = {"spam": Counter(), "ham": Counter()}; nb = Counter()
+          for m, c in corpus:
+              nb[c] += 1; mc[c].update(m.split())
+          v = len(set(mc["spam"]) | set(mc["ham"])); s = {}
+          for c in ("spam", "ham"):
+              t = sum(mc[c].values()); x = nb[c] / len(corpus)
+              for mot in texte.split():
+                  x *= (mc[c][mot] + 1) / (t + v)
+              s[c] = x
+          return s["spam"] / (s["spam"] + s["ham"])
+      for texte in ["cliquez gratuit", "budget data lundi", "inconnu total", "cliquez rapport data"]:
+          assert abs(proba_spam(texte) - ref(texte)) < 1e-9, f"proba_spam({texte!r}) = {proba_spam(texte)} au lieu de {ref(texte):.6f}."
+      assert proba_spam("cliquez gratuit") > 0.5 > proba_spam("budget data lundi")
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Si P(A) = 0,5, P(B) = 0,4 et P(A ∩ B) = 0,2, que vaut P(A ∪ B) ?
+        choices:
+          - text: "0,7"
+            correct: true
+          - text: "0,9"
+          - text: "0,2"
+          - text: "1,1"
+        explanation: P(A ∪ B) = 0,5 + 0,4 - 0,2.
+        review: theorie
+      - type: single
+        prompt: Combien de façons de choisir 2 personnes parmi 10, sans ordre ?
+        choices:
+          - text: "45"
+            correct: true
+          - text: "90"
+          - text: "20"
+          - text: "100"
+        explanation: math.comb(10, 2) = 10 × 9 / 2.
+        review: theorie
+      - type: single
+        prompt: Que signifie P(A | B) ?
+        choices:
+          - text: La probabilité de A lorsqu'on sait que B est réalisé.
+            correct: true
+          - text: La probabilité de A et de B.
+          - text: La probabilité de A ou de B.
+          - text: La probabilité de B lorsqu'on sait que A est réalisé.
+        explanation: On restreint l'univers aux cas où B est vrai.
+        review: theorie
+      - type: single
+        prompt: Deux événements A et B sont indépendants si…
+        choices:
+          - text: P(A ∩ B) = P(A) × P(B)
+            correct: true
+          - text: P(A ∩ B) = 0
+          - text: P(A) = P(B)
+          - text: P(A ∪ B) = 1
+        explanation: Savoir que B est réalisé ne change alors pas la probabilité de A.
+        review: theorie
+      - type: single
+        prompt: Un test détecte 99 % des fraudes et a 1 % de faux positifs ; la fraude touche 0,1 % des transactions. Une alerte est-elle probablement une vraie fraude ?
+        choices:
+          - text: Non, seule environ une alerte sur onze est une vraie fraude.
+            correct: true
+          - text: Oui, à 99 %.
+          - text: Oui, à 50 %.
+          - text: On ne peut pas le calculer.
+        explanation: Les faux positifs, nombreux parmi les très nombreuses transactions légitimes, dominent les alertes.
+        review: demo
+      - type: single
+        prompt: Pourquoi calculer P(au moins une panne) par 1 - P(aucune panne) ?
+        choices:
+          - text: Parce que « aucune panne » est un simple produit quand les pannes sont indépendantes.
+            correct: true
+          - text: Parce que la formule directe est fausse.
+          - text: Parce que P(aucune panne) vaut toujours 0,5.
+          - text: Parce que les pannes sont incompatibles.
+        explanation: Le complémentaire évite d'additionner de nombreux cas.
+        review: explications
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: On lance deux dés équilibrés. Quelle est la probabilité que la somme vaille 7 ?
+        choices:
+          - text: 1/6
+            correct: true
+          - text: 7/36
+          - text: 1/12
+          - text: 1/7
+        explanation: Six couples sur 36 donnent 7 (1+6, 2+5, 3+4 et leurs symétriques).
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import math
+          print(math.perm(5, 2), math.comb(5, 2))
+        choices:
+          - text: "`20 10`"
+            correct: true
+          - text: "`10 20`"
+          - text: "`25 10`"
+          - text: "`20 20`"
+        explanation: Avec ordre, 5 × 4 = 20 ; sans ordre, 20 / 2 = 10.
+        review: theorie
+      - type: single
+        prompt: Deux événements incompatibles de probabilités non nulles sont-ils indépendants ?
+        choices:
+          - text: Non, ils sont dépendants.
+            correct: true
+          - text: Oui, toujours.
+          - text: Seulement si leurs probabilités sont égales.
+          - text: Cela dépend de l'univers.
+        explanation: P(A ∩ B) = 0 alors que P(A) × P(B) > 0 ; savoir que B est réalisé rend A impossible.
+        review: theorie
+      - type: single
+        prompt: "Dans une population, 60 % des visiteurs sont sur mobile (conversion 2 %) et 40 % sur ordinateur (conversion 5 %). Quel est le taux de conversion global ?"
+        choices:
+          - text: "3,2 %"
+            correct: true
+          - text: "3,5 %"
+          - text: "7 %"
+          - text: "2 %"
+        explanation: 0,6 × 0,02 + 0,4 × 0,05 = 0,032 (probabilités totales).
+        review: explications
+      - type: single
+        prompt: Qu'est-ce que le paradoxe de Simpson ?
+        choices:
+          - text: Une tendance présente dans chaque groupe qui s'inverse lorsqu'on agrège les groupes.
+            correct: true
+          - text: Une probabilité supérieure à 1.
+          - text: L'impossibilité de calculer une probabilité conditionnelle.
+          - text: La confusion entre P(A | B) et P(B | A).
+        explanation: Une variable de confusion (la gravité, la composition) explique l'inversion.
+        review: explications
+      - type: single
+        prompt: Après cinq « pile » consécutifs avec une pièce équilibrée, quelle est la probabilité d'obtenir « pile » au lancer suivant ?
+        choices:
+          - text: "0,5"
+            correct: true
+          - text: Moins de 0,5
+          - text: Plus de 0,5
+          - text: 1/64
+        explanation: Les lancers sont indépendants ; croire le contraire est l'erreur du joueur.
+        review: demo
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          loi = {0: 0.5, 10: 0.5}
+          e = sum(x * p for x, p in loi.items())
+          v = sum((x - e) ** 2 * p for x, p in loi.items())
+          print(e, v)
+        choices:
+          - text: "`5.0 25.0`"
+            correct: true
+          - text: "`5.0 5.0`"
+          - text: "`10.0 25.0`"
+          - text: "`5.0 50.0`"
+        explanation: E = 5 ; chaque valeur est à 5 de l'espérance, donc V = 25.
+        review: theorie
+      - type: single
+        prompt: Pourquoi utilise-t-on le lissage de Laplace dans un classifieur bayésien naïf ?
+        choices:
+          - text: Pour éviter qu'un mot jamais vu dans une classe annule la probabilité de cette classe.
+            correct: true
+          - text: Pour accélérer le calcul.
+          - text: Pour rendre les mots indépendants.
+          - text: Pour supprimer les mots rares.
+        explanation: Sans lissage, une probabilité nulle annulerait tout le produit.
+        review: code
+      - type: single
+        prompt: Comment évolue l'erreur d'une estimation de Monte-Carlo quand on multiplie le nombre de tirages par 100 ?
+        choices:
+          - text: Elle est divisée par environ 10.
+            correct: true
+          - text: Elle est divisée par 100.
+          - text: Elle ne change pas.
+          - text: Elle est multipliée par 10.
+        explanation: L'erreur décroît comme 1 / √n.
+        review: explications
+      - type: multiple
+        prompt: Lesquelles de ces affirmations sont vraies ?
+        choices:
+          - text: L'espérance d'une somme est la somme des espérances.
+            correct: true
+          - text: La variance d'une somme de variables indépendantes est la somme des variances.
+            correct: true
+          - text: La variance d'une somme est toujours la somme des variances.
+          - text: L'espérance d'un produit est toujours le produit des espérances.
+        explanation: Les deux dernières affirmations ne valent que sous hypothèse d'indépendance (ou d'absence de corrélation).
+        review: explications
+      - type: single
+        prompt: Dans le problème de Monty Hall, quelle stratégie gagne le plus souvent ?
+        choices:
+          - text: Changer de porte, qui gagne 2 fois sur 3.
+            correct: true
+          - text: Garder sa porte, qui gagne 2 fois sur 3.
+          - text: Les deux se valent.
+          - text: Cela dépend de la porte choisie.
+        explanation: L'animateur, qui connaît la bonne porte, apporte une information.
+        review: demo
+      - type: truefalse
+        prompt: P(résilie | premium) et P(premium | résilie) sont toujours égales.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Elles ne sont égales que si P(résilie) = P(premium) ; c'est ce qu'exprime le théorème de Bayes.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m03-c02-tp-fraude
+    kind: tp
+    title: Le risque de fraude d'une plateforme de paiement
+    expected: "Probabilité qu'une alerte soit une vraie fraude :"
+    estimated_hours: 2
+    context: |
+      Une plateforme de paiement en ligne veut comprendre ses fraudes et évaluer une règle d'alerte simple avant de l'activer. Vous disposez de 50 000 transactions historiques étiquetées (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(99)
+      n = 50_000
+      fraude = rng.random(n) < 0.004
+      etranger = np.where(fraude, rng.random(n) < 0.55, rng.random(n) < 0.08)
+      nuit = np.where(fraude, rng.random(n) < 0.45, rng.random(n) < 0.12)
+      montant = np.where(fraude, rng.lognormal(7.2, 0.8, n), rng.lognormal(5.6, 0.9, n)).round(2)
+      nouveau_compte = np.where(fraude, rng.random(n) < 0.6, rng.random(n) < 0.15)
+      transactions = pd.DataFrame({"etranger": etranger, "nuit": nuit, "montant": montant,
+                                   "nouveau_compte": nouveau_compte, "fraude": fraude})
+      print(transactions.head())
+      print(transactions.mean(numeric_only=True).round(4))
+      ```
+    objectives:
+      - Calculer des probabilités conditionnelles sur des données réelles
+      - Évaluer une règle d'alerte avec le théorème de Bayes
+      - Expliquer l'effet du taux de base à un public non spécialiste
+    steps:
+      - title: Taux de base
+        instructions: |
+          Calculez P(fraude) et le nombre de fraudes.
+      - title: Facteurs de risque
+        instructions: |
+          Pour chaque indicateur (étranger, nuit, nouveau compte, montant > 1 000 MAD), calculez P(fraude | indicateur), P(fraude | non indicateur) et le rapport des deux.
+      - title: Indépendance
+        instructions: |
+          « Étranger » et « nuit » sont-ils indépendants chez les transactions légitimes ? Chez les fraudes ?
+      - title: La règle d'alerte
+        instructions: |
+          Règle : alerte si au moins deux indicateurs sont présents. Calculez sa sensibilité, son taux de faux positifs, puis, par Bayes **et** directement sur les données, la probabilité qu'une alerte soit une vraie fraude.
+      - title: Projection
+        instructions: |
+          Pour 1 million de transactions par mois, combien d'alertes et combien de vraies fraudes attendre ? Combien d'analystes faut-il si chacun traite 400 alertes par mois ?
+    deliverables:
+      - Le notebook d'analyse
+      - Une note d'une page pour l'équipe risques
+    criteria:
+      - {label: Exactitude des probabilités, points: 35}
+      - {label: Évaluation de la règle (sensibilité, faux positifs, Bayes), points: 30}
+      - {label: Projection opérationnelle, points: 15}
+      - {label: Clarté de la note, points: 20}
+    solution: |
+      **Résultat attendu** : la fraude touche environ 0,4 % des transactions. Chaque indicateur multiplie fortement le risque, mais la règle d'alerte, bien que sensible, produit surtout des faux positifs : seule une minorité des alertes correspond à une vraie fraude.
+
+      ```python
+      t = transactions.assign(gros_montant=transactions["montant"] > 1000)
+      p_fraude = t["fraude"].mean()
+      print(f"P(fraude) = {p_fraude:.4f} ({t['fraude'].sum()} fraudes)")
+
+      for indicateur in ["etranger", "nuit", "nouveau_compte", "gros_montant"]:
+          avec = t.loc[t[indicateur], "fraude"].mean()
+          sans = t.loc[~t[indicateur], "fraude"].mean()
+          print(f"{indicateur:<15} P(fraude | oui) = {avec:.4f}  P(fraude | non) = {sans:.4f}  rapport = {avec / sans:.1f}")
+
+      for nom, groupe in t.groupby("fraude"):
+          p_e, p_n = groupe["etranger"].mean(), groupe["nuit"].mean()
+          p_en = (groupe["etranger"] & groupe["nuit"]).mean()
+          print(f"fraude={nom} : P(E et N) = {p_en:.4f}  P(E) × P(N) = {p_e * p_n:.4f}")
+
+      indicateurs = t[["etranger", "nuit", "nouveau_compte", "gros_montant"]].sum(axis=1)
+      t["alerte"] = indicateurs >= 2
+      sensibilite = t.loc[t["fraude"], "alerte"].mean()
+      faux_positifs = t.loc[~t["fraude"], "alerte"].mean()
+      p_alerte = sensibilite * p_fraude + faux_positifs * (1 - p_fraude)
+      precision_bayes = sensibilite * p_fraude / p_alerte
+      precision_directe = t.loc[t["alerte"], "fraude"].mean()
+      print(f"Sensibilité = {sensibilite:.3f}, taux de faux positifs = {faux_positifs:.4f}")
+      print(f"Bayes : {precision_bayes:.4f} | directement : {precision_directe:.4f}")
+
+      volume = 1_000_000
+      alertes = volume * p_alerte
+      print(f"Par mois : {alertes:,.0f} alertes, dont {alertes * precision_bayes:,.0f} vraies fraudes ; "
+            f"{np.ceil(alertes / 400):.0f} analystes nécessaires")
+      print(f"Probabilité qu'une alerte soit une vraie fraude : {precision_bayes:.1%}")
+      ```
+
+      **Explications**
+
+      - Le **rapport** P(fraude | indicateur) / P(fraude | non indicateur) mesure la force de chaque facteur de risque.
+      - Les indicateurs sont générés indépendamment **dans chaque classe** : ils sont donc indépendants chez les légitimes et chez les fraudes, mais pas sur l'ensemble des transactions (les deux sont plus fréquents chez les fraudes).
+      - Bayes et le calcul direct donnent la même précision : c'est une bonne vérification.
+      - Le message clé pour l'équipe : une règle « qui détecte la plupart des fraudes » peut quand même générer une majorité d'alertes inutiles, parce que la fraude est rare.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m03-c02-projet-assurance
+    kind: projet
+    title: Un simulateur de risques pour un assureur
+    expected: "Probabilité de dépasser le budget :"
+    estimated_hours: 3
+    context: |
+      Un assureur habitation couvre 5 000 logements. Chaque logement a chaque année une probabilité de sinistre qui dépend de sa zone ; le coût d'un sinistre est très variable. Une tempête peut, certaines années, multiplier la fréquence des sinistres d'une zone côtière. L'assureur veut connaître la probabilité de dépasser son budget de sinistres (données fictives et paramètres ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(5)
+      zones = pd.DataFrame({
+          "zone": ["côtière", "urbaine", "rurale"],
+          "logements": [1500, 2500, 1000],
+          "p_sinistre": [0.06, 0.035, 0.025],          # probabilité annuelle de sinistre par logement
+          "cout_median": [18000, 12000, 9000],         # coût médian d'un sinistre (MAD)
+      })
+      P_TEMPETE = 0.10                                 # probabilité d'une tempête dans l'année
+      MULTIPLICATEUR_TEMPETE = 3.0                     # sur la fréquence des sinistres de la zone côtière
+      SIGMA_COUT = 0.9                                 # dispersion (log-normale) du coût d'un sinistre
+      BUDGET = 7_000_000                               # budget annuel de sinistres (MAD)
+      print(zones)
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Le **calcul exact** de l'espérance du nombre de sinistres par zone, sans puis avec le risque de tempête (probabilités totales).
+      2. Une **simulation de Monte-Carlo** de 20 000 années : tempête ou non, nombre de sinistres par zone (loi binomiale), coût de chaque sinistre (loi log-normale de médiane `cout_median`).
+      3. La distribution du coût annuel total : moyenne, médiane, quantiles 95 % et 99 %, et la **probabilité de dépasser le budget** avec sa marge d'erreur.
+      4. La probabilité qu'une année de dépassement soit une année de tempête (Bayes, calculée sur la simulation).
+      5. L'effet de la **dépendance** : comparez avec un modèle où les tempêtes n'existent pas mais où la fréquence côtière est fixée à sa valeur moyenne. Que devient la probabilité de dépassement ?
+      6. Une note de recommandation : quel budget faut-il prévoir pour ne le dépasser qu'une année sur 20 ?
+
+      **Bonus** : un graphique de la distribution simulée des coûts annuels, avec le budget et les quantiles.
+    objectives:
+      - Modéliser un risque par des lois de probabilité
+      - Estimer des probabilités d'événements rares par simulation
+      - Mesurer l'effet de la dépendance entre risques
+    deliverables:
+      - Le script de simulation
+      - La note de recommandation (une page)
+    criteria:
+      - {label: Calculs exacts (espérances, probabilités totales), points: 20}
+      - {label: Simulation correcte et reproductible, points: 30}
+      - {label: Analyse des résultats (quantiles, Bayes, dépendance), points: 30}
+      - {label: Recommandation argumentée, points: 20}
+    solution: |
+      **Résultats de référence** : la tempête augmente l'espérance du nombre de sinistres côtiers de 20 % (1 + 0,1 × 2), mais surtout elle concentre les mauvaises années : le budget de 7 millions de MAD est dépassé environ une année sur dix, presque uniquement les années de tempête. Le modèle sans dépendance, de même espérance, ne le dépasse quasiment jamais (environ 0,01 %) : il sous-estime fortement le risque. Le budget à prévoir pour ne le dépasser qu'une année sur 20 est d'environ 9,2 millions de MAD.
+
+      ```python
+      p_cote = zones.loc[0, "p_sinistre"]
+      p_cote_moyenne = p_cote * (1 + P_TEMPETE * (MULTIPLICATEUR_TEMPETE - 1))
+      zones["sinistres_attendus"] = zones["logements"] * zones["p_sinistre"]
+      zones.loc[0, "sinistres_attendus_avec_tempete"] = zones.loc[0, "logements"] * p_cote_moyenne
+      print(zones)
+
+      def simuler(n_annees, avec_tempete=True):
+          tempete = rng.random(n_annees) < (P_TEMPETE if avec_tempete else 0)
+          total = np.zeros(n_annees)
+          for i, z in zones.iterrows():
+              p = np.full(n_annees, z["p_sinistre"])
+              if i == 0:
+                  p = np.where(tempete, z["p_sinistre"] * MULTIPLICATEUR_TEMPETE, p) if avec_tempete else np.full(n_annees, p_cote_moyenne)
+              nb = rng.binomial(z["logements"], p)
+              total += np.array([rng.lognormal(np.log(z["cout_median"]), SIGMA_COUT, k).sum() for k in nb])
+          return total, tempete
+
+      couts, tempete = simuler(20_000)
+      print(pd.Series(couts).describe(percentiles=[0.5, 0.95, 0.99]).round(0))
+      depasse = couts > BUDGET
+      p = depasse.mean()
+      marge = 1.96 * np.sqrt(p * (1 - p) / len(couts))
+      print(f"P(tempête | dépassement) = {tempete[depasse].mean():.2f}")
+
+      couts_sans, _ = simuler(20_000, avec_tempete=False)
+      print(f"Sans dépendance : P(dépassement) = {(couts_sans > BUDGET).mean():.4f}")
+      print(f"Budget à 95 % : {np.quantile(couts, 0.95):,.0f} MAD")
+      print(f"Probabilité de dépasser le budget : {p:.4f} ± {marge:.4f}")
+      ```
+
+      **Points d'attention**
+
+      - La loi log-normale de médiane $m$ a pour paramètre $\mu = \ln(m)$ ; sa moyenne est supérieure à sa médiane ($e^{\mu + \sigma^2/2}$).
+      - La tempête crée une **dépendance** entre les sinistres de tous les logements côtiers : ils augmentent ensemble. À espérance égale, le modèle « sans tempête » produit des années beaucoup moins extrêmes.
+      - Un budget fixé sur la moyenne serait dépassé très souvent ; le quantile à 95 % répond à la question « une année sur 20 ».

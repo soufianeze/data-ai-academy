@@ -1,0 +1,1011 @@
+# Module 4, chapitre 1 : Analyse exploratoire des données (EDA)
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la démarche d'analyse exploratoire des données.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-prise-en-main
+    title: Prendre en main un jeu de données
+    difficulty: facile
+    objective: Décrire la structure d'un DataFrame.
+    statement: |
+      À partir du DataFrame `livraisons`, calculez :
+
+      - `n_lignes` et `n_colonnes` ;
+      - `colonnes_numeriques` : la liste des noms de colonnes de type numérique, dans l'ordre du DataFrame ;
+      - `periode` : le tuple `(date_min, date_max)` de la colonne `date`.
+    starter_code: |
+      import pandas as pd
+
+      livraisons = pd.DataFrame({
+          "id": [101, 102, 103, 104, 105, 106],
+          "date": pd.to_datetime(["2025-02-03", "2025-01-28", "2025-02-10", "2025-02-01", "2025-02-14", "2025-01-30"]),
+          "ville": ["Rabat", "Salé", "Rabat", "Témara", "Salé", "Rabat"],
+          "poids_kg": [2.5, 12.0, 0.8, 5.4, 3.3, 7.9],
+          "duree_min": [35, 52, 28, 61, 40, 47],
+          "statut": ["livré", "livré", "retard", "livré", "livré", "retard"],
+      })
+
+      n_lignes = None
+      n_colonnes = None
+      colonnes_numeriques = None
+      periode = None
+      print(n_lignes, n_colonnes, colonnes_numeriques, periode)
+    hints:
+      - "`livraisons.shape` renvoie le tuple (lignes, colonnes)."
+      - "`livraisons.select_dtypes(\"number\").columns` donne les colonnes numériques."
+      - "`livraisons[\"date\"].min()` et `.max()`."
+    solution: |
+      import pandas as pd
+
+      livraisons = pd.DataFrame({
+          "id": [101, 102, 103, 104, 105, 106],
+          "date": pd.to_datetime(["2025-02-03", "2025-01-28", "2025-02-10", "2025-02-01", "2025-02-14", "2025-01-30"]),
+          "ville": ["Rabat", "Salé", "Rabat", "Témara", "Salé", "Rabat"],
+          "poids_kg": [2.5, 12.0, 0.8, 5.4, 3.3, 7.9],
+          "duree_min": [35, 52, 28, 61, 40, 47],
+          "statut": ["livré", "livré", "retard", "livré", "livré", "retard"],
+      })
+
+      n_lignes, n_colonnes = livraisons.shape
+      colonnes_numeriques = list(livraisons.select_dtypes("number").columns)
+      periode = (livraisons["date"].min(), livraisons["date"].max())
+      print(n_lignes, n_colonnes, colonnes_numeriques, periode)
+    explanations:
+      1: "Import de pandas."
+      3: "Six livraisons décrites par six colonnes."
+      4: "L'identifiant de la livraison."
+      5: "La date, convertie en type date."
+      6: "La ville de destination."
+      7: "Le poids du colis."
+      8: "La durée de livraison."
+      9: "Le statut de la livraison."
+      10: "Fin du DataFrame."
+      12: "Les dimensions du tableau."
+      13: "Les colonnes numériques, y compris l'identifiant, qui n'est pourtant pas une mesure."
+      14: "La première et la dernière date."
+      15: "Affiche 6, 6, les trois colonnes numériques et la période du 28 janvier au 14 février."
+    check: |
+      import pandas as pd
+      assert (n_lignes, n_colonnes) == (6, 6), f"Dimensions : {n_lignes} × {n_colonnes}."
+      assert colonnes_numeriques == ["id", "poids_kg", "duree_min"], f"colonnes_numeriques : {colonnes_numeriques}."
+      assert periode is not None and periode[0] == pd.Timestamp("2025-01-28") and periode[1] == pd.Timestamp("2025-02-14"), f"periode : {periode}."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-qualite
+    title: Un premier contrôle qualité
+    difficulty: facile
+    objective: Mesurer les valeurs manquantes, les doublons et les valeurs impossibles.
+    statement: |
+      Calculez à partir de `ventes` :
+
+      - `taux_manquants` : une Series du pourcentage de valeurs manquantes par colonne, arrondi à 1 décimale, triée par ordre décroissant ;
+      - `n_doublons` : le nombre de lignes qui sont la copie exacte d'une ligne précédente ;
+      - `n_impossibles` : le nombre de lignes dont la quantité est négative ou nulle.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "ticket": [1, 2, 3, 3, 4, 5, 6, 7, 7, 8],
+          "produit": ["thé", "café", "sucre", "sucre", None, "thé", "lait", "café", "café", "huile"],
+          "quantite": [2, 1, 5, 5, 3, -1, 0, 2, 2, 4],
+          "prix": [12.5, 30.0, np.nan, np.nan, 8.0, 12.5, 7.0, np.nan, np.nan, 65.0],
+      })
+
+      taux_manquants = None
+      n_doublons = None
+      n_impossibles = None
+      print(taux_manquants, n_doublons, n_impossibles)
+    hints:
+      - "`ventes.isna().mean() * 100` donne le pourcentage de manquants par colonne."
+      - "`ventes.duplicated().sum()` compte les lignes déjà vues."
+      - "`(ventes[\"quantite\"] <= 0).sum()`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "ticket": [1, 2, 3, 3, 4, 5, 6, 7, 7, 8],
+          "produit": ["thé", "café", "sucre", "sucre", None, "thé", "lait", "café", "café", "huile"],
+          "quantite": [2, 1, 5, 5, 3, -1, 0, 2, 2, 4],
+          "prix": [12.5, 30.0, np.nan, np.nan, 8.0, 12.5, 7.0, np.nan, np.nan, 65.0],
+      })
+
+      taux_manquants = (ventes.isna().mean() * 100).round(1).sort_values(ascending=False)
+      n_doublons = int(ventes.duplicated().sum())
+      n_impossibles = int((ventes["quantite"] <= 0).sum())
+      print(taux_manquants, n_doublons, n_impossibles)
+    explanations:
+      1: "Import de NumPy, pour les valeurs manquantes."
+      2: "Import de pandas."
+      4: "Dix lignes de ventes avec des défauts."
+      5: "Des numéros de ticket, dont deux répétés."
+      6: "Un produit manquant."
+      7: "Une quantité négative et une nulle."
+      8: "Des prix manquants."
+      9: "Fin du DataFrame."
+      11: "La proportion de manquants par colonne, convertie en pourcentage et triée."
+      12: "Les lignes identiques à une ligne précédente, ici deux."
+      13: "Les quantités négatives ou nulles, ici deux."
+      14: "Affiche 40 % de prix manquants, 10 % de produits manquants, 2 doublons et 2 lignes impossibles."
+    check: |
+      import pandas as pd
+      assert isinstance(taux_manquants, pd.Series), "taux_manquants doit être une Series."
+      assert taux_manquants.to_dict() == {"prix": 40.0, "produit": 10.0, "ticket": 0.0, "quantite": 0.0}, f"taux_manquants : {taux_manquants.to_dict()}."
+      assert taux_manquants.index[0] == "prix", "Triez par ordre décroissant."
+      assert n_doublons == 2, f"n_doublons vaut {n_doublons}."
+      assert n_impossibles == 2, f"n_impossibles vaut {n_impossibles}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-libelles
+    title: Harmoniser des libellés
+    difficulty: facile
+    objective: Nettoyer une variable catégorielle avant de la compter.
+    statement: |
+      Écrivez la fonction `normaliser(ville)` qui :
+
+      1. renvoie `None` si `ville` est `None` ;
+      2. supprime les espaces au début et à la fin, puis met la première lettre de chaque mot en majuscule (`str.title`) ;
+      3. remplace les abréviations du dictionnaire `ALIAS` par le nom complet.
+
+      Calculez ensuite `comptage` : le `value_counts()` des villes normalisées.
+    starter_code: |
+      import pandas as pd
+
+      ALIAS = {"Casa": "Casablanca", "Kech": "Marrakech", "Tanja": "Tanger"}
+      villes = pd.Series(["Casablanca", " casa", "CASABLANCA", "Marrakech", "kech ", "Tanger", "tanja", None, "rabat", "Rabat"])
+
+
+      def normaliser(ville):
+          return ville
+
+
+      comptage = None
+      print(comptage)
+    hints:
+      - "`ville.strip().title()` nettoie les espaces et la casse."
+      - "`ALIAS.get(propre, propre)` renvoie le nom complet s'il existe, sinon le libellé inchangé."
+      - "`villes.map(normaliser).value_counts()` ; les None sont ignorés par défaut."
+    solution: |
+      import pandas as pd
+
+      ALIAS = {"Casa": "Casablanca", "Kech": "Marrakech", "Tanja": "Tanger"}
+      villes = pd.Series(["Casablanca", " casa", "CASABLANCA", "Marrakech", "kech ", "Tanger", "tanja", None, "rabat", "Rabat"])
+
+
+      def normaliser(ville):
+          if not isinstance(ville, str):
+              return None
+          propre = ville.strip().title()
+          return ALIAS.get(propre, propre)
+
+
+      comptage = villes.map(normaliser).value_counts()
+      print(comptage)
+    explanations:
+      1: "Import de pandas."
+      3: "Les abréviations courantes et leur nom complet."
+      4: "Des libellés saisis de façons différentes."
+      7: "La fonction reçoit un libellé brut."
+      8: "Une valeur manquante reste manquante."
+      9: "Absente."
+      10: "Suppression des espaces superflus et harmonisation de la casse."
+      11: "Remplacement éventuel d'une abréviation."
+      14: "Le comptage après normalisation."
+      15: "Affiche 3 Casablanca, 2 Marrakech, 2 Tanger et 2 Rabat."
+    check: |
+      assert normaliser(None) is None, "normaliser(None) doit renvoyer None."
+      assert normaliser("  casa ") == "Casablanca"
+      assert normaliser("FÈS") == "Fès"
+      assert comptage is not None and comptage.to_dict() == {"Casablanca": 3, "Marrakech": 2, "Tanger": 2, "Rabat": 2}, f"comptage : {comptage.to_dict() if comptage is not None else None}."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-univariee
+    title: Résumer une variable numérique
+    difficulty: intermediaire
+    objective: Construire un résumé univarié robuste.
+    statement: |
+      Écrivez la fonction `resumer(serie)` qui renvoie un dictionnaire :
+
+      - `"n"` : le nombre de valeurs non manquantes ;
+      - `"moyenne"` et `"mediane"` ;
+      - `"asymetrie"` : le coefficient d'asymétrie (`skew()`) arrondi à 2 décimales ;
+      - `"part_extremes"` : la proportion de valeurs non manquantes situées hors de $[Q_1 - 1{,}5 \times IQR \, ; \, Q_3 + 1{,}5 \times IQR]$.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(3)
+      paniers = pd.Series(np.append(rng.lognormal(5, 0.5, 300), [np.nan] * 12))
+
+
+      def resumer(serie):
+          return {}
+
+
+      print(resumer(paniers))
+    hints:
+      - "Commencez par `s = serie.dropna()`."
+      - "`q1, q3 = s.quantile([0.25, 0.75])` puis `iqr = q3 - q1`."
+      - "`((s < q1 - 1.5 * iqr) | (s > q3 + 1.5 * iqr)).mean()`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(3)
+      paniers = pd.Series(np.append(rng.lognormal(5, 0.5, 300), [np.nan] * 12))
+
+
+      def resumer(serie):
+          s = serie.dropna()
+          q1, q3 = s.quantile([0.25, 0.75])
+          iqr = q3 - q1
+          extremes = (s < q1 - 1.5 * iqr) | (s > q3 + 1.5 * iqr)
+          return {"n": len(s), "moyenne": s.mean(), "mediane": s.median(),
+                  "asymetrie": round(s.skew(), 2), "part_extremes": extremes.mean()}
+
+
+      print(resumer(paniers))
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Générateur reproductible."
+      5: "Trois cents paniers asymétriques et douze valeurs manquantes."
+      8: "La fonction reçoit une Series numérique."
+      9: "Le résumé porte sur les valeurs présentes."
+      10: "Le premier et le troisième quartile."
+      11: "L'écart interquartile."
+      12: "Les valeurs au-delà des moustaches d'une boîte à moustaches."
+      13: "Le dictionnaire du résumé."
+      14: "La suite du dictionnaire."
+      17: "Affiche une moyenne supérieure à la médiane et une asymétrie positive."
+    check: |
+      import numpy as np
+      import pandas as pd
+      r = resumer(paniers)
+      s = paniers.dropna()
+      assert r.get("n") == 300, f"n vaut {r.get('n')}."
+      assert abs(r["moyenne"] - s.mean()) < 1e-9 and abs(r["mediane"] - s.median()) < 1e-9, "moyenne ou mediane incorrecte."
+      assert r["asymetrie"] == round(s.skew(), 2), f"asymetrie vaut {r['asymetrie']}."
+      q1, q3 = s.quantile([0.25, 0.75])
+      attendu = ((s < q1 - 1.5 * (q3 - q1)) | (s > q3 + 1.5 * (q3 - q1))).mean()
+      assert abs(r["part_extremes"] - attendu) < 1e-12, f"part_extremes vaut {r['part_extremes']}."
+      t = resumer(pd.Series([1, 2, 3, 4, 100, np.nan]))
+      assert t["n"] == 5 and abs(t["part_extremes"] - 0.2) < 1e-12, "Sur [1, 2, 3, 4, 100], une valeur sur cinq est extrême."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-tranches
+    title: Un taux par tranche
+    difficulty: intermediaire
+    objective: Croiser une variable numérique avec une cible binaire.
+    statement: |
+      À partir de `prets`, calculez :
+
+      - `taux_par_tranche` : le taux de défaut (moyenne de `defaut`) par **quartile** de `taux_endettement` (`pd.qcut` en 4 tranches), sous forme de Series ;
+      - `rapport` : le taux de défaut de la tranche la plus endettée divisé par celui de la moins endettée.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(11)
+      n = 2000
+      prets = pd.DataFrame({"taux_endettement": rng.uniform(0.05, 0.6, n)})
+      prets["defaut"] = rng.random(n) < 0.02 + 0.2 * prets["taux_endettement"] ** 2
+
+      taux_par_tranche = None
+      rapport = None
+      print(taux_par_tranche, rapport)
+    hints:
+      - "`tranches = pd.qcut(prets[\"taux_endettement\"], 4)`."
+      - "`prets.groupby(tranches, observed=True)[\"defaut\"].mean()`."
+      - "Le rapport : `taux_par_tranche.iloc[-1] / taux_par_tranche.iloc[0]`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(11)
+      n = 2000
+      prets = pd.DataFrame({"taux_endettement": rng.uniform(0.05, 0.6, n)})
+      prets["defaut"] = rng.random(n) < 0.02 + 0.2 * prets["taux_endettement"] ** 2
+
+      tranches = pd.qcut(prets["taux_endettement"], 4)
+      taux_par_tranche = prets.groupby(tranches, observed=True)["defaut"].mean()
+      rapport = taux_par_tranche.iloc[-1] / taux_par_tranche.iloc[0]
+      print(taux_par_tranche, rapport)
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Générateur reproductible."
+      5: "Deux mille prêts."
+      6: "Le taux d'endettement de chaque emprunteur."
+      7: "Le risque de défaut croît avec l'endettement, plus vite que linéairement."
+      9: "Quatre tranches de même effectif."
+      10: "Le taux de défaut dans chaque tranche."
+      11: "Combien de fois la tranche la plus endettée fait défaut plus souvent que la moins endettée."
+      12: "Affiche des taux croissants et un rapport de plusieurs fois."
+    check: |
+      import pandas as pd
+      assert isinstance(taux_par_tranche, pd.Series) and len(taux_par_tranche) == 4, "taux_par_tranche doit contenir 4 tranches."
+      ref = prets.groupby(pd.qcut(prets["taux_endettement"], 4), observed=True)["defaut"].mean()
+      assert all(abs(a - b) < 1e-12 for a, b in zip(taux_par_tranche, ref)), f"taux : {list(taux_par_tranche)}."
+      assert rapport is not None and abs(rapport - ref.iloc[-1] / ref.iloc[0]) < 1e-9, f"rapport vaut {rapport}."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-tableau-croise
+    title: Un tableau croisé en proportions
+    difficulty: intermediaire
+    objective: Croiser deux variables catégorielles et lire des proportions par ligne.
+    statement: |
+      À partir de `tickets` (support client), calculez :
+
+      - `proportions` : le tableau croisé `canal` × `resolution` en **proportions par ligne** (chaque ligne somme à 1) ;
+      - `canal_moins_resolu` : le canal qui a la plus faible proportion de tickets résolus au premier contact (`"premier contact"`).
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(21)
+      n = 1500
+      canal = rng.choice(["téléphone", "chat", "e-mail"], n, p=[0.4, 0.35, 0.25])
+      p_premier = pd.Series(canal).map({"téléphone": 0.7, "chat": 0.6, "e-mail": 0.35})
+      resolution = np.where(rng.random(n) < p_premier, "premier contact", "escalade")
+      tickets = pd.DataFrame({"canal": canal, "resolution": resolution})
+
+      proportions = None
+      canal_moins_resolu = None
+      print(proportions, canal_moins_resolu)
+    hints:
+      - "`pd.crosstab(tickets[\"canal\"], tickets[\"resolution\"], normalize=\"index\")`."
+      - "La colonne `\"premier contact\"` du tableau donne la proportion par canal."
+      - "`.idxmin()` renvoie l'étiquette de la plus petite valeur."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(21)
+      n = 1500
+      canal = rng.choice(["téléphone", "chat", "e-mail"], n, p=[0.4, 0.35, 0.25])
+      p_premier = pd.Series(canal).map({"téléphone": 0.7, "chat": 0.6, "e-mail": 0.35})
+      resolution = np.where(rng.random(n) < p_premier, "premier contact", "escalade")
+      tickets = pd.DataFrame({"canal": canal, "resolution": resolution})
+
+      proportions = pd.crosstab(tickets["canal"], tickets["resolution"], normalize="index")
+      canal_moins_resolu = proportions["premier contact"].idxmin()
+      print(proportions, canal_moins_resolu)
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Générateur reproductible."
+      5: "Mille cinq cents tickets."
+      6: "Le canal de contact."
+      7: "La probabilité de résolution au premier contact dépend du canal."
+      8: "Le mode de résolution de chaque ticket."
+      9: "Le DataFrame des tickets."
+      11: "Le tableau croisé, chaque ligne donnant la répartition des résolutions pour un canal."
+      12: "Le canal à la plus faible proportion de résolution immédiate."
+      13: "Affiche le tableau et e-mail."
+    check: |
+      import pandas as pd
+      assert isinstance(proportions, pd.DataFrame), "proportions doit être un DataFrame."
+      assert all(abs(s - 1) < 1e-12 for s in proportions.sum(axis=1)), "Chaque ligne doit sommer à 1 (normalize=\"index\")."
+      ref = pd.crosstab(tickets["canal"], tickets["resolution"], normalize="index")
+      assert abs(proportions.loc["chat", "premier contact"] - ref.loc["chat", "premier contact"]) < 1e-12
+      assert canal_moins_resolu == "e-mail", f"canal_moins_resolu vaut {canal_moins_resolu!r}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-simpson
+    title: Détecter un paradoxe de Simpson
+    difficulty: avance
+    objective: Comparer l'évolution d'un taux par segment et au total.
+    statement: |
+      Écrivez la fonction `analyser(df)` pour un DataFrame aux colonnes `periode` (deux valeurs, triables), `segment`, `succes` et `total`. Elle renvoie un dictionnaire :
+
+      - `"par_segment"` : un DataFrame des taux (`succes / total`) avec les segments en index et les périodes en colonnes ;
+      - `"global"` : une Series du taux global par période (somme des succès / somme des totaux) ;
+      - `"paradoxe"` : `True` si le taux **augmente dans tous les segments** mais **baisse au total**, ou l'inverse.
+    starter_code: |
+      import pandas as pd
+
+      admissions = pd.DataFrame({
+          "periode": ["2024", "2024", "2025", "2025"],
+          "segment": ["ingénierie", "commerce", "ingénierie", "commerce"],
+          "succes": [480, 90, 210, 380],
+          "total": [600, 300, 250, 1150],
+      })
+
+
+      def analyser(df):
+          return {"par_segment": None, "global": None, "paradoxe": False}
+
+
+      print(analyser(admissions))
+    hints:
+      - "`df.assign(taux=df[\"succes\"] / df[\"total\"]).pivot(index=\"segment\", columns=\"periode\", values=\"taux\")`."
+      - "`somme = df.groupby(\"periode\")[[\"succes\", \"total\"]].sum()` puis `somme[\"succes\"] / somme[\"total\"]`."
+      - "Évolution par segment : `par_segment.iloc[:, 1] - par_segment.iloc[:, 0]` ; comparez les signes avec l'évolution globale."
+    solution: |
+      import pandas as pd
+
+      admissions = pd.DataFrame({
+          "periode": ["2024", "2024", "2025", "2025"],
+          "segment": ["ingénierie", "commerce", "ingénierie", "commerce"],
+          "succes": [480, 90, 210, 380],
+          "total": [600, 300, 250, 1150],
+      })
+
+
+      def analyser(df):
+          par_segment = (df.assign(taux=df["succes"] / df["total"])
+                           .pivot(index="segment", columns="periode", values="taux").sort_index(axis=1))
+          somme = df.groupby("periode")[["succes", "total"]].sum().sort_index()
+          global_ = somme["succes"] / somme["total"]
+          ecarts = par_segment.iloc[:, 1] - par_segment.iloc[:, 0]
+          ecart_global = global_.iloc[1] - global_.iloc[0]
+          paradoxe = bool(((ecarts > 0).all() and ecart_global < 0) or ((ecarts < 0).all() and ecart_global > 0))
+          return {"par_segment": par_segment, "global": global_, "paradoxe": paradoxe}
+
+
+      print(analyser(admissions))
+    explanations:
+      1: "Import de pandas."
+      3: "Les admissions de deux filières sur deux années."
+      4: "Les deux périodes."
+      5: "Les deux filières."
+      6: "Le nombre d'admis."
+      7: "Le nombre de candidats."
+      8: "Fin du DataFrame."
+      11: "La fonction reçoit le tableau détaillé."
+      12: "Le taux de chaque ligne, présenté avec une ligne par segment et une colonne par période."
+      13: "Les colonnes sont triées dans l'ordre chronologique."
+      14: "Les totaux par période."
+      15: "Le taux global de chaque période."
+      16: "L'évolution du taux dans chaque segment."
+      17: "L'évolution du taux global."
+      18: "Le paradoxe apparaît quand tous les segments évoluent dans un sens et le total dans l'autre."
+      19: "Renvoie les trois éléments de l'analyse."
+      22: "Les taux progressent dans les deux filières mais baissent au total, le paradoxe est détecté."
+    check: |
+      import pandas as pd
+      r = analyser(admissions)
+      ps = r["par_segment"]
+      assert isinstance(ps, pd.DataFrame) and ps.shape == (2, 2), "par_segment doit être un tableau 2 × 2."
+      assert abs(ps.loc["ingénierie", "2024"] - 0.8) < 1e-12 and abs(ps.loc["commerce", "2025"] - 380 / 1150) < 1e-12, "Taux par segment incorrects."
+      assert abs(r["global"]["2024"] - 570 / 900) < 1e-12 and abs(r["global"]["2025"] - 590 / 1400) < 1e-12, f"global : {r['global']}."
+      assert r["paradoxe"] is True, "Le paradoxe doit être détecté."
+      sans = pd.DataFrame({"periode": ["a", "a", "b", "b"], "segment": ["x", "y", "x", "y"],
+                           "succes": [50, 50, 60, 60], "total": [100, 100, 100, 100]})
+      assert analyser(sans)["paradoxe"] is False, "Une hausse partout n'est pas un paradoxe."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-alertes
+    title: Un détecteur d'alertes de qualité
+    difficulty: avance
+    objective: Automatiser les contrôles d'une exploration.
+    statement: |
+      Écrivez la fonction `alertes(df)` qui renvoie un dictionnaire `{colonne: liste d'alertes}` ne contenant **que** les colonnes ayant au moins une alerte. Les alertes possibles, dans cet ordre :
+
+      - `"manquants"` : plus de 20 % de valeurs manquantes ;
+      - `"constante"` : une seule valeur distincte (hors manquants) ;
+      - `"identifiant"` : autant de valeurs distinctes que de lignes (colonne probablement inutile pour l'analyse) ;
+      - `"asymetrie"` : colonne numérique dont l'asymétrie (`skew()`) dépasse 2 en valeur absolue.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(0)
+      n = 200
+      clients = pd.DataFrame({
+          "id_client": np.arange(n),
+          "pays": ["Maroc"] * n,
+          "age": rng.integers(18, 70, n),
+          "revenu": rng.lognormal(9, 1.2, n),
+          "telephone_fixe": np.where(rng.random(n) < 0.6, None, "05xx"),
+      })
+
+
+      def alertes(df):
+          return {}
+
+
+      print(alertes(clients))
+    hints:
+      - "Parcourez `df.columns` et construisez une liste par colonne."
+      - "`s.isna().mean() > 0.2`, `s.nunique() == 1`, `s.nunique() == len(s)`."
+      - "`pd.api.types.is_numeric_dtype(s) and abs(s.skew()) > 2`."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(0)
+      n = 200
+      clients = pd.DataFrame({
+          "id_client": np.arange(n),
+          "pays": ["Maroc"] * n,
+          "age": rng.integers(18, 70, n),
+          "revenu": rng.lognormal(9, 1.2, n),
+          "telephone_fixe": np.where(rng.random(n) < 0.6, None, "05xx"),
+      })
+
+
+      def alertes(df):
+          resultat = {}
+          for col in df.columns:
+              s = df[col]
+              liste = []
+              if s.isna().mean() > 0.2:
+                  liste.append("manquants")
+              if s.nunique() == 1:
+                  liste.append("constante")
+              if s.nunique() == len(s):
+                  liste.append("identifiant")
+              if pd.api.types.is_numeric_dtype(s) and abs(s.skew()) > 2:
+                  liste.append("asymetrie")
+              if liste:
+                  resultat[col] = liste
+          return resultat
+
+
+      print(alertes(clients))
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Générateur reproductible."
+      5: "Deux cents clients."
+      6: "Construction du DataFrame."
+      7: "Un identifiant unique par ligne."
+      8: "Une colonne constante."
+      9: "Un âge sans problème."
+      10: "Un revenu très asymétrique."
+      11: "Un téléphone fixe manquant dans 60 % des cas, et constant sinon."
+      12: "Fin du DataFrame."
+      15: "La fonction reçoit un DataFrame."
+      16: "Le dictionnaire des alertes."
+      17: "Pour chaque colonne."
+      18: "La colonne étudiée."
+      19: "Les alertes de cette colonne."
+      20: "Trop de valeurs manquantes."
+      21: "Alerte de valeurs manquantes."
+      22: "Une seule valeur distincte."
+      23: "Alerte de colonne constante."
+      24: "Une valeur différente par ligne."
+      25: "Alerte d'identifiant."
+      26: "Une variable numérique très asymétrique."
+      27: "Alerte d'asymétrie."
+      28: "Seules les colonnes avec au moins une alerte sont gardées."
+      29: "Ajout au résultat."
+      30: "Renvoie le dictionnaire."
+      33: "Affiche des alertes pour l'identifiant, le pays, le revenu et le téléphone, mais pas pour l'âge."
+    check: |
+      import numpy as np
+      import pandas as pd
+      r = alertes(clients)
+      assert "age" not in r, "L'âge ne doit déclencher aucune alerte."
+      assert r.get("id_client") == ["identifiant"], f"id_client : {r.get('id_client')}."
+      assert r.get("pays") == ["constante"], f"pays : {r.get('pays')}."
+      assert r.get("revenu") == ["identifiant", "asymetrie"], f"revenu : {r.get('revenu')} (des valeurs continues sont toutes distinctes)."
+      assert r.get("telephone_fixe") == ["manquants", "constante"], f"telephone_fixe : {r.get('telephone_fixe')}."
+      assert alertes(pd.DataFrame({"a": [1, 2, 2, 3]})) == {}
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quel est l'objectif principal d'une analyse exploratoire ?
+        choices:
+          - text: Comprendre les données, détecter leurs problèmes et formuler des hypothèses avant de modéliser.
+            correct: true
+          - text: Produire le modèle final le plus vite possible.
+          - text: Supprimer toutes les valeurs extrêmes.
+          - text: Prouver une hypothèse définie à l'avance.
+        explanation: L'exploration prépare la modélisation et la décision.
+        review: theorie
+      - type: single
+        prompt: La moyenne d'une variable est très supérieure à sa médiane. Qu'en déduire ?
+        choices:
+          - text: La distribution est asymétrique, avec une queue vers les grandes valeurs.
+            correct: true
+          - text: Les données sont fausses.
+          - text: La distribution est symétrique.
+          - text: Il y a des valeurs manquantes.
+        explanation: Quelques grandes valeurs tirent la moyenne vers le haut.
+        review: theorie
+      - type: single
+        prompt: Quel résumé utiliser pour croiser une variable numérique et une variable catégorielle ?
+        choices:
+          - text: Des statistiques par groupe (groupby) et des boîtes à moustaches.
+            correct: true
+          - text: Un coefficient de corrélation de Pearson.
+          - text: Un tableau croisé de fréquences.
+          - text: Un nuage de points.
+        explanation: Chaque type de croisement a son résumé et son graphique.
+        review: theorie
+      - type: single
+        prompt: Pourquoi afficher l'effectif de chaque groupe à côté d'un taux ?
+        choices:
+          - text: Parce qu'un taux calculé sur un petit effectif est très incertain.
+            correct: true
+          - text: Pour rendre le tableau plus long.
+          - text: Parce que pandas l'exige.
+          - text: Pour calculer la médiane.
+        explanation: 3 annulations sur 6 ne pèsent pas autant que 300 sur 600.
+        review: explications
+      - type: single
+        prompt: Une date « 1900-01-01 » apparaît dans plusieurs commandes de 2025. De quoi s'agit-il probablement ?
+        choices:
+          - text: D'une valeur par défaut qui cache une date manquante.
+            correct: true
+          - text: D'une commande historique.
+          - text: D'une erreur de fuseau horaire.
+          - text: D'une date valide.
+        explanation: Les dates par défaut sont des valeurs manquantes déguisées.
+        review: theorie
+      - type: single
+        prompt: Qu'est-ce qu'une fuite de données (data leakage) ?
+        choices:
+          - text: Une variable qui contient une information connue seulement après l'événement à prédire.
+            correct: true
+          - text: Une perte de lignes lors d'une jointure.
+          - text: Une fuite de données personnelles.
+          - text: Une colonne avec beaucoup de valeurs manquantes.
+        explanation: Elle donne des performances excellentes en apparence, inutilisables en pratique.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle est la première question à se poser devant un nouveau jeu de données ?
+        choices:
+          - text: Que représente une ligne ?
+            correct: true
+          - text: Quel algorithme utiliser ?
+          - text: Quelle couleur pour les graphiques ?
+          - text: Combien de temps durera le projet ?
+        explanation: Sans connaître la granularité, tout calcul peut être faux.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          df = pd.DataFrame({"a": [1, 1, 2], "b": ["x", "x", "y"]})
+          print(df.duplicated().sum())
+        choices:
+          - text: "`1`"
+            correct: true
+          - text: "`2`"
+          - text: "`0`"
+          - text: "`3`"
+        explanation: La deuxième ligne répète la première ; seule la copie est comptée.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          s = pd.Series(["a", None, "a", "b"])
+          print(s.value_counts().to_dict())
+        choices:
+          - text: "`{'a': 2, 'b': 1}`"
+            correct: true
+          - text: "`{'a': 2, 'b': 1, None: 1}`"
+          - text: "`{'a': 2}`"
+          - text: "`{'a': 0.5, 'b': 0.25}`"
+        explanation: value_counts ignore les valeurs manquantes, sauf avec dropna=False.
+        review: code
+      - type: single
+        prompt: Quel graphique pour comparer l'évolution des ventes de 30 magasins ?
+        choices:
+          - text: Des petits multiples avec les mêmes axes.
+            correct: true
+          - text: Un camembert.
+          - text: 30 courbes superposées sur un seul graphique.
+          - text: Un histogramme.
+        explanation: Les petits multiples permettent de repérer le magasin atypique.
+        review: demo
+      - type: single
+        prompt: Dans quel cas pd.qcut est-il préférable à pd.cut ?
+        choices:
+          - text: Quand on veut des tranches de même effectif.
+            correct: true
+          - text: Quand on veut des tranches de même largeur.
+          - text: Pour des variables catégorielles.
+          - text: Pour supprimer les valeurs manquantes.
+        explanation: qcut découpe selon les quantiles.
+        review: code
+      - type: single
+        prompt: Le taux de réussite augmente dans chaque filière mais baisse au total. Comment l'expliquer ?
+        choices:
+          - text: La répartition des étudiants entre filières a changé (paradoxe de Simpson).
+            correct: true
+          - text: C'est une erreur de calcul.
+          - text: Les filières sont mal définies.
+          - text: C'est impossible.
+        explanation: Le total pondère chaque filière par son effectif.
+        review: explications
+      - type: single
+        prompt: Pourquoi une palette divergente pour une matrice de corrélation ?
+        choices:
+          - text: Parce que les valeurs vont de -1 à 1 avec un point neutre en 0.
+            correct: true
+          - text: Parce qu'elle est plus colorée.
+          - text: Parce que les corrélations sont toujours positives.
+          - text: Pour économiser de l'encre.
+        explanation: Deux couleurs opposées distinguent les liens positifs et négatifs.
+        review: demo
+      - type: single
+        prompt: Deux variables ont la même moyenne et le même écart-type. Peuvent-elles avoir des distributions très différentes ?
+        choices:
+          - text: Oui, par exemple une distribution à un pic et une à deux pics.
+            correct: true
+          - text: Non, jamais.
+          - text: Seulement si elles ont des valeurs manquantes.
+          - text: Seulement pour des variables catégorielles.
+        explanation: D'où l'importance de visualiser les distributions.
+        review: demo
+      - type: multiple
+        prompt: Quels contrôles font partie de l'étape « qualité » ?
+        choices:
+          - text: Compter les valeurs manquantes
+            correct: true
+          - text: Rechercher les doublons
+            correct: true
+          - text: Repérer les valeurs impossibles (âge négatif, quantité nulle)
+            correct: true
+          - text: Entraîner un modèle de prédiction
+        explanation: La modélisation vient après l'exploration.
+        review: theorie
+      - type: single
+        prompt: Quelle hypothèse est la mieux formulée ?
+        choices:
+          - text: Les commandes livrées en plus de 3 jours ont un taux de retour deux fois plus élevé.
+            correct: true
+          - text: La livraison joue sur les retours.
+          - text: Les clients n'aiment pas attendre.
+          - text: Il faut améliorer la logistique.
+        explanation: Une bonne hypothèse est précise et vérifiable.
+        review: theorie
+      - type: single
+        prompt: Une colonne a autant de valeurs distinctes que de lignes. Que faut-il vérifier ?
+        choices:
+          - text: S'il s'agit d'un identifiant, à exclure des analyses statistiques.
+            correct: true
+          - text: Qu'elle est constante.
+          - text: Qu'elle contient des valeurs manquantes.
+          - text: Qu'elle est catégorielle.
+        explanation: Un identifiant n'a pas de sens statistique ; une variable continue peut aussi avoir toutes ses valeurs distinctes.
+        review: code
+      - type: truefalse
+        prompt: Un lien fort observé pendant l'exploration prouve un effet de cause à effet.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: C'est une hypothèse, qui doit être testée.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m04-c01-tp-supermarches
+    kind: tp
+    title: L'exploration des ventes d'une chaîne de supermarchés
+    expected: "Jour de la semaine le plus chargé :"
+    estimated_hours: 2
+    context: |
+      Une chaîne de supermarchés vous transmet l'extraction de ses tickets de caisse du premier semestre pour 4 magasins. Avant toute analyse demandée par la direction, vous devez explorer et qualifier les données (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(17)
+      n = 20_000
+      jours = pd.date_range("2025-01-01", "2025-06-30")
+      poids_jour = np.array([1.0, 0.9, 0.95, 1.0, 1.3, 1.6, 0.8])[jours.day_of_week]
+      date = rng.choice(jours, n, p=poids_jour / poids_jour.sum())
+      tickets = pd.DataFrame({
+          "ticket": np.arange(n),
+          "date": date,
+          "magasin": rng.choice(["Hay Riad", "Agdal", "Temara", "Sale"], n, p=[0.3, 0.3, 0.2, 0.2]),
+          "rayon": rng.choice(["épicerie", "frais", "boissons", "hygiène", "boucherie"], n, p=[0.3, 0.25, 0.2, 0.1, 0.15]),
+          "carte_fidelite": rng.random(n) < 0.45,
+      })
+      base = tickets["rayon"].map({"épicerie": 120, "frais": 95, "boissons": 70, "hygiène": 85, "boucherie": 210})
+      tickets["montant"] = (base * rng.lognormal(0, 0.5, n) * np.where(tickets["carte_fidelite"], 1.25, 1)).round(2)
+      tickets.loc[rng.choice(n, 400, replace=False), "rayon"] = None
+      tickets.loc[rng.choice(n, 30, replace=False), "montant"] *= -1                # retours saisis comme ventes
+      tickets.loc[tickets["magasin"] == "Sale", "magasin"] = rng.choice(["Sale", "Salé", "SALE"], (tickets["magasin"] == "Sale").sum())
+      tickets = pd.concat([tickets, tickets.sample(120, random_state=3)]).reset_index(drop=True)
+      print(tickets.head())
+      ```
+    objectives:
+      - Appliquer la démarche d'exploration en six étapes
+      - Documenter les problèmes de qualité et leur traitement
+      - Formuler des hypothèses chiffrées pour la direction
+    steps:
+      - title: Prise en main et qualité
+        instructions: |
+          Dimensions, types, période couverte. Recherchez les doublons, les valeurs manquantes, les montants négatifs et les libellés de magasin incohérents. Nettoyez en documentant chaque décision.
+      - title: Analyse univariée
+        instructions: |
+          Distribution du montant (histogramme, moyenne et médiane, asymétrie) ; répartition des tickets par magasin et par rayon.
+      - title: Analyse bivariée
+        instructions: |
+          Panier médian par rayon, par magasin et selon la carte de fidélité. Quelle variable semble le plus liée au montant ?
+      - title: Temps
+        instructions: |
+          Chiffre d'affaires par semaine et nombre de tickets par jour de la semaine.
+      - title: Synthèse
+        instructions: |
+          Rédigez trois constats chiffrés et trois hypothèses à tester.
+    deliverables:
+      - Le notebook d'exploration
+      - Un rapport d'une page (qualité, constats, hypothèses)
+    criteria:
+      - {label: Contrôles de qualité et nettoyage documenté, points: 30}
+      - {label: Analyses univariées et bivariées pertinentes, points: 30}
+      - {label: Analyse temporelle, points: 15}
+      - {label: Synthèse et hypothèses, points: 25}
+    solution: |
+      **Résultat attendu** : 120 doublons, 400 rayons manquants (2 %), 30 montants négatifs (des retours) et trois orthographes pour Salé. Le panier est très asymétrique (moyenne nettement supérieure à la médiane). La boucherie a le panier le plus élevé et les porteurs de carte de fidélité dépensent environ 25 % de plus. L'affluence culmine le samedi.
+
+      ```python
+      import matplotlib.pyplot as plt
+
+      print("Dimensions :", tickets.shape, "| période :", tickets["date"].min().date(), "→", tickets["date"].max().date())
+      print("Doublons :", tickets.duplicated().sum())
+      print("Manquants :", tickets.isna().sum()[tickets.isna().sum() > 0].to_dict())
+      print("Montants négatifs :", (tickets["montant"] < 0).sum())
+      print("Magasins :", tickets["magasin"].value_counts().to_dict())
+
+      propre = tickets.drop_duplicates().copy()
+      propre["magasin"] = propre["magasin"].str.title().replace({"Sale": "Salé"})
+      retours = propre[propre["montant"] < 0]
+      propre = propre[propre["montant"] > 0]
+      propre["rayon"] = propre["rayon"].fillna("non renseigné")
+
+      m = propre["montant"]
+      print(f"Montant : moyenne {m.mean():.1f}, médiane {m.median():.1f}, asymétrie {m.skew():.2f}")
+      print(propre.groupby("rayon")["montant"].median().sort_values(ascending=False).round(1))
+      print(propre.groupby("carte_fidelite")["montant"].median().round(1))
+      print(propre.groupby("magasin")["montant"].median().round(1))
+
+      hebdo = propre.set_index("date")["montant"].resample("W").sum()
+      hebdo.plot(title="Chiffre d'affaires hebdomadaire")
+      plt.show()
+      noms = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+      par_jour = propre["date"].dt.day_of_week.value_counts().sort_index()
+      par_jour.index = noms
+      print(par_jour)
+      print("Jour de la semaine le plus chargé :", par_jour.idxmax())
+      ```
+
+      **Explications**
+
+      - Les doublons exacts sont supprimés (même ticket, mêmes valeurs) ; les montants négatifs sont des **retours** : on les met de côté pour une analyse dédiée plutôt que de les supprimer sans trace.
+      - Les rayons manquants sont gardés dans une modalité « non renseigné » : supprimer ces tickets fausserait le chiffre d'affaires.
+      - Le panier médian par rayon et par carte de fidélité oriente vers des hypothèses : la carte augmente-t-elle le panier, ou attire-t-elle des clients qui dépensent déjà plus ? Seul un test pourra trancher.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m04-c01-projet-vtc
+    kind: projet
+    title: L'exploration des trajets d'un service de VTC
+    expected: "Heure de pointe :"
+    estimated_hours: 3
+    context: |
+      Une start-up de voitures de transport avec chauffeur (VTC) opère à Casablanca depuis un an. Son nouveau directeur des opérations vous demande un état des lieux à partir de l'historique des courses de mars (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(99)
+      n = 15_000
+      heures = np.arange(24)
+      profil = np.array([2, 1, 1, 1, 1, 2, 4, 8, 10, 6, 5, 5, 6, 5, 5, 6, 7, 9, 11, 8, 6, 5, 4, 3], float)
+      debut = pd.Timestamp("2025-03-01")
+      jour = rng.integers(0, 31, n)
+      heure = rng.choice(heures, n, p=profil / profil.sum())
+      courses = pd.DataFrame({
+          "depart": debut + pd.to_timedelta(jour, "D") + pd.to_timedelta(heure, "h") + pd.to_timedelta(rng.integers(0, 60, n), "min"),
+          "zone_depart": rng.choice(["Maârif", "Anfa", "Sidi Maârouf", "Aïn Sebaâ", "Gare Casa-Voyageurs", "Aéroport"], n,
+                                    p=[0.25, 0.2, 0.2, 0.15, 0.12, 0.08]),
+          "distance_km": rng.gamma(2.2, 3.5, n).round(1),
+          "note_client": rng.choice([1, 2, 3, 4, 5, np.nan], n, p=[0.02, 0.03, 0.08, 0.27, 0.45, 0.15]),
+          "paiement": rng.choice(["carte", "espèces", "portefeuille"], n, p=[0.45, 0.4, 0.15]),
+      })
+      aeroport = courses["zone_depart"] == "Aéroport"
+      courses.loc[aeroport, "distance_km"] += 22
+      pointe = courses["depart"].dt.hour.isin([8, 18])
+      courses["attente_min"] = (rng.exponential(4, n) + 6 * pointe).round(1)
+      courses["prix_mad"] = (12 + 4.2 * courses["distance_km"] * np.where(pointe, 1.3, 1.0)).round()
+      courses.loc[rng.choice(n, 40, replace=False), "distance_km"] = 0.0
+      courses.loc[courses["note_client"].isna() & (rng.random(n) < 0.05), "attente_min"] *= 4
+      print(courses.head())
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un **profil** de chaque variable (fonction de profilage réutilisable) et les **contrôles de qualité** : courses de 0 km, notes manquantes, valeurs extrêmes d'attente.
+      2. L'analyse de la **demande dans le temps** : courses par heure, par jour de la semaine, carte de chaleur jour × heure.
+      3. L'analyse des **zones** : volume, distance et prix médians par zone de départ.
+      4. Le **prix** : relation avec la distance (nuage de points), effet de la majoration aux heures de pointe.
+      5. La **qualité de service** : attente selon l'heure et la zone, lien entre attente et note client. Les notes manquantes sont-elles réparties au hasard ?
+      6. Un **rapport** pour le directeur : trois constats chiffrés, trois hypothèses, deux recommandations de collecte de données.
+
+      **Bonus** : appliquez votre fonction d'alertes (exercice 8) et commentez chaque alerte.
+    objectives:
+      - Mener une exploration complète en autonomie
+      - Croiser des dimensions temporelles, géographiques et de qualité
+      - Formuler des recommandations à partir de l'exploration
+    deliverables:
+      - Le notebook complet
+      - Le rapport de deux pages
+    criteria:
+      - {label: Profilage et contrôles de qualité, points: 20}
+      - {label: Analyses temporelles et géographiques, points: 30}
+      - {label: Analyse du prix et de la qualité de service, points: 25}
+      - {label: Rapport et recommandations, points: 25}
+    solution: |
+      **Résultats de référence** : la demande culmine à 18 h puis à 8 h ; l'attente augmente nettement à ces heures. Les courses depuis l'aéroport sont les plus longues et les plus chères. Les 40 courses de 0 km sont des annulations ou des erreurs. Les clients qui n'ont pas noté ont attendu plus longtemps en moyenne (environ 5,7 min contre 5,0) : les notes manquantes ne sont **pas** dues au hasard, la note moyenne surestime donc la satisfaction.
+
+      ```python
+      import matplotlib.pyplot as plt
+
+      courses["heure"] = courses["depart"].dt.hour
+      courses["jour"] = courses["depart"].dt.day_of_week
+      print("Courses de 0 km :", (courses["distance_km"] == 0).sum())
+      print("Notes manquantes :", f"{courses['note_client'].isna().mean():.1%}")
+      print(courses[["distance_km", "attente_min", "prix_mad"]].describe().round(1))
+
+      par_heure = courses.groupby("heure").size()
+      par_heure.plot(kind="bar", title="Courses par heure")
+      plt.show()
+      chaleur = courses.pivot_table(index="jour", columns="heure", values="prix_mad", aggfunc="size")
+      plt.imshow(chaleur, aspect="auto", cmap="viridis")
+      plt.colorbar(label="courses")
+      plt.show()
+
+      print(courses.groupby("zone_depart").agg(courses=("prix_mad", "size"),
+                                               distance=("distance_km", "median"),
+                                               prix=("prix_mad", "median")).sort_values("courses", ascending=False))
+      valides = courses[courses["distance_km"] > 0]
+      valides = valides.assign(prix_km=valides["prix_mad"] / valides["distance_km"],
+                               pointe=valides["heure"].isin([8, 18]))
+      print(valides.groupby("pointe")["prix_km"].median().round(2))
+      print(courses.groupby("heure")["attente_min"].median().round(1).nlargest(3))
+      print("Attente moyenne selon que la note est présente :")
+      print(courses.groupby(courses["note_client"].isna())["attente_min"].mean().round(1))
+      print(courses.groupby("note_client")["attente_min"].mean().round(1))
+      print("Heure de pointe :", f"{par_heure.idxmax()} h")
+      ```
+
+      **Points d'attention**
+
+      - Le prix au kilomètre isole la majoration de pointe de l'effet de la distance.
+      - Comparer l'attente des courses notées et non notées montre que les valeurs manquantes sont liées à l'expérience vécue ; on y reviendra au chapitre suivant (mécanisme MNAR).
+      - Les recommandations de collecte (motif d'annulation, heure d'arrivée du chauffeur) sont aussi importantes que les constats.
