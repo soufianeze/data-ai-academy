@@ -1,0 +1,871 @@
+# Module 7, chapitre 5 : Hugging Face
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le Hub Hugging Face, les pipelines, les tokenizers et le choix d'un modèle.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-padding
+    title: Compléter un lot
+    difficulty: facile
+    objective: Préparer des séquences de même longueur.
+    statement: |
+      Écrivez `completer(sequences, pad_id, longueur_max)` : tronquez chaque séquence d'identifiants à `longueur_max`, puis complétez-les toutes avec `pad_id` jusqu'à la longueur de la plus longue séquence **après troncature**. Ne modifiez pas les listes reçues.
+    starter_code: |
+      def completer(sequences, pad_id, longueur_max):
+          return [s + [pad_id] * (longueur_max - len(s)) for s in sequences]
+
+
+      print(completer([[5, 6], [7, 8, 9, 10, 11], [12]], 0, 4))
+    hints:
+      - "Tronquez d'abord : `[s[:longueur_max] for s in sequences]`."
+      - "La longueur cible est le maximum des longueurs tronquées, pas forcément `longueur_max`."
+      - "`s + [pad_id] * (n - len(s))` crée une nouvelle liste."
+    solution: |
+      def completer(sequences, pad_id, longueur_max):
+          coupees = [s[:longueur_max] for s in sequences]
+          n = max(len(s) for s in coupees)
+          return [s + [pad_id] * (n - len(s)) for s in coupees]
+
+
+      print(completer([[5, 6], [7, 8, 9, 10, 11], [12]], 0, 4))
+    explanations:
+      1: "La fonction reçoit les séquences, l'identifiant de padding et la longueur maximale."
+      2: "Chaque séquence est tronquée (le découpage crée une copie)."
+      3: "La longueur commune est celle de la plus longue séquence tronquée."
+      4: "Chaque séquence est complétée par des jetons de padding."
+      7: "Affiche [[5, 6, 0, 0], [7, 8, 9, 10], [12, 0, 0, 0]]."
+    check: |
+      assert completer([[5, 6], [7, 8, 9, 10, 11], [12]], 0, 4) == [[5, 6, 0, 0], [7, 8, 9, 10], [12, 0, 0, 0]]
+      assert completer([[1], [2, 3]], 9, 10) == [[1, 9], [2, 3]], "Complétez jusqu'à la plus longue séquence, pas jusqu'à longueur_max."
+      s = [[1, 2, 3]]; completer(s, 0, 2); assert s == [[1, 2, 3]]
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-masque
+    title: Le masque d'attention
+    difficulty: facile
+    objective: Indiquer au modèle quels jetons ignorer.
+    statement: |
+      Écrivez `masque_attention(lot, pad_id)` qui renvoie, pour un lot complété (liste de listes), une liste de listes valant 1 pour les vrais jetons et 0 pour les jetons de padding.
+    starter_code: |
+      def masque_attention(lot, pad_id):
+          return [[1] * len(s) for s in lot]
+
+
+      print(masque_attention([[5, 6, 0, 0], [7, 8, 9, 10], [12, 0, 0, 0]], 0))
+    hints:
+      - "Une compréhension de liste imbriquée suffit."
+      - "Comparez chaque identifiant à `pad_id`."
+      - "`[[int(i != pad_id) for i in s] for s in lot]`."
+    solution: |
+      def masque_attention(lot, pad_id):
+          return [[int(i != pad_id) for i in s] for s in lot]
+
+
+      print(masque_attention([[5, 6, 0, 0], [7, 8, 9, 10], [12, 0, 0, 0]], 0))
+    explanations:
+      1: "La fonction reçoit le lot complété et l'identifiant de padding."
+      2: "1 si le jeton est un vrai jeton, 0 si c'est du padding."
+      5: "Affiche [[1, 1, 0, 0], [1, 1, 1, 1], [1, 0, 0, 0]]."
+    check: |
+      assert masque_attention([[5, 6, 0, 0], [7, 8, 9, 10], [12, 0, 0, 0]], 0) == [[1, 1, 0, 0], [1, 1, 1, 1], [1, 0, 0, 0]]
+      assert masque_attention([[3, 1, 1]], 1) == [[1, 0, 0]]
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-post-traitement
+    title: Le post-traitement d'une classification
+    difficulty: facile
+    objective: Transformer des logits en sorties lisibles.
+    statement: |
+      Écrivez `post_traiter(logits, id2label)` : pour chaque ligne de la matrice `logits`, calculez le softmax et renvoyez un dictionnaire `{"label": ..., "score": ...}` avec l'étiquette la plus probable et sa probabilité (`float`).
+    starter_code: |
+      import numpy as np
+
+
+      def post_traiter(logits, id2label):
+          return [{"label": id2label[int(l.argmax())], "score": float(l.max())} for l in logits]
+
+
+      sorties = post_traiter(np.array([[-1.0, 0.5, 2.0], [1.5, 0.0, 0.0]]), {0: "négatif", 1: "neutre", 2: "positif"})
+      print([(s["label"], round(s["score"], 3)) for s in sorties])
+    hints:
+      - "Softmax ligne par ligne : `np.exp(l - l.max(axis=1, keepdims=True))` puis divisez par la somme de la ligne."
+      - "`p.argmax()` donne l'indice, `p.max()` la probabilité."
+      - "Convertissez avec `int` et `float` pour obtenir des types Python."
+    solution: |
+      import numpy as np
+
+
+      def post_traiter(logits, id2label):
+          e = np.exp(logits - logits.max(axis=1, keepdims=True))
+          probas = e / e.sum(axis=1, keepdims=True)
+          return [{"label": id2label[int(p.argmax())], "score": float(p.max())} for p in probas]
+
+
+      sorties = post_traiter(np.array([[-1.0, 0.5, 2.0], [1.5, 0.0, 0.0]]), {0: "négatif", 1: "neutre", 2: "positif"})
+      print([(s["label"], round(s["score"], 3)) for s in sorties])
+    explanations:
+      1: "NumPy pour les calculs."
+      4: "La fonction reçoit les logits d'un lot et la table des étiquettes."
+      5: "Exponentielle stable, ligne par ligne."
+      6: "Chaque ligne devient une distribution de probabilités."
+      7: "L'étiquette la plus probable et sa probabilité, pour chaque exemple."
+      10: "Deux exemples, trois classes."
+      11: "Affiche [('positif', 0.786), ('négatif', 0.692)]."
+    check: |
+      import numpy as np
+      s = post_traiter(np.array([[-1.0, 0.5, 2.0], [1.5, 0.0, 0.0]]), {0: "négatif", 1: "neutre", 2: "positif"})
+      assert [x["label"] for x in s] == ["positif", "négatif"]
+      assert abs(s[0]["score"] - 0.7856) < 1e-3 and abs(s[1]["score"] - 0.6914) < 1e-3 and isinstance(s[0]["score"], float)
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-catalogue
+    title: Filtrer un catalogue de modèles
+    difficulty: intermediaire
+    objective: Présélectionner des modèles selon des contraintes.
+    statement: |
+      Écrivez `preselection(catalogue, langues, licences, taille_max)` qui renvoie la **liste des noms** (colonne `modele`) des modèles dont la langue est dans `langues`, la licence dans `licences` et la taille (`taille_mo`) au plus `taille_max`, triés par téléchargements décroissants.
+    starter_code: |
+      import pandas as pd
+
+
+      def preselection(catalogue, langues, licences, taille_max):
+          return catalogue.sort_values("telechargements", ascending=False)["modele"].tolist()
+
+
+      catalogue = pd.DataFrame({
+          "modele": ["a-large", "b-base", "c-distil", "d-nc", "e-en"],
+          "langue": ["multilingue", "fr", "fr", "fr", "en"],
+          "licence": ["apache-2.0", "mit", "apache-2.0", "cc-by-nc-4.0", "apache-2.0"],
+          "taille_mo": [1100, 440, 270, 440, 60],
+          "telechargements": [520_000, 85_000, 41_000, 12_000, 900_000],
+      })
+      print(preselection(catalogue, ["fr", "multilingue"], ["apache-2.0", "mit"], 500))
+    hints:
+      - "`catalogue[\"langue\"].isin(langues)` donne un masque booléen."
+      - "Combinez les trois masques avec `&`, chacun entre parenthèses."
+      - "Triez avec `sort_values(\"telechargements\", ascending=False)` puis `[\"modele\"].tolist()`."
+    solution: |
+      import pandas as pd
+
+
+      def preselection(catalogue, langues, licences, taille_max):
+          garde = (catalogue["langue"].isin(langues) & catalogue["licence"].isin(licences)
+                   & (catalogue["taille_mo"] <= taille_max))
+          return catalogue[garde].sort_values("telechargements", ascending=False)["modele"].tolist()
+
+
+      catalogue = pd.DataFrame({
+          "modele": ["a-large", "b-base", "c-distil", "d-nc", "e-en"],
+          "langue": ["multilingue", "fr", "fr", "fr", "en"],
+          "licence": ["apache-2.0", "mit", "apache-2.0", "cc-by-nc-4.0", "apache-2.0"],
+          "taille_mo": [1100, 440, 270, 440, 60],
+          "telechargements": [520_000, 85_000, 41_000, 12_000, 900_000],
+      })
+      print(preselection(catalogue, ["fr", "multilingue"], ["apache-2.0", "mit"], 500))
+    explanations:
+      1: "pandas pour le catalogue."
+      4: "La fonction reçoit le catalogue et les contraintes."
+      5: "Les trois conditions combinées - langue, licence..."
+      6: "... et taille."
+      7: "Les modèles retenus, du plus téléchargé au moins téléchargé."
+      10: "Un catalogue fictif de cinq modèles."
+      11: "Les noms."
+      12: "Les langues."
+      13: "Les licences."
+      14: "Les tailles en mégaoctets."
+      15: "Les téléchargements."
+      16: "Fin du tableau."
+      17: "Affiche ['b-base', 'c-distil']."
+    check: |
+      import pandas as pd
+      cat = pd.DataFrame({"modele": ["a-large", "b-base", "c-distil", "d-nc", "e-en"], "langue": ["multilingue", "fr", "fr", "fr", "en"],
+                          "licence": ["apache-2.0", "mit", "apache-2.0", "cc-by-nc-4.0", "apache-2.0"], "taille_mo": [1100, 440, 270, 440, 60],
+                          "telechargements": [520_000, 85_000, 41_000, 12_000, 900_000]})
+      assert preselection(cat, ["fr", "multilingue"], ["apache-2.0", "mit"], 500) == ["b-base", "c-distil"]
+      assert preselection(cat, ["fr", "multilingue", "en"], ["apache-2.0"], 2000) == ["e-en", "a-large", "c-distil"]
+      assert preselection(cat, ["de"], ["mit"], 500) == []
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-entites
+    title: Regrouper les entités nommées
+    difficulty: intermediaire
+    objective: Passer des étiquettes BIO par jeton aux entités.
+    statement: |
+      Écrivez `regrouper(jetons, etiquettes)` qui renvoie la liste des entités sous forme de couples `(type, texte)`. Une étiquette `B-X` ouvre une entité de type `X` ; `I-X` prolonge l'entité en cours si elle est de type `X`, sinon ouvre une nouvelle entité ; `O` ferme l'entité en cours. Le texte est formé des jetons séparés par des espaces.
+    starter_code: |
+      def regrouper(jetons, etiquettes):
+          return [(e[2:], j) for j, e in zip(jetons, etiquettes) if e != "O"]
+
+
+      jetons = ["Claire", "Dupont", "habite", "à", "Lille", "chez", "Meubles", "du", "Nord"]
+      etiquettes = ["B-PER", "I-PER", "O", "O", "B-LOC", "O", "B-ORG", "I-ORG", "I-ORG"]
+      print(regrouper(jetons, etiquettes))
+    hints:
+      - "Gardez l'entité en cours dans une variable (type et liste de mots), ou `None`."
+      - "Quand une entité se termine (étiquette `O`, nouveau `B-`, ou `I-` d'un autre type), ajoutez-la au résultat."
+      - "N'oubliez pas l'entité en cours à la fin de la boucle."
+    solution: |
+      def regrouper(jetons, etiquettes):
+          entites, courante = [], None
+          for jeton, etiquette in zip(jetons, etiquettes):
+              if etiquette.startswith("I-") and courante and courante[0] == etiquette[2:]:
+                  courante[1].append(jeton)
+                  continue
+              if courante:
+                  entites.append((courante[0], " ".join(courante[1])))
+              courante = (etiquette[2:], [jeton]) if etiquette != "O" else None
+          if courante:
+              entites.append((courante[0], " ".join(courante[1])))
+          return entites
+
+
+      jetons = ["Claire", "Dupont", "habite", "à", "Lille", "chez", "Meubles", "du", "Nord"]
+      etiquettes = ["B-PER", "I-PER", "O", "O", "B-LOC", "O", "B-ORG", "I-ORG", "I-ORG"]
+      print(regrouper(jetons, etiquettes))
+    explanations:
+      1: "La fonction reçoit les jetons et leurs étiquettes BIO."
+      2: "Les entités trouvées et l'entité en cours (type, mots) ou None."
+      3: "Pour chaque jeton et son étiquette."
+      4: "Un I- du même type que l'entité en cours la prolonge."
+      5: "Le jeton rejoint l'entité."
+      6: "On passe au jeton suivant."
+      7: "Sinon, s'il y a une entité en cours."
+      8: "Elle est terminée et rejoint le résultat."
+      9: "Un B- ou un I- isolé ouvre une nouvelle entité ; O n'en ouvre pas."
+      10: "Après la boucle, s'il reste une entité en cours."
+      11: "Elle rejoint le résultat."
+      12: "Renvoie les entités."
+      15: "Neuf jetons."
+      16: "Leurs étiquettes."
+      17: "Affiche [('PER', 'Claire Dupont'), ('LOC', 'Lille'), ('ORG', 'Meubles du Nord')]."
+    check: |
+      j = ["Claire", "Dupont", "habite", "à", "Lille", "chez", "Meubles", "du", "Nord"]
+      e = ["B-PER", "I-PER", "O", "O", "B-LOC", "O", "B-ORG", "I-ORG", "I-ORG"]
+      assert regrouper(j, e) == [("PER", "Claire Dupont"), ("LOC", "Lille"), ("ORG", "Meubles du Nord")]
+      assert regrouper(["A", "B"], ["B-PER", "B-PER"]) == [("PER", "A"), ("PER", "B")]
+      assert regrouper(["A", "B"], ["B-PER", "I-LOC"]) == [("PER", "A"), ("LOC", "B")]
+      assert regrouper(["x"], ["O"]) == []
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-lots
+    title: Former des lots triés
+    difficulty: intermediaire
+    objective: Réduire le padding en regroupant les textes de longueur voisine.
+    statement: |
+      Écrivez `lots_tries(longueurs, taille_lot)` qui renvoie `(lots, padding)` : `lots` est la liste des lots d'**indices**, formés après tri des textes par longueur croissante (à longueur égale, l'ordre d'origine) ; `padding` est le nombre total de jetons de padding ajoutés (chaque lot est complété jusqu'à son plus long texte).
+    starter_code: |
+      def lots_tries(longueurs, taille_lot):
+          lots = [list(range(i, min(i + taille_lot, len(longueurs)))) for i in range(0, len(longueurs), taille_lot)]
+          return lots, 0
+
+
+      print(lots_tries([5, 1, 9, 2, 8, 3], 2))
+    hints:
+      - "`sorted(range(len(longueurs)), key=lambda i: longueurs[i])` trie les indices (le tri de Python est stable)."
+      - "Découpez la liste triée par tranches de `taille_lot`."
+      - "Pour chaque lot : `max(l) * len(lot) - sum(l)` jetons de padding."
+    solution: |
+      def lots_tries(longueurs, taille_lot):
+          ordre = sorted(range(len(longueurs)), key=lambda i: longueurs[i])
+          lots = [ordre[i:i + taille_lot] for i in range(0, len(ordre), taille_lot)]
+          padding = 0
+          for lot in lots:
+              tailles = [longueurs[i] for i in lot]
+              padding += max(tailles) * len(lot) - sum(tailles)
+          return lots, padding
+
+
+      print(lots_tries([5, 1, 9, 2, 8, 3], 2))
+    explanations:
+      1: "La fonction reçoit les longueurs des textes et la taille des lots."
+      2: "Les indices triés par longueur croissante."
+      3: "Des tranches de taille_lot indices."
+      4: "Le compteur de padding."
+      5: "Pour chaque lot."
+      6: "Les longueurs de ses textes."
+      7: "Chaque texte est complété jusqu'au plus long du lot."
+      8: "Renvoie les lots et le padding total."
+      11: "Affiche ([[1, 3], [5, 0], [4, 2]], 4)."
+    check: |
+      lots, pad = lots_tries([5, 1, 9, 2, 8, 3], 2)
+      assert lots == [[1, 3], [5, 0], [4, 2]] and pad == 4
+      lots2, pad2 = lots_tries([4, 4, 4], 2)
+      assert lots2 == [[0, 1], [2]] and pad2 == 0
+      assert lots_tries([1, 10, 2], 3)[1] == 9 + 8
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-fenetres
+    title: Les fenêtres glissantes
+    difficulty: avance
+    objective: Découper un texte long pour un modèle à contexte limité.
+    statement: |
+      Écrivez `fenetres(ids, taille, pas)` qui renvoie la liste des fenêtres de **au plus** `taille` identifiants : la première commence à 0, chacune commence `pas` positions après la précédente, et on s'arrête dès qu'une fenêtre atteint la fin de la séquence. Une séquence plus courte que `taille` donne une seule fenêtre.
+    starter_code: |
+      def fenetres(ids, taille, pas):
+          return [ids[i:i + taille] for i in range(0, len(ids), taille)]
+
+
+      print(fenetres(list(range(10)), 4, 3))
+    hints:
+      - "Une boucle `while True` avec une position `debut`."
+      - "Ajoutez `ids[debut:debut + taille]`, puis arrêtez si `debut + taille >= len(ids)`."
+      - "Sinon, avancez de `pas`."
+    solution: |
+      def fenetres(ids, taille, pas):
+          sortie, debut = [], 0
+          while True:
+              sortie.append(ids[debut:debut + taille])
+              if debut + taille >= len(ids):
+                  break
+              debut += pas
+          return sortie
+
+
+      print(fenetres(list(range(10)), 4, 3))
+    explanations:
+      1: "La fonction reçoit la séquence, la taille des fenêtres et le pas."
+      2: "Les fenêtres et la position de départ."
+      3: "On découpe jusqu'à atteindre la fin."
+      4: "La fenêtre courante."
+      5: "Si elle atteint la fin de la séquence."
+      6: "On s'arrête."
+      7: "Sinon on avance du pas."
+      8: "Renvoie les fenêtres."
+      11: "Affiche [[0, 1, 2, 3], [3, 4, 5, 6], [6, 7, 8, 9]] - un jeton de chevauchement."
+    check: |
+      assert fenetres(list(range(10)), 4, 3) == [[0, 1, 2, 3], [3, 4, 5, 6], [6, 7, 8, 9]]
+      assert fenetres(list(range(11)), 4, 4) == [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10]]
+      assert fenetres([1, 2], 5, 2) == [[1, 2]] and fenetres(list(range(6)), 3, 1)[-1] == [3, 4, 5]
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-agregation
+    title: Agréger les prédictions des fenêtres
+    difficulty: avance
+    objective: Obtenir une décision par document à partir de ses fenêtres.
+    statement: |
+      Écrivez `agreger(probas, strategie)` : `probas` est une matrice (une ligne par fenêtre, une colonne par classe). Renvoyez l'indice de la classe retenue :
+
+      - `"moyenne"` : la classe de plus grande probabilité moyenne sur les fenêtres ;
+      - `"max"` : la classe prédite par la fenêtre **la plus confiante** (celle dont la probabilité maximale est la plus haute).
+
+      Levez une `ValueError` pour une autre stratégie.
+    starter_code: |
+      import numpy as np
+
+
+      def agreger(probas, strategie):
+          return int(probas[0].argmax())
+
+
+      probas = np.array([[0.4, 0.35, 0.25], [0.45, 0.3, 0.25], [0.05, 0.05, 0.9]])
+      print(agreger(probas, "moyenne"), agreger(probas, "max"))
+    hints:
+      - "Moyenne : `probas.mean(axis=0).argmax()`."
+      - "Max : la ligne `probas.max(axis=1).argmax()`, puis l'argmax de cette ligne."
+      - "Renvoyez des `int` Python."
+    solution: |
+      import numpy as np
+
+
+      def agreger(probas, strategie):
+          if strategie == "moyenne":
+              return int(probas.mean(axis=0).argmax())
+          if strategie == "max":
+              plus_confiante = probas.max(axis=1).argmax()
+              return int(probas[plus_confiante].argmax())
+          raise ValueError(f"Stratégie inconnue : {strategie}")
+
+
+      probas = np.array([[0.4, 0.35, 0.25], [0.45, 0.3, 0.25], [0.05, 0.05, 0.9]])
+      print(agreger(probas, "moyenne"), agreger(probas, "max"))
+    explanations:
+      1: "NumPy pour les calculs."
+      4: "La fonction reçoit les probabilités par fenêtre et la stratégie."
+      5: "Stratégie de la moyenne."
+      6: "La classe de plus forte probabilité moyenne."
+      7: "Stratégie du maximum."
+      8: "La fenêtre la plus sûre d'elle."
+      9: "Sa classe."
+      10: "Toute autre stratégie est une erreur."
+      13: "Trois fenêtres - deux hésitantes, une très sûre de la classe 2."
+      14: "Affiche 2 2 ici ; les deux stratégies divergent quand plusieurs fenêtres penchent vers une autre classe."
+    check: |
+      import numpy as np
+      p = np.array([[0.4, 0.35, 0.25], [0.45, 0.3, 0.25], [0.05, 0.05, 0.9]])
+      assert agreger(p, "moyenne") == 2 and agreger(p, "max") == 2
+      q = np.array([[0.7, 0.3], [0.7, 0.3], [0.7, 0.3], [0.1, 0.9]])
+      assert agreger(q, "moyenne") == 0 and agreger(q, "max") == 1
+      try:
+          agreger(q, "vote")
+          assert False, "Une stratégie inconnue doit lever une ValueError."
+      except ValueError:
+          pass
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quelles sont les trois étapes d'un pipeline Hugging Face ?
+        choices:
+          - text: Prétraitement, passage dans le modèle, post-traitement.
+            correct: true
+          - text: Téléchargement, entraînement, déploiement.
+          - text: Nettoyage, lemmatisation, vectorisation.
+          - text: Tokenization, traduction, résumé.
+        explanation: Le tokenizer prépare, le modèle produit des logits, le post-traitement les rend lisibles.
+        review: theorie
+      - type: single
+        prompt: Pourquoi faut-il utiliser le tokenizer du modèle et pas un autre ?
+        choices:
+          - text: Les identifiants de jetons doivent correspondre aux embeddings appris par le modèle.
+            correct: true
+          - text: Les autres tokenizers sont plus lents.
+          - text: C'est une obligation de licence.
+          - text: Ce n'est pas nécessaire.
+        explanation: Un autre tokenizer donnerait des identifiants sans rapport avec ceux du modèle.
+        review: theorie
+      - type: single
+        prompt: À quoi sert le masque d'attention ?
+        choices:
+          - text: À indiquer au modèle quels jetons sont du padding.
+            correct: true
+          - text: À cacher le futur, comme dans GPT.
+          - text: À supprimer les mots vides.
+          - text: À chiffrer les données.
+        explanation: 1 pour les vrais jetons, 0 pour le padding.
+        review: explications
+      - type: single
+        prompt: Que signifie une licence cc-by-nc-4.0 sur un modèle ?
+        choices:
+          - text: L'usage commercial n'est pas autorisé.
+            correct: true
+          - text: Le modèle est en anglais seulement.
+          - text: Le modèle est payant.
+          - text: Le modèle ne peut pas être ajusté.
+        explanation: NC signifie non commercial.
+        review: explications
+      - type: single
+        prompt: Dans le pipeline miniature, pourquoi la moyenne des embeddings se fait-elle sous le masque ?
+        choices:
+          - text: Pour que les jetons de padding n'influencent pas la représentation.
+            correct: true
+          - text: Pour accélérer l'entraînement.
+          - text: Pour normaliser les vecteurs.
+          - text: Pour ajouter du bruit.
+        explanation: Sinon une phrase courte serait noyée sous les jetons de padding.
+        review: code
+      - type: single
+        prompt: Dans la démonstration, quel effet a le tri des textes par longueur avant de former les lots ?
+        choices:
+          - text: Il réduit fortement le padding, donc les calculs, sans changer les résultats.
+            correct: true
+          - text: Il améliore la précision du modèle.
+          - text: Il supprime la troncature.
+          - text: Il n'a aucun effet.
+        explanation: De 75 % à 6 % de padding dans la démonstration.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Que trouve-t-on sur le Hub Hugging Face ?
+        choices:
+          - text: Des modèles, des jeux de données et des applications de démonstration.
+            correct: true
+          - text: Uniquement des modèles payants.
+          - text: Uniquement des articles scientifiques.
+          - text: Des serveurs de calcul gratuits illimités.
+        explanation: Chacun dans un dépôt Git versionné.
+        review: theorie
+      - type: single
+        prompt: Que choisit une classe AutoModelForSequenceClassification ?
+        choices:
+          - text: L'architecture d'après la configuration du dépôt, avec une tête de classification.
+            correct: true
+          - text: Le meilleur modèle du Hub pour la tâche.
+          - text: Le tokenizer le plus rapide.
+          - text: La langue du texte.
+        explanation: Elle lit config.json et ajoute la tête adaptée à la tâche.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          lot = [[5, 6, 0], [7, 0, 0]]
+          print(sum(i != 0 for s in lot for i in s))
+        choices:
+          - text: "3"
+            correct: true
+          - text: "6"
+          - text: "2"
+          - text: "4"
+        explanation: Trois vrais jetons, trois jetons de padding.
+        review: explications
+      - type: single
+        prompt: Pourquoi préférer le format safetensors ?
+        choices:
+          - text: Il ne peut pas exécuter de code au chargement, contrairement au format pickle.
+            correct: true
+          - text: Il compresse les poids de moitié.
+          - text: Il est le seul compatible avec les GPU.
+          - text: Il chiffre les poids.
+        explanation: Le chargement d'un fichier pickle malveillant peut exécuter du code arbitraire.
+        review: theorie
+      - type: single
+        prompt: Que fait trust_remote_code=True ?
+        choices:
+          - text: Il exécute le code Python fourni par le dépôt du modèle.
+            correct: true
+          - text: Il vérifie la signature du modèle.
+          - text: Il désactive le téléchargement.
+          - text: Il accélère l'inférence.
+        explanation: À n'activer qu'après lecture du code, pour un auteur de confiance.
+        review: theorie
+      - type: single
+        prompt: Comment garantir que l'on recharge exactement le même modèle dans six mois ?
+        choices:
+          - text: En figeant la révision (le hash du commit) du dépôt.
+            correct: true
+          - text: En utilisant toujours le nom du modèle.
+          - text: En le téléchargeant plusieurs fois.
+          - text: En choisissant le modèle le plus téléchargé.
+        explanation: Le dépôt peut être mis à jour entre-temps.
+        review: theorie
+      - type: single
+        prompt: Dans le regroupement BIO, que se passe-t-il quand une étiquette I-LOC suit une entité PER ?
+        choices:
+          - text: Elle ouvre une nouvelle entité LOC.
+            correct: true
+          - text: Elle prolonge l'entité PER.
+          - text: Le jeton est ignoré.
+          - text: Une erreur est levée.
+        explanation: C'est le comportement de la stratégie simple.
+        review: demo
+      - type: single
+        prompt: Pour classer un document plus long que le contexte du modèle, quelle approche évite de perdre la fin du texte ?
+        choices:
+          - text: Le découper en fenêtres glissantes et agréger leurs prédictions.
+            correct: true
+          - text: Le tronquer au début.
+          - text: Augmenter la température.
+          - text: Supprimer le masque d'attention.
+        explanation: Chaque fenêtre est classée, puis les décisions sont combinées.
+        review: explications
+      - type: single
+        prompt: Pourquoi le chevauchement entre fenêtres est-il utile ?
+        choices:
+          - text: Une phrase coupée en deux par une frontière reste entière dans une fenêtre voisine.
+            correct: true
+          - text: Il réduit le nombre de fenêtres.
+          - text: Il évite le padding.
+          - text: Il est imposé par le tokenizer.
+        explanation: Sans chevauchement, une information à cheval sur deux fenêtres serait coupée.
+        review: explications
+      - type: single
+        prompt: Dans le catalogue de la leçon, pourquoi le modèle le plus téléchargé n'est-il pas retenu ?
+        choices:
+          - text: Il est en anglais, alors que les textes sont en français.
+            correct: true
+          - text: Sa licence est non commerciale.
+          - text: Il n'a pas de fiche.
+          - text: Il est trop récent.
+        explanation: La popularité ne remplace pas l'adéquation à la tâche et à la langue.
+        review: explications
+      - type: multiple
+        prompt: Quels critères comptent pour choisir un modèle sur le Hub ?
+        choices:
+          - text: La langue d'entraînement.
+            correct: true
+          - text: La licence.
+            correct: true
+          - text: Les performances mesurées sur vos propres données.
+            correct: true
+          - text: La couleur de son logo.
+        explanation: S'y ajoutent la taille, la latence et la qualité de la fiche.
+        review: theorie
+      - type: truefalse
+        prompt: Pour une tâche précise à fort volume, un petit modèle spécialisé du Hub peut être aussi bon et bien moins cher qu'un grand LLM.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Classer des avis ou extraire des entités ne demande pas un modèle de plusieurs milliards de paramètres.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m07-c05-tp-choix-modele
+    kind: tp
+    title: Choisir un modèle sur le Hub pour un service client
+    expected: "Modèle retenu :"
+    estimated_hours: 1.5
+    context: |
+      Une mutuelle veut classer automatiquement le sentiment des messages de ses adhérents (négatif, neutre, positif) pour prioriser les réponses. L'équipe a présélectionné six modèles sur le Hub et les a fait tourner sur 600 messages étiquetés à la main. Contraintes : usage **commercial**, textes en **français**, serveur CPU avec **500 Mo** au plus par modèle et une latence p95 de **80 ms** au plus. Les messages négatifs sont les plus importants à repérer. Vous choisissez le modèle (catalogue et prédictions fictifs générés ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(391)
+      catalogue = pd.DataFrame([
+          {"modele": "multi-sentiment-xl", "langue": "multilingue", "licence": "apache-2.0", "taille_mo": 2200, "latence_p95_ms": 310, "telechargements": 610_000},
+          {"modele": "camembert-avis-base", "langue": "fr", "licence": "mit", "taille_mo": 440, "latence_p95_ms": 65, "telechargements": 85_000},
+          {"modele": "distil-avis-fr", "langue": "fr", "licence": "apache-2.0", "taille_mo": 270, "latence_p95_ms": 32, "telechargements": 41_000},
+          {"modele": "flaubert-sentiment-nc", "langue": "fr", "licence": "cc-by-nc-4.0", "taille_mo": 550, "latence_p95_ms": 70, "telechargements": 18_000},
+          {"modele": "multi-mini-sentiment", "langue": "multilingue", "licence": "apache-2.0", "taille_mo": 470, "latence_p95_ms": 41, "telechargements": 230_000},
+          {"modele": "en-sentiment-tiny", "langue": "en", "licence": "apache-2.0", "taille_mo": 60, "latence_p95_ms": 9, "telechargements": 950_000},
+      ])
+      reel = rng.choice(3, size=600, p=[0.3, 0.45, 0.25])              # 0 négatif, 1 neutre, 2 positif
+      justesse = {"multi-sentiment-xl": [0.93, 0.88, 0.92], "camembert-avis-base": [0.91, 0.80, 0.90], "distil-avis-fr": [0.84, 0.86, 0.89],
+                  "flaubert-sentiment-nc": [0.92, 0.87, 0.91], "multi-mini-sentiment": [0.80, 0.89, 0.87], "en-sentiment-tiny": [0.62, 0.55, 0.70]}
+      predictions = {}
+      for nom, taux in justesse.items():                                  # chaque modèle se trompe plus ou moins selon la classe
+          p = reel.copy()
+          for i in range(len(p)):
+              if rng.random() > taux[reel[i]]:
+                  p[i] = rng.choice([c for c in range(3) if c != reel[i]])
+          predictions[nom] = p
+      print(catalogue.to_string(index=False))
+      ```
+    objectives:
+      - Présélectionner des modèles selon des contraintes techniques et juridiques
+      - Évaluer des modèles sur ses propres données avec des métriques adaptées
+      - Justifier un choix de modèle
+    steps:
+      - title: La présélection
+        instructions: |
+          Éliminez les modèles qui ne respectent pas les contraintes (licence commerciale, français ou multilingue, taille, latence). Expliquez chaque élimination.
+      - title: L'évaluation
+        instructions: |
+          Pour chaque modèle restant, calculez l'exactitude, le F1 macro et le **rappel de la classe négative** sur les 600 messages.
+      - title: Le choix
+        instructions: |
+          Retenez le modèle de meilleur rappel négatif, à condition que son F1 macro ne soit pas inférieur de plus de 0,02 au meilleur F1 macro des candidats. Comparez avec un choix fondé sur la popularité.
+      - title: La fiche de décision
+        instructions: |
+          Rédigez une fiche : modèle retenu, révision à figer, risques (dérive, messages hors sujet), et comment vérifier régulièrement ses performances.
+    deliverables:
+      - Le notebook avec la présélection et l'évaluation
+      - La fiche de décision
+    criteria:
+      - {label: Présélection argumentée, points: 25}
+      - {label: Évaluation des candidats, points: 30}
+      - {label: Choix selon la règle, points: 25}
+      - {label: Fiche de décision, points: 20}
+    solution: |
+      **Résultat attendu** : le modèle le plus téléchargé (anglais) et le plus gros (2,2 Go, 310 ms) sont éliminés d'emblée, tout comme le modèle sous licence non commerciale. Parmi les trois candidats restants, celui qui repère le mieux les messages négatifs n'est pas le plus populaire.
+
+      ```python
+      from sklearn.metrics import accuracy_score, f1_score, recall_score
+
+      raisons = {}
+      for _, m in catalogue.iterrows():
+          problemes = []
+          if m["licence"] not in {"apache-2.0", "mit", "bsd-3-clause"}:
+              problemes.append("licence non commerciale")
+          if m["langue"] not in {"fr", "multilingue"}:
+              problemes.append("langue")
+          if m["taille_mo"] > 500:
+              problemes.append("taille")
+          if m["latence_p95_ms"] > 80:
+              problemes.append("latence")
+          raisons[m["modele"]] = problemes
+      for nom, problemes in raisons.items():
+          print(f"{nom:<24} {'retenu' if not problemes else 'éliminé : ' + ', '.join(problemes)}")
+
+      candidats = [nom for nom, problemes in raisons.items() if not problemes]
+      resultats = pd.DataFrame([{
+          "modele": nom,
+          "exactitude": accuracy_score(reel, predictions[nom]),
+          "f1_macro": f1_score(reel, predictions[nom], average="macro"),
+          "rappel_negatif": recall_score(reel, predictions[nom], labels=[0], average="macro"),
+      } for nom in candidats]).round(3)
+      print(resultats.to_string(index=False))
+
+      admissibles = resultats[resultats["f1_macro"] >= resultats["f1_macro"].max() - 0.02]
+      choix = admissibles.loc[admissibles["rappel_negatif"].idxmax()]
+      populaire = catalogue[catalogue["modele"].isin(candidats)].sort_values("telechargements").iloc[-1]["modele"]
+      print(f"Le plus populaire des candidats serait : {populaire}")
+      print(f"Modèle retenu : {choix['modele']} (rappel négatif {choix['rappel_negatif']:.3f}, F1 macro {choix['f1_macro']:.3f})")
+      ```
+
+      **Explications**
+
+      - Les contraintes **juridiques** (licence) et **techniques** (taille, latence) s'appliquent avant toute mesure de qualité : un excellent modèle inutilisable ne sert à rien.
+      - Le F1 macro donne le même poids aux trois classes ; le rappel négatif mesure ce qui compte pour le métier (ne pas manquer un adhérent mécontent). La règle de décision combine les deux.
+      - La popularité reflète surtout des usages en anglais ou génériques : seule l'évaluation sur vos données fait foi.
+      - Dans la fiche : figer la révision (`revision=`), garder l'échantillon étiqueté comme **jeu de référence** et le réévaluer à chaque mise à jour, surveiller la distribution des prédictions en production (module 11).
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m07-c05-projet-documents-longs
+    kind: projet
+    title: Un pipeline de classification de documents longs
+    expected: "Meilleure stratégie :"
+    estimated_hours: 3
+    context: |
+      Un opérateur de télécommunications reçoit des courriels de réclamation à router vers quatre équipes : facturation, livraison, résiliation, technique. Le modèle disponible a été entraîné sur des **messages courts** et n'accepte que **64 mots** (comme un modèle BERT accepte 512 jetons). Or les courriels sont longs, remplis de formules de politesse, et la demande réelle arrive souvent vers la fin. Vous construisez un pipeline qui classe les documents longs sans perdre l'information (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+
+      rng = np.random.default_rng(381)
+      categories = ["facturation", "livraison", "résiliation", "technique"]
+      cles = {
+          "facturation": ["la facture comporte une erreur de montant", "le prélèvement a été effectué deux fois",
+                          "je conteste les frais ajoutés sur ma facture", "le montant facturé ne correspond pas au devis"],
+          "livraison": ["le colis n'est jamais arrivé", "le livreur a déposé le paquet à la mauvaise adresse",
+                        "la livraison a plus de dix jours de retard", "le suivi du colis ne bouge plus"],
+          "résiliation": ["je souhaite résilier mon contrat", "merci de mettre fin à mon abonnement",
+                          "je demande la clôture de mon compte", "je ne veux plus de votre service et demande la résiliation"],
+          "technique": ["l'application plante au démarrage", "la box redémarre sans arrêt",
+                        "impossible de me connecter depuis la mise à jour", "le service coupe toutes les heures"],
+      }
+      remplissage = ["je suis client depuis plusieurs années", "j'ai déjà appelé votre service la semaine dernière",
+                     "votre conseiller m'a demandé d'écrire", "je vous remercie de votre attention", "vous trouverez mes coordonnées ci-dessous",
+                     "j'espère une réponse rapide", "mon numéro de client figure en pièce jointe", "je reste disponible pour tout renseignement",
+                     "la situation dure depuis un moment", "je vous contacte au sujet de mon dossier", "votre facture précédente était correcte",
+                     "la livraison précédente s'était bien passée", "je ne souhaite pas résilier pour l'instant", "le service technique avait été efficace"]
+
+
+      def courriel():
+          c = rng.integers(4)
+          n = rng.integers(6, 30)
+          phrases = list(rng.choice(remplissage, n))
+          phrases.insert(int(rng.beta(5, 2) * (n + 1)), rng.choice(cles[categories[c]]))   # la demande plutôt vers la fin
+          return " . ".join(phrases) + " .", c
+
+
+      messages_courts, etiquettes_courtes = [], []                   # les données d'entraînement : des messages courts
+      for _ in range(1500):
+          c = rng.integers(4)
+          messages_courts.append(rng.choice(cles[categories[c]]) + " . " + " . ".join(rng.choice(remplissage, rng.integers(0, 3))))
+          etiquettes_courtes.append(c)
+      documents = [courriel() for _ in range(800)]
+      textes = [d for d, _ in documents]
+      y = np.array([c for _, c in documents])
+      longueurs = [len(t.split()) for t in textes]
+      print(f"Longueur médiane : {np.median(longueurs):.0f} mots ; {np.mean(np.array(longueurs) > 64):.0%} des courriels dépassent 64 mots")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un classifieur entraîné sur les messages courts (TF-IDF et régression logistique, ou un modèle du Hub ajusté en local), qui ne reçoit **jamais plus de 64 mots**.
+      2. Quatre stratégies pour les documents longs : garder le **début**, garder la **fin**, **fenêtres glissantes** avec moyenne des probabilités, fenêtres avec la décision de la fenêtre **la plus confiante**.
+      3. L'évaluation : exactitude de chaque stratégie, et nombre de passages dans le modèle (coût).
+      4. L'effet de la taille des fenêtres et du chevauchement.
+      5. Une classe `PipelineDocumentsLongs` avec `preprocess`, `_forward` et `postprocess`, qui renvoie l'équipe et un score, et signale les cas incertains.
+      6. En local, la même démarche avec un pipeline `transformers` (`zero-shot-classification` ou un modèle ajusté) et `return_overflowing_tokens=True, stride=...` dans le tokenizer.
+
+      **Bonus** : repérez les courriels qui contiennent deux demandes de catégories différentes et proposez une sortie multi-étiquettes.
+    objectives:
+      - Contourner la limite de contexte d'un modèle
+      - Agréger des prédictions de fenêtres
+      - Structurer un pipeline réutilisable
+    deliverables:
+      - Le notebook avec les stratégies et leur comparaison
+      - La classe de pipeline et une note de recommandation
+    criteria:
+      - {label: Classifieur limité à 64 mots, points: 20}
+      - {label: Quatre stratégies implémentées, points: 30}
+      - {label: Évaluation et analyse du coût, points: 25}
+      - {label: Pipeline et note, points: 25}
+    solution: |
+      **Résultats de référence** : garder le début ne fonctionne qu'une fois sur deux, puisque la demande arrive souvent vers la fin. Garder la fin fait beaucoup mieux, et les fenêtres glissantes classent presque tous les courriels, au prix de plusieurs passages dans le modèle.
+
+      ```python
+      from sklearn.feature_extraction.text import TfidfVectorizer
+      from sklearn.linear_model import LogisticRegression
+
+      vectoriseur = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True).fit(messages_courts)
+      classifieur = LogisticRegression(max_iter=1000).fit(vectoriseur.transform(messages_courts), etiquettes_courtes)
+      LIMITE = 64
+
+
+      def predire(morceaux):
+          assert all(len(m.split()) <= LIMITE for m in morceaux)
+          return classifieur.predict_proba(vectoriseur.transform(morceaux))
+
+
+      def fenetres(mots, taille=LIMITE, pas=32):
+          sortie, debut = [], 0
+          while True:
+              sortie.append(" ".join(mots[debut:debut + taille]))
+              if debut + taille >= len(mots):
+                  return sortie
+              debut += pas
+
+
+      def classer(texte, strategie):
+          mots = texte.split()
+          if strategie == "début":
+              return predire([" ".join(mots[:LIMITE])])[0].argmax(), 1
+          if strategie == "fin":
+              return predire([" ".join(mots[-LIMITE:])])[0].argmax(), 1
+          probas = predire(fenetres(mots))
+          if strategie == "moyenne":
+              return probas.mean(axis=0).argmax(), len(probas)
+          return probas[probas.max(axis=1).argmax()].argmax(), len(probas)
+
+
+      exactitudes = {}
+      for strategie in ["début", "fin", "moyenne", "fenêtre la plus confiante"]:
+          sorties = [classer(t, strategie) for t in textes]
+          exactitudes[strategie] = np.mean([p == c for (p, _), c in zip(sorties, y)])
+          passages = np.mean([n for _, n in sorties])
+          print(f"{strategie:<26} : exactitude {exactitudes[strategie]:.1%}, {passages:.1f} passage(s) par courriel")
+
+
+      class PipelineDocumentsLongs:
+          def __init__(self, seuil=0.5):
+              self.seuil = seuil
+
+          def preprocess(self, texte):
+              return fenetres(texte.split())
+
+          def _forward(self, morceaux):
+              return predire(morceaux)
+
+          def postprocess(self, probas):
+              meilleure = probas[probas.max(axis=1).argmax()]
+              score = float(meilleure.max())
+              return {"equipe": categories[int(meilleure.argmax())], "score": round(score, 3), "incertain": score < self.seuil}
+
+          def __call__(self, texte):
+              return self.postprocess(self._forward(self.preprocess(texte)))
+
+
+      print(PipelineDocumentsLongs()(textes[0]), "| attendu :", categories[y[0]])
+      print(f"Meilleure stratégie : {max(exactitudes, key=exactitudes.get)}")
+      ```
+
+      **Points d'attention**
+
+      - Le modèle n'est **jamais** appelé sur plus de 64 mots : l'assertion le garantit, comme la limite réelle d'un Transformer.
+      - La stratégie « fin » est un bon compromis quand la structure des documents est connue : un seul passage, une bonne exactitude.
+      - Les fenêtres coûtent plusieurs passages par document : sur des millions de courriels, ce coût compte. Un chevauchement plus faible réduit le nombre de fenêtres.
+      - La **moyenne** est diluée par les fenêtres sans demande (formules de politesse) ; la **fenêtre la plus confiante** va droit à la phrase décisive, mais elle est sensible à une seule phrase trompeuse.

@@ -1,0 +1,938 @@
+# Module 7, chapitre 2 : Tokenization
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur la tokenization par sous-mots, l'algorithme BPE et l'impact des jetons sur le coût et le contexte des LLM.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-mots
+    title: Un découpage en mots et ponctuation
+    difficulty: facile
+    objective: Écrire un pré-découpage par expression régulière.
+    statement: |
+      Écrivez `decouper(texte)` qui renvoie la liste des jetons : chaque suite de caractères de mot (`\w+`) est un jeton, et chaque signe de ponctuation (tout caractère qui n'est ni un caractère de mot ni un espace) est un jeton à lui seul. Les espaces disparaissent.
+    starter_code: |
+      def decouper(texte):
+          return texte.split()
+
+
+      print(decouper("Livré hier, 3 jours de retard !"))
+    hints:
+      - "Le module `re` et la fonction `re.findall`."
+      - "Deux alternatives : `\\w+` ou `[^\\w\\s]`."
+      - "`re.findall(r\"\\w+|[^\\w\\s]\", texte)`."
+    solution: |
+      import re
+
+
+      def decouper(texte):
+          return re.findall(r"\w+|[^\w\s]", texte)
+
+
+      print(decouper("Livré hier, 3 jours de retard !"))
+    explanations:
+      1: "Le module des expressions régulières."
+      4: "La fonction reçoit un texte."
+      5: "Soit une suite de caractères de mot, soit un seul signe qui n'est ni un mot ni un espace."
+      8: "Affiche ['Livré', 'hier', ',', '3', 'jours', 'de', 'retard', '!']."
+    check: |
+      assert decouper("Livré hier, 3 jours de retard !") == ["Livré", "hier", ",", "3", "jours", "de", "retard", "!"]
+      assert decouper("l'été...") == ["l", "'", "été", ".", ".", "."]
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-cout
+    title: Le coût d'une requête
+    difficulty: facile
+    objective: Chiffrer un appel de LLM facturé au jeton.
+    statement: |
+      Les API facturent séparément les jetons d'entrée et de sortie, avec des prix exprimés **par million de jetons**. Écrivez `cout(jetons_entree, jetons_sortie, prix_entree, prix_sortie)` qui renvoie le coût en euros.
+    starter_code: |
+      def cout(jetons_entree, jetons_sortie, prix_entree, prix_sortie):
+          return (jetons_entree + jetons_sortie) * prix_entree
+
+
+      print(round(cout(3000, 500, 2.5, 10.0), 5))
+    hints:
+      - "Chaque type de jeton a son prix."
+      - "Les prix sont donnés pour un million de jetons : divisez par `1_000_000`."
+      - "`(jetons_entree * prix_entree + jetons_sortie * prix_sortie) / 1e6`."
+    solution: |
+      def cout(jetons_entree, jetons_sortie, prix_entree, prix_sortie):
+          return (jetons_entree * prix_entree + jetons_sortie * prix_sortie) / 1_000_000
+
+
+      print(round(cout(3000, 500, 2.5, 10.0), 5))
+    explanations:
+      1: "La fonction reçoit les nombres de jetons et les prix par million."
+      2: "Chaque volume est multiplié par son prix, le tout ramené à l'unité."
+      5: "Affiche 0.0125 - un peu plus d'un centime."
+    check: |
+      assert abs(cout(3000, 500, 2.5, 10.0) - 0.0125) < 1e-12
+      assert abs(cout(1_000_000, 0, 3.0, 15.0) - 3.0) < 1e-12 and abs(cout(0, 2_000_000, 3.0, 15.0) - 30.0) < 1e-12
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-paires
+    title: Compter les paires adjacentes
+    difficulty: facile
+    objective: Écrire la première étape de BPE.
+    statement: |
+      Écrivez `compter_paires(mots)` qui reçoit une liste de mots, chacun étant une **liste de symboles**, et renvoie un `Counter` des paires de symboles adjacents sur l'ensemble des mots.
+    starter_code: |
+      from collections import Counter
+
+
+      def compter_paires(mots):
+          return Counter(s for m in mots for s in m)
+
+
+      mots = [list("bas"), list("basse"), list("base")]
+      print(compter_paires(mots).most_common(3))
+    hints:
+      - "Pour chaque mot, `zip(m, m[1:])` donne les paires adjacentes."
+      - "Ajoutez chaque paire au compteur : `paires[(a, b)] += 1`."
+      - "Ou bien : `Counter(p for m in mots for p in zip(m, m[1:]))`."
+    solution: |
+      from collections import Counter
+
+
+      def compter_paires(mots):
+          paires = Counter()
+          for m in mots:
+              for a, b in zip(m, m[1:]):
+                  paires[(a, b)] += 1
+          return paires
+
+
+      mots = [list("bas"), list("basse"), list("base")]
+      print(compter_paires(mots).most_common(3))
+    explanations:
+      1: "Un dictionnaire spécialisé dans le comptage."
+      4: "La fonction reçoit des mots découpés en symboles."
+      5: "Le compteur des paires."
+      6: "Pour chaque mot."
+      7: "Pour chaque paire de symboles voisins."
+      8: "Une occurrence de plus."
+      9: "Renvoie le compteur."
+      12: "Trois mots découpés en lettres."
+      13: "Affiche [(('b', 'a'), 3), (('a', 's'), 3), (('s', 's'), 1)]."
+    check: |
+      from collections import Counter
+      p = compter_paires([list("bas"), list("basse"), list("base")])
+      assert p[("b", "a")] == 3 and p[("a", "s")] == 3 and p[("s", "e")] == 2 and p[("s", "s")] == 1
+      assert sum(p.values()) == 2 + 4 + 3 and compter_paires([["x"]]) == Counter()
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-fusion
+    title: Appliquer une fusion
+    difficulty: intermediaire
+    objective: Écrire la deuxième étape de BPE.
+    statement: |
+      Écrivez `fusionner(symboles, a, b)` qui renvoie une **nouvelle** liste où chaque occurrence de `a` immédiatement suivi de `b` est remplacée par le symbole `a + b`. Le parcours se fait de gauche à droite et une fusion consomme les deux symboles (dans `["s", "s", "s"]`, la fusion de `"s"` et `"s"` donne `["ss", "s"]`).
+    starter_code: |
+      def fusionner(symboles, a, b):
+          return [s for s in symboles if s != b]
+
+
+      print(fusionner(list("bassesse"), "s", "s"))
+    hints:
+      - "Parcourez avec un indice `i` et une boucle `while i < len(symboles)`."
+      - "Si `symboles[i] == a` et `symboles[i + 1] == b` (vérifiez que `i + 1` existe), ajoutez `a + b` et avancez de 2."
+      - "Sinon, ajoutez `symboles[i]` et avancez de 1."
+    solution: |
+      def fusionner(symboles, a, b):
+          sortie, i = [], 0
+          while i < len(symboles):
+              if i < len(symboles) - 1 and symboles[i] == a and symboles[i + 1] == b:
+                  sortie.append(a + b)
+                  i += 2
+              else:
+                  sortie.append(symboles[i])
+                  i += 1
+          return sortie
+
+
+      print(fusionner(list("bassesse"), "s", "s"))
+    explanations:
+      1: "La fonction reçoit des symboles et la paire à fusionner."
+      2: "La nouvelle liste et la position courante."
+      3: "Tant qu'il reste des symboles."
+      4: "Si la paire commence ici."
+      5: "Les deux symboles deviennent un seul."
+      6: "On saute les deux."
+      7: "Sinon."
+      8: "Le symbole est recopié tel quel."
+      9: "On avance d'un symbole."
+      10: "Renvoie la nouvelle liste."
+      13: "Affiche ['b', 'a', 'ss', 'e', 'ss', 'e']."
+    check: |
+      assert fusionner(list("bassesse"), "s", "s") == ["b", "a", "ss", "e", "ss", "e"]
+      assert fusionner(["s", "s", "s"], "s", "s") == ["ss", "s"]
+      assert fusionner(["ba", "s", "s"], "ba", "s") == ["bas", "s"]
+      x = ["a", "b"]; fusionner(x, "a", "b"); assert x == ["a", "b"], "La liste reçue ne doit pas être modifiée."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-entrainer
+    title: Entraîner un BPE
+    difficulty: intermediaire
+    objective: Assembler l'algorithme d'apprentissage des fusions.
+    statement: |
+      Écrivez `entrainer(mots, n_fusions)` : `mots` est une liste de chaînes. Découpez chaque mot en caractères, puis répétez `n_fusions` fois : comptez les paires (fonction `compter_paires` fournie), prenez la plus fréquente avec `most_common(1)` (s'il n'y en a plus, arrêtez), appliquez-la à tous les mots avec `fusionner` (fournie) et ajoutez-la à la liste des fusions. Renvoyez `(fusions, mots_decoupes)`.
+    starter_code: |
+      from collections import Counter
+
+
+      def compter_paires(mots):
+          return Counter(p for m in mots for p in zip(m, m[1:]))
+
+
+      def fusionner(symboles, a, b):
+          sortie, i = [], 0
+          while i < len(symboles):
+              if i < len(symboles) - 1 and symboles[i] == a and symboles[i + 1] == b:
+                  sortie.append(a + b)
+                  i += 2
+              else:
+                  sortie.append(symboles[i])
+                  i += 1
+          return sortie
+
+
+      def entrainer(mots, n_fusions):
+          return [], [list(m) for m in mots]
+
+
+      fusions, decoupes = entrainer(["bas", "basse", "bassin", "base", "bassine"], 3)
+      print(fusions)
+      print(decoupes)
+    hints:
+      - "`decoupes = [list(m) for m in mots]` au départ."
+      - "`paires = compter_paires(decoupes)` puis `(a, b), _ = paires.most_common(1)[0]`."
+      - "`decoupes = [fusionner(m, a, b) for m in decoupes]` et `fusions.append((a, b))`."
+    solution: |
+      from collections import Counter
+
+
+      def compter_paires(mots):
+          return Counter(p for m in mots for p in zip(m, m[1:]))
+
+
+      def fusionner(symboles, a, b):
+          sortie, i = [], 0
+          while i < len(symboles):
+              if i < len(symboles) - 1 and symboles[i] == a and symboles[i + 1] == b:
+                  sortie.append(a + b)
+                  i += 2
+              else:
+                  sortie.append(symboles[i])
+                  i += 1
+          return sortie
+
+
+      def entrainer(mots, n_fusions):
+          decoupes = [list(m) for m in mots]
+          fusions = []
+          for _ in range(n_fusions):
+              paires = compter_paires(decoupes)
+              if not paires:
+                  break
+              (a, b), _ = paires.most_common(1)[0]
+              decoupes = [fusionner(m, a, b) for m in decoupes]
+              fusions.append((a, b))
+          return fusions, decoupes
+
+
+      fusions, decoupes = entrainer(["bas", "basse", "bassin", "base", "bassine"], 3)
+      print(fusions)
+      print(decoupes)
+    explanations:
+      1: "Le compteur."
+      4: "Compte les paires adjacentes de tous les mots."
+      5: "Les paires de chaque mot, comptées ensemble."
+      8: "Applique une fusion à un mot."
+      9: "La nouvelle liste et la position courante."
+      10: "Tant qu'il reste des symboles."
+      11: "Si la paire commence ici."
+      12: "Les deux symboles deviennent un seul."
+      13: "On saute les deux."
+      14: "Sinon."
+      15: "Le symbole est recopié."
+      16: "On avance d'un symbole."
+      17: "Renvoie le mot fusionné."
+      20: "La fonction reçoit les mots et le nombre de fusions."
+      21: "Chaque mot est d'abord une suite de caractères."
+      22: "La liste des fusions apprises, dans l'ordre."
+      23: "Autant de tours que de fusions demandées."
+      24: "Les paires du découpage actuel."
+      25: "S'il n'y a plus de paire."
+      26: "On s'arrête."
+      27: "La paire la plus fréquente."
+      28: "Elle est appliquée à tous les mots."
+      29: "Elle rejoint la liste des fusions."
+      30: "Renvoie les fusions et le découpage final."
+      33: "Trois fusions sur cinq mots."
+      34: "Affiche [('b', 'a'), ('ba', 's'), ('bas', 's')]."
+      35: "Affiche le découpage final des cinq mots."
+    check: |
+      f, d = entrainer(["bas", "basse", "bassin", "base", "bassine"], 3)
+      assert f == [("b", "a"), ("ba", "s"), ("bas", "s")], f"Fusions : {f}."
+      assert d[1] == ["bass", "e"] and d[0] == ["bas"]
+      f2, d2 = entrainer(["ab"], 5)
+      assert f2 == [("a", "b")] and d2 == [["ab"]], "Arrêtez quand il n'y a plus de paire."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-wordpiece
+    title: Le découpage WordPiece
+    difficulty: intermediaire
+    objective: Appliquer la règle du plus long préfixe.
+    statement: |
+      Écrivez `wordpiece(mot, vocabulaire)` : en partant du début du mot, prenez le **plus long** morceau présent dans le vocabulaire ; les morceaux qui ne commencent pas le mot sont cherchés avec le préfixe `##`. Si à une position aucun morceau ne convient (même d'une lettre), renvoyez `["[UNK]"]`.
+    starter_code: |
+      def wordpiece(mot, vocabulaire):
+          return [mot] if mot in vocabulaire else ["[UNK]"]
+
+
+      vocabulaire = {"jou", "##er", "##ons", "##eur", "##s", "dé", "##ménag", "##ement", "##e"}
+      print(wordpiece("jouer", vocabulaire), wordpiece("joueurs", vocabulaire), wordpiece("déménagement", vocabulaire))
+    hints:
+      - "Gardez une position `debut` ; cherchez `fin` de `len(mot)` à `debut + 1` en décroissant."
+      - "Le morceau candidat est `mot[debut:fin]`, précédé de `##` si `debut > 0`."
+      - "Si aucun candidat ne figure dans le vocabulaire, renvoyez `[\"[UNK]\"]`."
+    solution: |
+      def wordpiece(mot, vocabulaire):
+          morceaux, debut = [], 0
+          while debut < len(mot):
+              for fin in range(len(mot), debut, -1):
+                  candidat = ("##" if debut > 0 else "") + mot[debut:fin]
+                  if candidat in vocabulaire:
+                      morceaux.append(candidat)
+                      debut = fin
+                      break
+              else:
+                  return ["[UNK]"]
+          return morceaux
+
+
+      vocabulaire = {"jou", "##er", "##ons", "##eur", "##s", "dé", "##ménag", "##ement", "##e"}
+      print(wordpiece("jouer", vocabulaire), wordpiece("joueurs", vocabulaire), wordpiece("déménagement", vocabulaire))
+    explanations:
+      1: "La fonction reçoit un mot et le vocabulaire."
+      2: "Les morceaux trouvés et la position courante."
+      3: "Tant que le mot n'est pas entièrement découpé."
+      4: "Du morceau le plus long au plus court."
+      5: "Le candidat, préfixé par ## s'il ne commence pas le mot."
+      6: "S'il est dans le vocabulaire."
+      7: "On le garde."
+      8: "On avance après lui."
+      9: "Et on passe à la suite du mot."
+      10: "Si aucun candidat n'a convenu."
+      11: "Le mot ne peut pas être découpé."
+      12: "Renvoie les morceaux."
+      15: "Un petit vocabulaire WordPiece."
+      16: "Affiche ['jou', '##er'] ['jou', '##eur', '##s'] ['dé', '##ménag', '##ement']."
+    check: |
+      v = {"jou", "##er", "##ons", "##eur", "##s", "dé", "##ménag", "##ement", "##e"}
+      assert wordpiece("jouer", v) == ["jou", "##er"] and wordpiece("joueurs", v) == ["jou", "##eur", "##s"]
+      assert wordpiece("déménagement", v) == ["dé", "##ménag", "##ement"]
+      assert wordpiece("jouxte", v) == ["[UNK]"] and wordpiece("jou", v) == ["jou"]
+      assert wordpiece("abc", {"a", "ab", "##c", "##bc"}) == ["ab", "##c"], "Prenez toujours le plus long préfixe."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-encoder
+    title: Encoder avec des fusions apprises
+    difficulty: avance
+    objective: Tokeniser un texte nouveau avec un BPE entraîné.
+    statement: |
+      Écrivez `encoder(texte, fusions, vocabulaire)` : découpez le texte en mots avec `texte.split()`, découpez chaque mot en caractères, appliquez **toutes** les fusions **dans l'ordre** (fonction `fusionner` fournie), puis renvoyez la liste des identifiants : `vocabulaire` est un dictionnaire jeton → identifiant, et un jeton absent reçoit l'identifiant de `"<inconnu>"`.
+    starter_code: |
+      def fusionner(symboles, a, b):
+          sortie, i = [], 0
+          while i < len(symboles):
+              if i < len(symboles) - 1 and symboles[i] == a and symboles[i + 1] == b:
+                  sortie.append(a + b)
+                  i += 2
+              else:
+                  sortie.append(symboles[i])
+                  i += 1
+          return sortie
+
+
+      def encoder(texte, fusions, vocabulaire):
+          return [vocabulaire.get(m, vocabulaire["<inconnu>"]) for m in texte.split()]
+
+
+      fusions = [("b", "a"), ("ba", "s"), ("bas", "s"), ("e", "r")]
+      jetons = ["<inconnu>", "a", "b", "e", "i", "n", "r", "s", "ba", "bas", "bass", "er"]
+      vocabulaire = {j: i for i, j in enumerate(jetons)}
+      print(encoder("basse baser bassin", fusions, vocabulaire))
+    hints:
+      - "Pour chaque mot : `symboles = list(mot)` puis `for a, b in fusions: symboles = fusionner(symboles, a, b)`."
+      - "L'ordre des fusions compte : appliquez-les exactement dans l'ordre de la liste."
+      - "`vocabulaire.get(j, vocabulaire[\"<inconnu>\"])` pour chaque jeton."
+    solution: |
+      def fusionner(symboles, a, b):
+          sortie, i = [], 0
+          while i < len(symboles):
+              if i < len(symboles) - 1 and symboles[i] == a and symboles[i + 1] == b:
+                  sortie.append(a + b)
+                  i += 2
+              else:
+                  sortie.append(symboles[i])
+                  i += 1
+          return sortie
+
+
+      def encoder(texte, fusions, vocabulaire):
+          ids = []
+          for mot in texte.split():
+              symboles = list(mot)
+              for a, b in fusions:
+                  symboles = fusionner(symboles, a, b)
+              ids += [vocabulaire.get(j, vocabulaire["<inconnu>"]) for j in symboles]
+          return ids
+
+
+      fusions = [("b", "a"), ("ba", "s"), ("bas", "s"), ("e", "r")]
+      jetons = ["<inconnu>", "a", "b", "e", "i", "n", "r", "s", "ba", "bas", "bass", "er"]
+      vocabulaire = {j: i for i, j in enumerate(jetons)}
+      print(encoder("basse baser bassin", fusions, vocabulaire))
+    explanations:
+      1: "Applique une fusion à un mot."
+      2: "La nouvelle liste et la position courante."
+      3: "Tant qu'il reste des symboles."
+      4: "Si la paire commence ici."
+      5: "Les deux symboles deviennent un seul."
+      6: "On saute les deux."
+      7: "Sinon."
+      8: "Le symbole est recopié."
+      9: "On avance d'un symbole."
+      10: "Renvoie le mot fusionné."
+      13: "La fonction reçoit le texte, les fusions et le vocabulaire."
+      14: "La liste des identifiants."
+      15: "Pour chaque mot du texte."
+      16: "Le mot découpé en caractères."
+      17: "Pour chaque fusion, dans l'ordre d'apprentissage."
+      18: "On l'applique."
+      19: "Les identifiants des jetons, ou celui de <inconnu>."
+      20: "Renvoie tous les identifiants."
+      23: "Quatre fusions apprises."
+      24: "Les jetons du vocabulaire."
+      25: "Chaque jeton reçoit un identifiant."
+      26: "Affiche [10, 3, 9, 11, 10, 4, 5]."
+    check: |
+      assert encoder("basse baser bassin", fusions, vocabulaire) == [10, 3, 9, 11, 10, 4, 5]
+      assert encoder("abz", fusions, vocabulaire) == [1, 2, 0], "Un caractère inconnu reçoit l'identifiant de <inconnu>."
+      assert encoder("bas", [("a", "s"), ("b", "a")], {"<inconnu>": 0, "b": 1, "as": 2, "ba": 3, "s": 4}) == [1, 2], "Respectez l'ordre des fusions."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-morceaux
+    title: Découper un long document en morceaux
+    difficulty: avance
+    objective: Respecter une limite de jetons sans rien perdre.
+    statement: |
+      Un document de `n` jetons dépasse la limite d'un modèle. Écrivez `morceaux(jetons, taille, chevauchement)` qui renvoie une liste de morceaux de **au plus** `taille` jetons ; chaque morceau commence `taille − chevauchement` jetons après le précédent, et le dernier morceau doit contenir la fin du document. Levez une `ValueError` si `chevauchement >= taille`.
+    starter_code: |
+      def morceaux(jetons, taille, chevauchement):
+          return [jetons[:taille]]
+
+
+      doc = list(range(10))
+      print(morceaux(doc, 4, 1))
+    hints:
+      - "Le pas est `taille - chevauchement` ; il doit être positif."
+      - "Parcourez les débuts avec `range(0, len(jetons), pas)` et prenez `jetons[debut:debut + taille]`."
+      - "Arrêtez dès qu'un morceau atteint la fin du document, pour ne pas produire de morceau inclus dans le précédent."
+    solution: |
+      def morceaux(jetons, taille, chevauchement):
+          if chevauchement >= taille:
+              raise ValueError("Le chevauchement doit être plus petit que la taille")
+          pas, resultat = taille - chevauchement, []
+          for debut in range(0, len(jetons), pas):
+              resultat.append(jetons[debut:debut + taille])
+              if debut + taille >= len(jetons):
+                  break
+          return resultat
+
+
+      doc = list(range(10))
+      print(morceaux(doc, 4, 1))
+    explanations:
+      1: "La fonction reçoit les jetons, la taille maximale et le chevauchement."
+      2: "Un chevauchement trop grand empêcherait d'avancer."
+      3: "On le signale."
+      4: "Le décalage entre deux morceaux et la liste des morceaux."
+      5: "Pour chaque début de morceau."
+      6: "Le morceau, d'au plus taille jetons."
+      7: "S'il atteint la fin du document."
+      8: "On s'arrête."
+      9: "Renvoie les morceaux."
+      12: "Un document de 10 jetons."
+      13: "Affiche [[0, 1, 2, 3], [3, 4, 5, 6], [6, 7, 8, 9]]."
+    check: |
+      assert morceaux(list(range(10)), 4, 1) == [[0, 1, 2, 3], [3, 4, 5, 6], [6, 7, 8, 9]]
+      r = morceaux(list(range(11)), 4, 0)
+      assert r == [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10]] and morceaux([1, 2], 5, 2) == [[1, 2]]
+      try:
+          morceaux([1, 2, 3], 2, 2)
+          assert False, "Un chevauchement égal à la taille doit lever une ValueError."
+      except ValueError:
+          pass
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Pourquoi les modèles modernes utilisent-ils des sous-mots ?
+        choices:
+          - text: Ils évitent les mots inconnus tout en gardant des séquences raisonnablement courtes.
+            correct: true
+          - text: Ils réduisent le vocabulaire à 26 lettres.
+          - text: Ils suppriment la ponctuation.
+          - text: Ils traduisent le texte en anglais.
+        explanation: C'est le compromis entre mots et caractères.
+        review: theorie
+      - type: single
+        prompt: Quelle est l'étape répétée de l'apprentissage BPE ?
+        choices:
+          - text: Fusionner la paire de symboles adjacents la plus fréquente.
+            correct: true
+          - text: Supprimer le mot le plus rare.
+          - text: Trier le vocabulaire par ordre alphabétique.
+          - text: Couper chaque mot en deux.
+        explanation: Les fusions sont ensuite appliquées dans le même ordre au texte nouveau.
+        review: theorie
+      - type: single
+        prompt: "Que signifie le préfixe ## dans WordPiece ?"
+        choices:
+          - text: Le morceau continue un mot commencé avant.
+            correct: true
+          - text: Le morceau est un nombre.
+          - text: Le morceau est inconnu.
+          - text: Le morceau est un mot vide.
+        explanation: "« jouer » devient « jou », « ##er »."
+        review: explications
+      - type: single
+        prompt: Que coûte une requête de 2 000 jetons d'entrée et 1 000 de sortie à 3 € et 15 € le million ?
+        choices:
+          - text: 0,021 €
+            correct: true
+          - text: 0,018 €
+          - text: 21 €
+          - text: 0,0045 €
+        explanation: (2 000 × 3 + 1 000 × 15) / 1 000 000 = 0,021 €.
+        review: explications
+      - type: single
+        prompt: Pourquoi un texte français coûte-t-il souvent plus de jetons que sa traduction anglaise ?
+        choices:
+          - text: Les tokenizers sont surtout entraînés sur de l'anglais.
+            correct: true
+          - text: Le français a plus de lettres.
+          - text: Les accents sont interdits.
+          - text: Les API facturent plus cher le français.
+        explanation: Les mots français sont découpés en morceaux plus petits.
+        review: demo
+      - type: single
+        prompt: Que risque-t-on en envoyant un document trop long à un modèle ?
+        choices:
+          - text: Une troncature silencieuse qui fait disparaître une partie du texte.
+            correct: true
+          - text: Une traduction automatique.
+          - text: Un résumé plus précis.
+          - text: Aucun risque.
+        explanation: Vérifiez toujours la longueur, ou découpez le document.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Qu'est-ce qu'un jeton (token) ?
+        choices:
+          - text: L'unité de texte, associée à un identifiant, que lit et produit un modèle.
+            correct: true
+          - text: Toujours un mot entier.
+          - text: Toujours un caractère.
+          - text: Une clé d'API.
+        explanation: Selon le tokenizer, un jeton peut être un mot, un morceau de mot ou un signe.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import re
+          print(len(re.findall(r"\w+|[^\w\s]", "Bonjour, monde !")))
+        choices:
+          - text: "4"
+            correct: true
+          - text: "2"
+          - text: "3"
+          - text: "16"
+        explanation: Bonjour, la virgule, monde et le point d'exclamation.
+        review: explications
+      - type: single
+        prompt: Quel est l'inconvénient d'une tokenization par caractères ?
+        choices:
+          - text: Des séquences très longues, plus coûteuses à traiter.
+            correct: true
+          - text: Des mots inconnus fréquents.
+          - text: Un vocabulaire énorme.
+          - text: L'impossibilité de traiter les accents.
+        explanation: Elle n'a en revanche aucun mot inconnu.
+        review: theorie
+      - type: single
+        prompt: Pour tokeniser un texte nouveau avec BPE, comment applique-t-on les fusions ?
+        choices:
+          - text: Toutes, dans l'ordre où elles ont été apprises.
+            correct: true
+          - text: Dans l'ordre alphabétique.
+          - text: Seulement la dernière.
+          - text: Dans un ordre aléatoire.
+        explanation: Un ordre différent peut donner un autre découpage.
+        review: code
+      - type: single
+        prompt: Pourquoi les tokenizers par octets n'ont-ils jamais de jeton inconnu ?
+        choices:
+          - text: Leur vocabulaire de départ contient les 256 octets possibles.
+            correct: true
+          - text: Ils ignorent les caractères rares.
+          - text: Ils traduisent tout en anglais.
+          - text: Ils utilisent un dictionnaire de tous les mots.
+        explanation: Tout texte encodé en UTF-8 est une suite d'octets.
+        review: code
+      - type: single
+        prompt: Que contient la fenêtre de contexte d'un appel de LLM ?
+        choices:
+          - text: La consigne, l'historique, les documents fournis et la réponse générée.
+            correct: true
+          - text: Seulement la question de l'utilisateur.
+          - text: Seulement la réponse.
+          - text: Les poids du modèle.
+        explanation: Tout se compte en jetons, réponse comprise.
+        review: theorie
+      - type: single
+        prompt: Avec un vocabulaire plus grand, que deviennent les séquences ?
+        choices:
+          - text: Plus courtes, mais les couches d'embedding et de sortie grossissent.
+            correct: true
+          - text: Plus longues.
+          - text: Identiques.
+          - text: Elles contiennent plus de jetons inconnus.
+        explanation: Les modèles actuels utilisent de 32 000 à 200 000 jetons.
+        review: demo
+      - type: single
+        prompt: Comment compter précisément les jetons d'une requête destinée à un modèle donné ?
+        choices:
+          - text: Avec le tokenizer de ce modèle.
+            correct: true
+          - text: En divisant le nombre de mots par 2.
+          - text: Avec le tokenizer de n'importe quel autre modèle.
+          - text: En comptant les espaces.
+        explanation: L'estimation par les caractères suffit pour un ordre de grandeur, pas pour une limite stricte.
+        review: explications
+      - type: single
+        prompt: Pourquoi les LLM se trompent-ils parfois sur des calculs avec de grands nombres ?
+        choices:
+          - text: Entre autres, les nombres sont découpés en jetons arbitraires.
+            correct: true
+          - text: Les nombres sont supprimés par la tokenization.
+          - text: Les LLM ne voient pas les chiffres.
+          - text: Les nombres comptent pour zéro jeton.
+        explanation: « 1234567 » peut devenir « 123 », « 456 », « 7 ».
+        review: theorie
+      - type: single
+        prompt: Un document de 1 000 jetons est découpé en morceaux de 300 avec un chevauchement de 50. Quel est le décalage entre deux morceaux ?
+        choices:
+          - text: "250 jetons"
+            correct: true
+          - text: "300 jetons"
+          - text: "350 jetons"
+          - text: "50 jetons"
+        explanation: Le décalage vaut taille − chevauchement.
+        review: explications
+      - type: multiple
+        prompt: Quels éléments augmentent le nombre de jetons d'une requête ?
+        choices:
+          - text: Un historique de conversation long.
+            correct: true
+          - text: Du JSON ou du code avec beaucoup de symboles.
+            correct: true
+          - text: Une langue peu représentée dans l'entraînement du tokenizer.
+            correct: true
+          - text: Un prix par jeton plus bas.
+        explanation: Le prix change le coût, pas le nombre de jetons.
+        review: theorie
+      - type: truefalse
+        prompt: Deux modèles différents découpent toujours un même texte en un même nombre de jetons.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: Chaque modèle a son propre tokenizer.
+        review: explications
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m07-c02-tp-budget
+    kind: tp
+    title: Le budget de jetons d'un assistant documentaire
+    expected: "Coût mensuel estimé :"
+    estimated_hours: 1.25
+    context: |
+      Un cabinet comptable prépare un assistant qui répond aux questions de ses collaborateurs en s'appuyant sur des fiches internes. Chaque requête contient une consigne système, l'historique de la conversation, des fiches choisies selon leur pertinence et la question. Le modèle retenu a un contexte de **16 000 jetons** et il faut réserver **1 000 jetons** pour la réponse. Vous établissez le budget de jetons et le coût (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(321)
+      consigne = ("Tu es l'assistant du cabinet. Réponds uniquement à partir des fiches fournies, cite la fiche utilisée, "
+                  "et réponds « je ne sais pas » si l'information manque. ") * 3
+      themes = ["TVA", "bilan", "paie", "déclaration", "amortissement", "frais", "facture", "social"]
+      fiches = pd.DataFrame({
+          "fiche": [f"F{i:03d}" for i in range(40)],
+          "theme": rng.choice(themes, 40),
+          "caracteres": rng.integers(1500, 9000, 40),
+      })
+      questions = pd.DataFrame({
+          "question": [f"Q{i}" for i in range(6)],
+          "caracteres_question": rng.integers(80, 400, 6),
+          "caracteres_historique": [0, 1200, 3500, 8000, 15000, 30000],
+          "pertinence": [list(rng.permutation(40)[:8]) for _ in range(6)],   # fiches classées de la plus à la moins pertinente
+      })
+      usage = {"requetes_par_jour": 900, "jours_par_mois": 21, "jetons_sortie_moyens": 450,
+               "prix_entree_par_million": 2.5, "prix_sortie_par_million": 10.0}
+      print(fiches.head())
+      print(questions[["question", "caracteres_question", "caracteres_historique"]])
+      ```
+    objectives:
+      - Estimer le nombre de jetons de chaque partie d'une requête
+      - Construire une requête qui respecte la fenêtre de contexte
+      - Chiffrer le coût mensuel d'un assistant
+    steps:
+      - title: L'estimateur
+        instructions: |
+          Écrivez `estimer(caracteres)` avec 3,5 caractères par jeton pour le français. Dans un notebook, comparez cette estimation au vrai décompte de `tiktoken` sur quelques textes.
+      - title: L'assemblage
+        instructions: |
+          Pour chaque question, assemblez la requête : consigne, historique (s'il dépasse 4 000 jetons, ne gardez que les 4 000 derniers), question, puis autant de fiches que possible **dans l'ordre de pertinence**, sans dépasser 16 000 − 1 000 jetons.
+      - title: Le tableau
+        instructions: |
+          Pour chaque question, donnez le nombre de jetons de chaque partie, le nombre de fiches incluses et le total.
+      - title: Le coût
+        instructions: |
+          À partir de la moyenne des jetons d'entrée de ces questions, estimez le coût mensuel. Que se passe-t-il si l'on passe à 32 000 jetons de contexte et que l'on remplit toujours la fenêtre ?
+    deliverables:
+      - Le notebook avec l'estimateur, l'assemblage et le tableau
+      - Une recommandation de budget de quelques lignes
+    criteria:
+      - {label: Estimation des jetons, points: 20}
+      - {label: Assemblage sous contrainte, points: 35}
+      - {label: Tableau et analyse, points: 20}
+      - {label: Coût et recommandation, points: 25}
+    solution: |
+      **Résultat attendu** : les longues conversations réduisent le nombre de fiches qui tiennent dans la fenêtre (6 au lieu de 8 pour Q4) ; sans limiter l'historique, la dernière question n'aurait plus que 6 000 jetons environ pour les fiches. Le coût est dominé par les jetons d'entrée, car chaque requête remplit presque toute la fenêtre.
+
+      ```python
+      def estimer(caracteres):
+          return int(np.ceil(caracteres / 3.5))
+
+
+      limite = 16_000 - 1_000
+      jetons_consigne = estimer(len(consigne))
+      lignes = []
+      for _, q in questions.iterrows():
+          historique = min(estimer(q["caracteres_historique"]), 4_000)
+          utilise = jetons_consigne + historique + estimer(q["caracteres_question"])
+          incluses = []
+          for indice in q["pertinence"]:
+              cout_fiche = estimer(fiches.loc[indice, "caracteres"])
+              if utilise + cout_fiche <= limite:
+                  incluses.append(fiches.loc[indice, "fiche"])
+                  utilise += cout_fiche
+          lignes.append({"question": q["question"], "consigne": jetons_consigne, "historique": historique,
+                         "question_jetons": estimer(q["caracteres_question"]), "fiches": len(incluses), "total_entree": utilise})
+      budget = pd.DataFrame(lignes)
+      print(budget.to_string(index=False))
+
+      entree_moyenne = budget["total_entree"].mean()
+      requetes = usage["requetes_par_jour"] * usage["jours_par_mois"]
+      cout_requete = (entree_moyenne * usage["prix_entree_par_million"] + usage["jetons_sortie_moyens"] * usage["prix_sortie_par_million"]) / 1e6
+      print(f"Jetons d'entrée moyens : {entree_moyenne:,.0f} | coût par requête : {cout_requete:.4f} €")
+      cout_32k = (31_000 * usage["prix_entree_par_million"] + usage["jetons_sortie_moyens"] * usage["prix_sortie_par_million"]) / 1e6 * requetes
+      print(f"Avec 32 000 jetons de contexte toujours remplis : {cout_32k:,.0f} € par mois")
+      print(f"Coût mensuel estimé : {cout_requete * requetes:,.0f} €")
+      ```
+
+      **Explications**
+
+      - Les fiches sont ajoutées **par ordre de pertinence** et une fiche trop longue est sautée (la suivante, plus courte, peut encore tenir).
+      - Limiter l'historique est indispensable : sans limite, la question Q5 (30 000 caractères d'historique, environ 8 600 jetons) ne laisserait qu'environ 6 000 jetons aux fiches, soit deux ou trois fiches seulement.
+      - Doubler le contexte double presque le coût si on le remplit systématiquement : plus de contexte n'est pas toujours mieux. Mieux vaut sélectionner moins de fiches, plus pertinentes (module 8, RAG).
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m07-c02-projet-tokenizer
+    kind: projet
+    title: Un tokenizer métier entraîné sur un corpus juridique
+    expected: "Gain du tokenizer juridique :"
+    estimated_hours: 3
+    context: |
+      Un éditeur juridique développe un petit modèle de langage spécialisé dans les baux et les contrats. Son équipe se demande s'il vaut la peine d'entraîner un **tokenizer dédié** plutôt que de réutiliser un tokenizer généraliste : un tokenizer adapté produit des séquences plus courtes, donc des entraînements et des réponses moins coûteux. Vous comparez les deux approches (corpus fictifs générés ci-dessous).
+
+      ```python-run
+      import numpy as np
+
+      rng = np.random.default_rng(331)
+      juridique = ["le preneur", "le bailleur", "le locataire", "le présent bail", "la clause résolutoire", "le dépôt de garantie",
+                   "les charges récupérables", "le congé", "la résiliation", "le préavis", "l'indemnité d'occupation",
+                   "les réparations locatives", "l'état des lieux", "la sous-location", "le loyer", "la révision du loyer",
+                   "l'indexation", "la tacite reconduction", "les parties", "le cautionnement"]
+      verbes_j = ["est tenu de respecter", "notifie par lettre recommandée", "est résilié de plein droit", "doit restituer",
+                  "s'engage à acquitter", "peut invoquer", "est réputé accepter", "demeure redevable de"]
+      general = ["le client", "la météo", "le match", "la recette", "le voyage", "la réunion", "le film", "la voiture",
+                 "le jardin", "la musique", "le restaurant", "les vacances", "le magasin", "la plage", "le livre"]
+      verbes_g = ["est vraiment agréable", "commence demain matin", "plaît beaucoup aux enfants", "coûte assez cher",
+                  "a été annulé", "change souvent", "attire du monde"]
+
+
+      def phrases(groupes, verbes, n):
+          return " ".join(f"{rng.choice(groupes)} {rng.choice(verbes)} {rng.choice(groupes)} ." for _ in range(n))
+
+
+      corpus_juridique = phrases(juridique, verbes_j, 600)
+      corpus_general = phrases(general, verbes_g, 450) + " " + phrases(juridique, verbes_j, 150)   # un peu de droit
+      texte_test = phrases(juridique, verbes_j, 80)
+      print(corpus_juridique[:200], "…")
+      print(f"Corpus juridique : {len(corpus_juridique):,} caractères | généraliste : {len(corpus_general):,}")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un tokenizer **BPE** complet (pré-découpage qui colle l'espace au mot suivant, entraînement, encodage, décodage) que vous écrivez vous-même, testé : le décodage restitue exactement le texte.
+      2. Deux tokenizers de **même taille de vocabulaire** : l'un entraîné sur le corpus généraliste, l'autre sur le corpus juridique.
+      3. La comparaison sur le texte de test : nombre de jetons, **fertilité** (jetons par mot), exemples de découpages de termes juridiques.
+      4. L'effet de la **taille du vocabulaire** (par exemple 150, 300 et 600 jetons) sur la fertilité.
+      5. Avec la bibliothèque `tokenizers` de Hugging Face, l'entraînement d'un vrai tokenizer sur un corpus réel (par exemple des textes juridiques publics) et la comparaison avec le tokenizer de CamemBERT.
+      6. Une note : gain attendu, coûts (un nouveau tokenizer impose de réentraîner le modèle), recommandation.
+
+      **Bonus** : ajoutez des jetons spéciaux (`<article>`, `<alinea>`) et montrez comment ils sont préservés à l'encodage.
+    objectives:
+      - Entraîner un tokenizer BPE sur un corpus de domaine
+      - Mesurer la fertilité d'un tokenizer
+      - Évaluer l'intérêt d'un tokenizer spécialisé
+    deliverables:
+      - Le code du tokenizer et ses tests
+      - Le tableau comparatif et la note de recommandation
+    criteria:
+      - {label: Tokenizer BPE correct et testé, points: 35}
+      - {label: Comparaison des deux tokenizers, points: 25}
+      - {label: Effet de la taille du vocabulaire, points: 15}
+      - {label: Note et recommandation, points: 25}
+    solution: |
+      **Résultats de référence** : à taille de vocabulaire égale, le tokenizer juridique découpe le texte de test en nettement moins de jetons que le tokenizer généraliste, car ses fusions ont été dépensées sur les termes du droit.
+
+      ```python
+      import re
+      from collections import Counter
+
+
+      def pre_decouper(texte):
+          return re.findall(r" ?[\w'-]+| ?[^\w\s]", texte)
+
+
+      def appliquer(s, a, b):
+          sortie, i = [], 0
+          while i < len(s):
+              if i < len(s) - 1 and s[i] == a and s[i + 1] == b:
+                  sortie.append(a + b)
+                  i += 2
+              else:
+                  sortie.append(s[i])
+                  i += 1
+          return sortie
+
+
+      class BPE:
+          def __init__(self, taille):
+              self.taille = taille
+
+          def entrainer(self, texte):
+              frequences = Counter(pre_decouper(texte))
+              mots = {m: list(m) for m in frequences}
+              self.vocabulaire = sorted({c for s in mots.values() for c in s})
+              self.fusions = []
+              while len(self.vocabulaire) < self.taille:
+                  paires = Counter()
+                  for m, s in mots.items():
+                      for p in zip(s, s[1:]):
+                          paires[p] += frequences[m]
+                  if not paires:
+                      break
+                  (a, b), _ = paires.most_common(1)[0]
+                  self.fusions.append((a, b))
+                  self.vocabulaire.append(a + b)
+                  mots = {m: appliquer(s, a, b) for m, s in mots.items()}
+              self.rangs = {p: r for r, p in enumerate(self.fusions)}
+              self.cache = {}
+              return self
+
+          def decouper_mot(self, mot):
+              if mot not in self.cache:
+                  s = list(mot)
+                  while len(s) > 1:                                    # la fusion de plus petit rang d'abord
+                      paire = min(zip(s, s[1:]), key=lambda p: self.rangs.get(p, float("inf")))
+                      if paire not in self.rangs:
+                          break
+                      s = appliquer(s, *paire)
+                  self.cache[mot] = s
+              return self.cache[mot]
+
+          def decouper(self, texte):
+              return [j for mot in pre_decouper(texte) for j in self.decouper_mot(mot)]
+
+
+      taille = 300
+      generaliste = BPE(taille).entrainer(corpus_general)
+      specialise = BPE(taille).entrainer(corpus_juridique)
+      n_mots = len(texte_test.split())
+      assert "".join(specialise.decouper(texte_test)) == texte_test
+      resultats = {}
+      for nom, tok in [("généraliste", generaliste), ("juridique", specialise)]:
+          n = len(tok.decouper(texte_test))
+          resultats[nom] = n
+          print(f"Tokenizer {nom:<12} : {n:>5} jetons, fertilité {n / n_mots:.2f} jeton par mot")
+      for terme in [" la tacite reconduction", " l'indemnité d'occupation", " cautionnement"]:
+          print(f"{terme!r:<28} généraliste {generaliste.decouper(terme)} | juridique {specialise.decouper(terme)}")
+      for t in [150, 300, 600]:
+          tok = BPE(t).entrainer(corpus_juridique)
+          print(f"Vocabulaire juridique de {t} jetons : fertilité {len(tok.decouper(texte_test)) / n_mots:.2f}")
+      gain = 1 - resultats["juridique"] / resultats["généraliste"]
+      print(f"Gain du tokenizer juridique : {gain:.0%} de jetons en moins")
+      ```
+
+      **Points d'attention**
+
+      - L'encodage applique d'abord la fusion de **plus petit rang** présente dans le mot, ce qui équivaut à rejouer les fusions dans l'ordre, en bien plus rapide ; un cache évite de redécouper les mots déjà vus.
+      - Le **test d'aller-retour** (décoder l'encodage redonne le texte) est le premier test de tout tokenizer.
+      - Un tokenizer dédié impose d'entraîner le modèle **depuis le début** ou d'adapter ses embeddings : le gain de jetons doit justifier ce coût. Pour ajuster un modèle existant, on garde presque toujours son tokenizer.

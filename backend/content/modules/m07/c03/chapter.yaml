@@ -1,0 +1,924 @@
+# Module 7, chapitre 3 : Embeddings et Word2Vec
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les embeddings, l'hypothèse distributionnelle, Word2Vec et la recherche sémantique.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-cosinus
+    title: La similarité cosinus
+    difficulty: facile
+    objective: Calculer la mesure de proximité des embeddings.
+    statement: |
+      Écrivez `cosinus(u, v)` qui renvoie la similarité cosinus de deux vecteurs NumPy, sous forme de `float`.
+    starter_code: |
+      import numpy as np
+
+
+      def cosinus(u, v):
+          return float(np.dot(u, v))
+
+
+      print(round(cosinus(np.array([1.0, 2.0, 2.0]), np.array([2.0, 1.0, 2.0])), 4))
+    hints:
+      - "Le cosinus est le produit scalaire divisé par le produit des normes."
+      - "`np.linalg.norm(u)` donne la norme."
+      - "`float(u @ v / (np.linalg.norm(u) * np.linalg.norm(v)))`."
+    solution: |
+      import numpy as np
+
+
+      def cosinus(u, v):
+          return float(np.dot(u, v) / (np.linalg.norm(u) * np.linalg.norm(v)))
+
+
+      print(round(cosinus(np.array([1.0, 2.0, 2.0]), np.array([2.0, 1.0, 2.0])), 4))
+    explanations:
+      1: "NumPy pour les vecteurs."
+      4: "La fonction reçoit deux vecteurs."
+      5: "Le produit scalaire divisé par le produit des normes."
+      8: "Affiche 0.8889 (8 / 9)."
+    check: |
+      import numpy as np
+      assert abs(cosinus(np.array([1.0, 2.0, 2.0]), np.array([2.0, 1.0, 2.0])) - 8 / 9) < 1e-9
+      assert abs(cosinus(np.array([1.0, 0.0]), np.array([5.0, 0.0])) - 1) < 1e-9, "La norme ne doit pas compter."
+      assert abs(cosinus(np.array([1.0, 0.0]), np.array([0.0, 3.0]))) < 1e-9 and isinstance(cosinus(np.ones(2), np.ones(2)), float)
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-normaliser
+    title: Normaliser une matrice d'embeddings
+    difficulty: facile
+    objective: Préparer des embeddings pour une recherche rapide.
+    statement: |
+      Écrivez `normaliser(E)` qui renvoie une copie de la matrice `E` (une ligne par mot) où chaque ligne est divisée par sa norme. Ensuite, le cosinus entre deux mots est un simple produit scalaire.
+    starter_code: |
+      import numpy as np
+
+
+      def normaliser(E):
+          return E / np.linalg.norm(E)
+
+
+      print(normaliser(np.array([[3.0, 4.0], [1.0, 0.0]])))
+    hints:
+      - "Il faut une norme par ligne : `np.linalg.norm(E, axis=1)`."
+      - "`keepdims=True` garde une colonne, pour que la division se diffuse sur chaque ligne."
+      - "`E / np.linalg.norm(E, axis=1, keepdims=True)`."
+    solution: |
+      import numpy as np
+
+
+      def normaliser(E):
+          return E / np.linalg.norm(E, axis=1, keepdims=True)
+
+
+      print(normaliser(np.array([[3.0, 4.0], [1.0, 0.0]])))
+    explanations:
+      1: "NumPy pour les matrices."
+      4: "La fonction reçoit une matrice d'embeddings."
+      5: "Chaque ligne est divisée par sa propre norme."
+      8: "Affiche [[0.6 0.8] [1. 0.]]."
+    check: |
+      import numpy as np
+      E = np.array([[3.0, 4.0], [1.0, 0.0], [0.0, -2.0]])
+      N = normaliser(E)
+      assert np.allclose(N, [[0.6, 0.8], [1.0, 0.0], [0.0, -1.0]])
+      assert np.allclose(np.linalg.norm(N, axis=1), 1) and E[0, 0] == 3.0, "La matrice reçue ne doit pas être modifiée."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-voisins
+    title: Les plus proches voisins
+    difficulty: facile
+    objective: Chercher les mots les plus similaires à un mot donné.
+    statement: |
+      Écrivez `voisins(mot, mots, E, k)` : `mots` est la liste des mots, `E` la matrice de leurs embeddings (même ordre). Renvoyez les `k` mots les plus similaires (cosinus décroissant), **sans** le mot lui-même.
+    starter_code: |
+      import numpy as np
+
+
+      def voisins(mot, mots, E, k):
+          return mots[:k]
+
+
+      mots = ["café", "thé", "voiture", "moto", "tisane"]
+      E = np.array([[0.9, 0.8, 0.0], [0.8, 0.9, 0.1], [0.0, 0.1, 0.9], [0.1, 0.0, 0.8], [0.7, 0.9, 0.0]])
+      print(voisins("café", mots, E, 2))
+    hints:
+      - "Normalisez les lignes, puis `N @ N[mots.index(mot)]` donne tous les cosinus d'un coup."
+      - "`np.argsort(-scores)` trie du plus similaire au moins similaire."
+      - "Sautez le mot lui-même et gardez les `k` premiers."
+    solution: |
+      import numpy as np
+
+
+      def voisins(mot, mots, E, k):
+          N = E / np.linalg.norm(E, axis=1, keepdims=True)
+          scores = N @ N[mots.index(mot)]
+          return [mots[i] for i in np.argsort(-scores) if mots[i] != mot][:k]
+
+
+      mots = ["café", "thé", "voiture", "moto", "tisane"]
+      E = np.array([[0.9, 0.8, 0.0], [0.8, 0.9, 0.1], [0.0, 0.1, 0.9], [0.1, 0.0, 0.8], [0.7, 0.9, 0.0]])
+      print(voisins("café", mots, E, 2))
+    explanations:
+      1: "NumPy pour les calculs."
+      4: "La fonction reçoit un mot, le vocabulaire, les embeddings et le nombre de voisins."
+      5: "Les lignes normalisées."
+      6: "Le cosinus du mot avec tous les mots."
+      7: "Les mots du plus proche au plus lointain, sans le mot lui-même."
+      10: "Cinq mots."
+      11: "Leurs embeddings fictifs."
+      12: "Affiche ['thé', 'tisane']."
+    check: |
+      import numpy as np
+      mots = ["café", "thé", "voiture", "moto", "tisane"]
+      E = np.array([[0.9, 0.8, 0.0], [0.8, 0.9, 0.1], [0.0, 0.1, 0.9], [0.1, 0.0, 0.8], [0.7, 0.9, 0.0]])
+      assert voisins("café", mots, E, 2) == ["thé", "tisane"]
+      assert voisins("voiture", mots, E, 1) == ["moto"] and len(voisins("moto", mots, E, 4)) == 4
+      assert "moto" not in voisins("moto", mots, E * 10, 4)
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-cooccurrences
+    title: La matrice de co-occurrence
+    difficulty: intermediaire
+    objective: Construire la base des méthodes d'embedding par comptage.
+    statement: |
+      Écrivez `cooccurrences(phrases, fenetre)` qui renvoie `(vocabulaire, M)` : le vocabulaire trié et la matrice d'entiers où `M[i, j]` compte combien de fois le mot `j` apparaît à au plus `fenetre` positions du mot `i` (dans la même phrase, mots séparés par des espaces).
+    starter_code: |
+      import numpy as np
+
+
+      def cooccurrences(phrases, fenetre):
+          vocabulaire = sorted({m for p in phrases for m in p.split()})
+          return vocabulaire, np.zeros((len(vocabulaire), len(vocabulaire)), dtype=int)
+
+
+      vocabulaire, M = cooccurrences(["le chat dort", "le chien dort"], 1)
+      print(vocabulaire)
+      print(M)
+    hints:
+      - "Un dictionnaire `idx` donne la position de chaque mot dans le vocabulaire."
+      - "Pour la position `i`, les voisins sont les `j` de `max(0, i - fenetre)` à `min(len(m), i + fenetre + 1)`, sauf `i`."
+      - "`M[idx[m[i]], idx[m[j]]] += 1`."
+    solution: |
+      import numpy as np
+
+
+      def cooccurrences(phrases, fenetre):
+          vocabulaire = sorted({m for p in phrases for m in p.split()})
+          idx = {m: i for i, m in enumerate(vocabulaire)}
+          M = np.zeros((len(vocabulaire), len(vocabulaire)), dtype=int)
+          for p in phrases:
+              m = p.split()
+              for i in range(len(m)):
+                  for j in range(max(0, i - fenetre), min(len(m), i + fenetre + 1)):
+                      if i != j:
+                          M[idx[m[i]], idx[m[j]]] += 1
+          return vocabulaire, M
+
+
+      vocabulaire, M = cooccurrences(["le chat dort", "le chien dort"], 1)
+      print(vocabulaire)
+      print(M)
+    explanations:
+      1: "NumPy pour la matrice."
+      4: "La fonction reçoit les phrases et la taille de la fenêtre."
+      5: "Le vocabulaire trié."
+      6: "La position de chaque mot."
+      7: "Une matrice carrée d'entiers nuls."
+      8: "Pour chaque phrase."
+      9: "Ses mots."
+      10: "Pour chaque position."
+      11: "Pour chaque voisin dans la fenêtre."
+      12: "Sauf le mot lui-même."
+      13: "Une co-occurrence de plus."
+      14: "Renvoie le vocabulaire et la matrice."
+      17: "Deux phrases, une fenêtre de 1."
+      18: "Affiche ['chat', 'chien', 'dort', 'le']."
+      19: "Chat et chien ont exactement les mêmes lignes, puisqu'ils ont les mêmes voisins."
+    check: |
+      import numpy as np
+      v, M = cooccurrences(["le chat dort", "le chien dort"], 1)
+      assert v == ["chat", "chien", "dort", "le"]
+      assert M.tolist() == [[0, 0, 1, 1], [0, 0, 1, 1], [1, 1, 0, 0], [1, 1, 0, 0]]
+      v2, M2 = cooccurrences(["a b c d"], 2)
+      assert M2[v2.index("a"), v2.index("c")] == 1 and M2[v2.index("a"), v2.index("d")] == 0 and (M2 == M2.T).all()
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-paires
+    title: Les paires d'entraînement skip-gram
+    difficulty: intermediaire
+    objective: Préparer les données de Word2Vec.
+    statement: |
+      Écrivez `paires_skipgram(mots, fenetre)` qui renvoie la liste des paires `(mot_central, contexte)` d'une phrase (liste de mots), dans l'ordre : pour chaque position centrale de gauche à droite, les contextes de gauche à droite.
+    starter_code: |
+      def paires_skipgram(mots, fenetre):
+          return list(zip(mots, mots[1:]))
+
+
+      print(paires_skipgram("je bois du café".split(), 1))
+    hints:
+      - "Deux boucles : la position centrale `i`, puis la position du contexte `j`."
+      - "`j` va de `max(0, i - fenetre)` à `min(len(mots), i + fenetre + 1)` (exclu)."
+      - "Ignorez `j == i`."
+    solution: |
+      def paires_skipgram(mots, fenetre):
+          paires = []
+          for i in range(len(mots)):
+              for j in range(max(0, i - fenetre), min(len(mots), i + fenetre + 1)):
+                  if j != i:
+                      paires.append((mots[i], mots[j]))
+          return paires
+
+
+      print(paires_skipgram("je bois du café".split(), 1))
+    explanations:
+      1: "La fonction reçoit une phrase découpée et la taille de la fenêtre."
+      2: "La liste des paires."
+      3: "Pour chaque mot central."
+      4: "Pour chaque position de la fenêtre."
+      5: "Sauf le mot central lui-même."
+      6: "Une paire (mot central, contexte)."
+      7: "Renvoie les paires."
+      10: "Affiche les six paires, de ('je', 'bois') à ('café', 'du')."
+    check: |
+      assert paires_skipgram("je bois du café".split(), 1) == [("je", "bois"), ("bois", "je"), ("bois", "du"), ("du", "bois"), ("du", "café"), ("café", "du")]
+      assert len(paires_skipgram(list("abcde"), 2)) == 2 + 3 + 4 + 3 + 2
+      assert paires_skipgram(["seul"], 3) == []
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-analogie
+    title: Résoudre une analogie
+    difficulty: intermediaire
+    objective: Utiliser l'arithmétique des embeddings.
+    statement: |
+      Écrivez `analogie(a, b, c, vecteurs)` : « `a` est à `b` ce que `c` est à ? ». Calculez `vecteurs[b] - vecteurs[a] + vecteurs[c]` et renvoyez le mot dont le vecteur a le plus grand cosinus avec ce vecteur cible, **en excluant** `a`, `b` et `c`.
+    starter_code: |
+      import numpy as np
+
+
+      def analogie(a, b, c, vecteurs):
+          cible = vecteurs[b] - vecteurs[a] + vecteurs[c]
+          return max(vecteurs, key=lambda m: vecteurs[m] @ cible)
+
+
+      vecteurs = {"paris": np.array([1.0, 0.0, 1.0]), "france": np.array([1.0, 1.0, 0.0]),
+                  "rome": np.array([0.0, 0.0, 1.2]), "italie": np.array([0.0, 1.0, 0.2]), "berlin": np.array([0.5, -0.2, 1.0])}
+      print(analogie("paris", "france", "rome", vecteurs))
+    hints:
+      - "Parcourez `vecteurs.items()` en sautant `a`, `b` et `c`."
+      - "Le cosinus, pas le produit scalaire : divisez par les normes."
+      - "Gardez le mot de meilleur score."
+    solution: |
+      import numpy as np
+
+
+      def analogie(a, b, c, vecteurs):
+          cible = vecteurs[b] - vecteurs[a] + vecteurs[c]
+          meilleur, score = None, -2.0
+          for mot, v in vecteurs.items():
+              if mot in (a, b, c):
+                  continue
+              s = v @ cible / (np.linalg.norm(v) * np.linalg.norm(cible))
+              if s > score:
+                  meilleur, score = mot, s
+          return meilleur
+
+
+      vecteurs = {"paris": np.array([1.0, 0.0, 1.0]), "france": np.array([1.0, 1.0, 0.0]),
+                  "rome": np.array([0.0, 0.0, 1.2]), "italie": np.array([0.0, 1.0, 0.2]), "berlin": np.array([0.5, -0.2, 1.0])}
+      print(analogie("paris", "france", "rome", vecteurs))
+    explanations:
+      1: "NumPy pour les vecteurs."
+      4: "La fonction reçoit les trois mots de l'analogie et les vecteurs."
+      5: "Le vecteur cible, b - a + c."
+      6: "Le meilleur mot et son score (un cosinus vaut au moins -1)."
+      7: "Pour chaque mot du vocabulaire."
+      8: "Si c'est un mot de la question."
+      9: "On le saute."
+      10: "Le cosinus avec la cible."
+      11: "S'il bat le meilleur score."
+      12: "Il devient le meilleur."
+      13: "Renvoie le mot trouvé."
+      16: "Des vecteurs fictifs de pays et de capitales."
+      17: "La suite du dictionnaire."
+      18: "Affiche italie."
+    check: |
+      import numpy as np
+      v = {"paris": np.array([1.0, 0.0, 1.0]), "france": np.array([1.0, 1.0, 0.0]),
+           "rome": np.array([0.0, 0.0, 1.2]), "italie": np.array([0.0, 1.0, 0.2]), "berlin": np.array([0.5, -0.2, 1.0])}
+      assert analogie("paris", "france", "rome", v) == "italie"
+      v2 = {"a": np.array([1.0, 0.0]), "b": np.array([1.0, 1.0]), "c": np.array([0.0, 1.0]), "loin": np.array([-1.0, 0.0]), "pres": np.array([0.1, 1.0]), "grand": np.array([5.0, 40.0])}
+      assert analogie("a", "b", "c", v2) == "pres", "Comparez les cosinus, pas les produits scalaires, et excluez a, b et c."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-phrase
+    title: L'embedding d'une phrase
+    difficulty: avance
+    objective: Construire une représentation de phrase pondérée par l'IDF.
+    statement: |
+      Écrivez `vecteur_phrase(phrase, E, idx, idf)` : la **moyenne pondérée** des embeddings des mots connus de la phrase (`idx` donne la ligne de `E`), chaque mot pesant son IDF (`idf.get(mot, 1.0)`). Les mots absents de `idx` sont ignorés ; si aucun mot n'est connu, renvoyez un vecteur nul de la bonne dimension.
+    starter_code: |
+      import numpy as np
+
+
+      def vecteur_phrase(phrase, E, idx, idf):
+          return E[[idx[m] for m in phrase.split() if m in idx]].mean(axis=0)
+
+
+      E = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+      idx = {"le": 0, "chat": 1, "dort": 2}
+      idf = {"le": 0.5, "chat": 2.0, "dort": 1.5}
+      print(vecteur_phrase("le chat dort bien", E, idx, idf))
+    hints:
+      - "Filtrez d'abord : `mots = [m for m in phrase.split() if m in idx]`."
+      - "Le numérateur est la somme de `idf.get(m, 1.0) * E[idx[m]]`, le dénominateur la somme des poids."
+      - "Si `mots` est vide, renvoyez `np.zeros(E.shape[1])`."
+    solution: |
+      import numpy as np
+
+
+      def vecteur_phrase(phrase, E, idx, idf):
+          mots = [m for m in phrase.split() if m in idx]
+          if not mots:
+              return np.zeros(E.shape[1])
+          poids = np.array([idf.get(m, 1.0) for m in mots])
+          vecteurs = E[[idx[m] for m in mots]]
+          return poids @ vecteurs / poids.sum()
+
+
+      E = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+      idx = {"le": 0, "chat": 1, "dort": 2}
+      idf = {"le": 0.5, "chat": 2.0, "dort": 1.5}
+      print(vecteur_phrase("le chat dort bien", E, idx, idf))
+    explanations:
+      1: "NumPy pour les vecteurs."
+      4: "La fonction reçoit une phrase, les embeddings, les positions et les IDF."
+      5: "Seuls les mots connus comptent."
+      6: "Si aucun mot n'est connu."
+      7: "Un vecteur nul de la dimension des embeddings."
+      8: "Le poids de chaque mot."
+      9: "Les embeddings des mots, une ligne par mot."
+      10: "La somme pondérée divisée par la somme des poids."
+      13: "Trois embeddings de dimension 2."
+      14: "La ligne de chaque mot."
+      15: "Les IDF - « le » pèse peu."
+      16: "Affiche [0.5 0.875] - « bien » est ignoré."
+    check: |
+      import numpy as np
+      E = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]); idx = {"le": 0, "chat": 1, "dort": 2}; idf = {"le": 0.5, "chat": 2.0, "dort": 1.5}
+      assert np.allclose(vecteur_phrase("le chat dort bien", E, idx, idf), [0.5, 0.875])
+      assert np.allclose(vecteur_phrase("chat chat", E, idx, {}), [0.0, 1.0])
+      z = vecteur_phrase("inconnu total", E, idx, idf)
+      assert z.shape == (2,) and np.allclose(z, 0)
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-negatif
+    title: La perte de l'échantillonnage négatif
+    difficulty: avance
+    objective: Calculer la perte de Word2Vec et son gradient.
+    statement: |
+      Pour un mot central de vecteur `w`, un vrai contexte `c` et une matrice `negatifs` (une ligne par contexte tiré au hasard), écrivez `perte_et_gradient(w, c, negatifs)` qui renvoie `(perte, grad_w)` :
+
+      - `perte = -log σ(w·c) - Σ log(1 - σ(w·n))` sur les négatifs `n` ;
+      - `grad_w = (σ(w·c) - 1) · c + Σ σ(w·n) · n`.
+    starter_code: |
+      import numpy as np
+
+
+      def perte_et_gradient(w, c, negatifs):
+          return 0.0, np.zeros_like(w)
+
+
+      w = np.array([0.5, -0.2])
+      c = np.array([0.3, 0.4])
+      negatifs = np.array([[0.1, -0.5], [-0.3, 0.2]])
+      perte, grad = perte_et_gradient(w, c, negatifs)
+      print(round(perte, 4), np.round(grad, 4))
+    hints:
+      - "`sigmoide = lambda z: 1 / (1 + np.exp(-z))`."
+      - "`negatifs @ w` donne les produits scalaires avec tous les négatifs d'un coup."
+      - "`s_neg @ negatifs` calcule la somme pondérée des négatifs."
+    solution: |
+      import numpy as np
+
+
+      def perte_et_gradient(w, c, negatifs):
+          def sigmoide(z):
+              return 1 / (1 + np.exp(-z))
+          s_pos = sigmoide(w @ c)
+          s_neg = sigmoide(negatifs @ w)
+          perte = float(-np.log(s_pos) - np.log(1 - s_neg).sum())
+          grad_w = (s_pos - 1) * c + s_neg @ negatifs
+          return perte, grad_w
+
+
+      w = np.array([0.5, -0.2])
+      c = np.array([0.3, 0.4])
+      negatifs = np.array([[0.1, -0.5], [-0.3, 0.2]])
+      perte, grad = perte_et_gradient(w, c, negatifs)
+      print(round(perte, 4), np.round(grad, 4))
+    explanations:
+      1: "NumPy pour les calculs."
+      4: "La fonction reçoit le mot, son contexte et les négatifs."
+      5: "La sigmoïde, définie localement."
+      6: "Elle transforme un score en probabilité."
+      7: "La probabilité que le vrai contexte soit reconnu."
+      8: "Les probabilités que chaque négatif soit pris pour un contexte."
+      9: "La perte - on veut s_pos proche de 1 et s_neg proches de 0."
+      10: "Le gradient par rapport au vecteur du mot."
+      11: "Renvoie la perte et le gradient."
+      14: "Le vecteur du mot central."
+      15: "Le vecteur de son vrai contexte."
+      16: "Deux contextes négatifs."
+      17: "Le calcul."
+      18: "Affiche 2.0324 [-0.2268 -0.3712]."
+    check: |
+      import numpy as np
+      w = np.array([0.5, -0.2]); c = np.array([0.3, 0.4]); neg = np.array([[0.1, -0.5], [-0.3, 0.2]])
+      p, g = perte_et_gradient(w, c, neg)
+      assert abs(p - 2.0324) < 1e-3 and np.allclose(g, [-0.2268, -0.3712], atol=1e-3)
+      rng = np.random.default_rng(0); w2, c2, n2 = rng.normal(size=4), rng.normal(size=4), rng.normal(size=(3, 4))
+      _, g2 = perte_et_gradient(w2, c2, n2)
+      num = np.array([(perte_et_gradient(w2 + e, c2, n2)[0] - perte_et_gradient(w2 - e, c2, n2)[0]) / 2e-6 for e in np.eye(4) * 1e-6])
+      assert np.allclose(g2, num, atol=1e-4), "Le gradient ne correspond pas à la dérivée numérique de la perte."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Qu'est-ce qu'un embedding de mot ?
+        choices:
+          - text: Un vecteur dense appris, où les mots de sens proche sont proches.
+            correct: true
+          - text: Un vecteur creux de la taille du vocabulaire.
+          - text: Le nombre d'occurrences du mot.
+          - text: L'identifiant du mot dans le vocabulaire.
+        explanation: Quelques centaines de dimensions, toutes non nulles.
+        review: theorie
+      - type: single
+        prompt: Que dit l'hypothèse distributionnelle ?
+        choices:
+          - text: Des mots qui apparaissent dans des contextes semblables ont des sens proches.
+            correct: true
+          - text: Les mots fréquents sont les plus importants.
+          - text: Les mots suivent une loi normale.
+          - text: Chaque mot a un seul sens.
+        explanation: C'est le fondement de toutes les méthodes d'embedding.
+        review: theorie
+      - type: single
+        prompt: Que prédit le modèle skip-gram ?
+        choices:
+          - text: Les mots du contexte à partir du mot central.
+            correct: true
+          - text: Le mot central à partir de la moyenne de ses voisins.
+          - text: La phrase suivante.
+          - text: La catégorie du document.
+        explanation: La variante CBOW fait l'inverse.
+        review: theorie
+      - type: single
+        prompt: Pourquoi la similarité cosinus plutôt que la distance euclidienne ?
+        choices:
+          - text: Elle ne dépend que de la direction des vecteurs, pas de leur norme.
+            correct: true
+          - text: Elle est toujours positive.
+          - text: Elle ne fonctionne qu'en dimension 2.
+          - text: Elle est plus lente à calculer.
+        explanation: Sur des vecteurs normalisés, cosinus et distance euclidienne donnent le même classement.
+        review: explications
+      - type: single
+        prompt: Dans le Word2Vec du chapitre, pourquoi utiliser np.add.at plutôt que C[c] -= ... ?
+        choices:
+          - text: Pour additionner correctement les mises à jour quand un mot apparaît plusieurs fois dans un lot.
+            correct: true
+          - text: Pour aller plus vite.
+          - text: Pour normaliser les vecteurs.
+          - text: Pour tirer les négatifs.
+        explanation: L'affectation indexée ne garde qu'une mise à jour par indice répété.
+        review: code
+      - type: single
+        prompt: Dans la démonstration, que devient le vecteur d'« avocat », mot à la fois métier et fruit ?
+        choices:
+          - text: Un vecteur intermédiaire, moyennement proche des deux groupes.
+            correct: true
+          - text: Deux vecteurs distincts.
+          - text: Un vecteur nul.
+          - text: Le vecteur du fruit uniquement.
+        explanation: Un embedding statique mélange les sens ; les Transformers résolvent ce problème.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle est la dimension typique d'un embedding de mot ?
+        choices:
+          - text: De 50 à 1 000
+            correct: true
+          - text: La taille du vocabulaire
+          - text: "1"
+          - text: Plusieurs millions
+        explanation: C'est une représentation dense et compacte.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          u, v = np.array([1.0, 0.0]), np.array([0.0, 2.0])
+          print(u @ v / (np.linalg.norm(u) * np.linalg.norm(v)))
+        choices:
+          - text: "0.0"
+            correct: true
+          - text: "1.0"
+          - text: "2.0"
+          - text: "0.5"
+        explanation: Les vecteurs sont orthogonaux.
+        review: explications
+      - type: single
+        prompt: Qu'est-ce que l'échantillonnage négatif ?
+        choices:
+          - text: Tirer des contextes au hasard que le modèle doit apprendre à rejeter.
+            correct: true
+          - text: Supprimer les mots rares.
+          - text: Retirer les phrases négatives du corpus.
+          - text: Donner des poids négatifs aux mots vides.
+        explanation: Il remplace un softmax coûteux sur tout le vocabulaire par quelques classifications binaires.
+        review: theorie
+      - type: single
+        prompt: Que fait la pondération PPMI dans une matrice de co-occurrence ?
+        choices:
+          - text: Elle garde les co-occurrences plus fréquentes que le hasard.
+            correct: true
+          - text: Elle supprime les mots rares.
+          - text: Elle normalise chaque ligne.
+          - text: Elle compte les mots par document.
+        explanation: Les mots très fréquents (« le », « de ») ne dominent plus.
+        review: explications
+      - type: single
+        prompt: Après normalisation des embeddings, comment calculer tous les cosinus avec un mot ?
+        choices:
+          - text: Par un produit matrice-vecteur.
+            correct: true
+          - text: Par une boucle de divisions.
+          - text: Par une SVD.
+          - text: C'est impossible.
+        explanation: Le cosinus devient un simple produit scalaire.
+        review: code
+      - type: single
+        prompt: Dans une analogie, pourquoi exclure les mots de la question des candidats ?
+        choices:
+          - text: Sinon la réponse est souvent l'un d'eux.
+            correct: true
+          - text: Pour aller plus vite.
+          - text: Parce qu'ils n'ont pas de vecteur.
+          - text: Ce n'est pas nécessaire.
+        explanation: Le vecteur cible reste souvent proche de c.
+        review: explications
+      - type: single
+        prompt: Quel est l'intérêt de FastText par rapport à Word2Vec ?
+        choices:
+          - text: Il construit un vecteur pour un mot jamais vu à partir de ses morceaux.
+            correct: true
+          - text: Il donne un vecteur par sens.
+          - text: Il n'a pas besoin de corpus.
+          - text: Il supprime les biais.
+        explanation: Il compose des n-grammes de caractères.
+        review: theorie
+      - type: single
+        prompt: Dans la démonstration de recherche, pourquoi TF-IDF donne-t-il un score nul à tous les documents ?
+        choices:
+          - text: La requête ne partage aucun mot avec eux.
+            correct: true
+          - text: TF-IDF ne fonctionne pas en français.
+          - text: Les documents sont trop courts.
+          - text: La requête est trop longue.
+        explanation: Les embeddings, eux, rapprochent « juriste » de « notaire ».
+        review: demo
+      - type: single
+        prompt: Quel outil utiliser pour la recherche sémantique de phrases entières ?
+        choices:
+          - text: Un modèle d'embeddings de phrases de type Sentence-BERT.
+            correct: true
+          - text: Un CountVectorizer.
+          - text: Un stemmer.
+          - text: Une expression régulière.
+        explanation: Ces modèles sont entraînés pour que deux textes de même sens soient proches.
+        review: theorie
+      - type: single
+        prompt: Pourquoi tire-t-on les négatifs selon la fréquence à la puissance 0,75 ?
+        choices:
+          - text: Pour tirer un peu moins les mots très fréquents et un peu plus les mots rares.
+            correct: true
+          - text: Pour ne jamais tirer de mot rare.
+          - text: Pour tirer tous les mots avec la même probabilité exactement.
+          - text: Pour accélérer la normalisation.
+        explanation: C'est un compromis trouvé empiriquement par les auteurs de Word2Vec.
+        review: code
+      - type: multiple
+        prompt: Quelles sont des limites des embeddings statiques ?
+        choices:
+          - text: Un seul vecteur par mot, quel que soit son sens.
+            correct: true
+          - text: Ils reproduisent les biais du corpus.
+            correct: true
+          - text: Ils connaissent mal le vocabulaire d'un domaine absent du corpus.
+            correct: true
+          - text: Ils ne peuvent pas mesurer de similarité.
+        explanation: Les embeddings contextuels répondent à la première limite, pas aux autres.
+        review: theorie
+      - type: truefalse
+        prompt: Dans Word2Vec, les embeddings sont les poids appris par un réseau entraîné à prédire le contexte.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: La tâche de prédiction n'est qu'un prétexte pour apprendre ces vecteurs.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m07-c03-tp-catalogue
+    kind: tp
+    title: Les embeddings d'un catalogue de produits
+    expected: "Taux de réussite des embeddings :"
+    estimated_hours: 1.5
+    context: |
+      Une enseigne de grande distribution veut proposer « vous aimerez aussi » sur son site. Elle dispose de l'historique des **paniers** : l'idée est de traiter chaque panier comme une phrase et chaque produit comme un mot. Des produits achetés dans les mêmes paniers obtiendront des embeddings proches (c'est l'approche *item2vec*). Vous construisez ces embeddings et mesurez leur qualité de recommandation (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(341)
+      univers = {
+          "café": ["cafetière", "café moulu", "filtres papier", "capsules", "tasse expresso", "détartrant", "moulin à café"],
+          "bébé": ["couches", "lingettes", "biberon", "lait infantile", "tétine", "crème change", "body bébé"],
+          "bricolage": ["perceuse", "forets", "chevilles", "vis bois", "tournevis", "niveau", "mètre ruban"],
+          "jardin": ["tondeuse", "graines gazon", "engrais", "arrosoir", "sécateur", "gants jardin", "terreau"],
+          "sport": ["tapis yoga", "haltères", "gourde", "brassière", "élastiques", "corde à sauter", "serviette sport"],
+          "école": ["cahier", "stylos", "trousse", "cartable", "calculatrice", "règle", "feutres"],
+      }
+      populaires = ["piles", "sac cabas", "chargeur", "ampoule"]
+      produits = [p for ps in univers.values() for p in ps] + populaires
+
+
+      def panier():
+          u = rng.choice(list(univers))
+          articles = list(rng.choice(univers[u], rng.integers(2, 6), replace=False))
+          if rng.random() < 0.3:
+              articles += list(rng.choice(univers[rng.choice(list(univers))], 1))
+          articles += list(rng.choice(populaires, rng.integers(0, 3), replace=False))
+          return list(rng.permutation(articles))
+
+
+      paniers = [panier() for _ in range(4000)]
+      entrainement, test = paniers[:3500], paniers[3500:]
+      print(f"{len(produits)} produits, {len(entrainement)} paniers d'entraînement, {len(test)} de test")
+      print("Exemple :", [str(p) for p in entrainement[0]])
+      ```
+    objectives:
+      - Transposer les embeddings de mots à d'autres objets
+      - Construire des embeddings par co-occurrence, PPMI et SVD
+      - Évaluer des recommandations face à des références simples
+    steps:
+      - title: La co-occurrence
+        instructions: |
+          Construisez la matrice de co-occurrence produits × produits sur les paniers d'entraînement (deux produits du même panier co-occurrent, quel que soit leur ordre).
+      - title: Les embeddings
+        instructions: |
+          Pondérez par PPMI puis réduisez par SVD à 8 dimensions (`U[:, :8] * sqrt(S[:8])`), normalisez. Affichez les 4 plus proches voisins de « cafetière », « biberon » et « perceuse ».
+      - title: L'évaluation
+        instructions: |
+          Pour chaque panier de test d'au moins 3 produits, cachez le dernier et recommandez 5 produits à partir des autres. Comparez trois méthodes : les produits les plus vendus, la somme des co-occurrences brutes, la moyenne des embeddings. Mesurez le taux de réussite (produit caché parmi les 5).
+      - title: L'analyse
+        instructions: |
+          Pourquoi les produits populaires (piles, sac) gênent-ils la co-occurrence brute ? Comment Word2Vec (avec `gensim`) se comparerait-il ici ?
+    deliverables:
+      - Le notebook avec les embeddings, les voisins et l'évaluation
+      - Une analyse de quelques lignes
+    criteria:
+      - {label: Matrice de co-occurrence, points: 20}
+      - {label: Embeddings PPMI et SVD, points: 25}
+      - {label: Évaluation des trois méthodes, points: 35}
+      - {label: Analyse, points: 20}
+    solution: |
+      **Résultat attendu** : les voisins de chaque produit sont ceux de son univers (cafetière → tasse expresso, moulin à café, détartrant, capsules). En recommandation, les embeddings (environ 78 % de réussite) battent la co-occurrence brute (70 %), elle-même très loin devant les meilleures ventes (22 %).
+
+      ```python
+      idx = {p: i for i, p in enumerate(produits)}
+      n = len(produits)
+      M = np.zeros((n, n))
+      for p in entrainement:
+          for a in p:
+              for b in p:
+                  if a != b:
+                      M[idx[a], idx[b]] += 1
+
+      attendu = M.sum(axis=1, keepdims=True) * M.sum(axis=0, keepdims=True) / M.sum()
+      with np.errstate(divide="ignore", invalid="ignore"):
+          ppmi = np.maximum(0, np.log(M / attendu))
+      ppmi[~np.isfinite(ppmi)] = 0
+      U, S, _ = np.linalg.svd(ppmi)
+      E = U[:, :8] * np.sqrt(S[:8])
+      E = E / np.linalg.norm(E, axis=1, keepdims=True)
+      for p in ["cafetière", "biberon", "perceuse"]:
+          s = E @ E[idx[p]]
+          print(f"{p:<10} → {[produits[i] for i in np.argsort(-s) if produits[i] != p][:4]}")
+
+      ventes = pd.Series([p for panier in entrainement for p in panier]).value_counts()
+
+
+      def par_ventes(panier, k=5):
+          return [p for p in ventes.index if p not in panier][:k]
+
+
+      def par_cooccurrence(panier, k=5):
+          s = M[[idx[p] for p in panier]].sum(axis=0)
+          return [produits[i] for i in np.argsort(-s) if produits[i] not in panier][:k]
+
+
+      def par_embeddings(panier, k=5):
+          s = E @ E[[idx[p] for p in panier]].mean(axis=0)
+          return [produits[i] for i in np.argsort(-s) if produits[i] not in panier][:k]
+
+
+      resultats = {}
+      for nom, methode in [("meilleures ventes", par_ventes), ("co-occurrence brute", par_cooccurrence), ("embeddings", par_embeddings)]:
+          reussites = [p[-1] in methode(p[:-1]) for p in test if len(p) >= 3]
+          resultats[nom] = np.mean(reussites)
+          print(f"{nom:<20} : {resultats[nom]:.1%} sur {len(reussites)} paniers")
+      print(f"Taux de réussite des embeddings : {resultats['embeddings']:.1%}")
+      ```
+
+      **Explications**
+
+      - La co-occurrence brute recommande sans cesse les produits **populaires**, présents dans tous les paniers ; PPMI corrige cet effet en ne gardant que les associations plus fréquentes que le hasard.
+      - La moyenne des embeddings du panier capte son **univers** même quand un produit d'un autre univers s'y est glissé.
+      - Avec `gensim.models.Word2Vec(entrainement, window=10, sg=1, min_count=1)`, on obtient des résultats comparables ; Word2Vec devient préférable quand le catalogue compte des centaines de milliers de produits.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m07-c03-projet-faq
+    kind: projet
+    title: Un moteur de recherche sémantique pour une FAQ
+    expected: "Meilleure méthode :"
+    estimated_hours: 3
+    context: |
+      Le service client d'un site marchand dispose d'une FAQ de douze questions. Les clients écrivent avec leurs propres mots : « résilier mon forfait » plutôt que « annuler mon abonnement ». La recherche actuelle, par mots-clés, échoue souvent. Vous construisez un moteur de recherche **sémantique** qui associe chaque requête à la bonne question de la FAQ, à partir d'embeddings appris sur les conversations passées (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+
+      rng = np.random.default_rng(351)
+      synonymes = {
+          "facture": ["facture", "note", "relevé"], "payer": ["payer", "régler", "acquitter"], "colis": ["colis", "paquet", "envoi"],
+          "livraison": ["livraison", "réception", "acheminement"], "retard": ["retard", "délai", "attente"],
+          "compte": ["compte", "profil", "espace"], "mot de passe": ["mot de passe", "code", "identifiant"],
+          "annuler": ["annuler", "résilier", "stopper"], "abonnement": ["abonnement", "forfait", "souscription"],
+          "rembourser": ["rembourser", "restituer", "créditer"], "adresse": ["adresse", "domicile", "coordonnées"],
+          "modifier": ["modifier", "changer", "corriger"], "produit": ["produit", "article", "achat"],
+          "cassé": ["cassé", "abîmé", "endommagé"], "carte": ["carte", "cb", "moyen de paiement"],
+      }
+      faq = [("Comment payer ma facture ?", ["payer", "facture"]), ("Mon colis a du retard", ["colis", "retard"]),
+             ("Suivre la livraison de mon colis", ["livraison", "colis"]), ("J'ai oublié mon mot de passe", ["mot de passe", "compte"]),
+             ("Annuler mon abonnement", ["annuler", "abonnement"]), ("Être remboursé d'un produit cassé", ["rembourser", "produit", "cassé"]),
+             ("Modifier mon adresse de livraison", ["modifier", "adresse", "livraison"]), ("Changer de carte bancaire", ["modifier", "carte"]),
+             ("Supprimer mon compte", ["annuler", "compte"]), ("Recevoir une facture rectifiée", ["modifier", "facture"]),
+             ("Retourner un produit", ["produit", "rembourser"]), ("Modifier mon abonnement", ["modifier", "abonnement"])]
+      amorces = ["comment", "je voudrais", "je souhaite", "est-il possible de", "aidez-moi à", "pourquoi", "je n'arrive pas à", "besoin de"]
+      liants = ["mon", "ma", "le", "la", "pour", "avec", "un", "une"]
+
+
+      def message(concepts):
+          mots = [rng.choice(amorces)]
+          for c in concepts:
+              mots += [rng.choice(liants), rng.choice(synonymes[c])]
+          return " ".join(mots)
+
+
+      conversations = [message(faq[rng.integers(len(faq))][1]) for _ in range(6000)]   # corpus non étiqueté
+      cibles = rng.integers(len(faq), size=300)
+      requetes = [message(faq[i][1]) for i in cibles]                                  # requêtes étiquetées pour l'évaluation
+      textes_faq = [question for question, _ in faq]
+      print(conversations[:3])
+      print(f"Requête : « {requetes[0]} » → attendu : « {textes_faq[cibles[0]]} »")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Une **référence** TF-IDF : similarité cosinus entre la requête et chaque question de la FAQ.
+      2. Des **embeddings de mots** appris sur les conversations (co-occurrence avec une fenêtre de 3, PPMI, SVD à 40 dimensions, ou votre Word2Vec du chapitre).
+      3. Des **embeddings de phrases** par moyenne pondérée par l'IDF.
+      4. L'évaluation : **précision au rang 1** et **MRR** (moyenne des inverses du rang de la bonne réponse) pour TF-IDF, embeddings et une combinaison des deux.
+      5. Une fonction `rechercher(requete, k=3)` qui renvoie les questions et leurs scores, avec un **seuil** en dessous duquel on répond « je transmets à un conseiller ».
+      6. Avec `sentence-transformers` (exécution locale), la comparaison avec un modèle multilingue pré-entraîné, sans aucun apprentissage.
+
+      **Bonus** : analysez les erreurs restantes. Quelles questions de la FAQ sont confondues, et pourquoi ?
+    objectives:
+      - Apprendre des embeddings sur un corpus de domaine
+      - Construire une recherche sémantique
+      - Évaluer un moteur de recherche avec la précision et le MRR
+    deliverables:
+      - Le notebook avec les trois méthodes et leur évaluation
+      - La fonction de recherche et une note de recommandation
+    criteria:
+      - {label: Référence TF-IDF, points: 15}
+      - {label: Embeddings appris et embeddings de phrases, points: 30}
+      - {label: Évaluation (précision et MRR), points: 30}
+      - {label: Fonction de recherche et note, points: 25}
+    solution: |
+      **Résultats de référence** : TF-IDF ne trouve la bonne question qu'une fois sur trois environ (37 %), car les clients emploient souvent des synonymes. Les embeddings appris sur les conversations atteignent 79 % de précision au rang 1 (MRR 0,88) ; la combinaison avec TF-IDF fait un peu moins bien ici.
+
+      ```python
+      import re
+      from sklearn.feature_extraction.text import TfidfVectorizer
+
+
+      def mots(texte):
+          return re.findall(r"\w+", texte.lower())
+
+
+      tfidf = TfidfVectorizer(token_pattern=r"\w+").fit(conversations + textes_faq)
+      scores_tfidf = (tfidf.transform(requetes) @ tfidf.transform(textes_faq).T).toarray()
+
+      vocab = sorted({m for t in conversations + textes_faq for m in mots(t)})
+      idx = {m: i for i, m in enumerate(vocab)}
+      M = np.zeros((len(vocab), len(vocab)))
+      for t in conversations:
+          m = mots(t)
+          for i in range(len(m)):
+              for j in range(max(0, i - 3), min(len(m), i + 4)):
+                  if i != j:
+                      M[idx[m[i]], idx[m[j]]] += 1
+      attendu = M.sum(axis=1, keepdims=True) * M.sum(axis=0, keepdims=True) / M.sum()
+      with np.errstate(divide="ignore", invalid="ignore"):
+          ppmi = np.maximum(0, np.log(M / attendu))
+      ppmi[~np.isfinite(ppmi)] = 0
+      U, S, _ = np.linalg.svd(ppmi)
+      E = U[:, :40] * np.sqrt(S[:40])
+      idf = dict(zip(tfidf.get_feature_names_out(), tfidf.idf_))
+
+
+      def vecteur(texte):
+          connus = [m for m in mots(texte) if m in idx]
+          v = sum(idf.get(m, 1.0) * E[idx[m]] for m in connus)
+          return v / (np.linalg.norm(v) + 1e-9)
+
+
+      F = np.array([vecteur(q) for q in textes_faq])
+      scores_emb = np.array([vecteur(r) for r in requetes]) @ F.T
+
+
+      def evaluer(scores):
+          rangs = (np.argsort(-scores, axis=1) == cibles[:, None]).argmax(axis=1) + 1
+          return (rangs == 1).mean(), (1 / rangs).mean()
+
+
+      resultats = {}
+      for nom, s in [("TF-IDF", scores_tfidf), ("embeddings", scores_emb), ("combinaison", 0.3 * scores_tfidf + 0.7 * scores_emb)]:
+          p1, mrr = evaluer(s)
+          resultats[nom] = p1
+          print(f"{nom:<12} : précision au rang 1 {p1:.1%} | MRR {mrr:.3f}")
+
+
+      def rechercher(requete, k=3, seuil=0.5):
+          s = F @ vecteur(requete)
+          meilleurs = np.argsort(-s)[:k]
+          if s[meilleurs[0]] < seuil:
+              return "Je transmets votre demande à un conseiller."
+          return [(textes_faq[i], round(float(s[i]), 2)) for i in meilleurs]
+
+
+      print(rechercher("je voudrais résilier mon forfait"))
+      print(f"Meilleure méthode : {max(resultats, key=resultats.get)}")
+      ```
+
+      **Points d'attention**
+
+      - Les embeddings sont appris **sans aucune étiquette** : seules les conversations brutes servent, ce qui est souvent la seule donnée disponible en abondance.
+      - La pondération par l'**IDF** réduit le poids des amorces (« je voudrais ») et des mots vides, communs à toutes les requêtes.
+      - Le **seuil** doit être réglé sur des requêtes hors sujet réelles : mieux vaut transmettre à un humain que répondre à côté.
+      - Les confusions restantes concernent les questions qui partagent des concepts (« Modifier mon abonnement » et « Annuler mon abonnement ») : c'est là qu'un modèle d'embeddings de phrases pré-entraîné apporte le plus.

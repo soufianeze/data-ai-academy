@@ -1,0 +1,885 @@
+# Module 7, chapitre 7 : Fine-tuning de modèles de langage
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le choix entre prompting, RAG et fine-tuning, la préparation des données et l'ajustement léger avec LoRA.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-jsonl
+    title: Une ligne JSONL d'entraînement
+    difficulty: facile
+    objective: Écrire un exemple au format conversationnel.
+    statement: |
+      Écrivez `ligne_jsonl(systeme, question, reponse)` qui renvoie une **chaîne** JSON (sans retour à la ligne) contenant un objet `{"messages": [...]}` avec trois messages : `system`, `user` et `assistant`. Les accents doivent rester lisibles (`ensure_ascii=False`).
+    starter_code: |
+      import json
+
+
+      def ligne_jsonl(systeme, question, reponse):
+          return json.dumps({"question": question, "reponse": reponse})
+
+
+      print(ligne_jsonl("Tu es concis.", "Délai de remboursement ?", "5 jours ouvrés."))
+    hints:
+      - "Chaque message est un dictionnaire `{\"role\": ..., \"content\": ...}`."
+      - "L'ordre est `system`, `user`, `assistant`."
+      - "`json.dumps(objet, ensure_ascii=False)`."
+    solution: |
+      import json
+
+
+      def ligne_jsonl(systeme, question, reponse):
+          messages = [{"role": "system", "content": systeme},
+                      {"role": "user", "content": question},
+                      {"role": "assistant", "content": reponse}]
+          return json.dumps({"messages": messages}, ensure_ascii=False)
+
+
+      print(ligne_jsonl("Tu es concis.", "Délai de remboursement ?", "5 jours ouvrés."))
+    explanations:
+      1: "Le module JSON."
+      4: "La fonction reçoit la consigne, la question et la réponse attendue."
+      5: "Le message système."
+      6: "La question de l'utilisateur."
+      7: "La réponse que le modèle doit apprendre à produire."
+      8: "Une ligne JSON, accents conservés."
+      11: "Affiche la ligne JSON de l'exemple."
+    check: |
+      import json
+      l = ligne_jsonl("S", "Délai ?", "Cinq jours.")
+      assert "\n" not in l and "Délai" in l, "Gardez les accents lisibles avec ensure_ascii=False."
+      assert json.loads(l) == {"messages": [{"role": "system", "content": "S"}, {"role": "user", "content": "Délai ?"}, {"role": "assistant", "content": "Cinq jours."}]}
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-parametres
+    title: Les paramètres de LoRA
+    difficulty: facile
+    objective: Comparer LoRA à un ajustement complet.
+    statement: |
+      Écrivez `parametres_lora(d, k, r)` qui renvoie `(n_lora, part)` pour une matrice de taille `d × k` : le nombre de paramètres entraînés par LoRA de rang `r` (matrices `B` de taille `d × r` et `A` de taille `r × k`), et la part qu'il représente par rapport aux `d × k` paramètres de la matrice.
+    starter_code: |
+      def parametres_lora(d, k, r):
+          return d * k, 1.0
+
+
+      n, part = parametres_lora(4096, 4096, 8)
+      print(n, f"{part:.2%}")
+    hints:
+      - "B compte `d * r` paramètres, A compte `r * k`."
+      - "`n_lora = r * (d + k)`."
+      - "La part est `n_lora / (d * k)`."
+    solution: |
+      def parametres_lora(d, k, r):
+          n_lora = r * (d + k)
+          return n_lora, n_lora / (d * k)
+
+
+      n, part = parametres_lora(4096, 4096, 8)
+      print(n, f"{part:.2%}")
+    explanations:
+      1: "La fonction reçoit la forme de la matrice et le rang."
+      2: "Les paramètres de B et de A."
+      3: "Leur nombre et leur part."
+      6: "Une projection d'attention d'un modèle de 7 milliards de paramètres."
+      7: "Affiche 65536 0.39%."
+    check: |
+      assert parametres_lora(4096, 4096, 8) == (65536, 65536 / 4096 ** 2)
+      n, p = parametres_lora(100, 50, 2)
+      assert n == 300 and abs(p - 0.06) < 1e-12
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-doublons
+    title: Dédoublonner un jeu de données
+    difficulty: facile
+    objective: Éviter que des exemples répétés pèsent trop.
+    statement: |
+      Écrivez `dedoublonner(paires)` : `paires` est une liste de couples `(question, reponse)`. Deux couples sont des doublons si leurs textes sont identiques après normalisation : minuscules, espaces multiples réduits à un seul, espaces des extrémités retirés. Gardez la **première** occurrence, dans l'ordre d'origine.
+    starter_code: |
+      def dedoublonner(paires):
+          return list(set(paires))
+
+
+      paires = [("Délai ?", "5 jours."), ("délai  ?", "5 jours. "), ("Résilier ?", "Par courrier."), ("Délai ?", "5 jours.")]
+      print(dedoublonner(paires))
+    hints:
+      - "`\" \".join(texte.lower().split())` normalise un texte."
+      - "Un ensemble des clés normalisées déjà vues permet de détecter les doublons."
+      - "Parcourez dans l'ordre pour garder la première occurrence."
+    solution: |
+      def dedoublonner(paires):
+          def normaliser(texte):
+              return " ".join(texte.lower().split())
+          vues, gardees = set(), []
+          for question, reponse in paires:
+              cle = (normaliser(question), normaliser(reponse))
+              if cle not in vues:
+                  vues.add(cle)
+                  gardees.append((question, reponse))
+          return gardees
+
+
+      paires = [("Délai ?", "5 jours."), ("délai  ?", "5 jours. "), ("Résilier ?", "Par courrier."), ("Délai ?", "5 jours.")]
+      print(dedoublonner(paires))
+    explanations:
+      1: "La fonction reçoit les couples question-réponse."
+      2: "Une fonction locale de normalisation."
+      3: "Minuscules et espaces uniformisés."
+      4: "Les clés déjà vues et les couples gardés."
+      5: "Pour chaque couple, dans l'ordre."
+      6: "Sa clé normalisée."
+      7: "Si elle n'a pas encore été vue."
+      8: "On la retient."
+      9: "Et on garde le couple d'origine."
+      10: "Renvoie les couples uniques."
+      13: "Quatre couples, dont deux doublons."
+      14: "Affiche [('Délai ?', '5 jours.'), ('Résilier ?', 'Par courrier.')]."
+    check: |
+      p = [("Délai ?", "5 jours."), ("délai  ?", "5 jours. "), ("Résilier ?", "Par courrier."), ("Délai ?", "5 jours.")]
+      assert dedoublonner(p) == [("Délai ?", "5 jours."), ("Résilier ?", "Par courrier.")]
+      assert dedoublonner([("b", "1"), ("a", "1"), ("B", "1")]) == [("b", "1"), ("a", "1")], "Gardez l'ordre d'origine."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-separation
+    title: Séparer sans fuite
+    difficulty: intermediaire
+    objective: Garder un jeu de test vraiment inédit.
+    statement: |
+      Les conversations d'un même client se ressemblent : si certaines sont en entraînement et d'autres en test, le test est trop optimiste. Écrivez `separer(exemples, groupes, part_test, graine)` : `groupes[i]` est le client de `exemples[i]`. Prenez la liste **triée** des clients distincts, mélangez-la avec `np.random.default_rng(graine).permutation`, mettez les `round(part_test × nombre_de_clients)` premiers en test et le reste en entraînement. Renvoyez `(entrainement, test)`, deux listes d'exemples dans l'ordre d'origine.
+    starter_code: |
+      import numpy as np
+
+
+      def separer(exemples, groupes, part_test, graine):
+          n = int(len(exemples) * (1 - part_test))
+          return exemples[:n], exemples[n:]
+
+
+      exemples = ["e0", "e1", "e2", "e3", "e4", "e5"]
+      groupes = ["c1", "c2", "c1", "c3", "c2", "c4"]
+      print(separer(exemples, groupes, 0.25, 0))
+    hints:
+      - "`clients = sorted(set(groupes))`."
+      - "`clients_test = set(np.array(clients)[rng.permutation(len(clients))][:n_test])`."
+      - "Un exemple va en test si son client est dans `clients_test`."
+    solution: |
+      import numpy as np
+
+
+      def separer(exemples, groupes, part_test, graine):
+          clients = sorted(set(groupes))
+          ordre = np.random.default_rng(graine).permutation(len(clients))
+          n_test = round(part_test * len(clients))
+          clients_test = {clients[i] for i in ordre[:n_test]}
+          entrainement = [e for e, g in zip(exemples, groupes) if g not in clients_test]
+          test = [e for e, g in zip(exemples, groupes) if g in clients_test]
+          return entrainement, test
+
+
+      exemples = ["e0", "e1", "e2", "e3", "e4", "e5"]
+      groupes = ["c1", "c2", "c1", "c3", "c2", "c4"]
+      print(separer(exemples, groupes, 0.25, 0))
+    explanations:
+      1: "NumPy pour le tirage."
+      4: "La fonction reçoit les exemples, leurs clients, la part de test et la graine."
+      5: "Les clients distincts, triés pour un résultat reproductible."
+      6: "Un ordre aléatoire des clients."
+      7: "Le nombre de clients mis de côté."
+      8: "Les clients du test."
+      9: "Les exemples des autres clients vont en entraînement."
+      10: "Les exemples des clients de test vont en test."
+      11: "Renvoie les deux jeux."
+      14: "Six exemples."
+      15: "Quatre clients."
+      16: "Un client sur quatre en test - tous ses exemples avec lui."
+    check: |
+      import numpy as np
+      ex = [f"e{i}" for i in range(12)]
+      gr = ["c1", "c2", "c1", "c3", "c2", "c4", "c5", "c5", "c6", "c1", "c7", "c8"]
+      tr, te = separer(ex, gr, 0.25, 3)
+      assert sorted(tr + te) == sorted(ex) and len(te) > 0
+      clients_tr = {g for e, g in zip(ex, gr) if e in tr}
+      clients_te = {g for e, g in zip(ex, gr) if e in te}
+      assert not clients_tr & clients_te, "Un client ne doit pas être à la fois en entraînement et en test."
+      assert len(clients_te) == 2 and tr == [e for e in ex if e in tr]
+      assert separer(ex, gr, 0.25, 3) == (tr, te)
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-fusion
+    title: Fusionner un adaptateur
+    difficulty: intermediaire
+    objective: Supprimer le surcoût de LoRA à l'inférence.
+    statement: |
+      Écrivez `fusionner(W, B, A, alpha, r)` qui renvoie la matrice `W + (alpha / r) × B @ A`, et `sortie_lora(X, W, B, A, alpha, r)` qui calcule la sortie **sans** fusion : `X @ W + (alpha / r) × (X @ B) @ A`. Les deux doivent donner le même résultat que `X @ fusionner(...)`.
+    starter_code: |
+      import numpy as np
+
+
+      def fusionner(W, B, A, alpha, r):
+          return W + B @ A
+
+
+      def sortie_lora(X, W, B, A, alpha, r):
+          return X @ W
+
+
+      rng = np.random.default_rng(0)
+      W, B, A, X = rng.normal(size=(6, 4)), rng.normal(size=(6, 2)), rng.normal(size=(2, 4)), rng.normal(size=(3, 6))
+      print(np.allclose(sortie_lora(X, W, B, A, 16, 2), X @ fusionner(W, B, A, 16, 2)))
+    hints:
+      - "Le facteur d'échelle est `alpha / r`."
+      - "Sans fusion, on calcule d'abord `X @ B` (petite matrice), puis on multiplie par `A`."
+      - "Les deux formules sont égales par associativité du produit matriciel."
+    solution: |
+      import numpy as np
+
+
+      def fusionner(W, B, A, alpha, r):
+          return W + (alpha / r) * B @ A
+
+
+      def sortie_lora(X, W, B, A, alpha, r):
+          return X @ W + (alpha / r) * (X @ B) @ A
+
+
+      rng = np.random.default_rng(0)
+      W, B, A, X = rng.normal(size=(6, 4)), rng.normal(size=(6, 2)), rng.normal(size=(2, 4)), rng.normal(size=(3, 6))
+      print(np.allclose(sortie_lora(X, W, B, A, 16, 2), X @ fusionner(W, B, A, 16, 2)))
+    explanations:
+      1: "NumPy pour les matrices."
+      4: "La fusion reçoit les poids, l'adaptateur, alpha et le rang."
+      5: "La correction de rang faible est ajoutée aux poids."
+      8: "La sortie sans fusion reçoit en plus les entrées."
+      9: "Le chemin d'origine plus le chemin de l'adaptateur."
+      12: "Des matrices aléatoires de formes compatibles."
+      13: "Les poids, l'adaptateur de rang 2 et trois entrées."
+      14: "Affiche True."
+    check: |
+      import numpy as np
+      g = np.random.default_rng(1)
+      W, B, A, X = g.normal(size=(6, 4)), g.normal(size=(6, 2)), g.normal(size=(2, 4)), g.normal(size=(3, 6))
+      assert np.allclose(fusionner(W, B, A, 16, 2), W + 8 * B @ A)
+      assert np.allclose(sortie_lora(X, W, B, A, 16, 2), X @ (W + 8 * B @ A))
+      assert np.allclose(fusionner(W, np.zeros((6, 2)), A, 4, 2), W), "Avec B nulle, la fusion ne change rien."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-longueur
+    title: Filtrer les exemples trop longs
+    difficulty: intermediaire
+    objective: Respecter le contexte d'entraînement.
+    statement: |
+      Écrivez `filtrer_longueur(exemples, limite, caracteres_par_jeton=4)` : chaque exemple est une liste de messages (`{"role", "content"}`). Estimez ses jetons comme la somme des longueurs des contenus divisée par `caracteres_par_jeton`, arrondie à l'entier supérieur. Renvoyez `(gardes, rejetes)`, les exemples dont l'estimation est au plus `limite` et le **nombre** d'exemples rejetés.
+    starter_code: |
+      def filtrer_longueur(exemples, limite, caracteres_par_jeton=4):
+          return exemples, 0
+
+
+      court = [{"role": "user", "content": "a" * 10}, {"role": "assistant", "content": "b" * 10}]
+      long = [{"role": "user", "content": "a" * 400}, {"role": "assistant", "content": "b" * 100}]
+      gardes, rejetes = filtrer_longueur([court, long, court], 100)
+      print(len(gardes), rejetes)
+    hints:
+      - "`sum(len(m[\"content\"]) for m in exemple)` donne le nombre de caractères."
+      - "`math.ceil` arrondit à l'entier supérieur."
+      - "Comptez les rejetés au fil de la boucle."
+    solution: |
+      import math
+
+
+      def filtrer_longueur(exemples, limite, caracteres_par_jeton=4):
+          gardes, rejetes = [], 0
+          for exemple in exemples:
+              jetons = math.ceil(sum(len(m["content"]) for m in exemple) / caracteres_par_jeton)
+              if jetons <= limite:
+                  gardes.append(exemple)
+              else:
+                  rejetes += 1
+          return gardes, rejetes
+
+
+      court = [{"role": "user", "content": "a" * 10}, {"role": "assistant", "content": "b" * 10}]
+      long = [{"role": "user", "content": "a" * 400}, {"role": "assistant", "content": "b" * 100}]
+      gardes, rejetes = filtrer_longueur([court, long, court], 100)
+      print(len(gardes), rejetes)
+    explanations:
+      1: "L'arrondi supérieur."
+      4: "La fonction reçoit les exemples, la limite et le ratio d'estimation."
+      5: "Les exemples gardés et le compteur de rejets."
+      6: "Pour chaque exemple."
+      7: "Ses jetons estimés, tous messages confondus."
+      8: "S'il tient dans la limite."
+      9: "Il est gardé."
+      10: "Sinon."
+      11: "Il est compté comme rejeté."
+      12: "Renvoie les deux résultats."
+      15: "Un exemple de 20 caractères, soit 5 jetons."
+      16: "Un exemple de 500 caractères, soit 125 jetons."
+      17: "Limite de 100 jetons."
+      18: "Affiche 2 1."
+    check: |
+      c = [{"role": "user", "content": "a" * 10}, {"role": "assistant", "content": "b" * 10}]
+      l = [{"role": "user", "content": "a" * 400}, {"role": "assistant", "content": "b" * 100}]
+      g, r = filtrer_longueur([c, l, c], 100)
+      assert g == [c, c] and r == 1
+      limite = [{"role": "user", "content": "x" * 401}]
+      assert filtrer_longueur([limite], 100)[1] == 1, "401 caractères donnent 101 jetons : arrondissez au supérieur."
+      assert filtrer_longueur([limite], 101, 4)[1] == 0
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-pas-lora
+    title: Un pas de gradient LoRA
+    difficulty: avance
+    objective: Mettre à jour un adaptateur sans toucher aux poids gelés.
+    statement: |
+      Pour une couche linéaire et une perte quadratique moyenne `L = mean((X @ (W + B @ A) - Y)²)`, le gradient par rapport aux poids effectifs est `G = 2 × X.T @ (X @ (W + B @ A) - Y) / (n × k)`, où `n × k` est le nombre d'éléments de `Y`. Écrivez `pas_lora(W, B, A, X, Y, taux)` qui renvoie les nouvelles matrices `(B, A)` après un pas de gradient : `grad_B = G @ A.T`, `grad_A = B.T @ G`, calculés **avec les anciennes valeurs**. `W` ne doit pas changer.
+    starter_code: |
+      import numpy as np
+
+
+      def pas_lora(W, B, A, X, Y, taux):
+          G = X.T @ (X @ W - Y)
+          return B - taux * G @ A.T, A
+
+
+      rng = np.random.default_rng(0)
+      W, B, A = rng.normal(size=(5, 3)), rng.normal(size=(5, 2)), rng.normal(size=(2, 3))
+      X, Y = rng.normal(size=(8, 5)), rng.normal(size=(8, 3))
+      B2, A2 = pas_lora(W, B, A, X, Y, 0.1)
+      print(B2.shape, A2.shape)
+    hints:
+      - "Calculez d'abord `G` avec les poids effectifs `W + B @ A`."
+      - "`Y.size` donne `n × k`."
+      - "Calculez `grad_B` et `grad_A` avant de modifier `B` ou `A`."
+    solution: |
+      import numpy as np
+
+
+      def pas_lora(W, B, A, X, Y, taux):
+          G = 2 * X.T @ (X @ (W + B @ A) - Y) / Y.size
+          grad_B, grad_A = G @ A.T, B.T @ G
+          return B - taux * grad_B, A - taux * grad_A
+
+
+      rng = np.random.default_rng(0)
+      W, B, A = rng.normal(size=(5, 3)), rng.normal(size=(5, 2)), rng.normal(size=(2, 3))
+      X, Y = rng.normal(size=(8, 5)), rng.normal(size=(8, 3))
+      B2, A2 = pas_lora(W, B, A, X, Y, 0.1)
+      print(B2.shape, A2.shape)
+    explanations:
+      1: "NumPy pour les calculs."
+      4: "La fonction reçoit les poids gelés, l'adaptateur, les données et le taux."
+      5: "Le gradient de la perte par rapport aux poids effectifs."
+      6: "Les gradients de B et de A, avec les anciennes valeurs."
+      7: "Le pas de gradient ; W n'est pas modifiée."
+      10: "Un générateur pour des données de test."
+      11: "Des poids et un adaptateur de rang 2."
+      12: "Huit exemples."
+      13: "Un pas."
+      14: "Affiche (5, 2) (2, 3)."
+    check: |
+      import numpy as np
+      g = np.random.default_rng(2)
+      W, B, A = g.normal(size=(5, 3)), g.normal(size=(5, 2)), g.normal(size=(2, 3))
+      X, Y = g.normal(size=(8, 5)), g.normal(size=(8, 3))
+      W0 = W.copy()
+      B2, A2 = pas_lora(W, B, A, X, Y, 0.1)
+      assert np.array_equal(W, W0)
+      perte = lambda B_, A_: ((X @ (W + B_ @ A_) - Y) ** 2).mean()
+      eps = 1e-6
+      num_B = np.array([[(perte(B + eps * np.eye(5)[:, [i]] @ np.eye(2)[[j]], A) - perte(B - eps * np.eye(5)[:, [i]] @ np.eye(2)[[j]], A)) / (2 * eps) for j in range(2)] for i in range(5)])
+      assert np.allclose((B - B2) / 0.1, num_B, atol=1e-5), "Le gradient de B ne correspond pas à la dérivée numérique."
+      num_A = np.array([[(perte(B, A + eps * np.eye(2)[:, [i]] @ np.eye(3)[[j]]) - perte(B, A - eps * np.eye(2)[:, [i]] @ np.eye(3)[[j]])) / (2 * eps) for j in range(3)] for i in range(2)])
+      assert np.allclose((A - A2) / 0.1, num_A, atol=1e-5), "Le gradient de A ne correspond pas à la dérivée numérique."
+      assert perte(B2, A2) < perte(B, A)
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-arret-precoce
+    title: L'arrêt précoce
+    difficulty: avance
+    objective: Arrêter l'entraînement avant le surapprentissage.
+    statement: |
+      Écrivez `arret_precoce(pertes_validation, patience)` : en parcourant les pertes de validation époque par époque, retenez la meilleure (la plus basse ; à égalité, la première). Arrêtez dès que `patience` époques consécutives se sont écoulées sans amélioration. Renvoyez `(meilleure_epoque, epoque_arret)` (indices à partir de 0) ; si l'arrêt n'a jamais lieu, `epoque_arret` est la dernière époque.
+    starter_code: |
+      def arret_precoce(pertes_validation, patience):
+          meilleure = pertes_validation.index(min(pertes_validation))
+          return meilleure, len(pertes_validation) - 1
+
+
+      print(arret_precoce([1.0, 0.8, 0.7, 0.72, 0.69, 0.71, 0.73, 0.75, 0.6], 3))
+    hints:
+      - "Gardez la meilleure perte, son époque et un compteur d'époques sans amélioration."
+      - "Remettez le compteur à zéro à chaque amélioration stricte."
+      - "Quand le compteur atteint `patience`, renvoyez l'époque courante comme époque d'arrêt."
+    solution: |
+      def arret_precoce(pertes_validation, patience):
+          meilleure_perte, meilleure, sans_progres = float("inf"), 0, 0
+          for epoque, perte in enumerate(pertes_validation):
+              if perte < meilleure_perte:
+                  meilleure_perte, meilleure, sans_progres = perte, epoque, 0
+              else:
+                  sans_progres += 1
+                  if sans_progres == patience:
+                      return meilleure, epoque
+          return meilleure, len(pertes_validation) - 1
+
+
+      print(arret_precoce([1.0, 0.8, 0.7, 0.72, 0.69, 0.71, 0.73, 0.75, 0.6], 3))
+    explanations:
+      1: "La fonction reçoit les pertes de validation et la patience."
+      2: "La meilleure perte, son époque et le compteur d'époques sans progrès."
+      3: "Pour chaque époque."
+      4: "Si la perte s'améliore."
+      5: "Elle devient la meilleure et le compteur repart de zéro."
+      6: "Sinon."
+      7: "Une époque de plus sans progrès."
+      8: "Si la patience est épuisée."
+      9: "On arrête ici, en gardant les poids de la meilleure époque."
+      10: "Sans arrêt, on va jusqu'à la dernière époque."
+      13: "Affiche (4, 7) - la baisse à l'époque 8 ne sera jamais vue."
+    check: |
+      assert arret_precoce([1.0, 0.8, 0.7, 0.72, 0.69, 0.71, 0.73, 0.75, 0.6], 3) == (4, 7)
+      assert arret_precoce([1.0, 0.9, 0.8], 2) == (2, 2)
+      assert arret_precoce([0.5, 0.5, 0.5], 2) == (0, 2), "À égalité, gardez la première époque."
+      assert arret_precoce([0.3, 0.4, 0.2, 0.5], 1) == (0, 1)
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Un assistant doit répondre à partir des conditions générales mises à jour chaque mois. Quelle approche choisir ?
+        choices:
+          - text: Le RAG, qui fournit les documents à jour au moment de la question.
+            correct: true
+          - text: Un fine-tuning mensuel.
+          - text: Une température plus élevée.
+          - text: Un modèle plus petit.
+        explanation: Le fine-tuning est un mauvais moyen d'apprendre des faits qui changent.
+        review: theorie
+      - type: single
+        prompt: Quel est le format usuel d'un jeu d'ajustement supervisé ?
+        choices:
+          - text: Un fichier JSONL, une conversation exemplaire par ligne.
+            correct: true
+          - text: Un fichier PDF.
+          - text: Un tableau de poids.
+          - text: Une liste de mots-clés.
+        explanation: Chaque ligne contient les messages system, user et assistant.
+        review: theorie
+      - type: single
+        prompt: Pourquoi B est-elle initialisée à zéro dans LoRA ?
+        choices:
+          - text: Pour que le modèle ajusté soit identique au modèle de base au départ.
+            correct: true
+          - text: Pour réduire la mémoire.
+          - text: Pour accélérer l'inférence.
+          - text: Parce que A est nulle aussi.
+        explanation: B A vaut alors zéro, et l'ajustement part du modèle d'origine.
+        review: theorie
+      - type: single
+        prompt: Pourquoi séparer entraînement et test par client plutôt qu'au hasard ?
+        choices:
+          - text: Pour éviter que des conversations très proches se retrouvent des deux côtés.
+            correct: true
+          - text: Pour avoir plus de données d'entraînement.
+          - text: Parce que les outils l'exigent.
+          - text: Pour réduire le coût.
+        explanation: Sinon le test mesure la mémoire du modèle plutôt que sa généralisation.
+        review: explications
+      - type: single
+        prompt: Dans le code commenté, que se passe-t-il avec un fine-tuning complet sur 50 exemples ?
+        choices:
+          - text: Il fait pire que le modèle gelé, car il apprend le bruit.
+            correct: true
+          - text: Il fait mieux que LoRA.
+          - text: Il ne change rien aux poids.
+          - text: Il fait exactement comme LoRA de rang 2.
+        explanation: Trop de paramètres libres pour si peu de données.
+        review: code
+      - type: single
+        prompt: Dans la démonstration, qu'est-ce qui permet de servir trois tâches avec un seul modèle de base ?
+        choices:
+          - text: Un adaptateur LoRA par tâche, chargé à la demande.
+            correct: true
+          - text: Trois copies complètes du modèle.
+          - text: Une température différente par tâche.
+          - text: Un prompt plus long.
+        explanation: Chaque adaptateur ne pèse qu'une fraction du modèle.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Par quoi faut-il commencer pour adapter un LLM à une nouvelle tâche ?
+        choices:
+          - text: Par le prompting.
+            correct: true
+          - text: Par un fine-tuning complet.
+          - text: Par l'entraînement d'un modèle de zéro.
+          - text: Par l'achat de GPU.
+        explanation: C'est le plus rapide et le moins coûteux ; on mesure ensuite s'il faut aller plus loin.
+        review: theorie
+      - type: single
+        prompt: Dans quel cas le fine-tuning est-il le plus pertinent ?
+        choices:
+          - text: Pour imposer un format ou un style de façon systématique, ou remplacer un grand modèle par un petit.
+            correct: true
+          - text: Pour apprendre des faits qui changent souvent.
+          - text: Pour citer ses sources.
+          - text: Pour une tâche ponctuelle.
+        explanation: Il change un comportement, pas des connaissances à jour.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          d, k, r = 1000, 500, 4
+          print(r * (d + k))
+        choices:
+          - text: "6000"
+            correct: true
+          - text: "500000"
+          - text: "2000"
+          - text: "4000"
+        explanation: Les paramètres de B (d × r) et de A (r × k).
+        review: explications
+      - type: single
+        prompt: Que représente alpha dans LoRA ?
+        choices:
+          - text: Un facteur d'échelle de la correction, appliqué sous la forme alpha / r.
+            correct: true
+          - text: Le taux d'apprentissage.
+          - text: Le nombre de couches adaptées.
+          - text: La taille du vocabulaire.
+        explanation: Il règle l'ampleur de B A par rapport aux poids d'origine.
+        review: theorie
+      - type: single
+        prompt: Pourquoi LoRA demande-t-il beaucoup moins de mémoire qu'un fine-tuning complet ?
+        choices:
+          - text: Il n'a ni gradients ni états d'optimiseur pour les poids gelés.
+            correct: true
+          - text: Il supprime des couches du modèle.
+          - text: Il réduit la taille du vocabulaire.
+          - text: Il n'utilise pas de GPU.
+        explanation: Seuls A et B sont entraînés.
+        review: theorie
+      - type: single
+        prompt: Qu'apporte QLoRA par rapport à LoRA ?
+        choices:
+          - text: Les poids gelés sont stockés en 4 bits, ce qui réduit encore la mémoire.
+            correct: true
+          - text: Il entraîne tous les poids.
+          - text: Il supprime la phase d'évaluation.
+          - text: Il ajoute un modèle de récupération de documents.
+        explanation: Un modèle de 7 à 13 milliards de paramètres tient alors sur un GPU grand public.
+        review: theorie
+      - type: single
+        prompt: Après fusion d'un adaptateur LoRA, quel est le surcoût à l'inférence ?
+        choices:
+          - text: Aucun, la matrice fusionnée a la même taille que l'originale.
+            correct: true
+          - text: Le double du temps de calcul.
+          - text: Un appel réseau supplémentaire.
+          - text: Une couche de plus par bloc.
+        explanation: W + (alpha / r) B A est une matrice de même forme que W.
+        review: code
+      - type: single
+        prompt: Qu'est-ce que l'oubli catastrophique ?
+        choices:
+          - text: La perte de capacités générales après un ajustement sur une tâche étroite.
+            correct: true
+          - text: L'effacement du jeu de données après l'entraînement.
+          - text: Un bug de la bibliothèque peft.
+          - text: La perte de la clé d'API.
+        explanation: Il faut mesurer quelques capacités générales après chaque ajustement.
+        review: demo
+      - type: single
+        prompt: Quel signal indique un surapprentissage pendant l'ajustement ?
+        choices:
+          - text: La perte de validation remonte alors que la perte d'entraînement continue de baisser.
+            correct: true
+          - text: Les deux pertes baissent ensemble.
+          - text: La perte d'entraînement remonte.
+          - text: Le temps par époque augmente.
+        explanation: On arrête alors l'entraînement et on garde la meilleure époque.
+        review: demo
+      - type: single
+        prompt: Contre quoi faut-il comparer un modèle ajusté ?
+        choices:
+          - text: Contre le modèle de base avec un bon prompt, sur le même jeu de test.
+            correct: true
+          - text: Contre le modèle de base sans consigne.
+          - text: Contre lui-même sur ses données d'entraînement.
+          - text: Il n'y a pas besoin de comparaison.
+        explanation: Le gain doit justifier le coût de l'ajustement et de sa maintenance.
+        review: theorie
+      - type: multiple
+        prompt: Quelles opérations font partie de la préparation d'un jeu d'ajustement ?
+        choices:
+          - text: Retirer les doublons.
+            correct: true
+          - text: Retirer les données personnelles.
+            correct: true
+          - text: Écarter les exemples trop longs pour le contexte.
+            correct: true
+          - text: Augmenter la température.
+        explanation: S'y ajoutent la relecture des réponses et une séparation sans fuite.
+        review: explications
+      - type: truefalse
+        prompt: Un modèle ajusté doit être maintenu dans le temps (réentraînement, réévaluation).
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Les données, les besoins et le modèle de base évoluent.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m07-c07-tp-jeu-donnees
+    kind: tp
+    title: Préparer un jeu de données d'ajustement
+    expected: "Exemples d'entraînement :"
+    estimated_hours: 1.5
+    context: |
+      Une mutuelle veut ajuster un petit modèle pour qu'il rédige les réponses de son service client dans le **style maison**. Elle vous confie un export brut de 1 200 échanges passés entre adhérents et conseillers, avec la note de satisfaction laissée par l'adhérent. L'export est sale : doublons, réponses vides, coordonnées personnelles, échanges très longs, réponses mal notées. Vous produisez les fichiers JSONL d'entraînement, de validation et de test (export fictif généré ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(431)
+      questions = ["Comment ajouter mon conjoint à mon contrat ?", "Quel est le délai de remboursement ?", "Comment obtenir ma carte de tiers payant ?",
+                   "Puis-je changer de formule en cours d'année ?", "Comment déclarer une naissance ?", "Mes lunettes sont-elles remboursées ?",
+                   "Comment résilier mon contrat ?", "Où envoyer mes factures d'ostéopathe ?"]
+      reponses = ["Bonjour, vous pouvez le faire depuis votre espace adhérent, rubrique Mon contrat. Bien cordialement.",
+                  "Bonjour, les remboursements sont versés sous 5 jours ouvrés après réception. Bien cordialement.",
+                  "Bonjour, votre carte est téléchargeable dans votre espace adhérent. Bien cordialement.",
+                  "Bonjour, un changement de formule est possible au 1er janvier. Bien cordialement."]
+      lignes = []
+      for i in range(1200):
+          q = str(rng.choice(questions))
+          r = str(rng.choice(reponses))
+          if rng.random() < 0.05:
+              r = ""
+          if rng.random() < 0.06:
+              q += f" Vous pouvez me joindre au 06 {rng.integers(10, 99)} {rng.integers(10, 99)} {rng.integers(10, 99)} {rng.integers(10, 99)}."
+          if rng.random() < 0.04:
+              q += " " + "Je vous explique ma situation en détail. " * 120
+          if rng.random() < 0.1:
+              q = q.upper() if rng.random() < 0.5 else "  " + q + "  "
+          lignes.append({"id": i, "adherent": f"A{rng.integers(0, 300):03d}", "question": q, "reponse": r,
+                         "satisfaction": int(rng.choice([1, 2, 3, 4, 5], p=[0.08, 0.07, 0.15, 0.35, 0.35]))})
+      export = pd.DataFrame(lignes)
+      export = pd.concat([export, export.sample(150, random_state=1)], ignore_index=True)   # lignes exportées deux fois
+      print(export.shape)
+      print(export.head())
+      ```
+    objectives:
+      - Nettoyer un export réel pour en faire un jeu d'ajustement
+      - Protéger les données personnelles
+      - Séparer les données sans fuite
+    steps:
+      - title: Le nettoyage
+        instructions: |
+          Retirez les réponses vides, les échanges notés moins de 4 (on n'apprend que les bonnes réponses), les doublons exacts (même `id`) puis les quasi-doublons (même question et même réponse après normalisation de la casse et des espaces).
+      - title: Les données personnelles
+        instructions: |
+          Remplacez les numéros de téléphone par `[TÉLÉPHONE]` avec une expression régulière plutôt que de supprimer les exemples. Vérifiez qu'il n'en reste aucun.
+      - title: La longueur
+        instructions: |
+          Estimez les jetons de chaque exemple (consigne système comprise, 4 caractères par jeton) et écartez ceux qui dépassent 512 jetons.
+      - title: La séparation et l'export
+        instructions: |
+          Séparez par **adhérent** (80 % entraînement, 10 % validation, 10 % test), écrivez trois chaînes JSONL et un rapport : nombre d'exemples à chaque étape, nombre d'adhérents par jeu, absence de chevauchement.
+    deliverables:
+      - Le notebook de préparation et les trois fichiers JSONL
+      - Le rapport de nettoyage
+    criteria:
+      - {label: Nettoyage et dédoublonnage, points: 30}
+      - {label: Données personnelles, points: 20}
+      - {label: Filtrage par longueur, points: 15}
+      - {label: Séparation sans fuite et rapport, points: 35}
+    solution: |
+      **Résultat attendu** : sur 1 350 lignes, seules 75 survivent. Le filtre de satisfaction retire environ 330 échanges, mais l'essentiel de la perte vient des quasi-doublons : l'export ne contient en réalité qu'une centaine d'échanges distincts. Les numéros de téléphone sont masqués, les échanges trop longs écartés, et aucun adhérent n'apparaît dans deux jeux.
+
+      ```python
+      import json
+      import re
+
+      systeme = "Tu rédiges les réponses du service client de la mutuelle, dans le style maison : courtois, concis, en français."
+      etapes = {"export brut": len(export)}
+      df = export.drop_duplicates(subset="id")
+      etapes["doublons d'export retirés"] = len(df)
+      df = df[df["reponse"].str.strip() != ""]
+      etapes["réponses vides retirées"] = len(df)
+      df = df[df["satisfaction"] >= 4]
+      etapes["satisfaction ≥ 4"] = len(df)
+      normaliser = lambda t: " ".join(t.lower().split())
+      df = df.assign(cle=df["question"].map(normaliser) + "|" + df["reponse"].map(normaliser)).drop_duplicates(subset="cle")
+      etapes["quasi-doublons retirés"] = len(df)
+
+      telephone = re.compile(r"\b0\d(?:[ .]?\d{2}){4}\b")
+      df = df.assign(question=df["question"].str.replace(telephone, "[TÉLÉPHONE]", regex=True).str.strip())
+      assert not df["question"].str.contains(telephone).any()
+
+      jetons = (len(systeme) + df["question"].str.len() + df["reponse"].str.len()) / 4
+      df = df[jetons <= 512]
+      etapes["longueur ≤ 512 jetons"] = len(df)
+
+      adherents = np.array(sorted(df["adherent"].unique()))
+      ordre = np.random.default_rng(0).permutation(len(adherents))
+      n = len(adherents)
+      jeux = {"entrainement": set(adherents[ordre[:int(0.8 * n)]]), "validation": set(adherents[ordre[int(0.8 * n):int(0.9 * n)]]),
+              "test": set(adherents[ordre[int(0.9 * n):]])}
+      fichiers = {}
+      for nom, membres in jeux.items():
+          sous = df[df["adherent"].isin(membres)]
+          fichiers[nom] = "\n".join(json.dumps({"messages": [{"role": "system", "content": systeme}, {"role": "user", "content": q},
+                                                             {"role": "assistant", "content": r}]}, ensure_ascii=False)
+                                    for q, r in zip(sous["question"], sous["reponse"]))
+          print(f"{nom:<13} : {len(sous):>4} exemples, {len(membres):>3} adhérents")
+      assert not (jeux["entrainement"] & jeux["test"]) and not (jeux["validation"] & jeux["test"])
+      for etape, nombre in etapes.items():
+          print(f"  {etape:<28} {nombre:>5}")
+      print(f"Exemples d'entraînement : {fichiers['entrainement'].count(chr(10)) + 1}")
+      ```
+
+      **Explications**
+
+      - Le filtre de **satisfaction** est le plus sévère : on n'apprend au modèle que les réponses que l'on veut reproduire. Une réponse mal notée apprise serait imitée.
+      - Les **quasi-doublons** (casse, espaces) pèseraient trop dans l'entraînement : ici, avec seulement 8 questions et 4 réponses types, il en reste très peu, ce qui révèle surtout que l'export est **pauvre en diversité**. Dans un vrai projet, ce constat compte autant que le nettoyage : il faudrait collecter plus de cas.
+      - Le masquage des téléphones garde l'exemple utile tout en protégeant l'adhérent ; d'autres données (adresses électroniques, numéros de sécurité sociale) demandent leurs propres motifs et une relecture.
+      - La séparation **par adhérent** garantit qu'aucune personne n'apparaît à la fois en entraînement et en test.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m07-c07-projet-adaptation-lora
+    kind: projet
+    title: Adapter un modèle à un nouveau domaine avec LoRA
+    expected: "Configuration retenue :"
+    estimated_hours: 3
+    context: |
+      Un éditeur dispose d'un classifieur de demandes en six catégories, entraîné sur les messages de ses clients particuliers (domaine A). Il ouvre une offre aux **professionnels** (domaine B) : les catégories sont les mêmes, mais le vocabulaire et les tournures diffèrent, et le classifieur actuel se trompe souvent. Seuls 200 messages professionnels sont étiquetés. Vous comparez le modèle gelé, le fine-tuning complet et LoRA de plusieurs rangs, avec arrêt précoce sur une validation. Le modèle est réduit à sa dernière couche (des représentations de dimension 48 issues d'un encodeur gelé) pour tourner en quelques secondes ; la démarche est celle d'un vrai projet avec `peft` (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+
+      rng = np.random.default_rng(421)
+      d, k = 48, 6
+      W_A = rng.normal(0, 2.5 / np.sqrt(d), (d, k))                       # le classifieur actuel, appris sur le domaine A
+      W_B = W_A + 2.0 * rng.normal(size=(d, 2)) @ rng.normal(size=(2, k)) / np.sqrt(d)   # le domaine B (inconnu de vous)
+
+
+      def echantillon(W, n):
+          X = rng.normal(size=(n, d))                                     # représentations des messages
+          return X, (X @ W + rng.gumbel(size=(n, k)) * 0.25).argmax(axis=1)
+
+
+      X_A_test, y_A_test = echantillon(W_A, 3000)
+      X_B_train, y_B_train = echantillon(W_B, 200)
+      X_B_val, y_B_val = echantillon(W_B, 300)
+      X_B_test, y_B_test = echantillon(W_B, 3000)
+      print(f"Exactitude actuelle : domaine A {((X_A_test @ W_A).argmax(1) == y_A_test).mean():.1%}, "
+            f"domaine B {((X_B_test @ W_A).argmax(1) == y_B_test).mean():.1%}")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. L'entraînement **complet** de la couche (entropie croisée, descente de gradient) en partant de `W_A`.
+      2. L'entraînement **LoRA** (`B` nulle, `A` aléatoire) pour les rangs 1, 2, 4 et 8, `W_A` restant gelée.
+      3. L'**arrêt précoce** : à chaque époque, l'exactitude de validation ; on garde les poids de la meilleure époque.
+      4. Le tableau final : exactitude de validation, exactitude de test sur B, exactitude sur A (oubli), paramètres entraînés.
+      5. Le choix de la configuration **sur la validation uniquement**, puis la mesure finale sur le test.
+      6. En local, la même démarche sur un vrai modèle (par exemple CamemBERT et 6 catégories) avec `peft.LoraConfig` et le `Trainer`, et la comparaison avec un LLM en prompting few-shot.
+      7. Une note : configuration recommandée, gain, coût, et stratégie de déploiement (un adaptateur par domaine sur un modèle commun).
+
+      **Bonus** : mesurez l'exactitude en fonction du nombre d'exemples étiquetés (50, 100, 200) pour estimer l'intérêt d'en étiqueter davantage.
+    objectives:
+      - Mettre en œuvre un ajustement complet et un ajustement LoRA
+      - Choisir une configuration sur un jeu de validation
+      - Mesurer le gain et l'oubli
+    deliverables:
+      - Le notebook avec les entraînements et le tableau comparatif
+      - La note de recommandation
+    criteria:
+      - {label: Ajustement complet et LoRA corrects, points: 30}
+      - {label: Arrêt précoce et choix sur la validation, points: 25}
+      - {label: Tableau (gain, oubli, paramètres), points: 25}
+      - {label: Note de recommandation, points: 20}
+    solution: |
+      **Résultats de référence** : le classifieur actuel ne classe correctement que 58 % des messages professionnels. Avec 200 exemples, LoRA de rang 2 (retenu sur la validation, 80 % en test) dépasse nettement le fine-tuning complet (71 %), qui a trop de paramètres pour si peu de données. Tous les ajustements dégradent le domaine A : l'adaptateur ne doit être activé que pour les professionnels.
+
+      ```python
+      import pandas as pd
+
+
+      def softmax(z):
+          e = np.exp(z - z.max(axis=1, keepdims=True))
+          return e / e.sum(axis=1, keepdims=True)
+
+
+      def exactitude(W, X, y):
+          return float(((X @ W).argmax(axis=1) == y).mean())
+
+
+      def entrainer(mode, r=0, epoques=300, taux=0.5):
+          Y = np.eye(k)[y_B_train]
+          W = W_A.copy()
+          A, B = rng.normal(0, 0.1, (max(r, 1), k)), np.zeros((d, max(r, 1)))
+          meilleure, meilleurs_poids = -1.0, W_A
+          for _ in range(epoques):
+              effectifs = W if mode == "complet" else W_A + B @ A
+              G = X_B_train.T @ (softmax(X_B_train @ effectifs) - Y) / len(Y)
+              if mode == "complet":
+                  W = W - taux * G
+              else:
+                  B, A = B - taux * G @ A.T, A - taux * B.T @ G
+              effectifs = W if mode == "complet" else W_A + B @ A
+              validation = exactitude(effectifs, X_B_val, y_B_val)
+              if validation > meilleure:
+                  meilleure, meilleurs_poids = validation, effectifs.copy()
+          return meilleurs_poids, meilleure
+
+
+      lignes = [{"configuration": "gelé", "parametres": 0, "validation": exactitude(W_A, X_B_val, y_B_val), "poids": W_A}]
+      W, v = entrainer("complet")
+      lignes.append({"configuration": "complet", "parametres": d * k, "validation": v, "poids": W})
+      for r in [1, 2, 4, 8]:
+          W, v = entrainer("lora", r)
+          lignes.append({"configuration": f"LoRA r={r}", "parametres": r * (d + k), "validation": v, "poids": W})
+      tableau = pd.DataFrame(lignes)
+      tableau["test_B"] = [exactitude(W, X_B_test, y_B_test) for W in tableau["poids"]]
+      tableau["domaine_A"] = [exactitude(W, X_A_test, y_A_test) for W in tableau["poids"]]
+      print(tableau.drop(columns="poids").round(3).to_string(index=False))
+      choix = tableau.loc[tableau["validation"].idxmax()]
+      print(f"Configuration retenue : {choix['configuration']} (validation {choix['validation']:.1%}, test {choix['test_B']:.1%})")
+      ```
+
+      **Points d'attention**
+
+      - La configuration est choisie sur la **validation** ; le test ne sert qu'à la mesure finale. À égalité, on préfère le rang le plus petit : moins de paramètres, moins de risque.
+      - Le fine-tuning complet a 288 paramètres libres pour 200 exemples bruités : il surapprend, même avec l'arrêt précoce. Dans ce modèle réduit, LoRA de rang 8 a même plus de paramètres (432) que la couche entière : c'est la **contrainte de rang**, et non le nombre de paramètres, qui protège du surapprentissage. Sur un vrai LLM, LoRA a les deux avantages.
+      - L'exactitude sur le domaine A baisse pour tous les ajustements : c'est l'**oubli**, attendu ici puisque les deux domaines se contredisent en partie. Avec LoRA, le remède est simple : garder `W_A` pour les particuliers et n'activer l'adaptateur que pour les professionnels.
+      - Le gain doit être comparé au coût : étiqueter 200 messages, entraîner, évaluer, maintenir un adaptateur. Ici, 22 points d'exactitude (de 58 % à 80 %) le justifient largement.

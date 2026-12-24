@@ -1,0 +1,813 @@
+# Module 8, chapitre 1 : Fondamentaux de l'IA générative
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les modèles génératifs, les limites des LLM (hallucinations, biais) et le choix d'un modèle.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-echantillonner
+    title: Échantillonner une distribution
+    difficulty: facile
+    objective: Tirer un élément selon ses probabilités, comme un modèle génératif.
+    statement: |
+      Écrivez `echantillonner(probas, u)` : `probas` est un dictionnaire `élément → probabilité` (dans l'ordre d'insertion) et `u` un nombre de [0, 1[. Parcourez les éléments en cumulant les probabilités et renvoyez le premier élément dont la probabilité cumulée **dépasse strictement** `u`. C'est le tirage par inversion de la fonction de répartition.
+    starter_code: |
+      def echantillonner(probas, u):
+          return max(probas, key=probas.get)
+
+
+      probas = {"Paris": 0.5, "Lyon": 0.3, "Nantes": 0.2}
+      print([echantillonner(probas, u) for u in [0.1, 0.55, 0.85]])
+    hints:
+      - "Gardez une somme cumulée en parcourant `probas.items()`."
+      - "Renvoyez l'élément dès que `u < cumul`."
+      - "Si les arrondis empêchent d'atteindre `u`, renvoyez le dernier élément."
+    solution: |
+      def echantillonner(probas, u):
+          cumul = 0.0
+          for element, p in probas.items():
+              cumul += p
+              if u < cumul:
+                  return element
+          return element
+
+
+      probas = {"Paris": 0.5, "Lyon": 0.3, "Nantes": 0.2}
+      print([echantillonner(probas, u) for u in [0.1, 0.55, 0.85]])
+    explanations:
+      1: "La fonction reçoit la distribution et un nombre aléatoire uniforme."
+      2: "La probabilité cumulée."
+      3: "Pour chaque élément, dans l'ordre."
+      4: "On ajoute sa probabilité."
+      5: "Si le cumul dépasse u."
+      6: "C'est l'élément tiré."
+      7: "Filet de sécurité contre les arrondis - le dernier élément."
+      10: "Trois villes et leurs probabilités."
+      11: "Affiche ['Paris', 'Lyon', 'Nantes']."
+    check: |
+      p = {"Paris": 0.5, "Lyon": 0.3, "Nantes": 0.2}
+      assert [echantillonner(p, u) for u in [0.0, 0.49, 0.5, 0.79, 0.8, 0.999]] == ["Paris", "Paris", "Lyon", "Lyon", "Nantes", "Nantes"]
+      import random
+      r = random.Random(0)
+      tirages = [echantillonner(p, r.random()) for _ in range(5000)]
+      assert abs(tirages.count("Lyon") / 5000 - 0.3) < 0.03
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-recopie
+    title: Le taux de recopie
+    difficulty: facile
+    objective: Mesurer la mémorisation d'un modèle génératif.
+    statement: |
+      Écrivez `taux_recopie(generes, corpus)` qui renvoie la part des éléments générés qui figurent **tels quels** dans le corpus d'entraînement. Utilisez un ensemble pour que la recherche soit rapide. Renvoyez 0.0 si `generes` est vide.
+    starter_code: |
+      def taux_recopie(generes, corpus):
+          return len(set(generes) & set(corpus)) / len(generes)
+
+
+      print(taux_recopie(["Beauchamp", "Fontay", "Beauchamp", "Corvillieu"], ["Beauchamp", "Fontay", "Verois"]))
+    hints:
+      - "`connus = set(corpus)`."
+      - "Comptez **chaque** élément généré, doublons compris."
+      - "Pensez au cas d'une liste vide."
+    solution: |
+      def taux_recopie(generes, corpus):
+          if not generes:
+              return 0.0
+          connus = set(corpus)
+          return sum(g in connus for g in generes) / len(generes)
+
+
+      print(taux_recopie(["Beauchamp", "Fontay", "Beauchamp", "Corvillieu"], ["Beauchamp", "Fontay", "Verois"]))
+    explanations:
+      1: "La fonction reçoit les productions du modèle et le corpus d'entraînement."
+      2: "Sans production."
+      3: "Le taux est nul."
+      4: "Un ensemble pour des recherches rapides."
+      5: "La part des productions déjà présentes dans le corpus."
+      8: "Affiche 0.75 - trois productions sur quatre sont recopiées."
+    check: |
+      assert taux_recopie(["Beauchamp", "Fontay", "Beauchamp", "Corvillieu"], ["Beauchamp", "Fontay", "Verois"]) == 0.75
+      assert taux_recopie([], ["a"]) == 0.0 and taux_recopie(["x", "y"], []) == 0.0
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-abstention
+    title: Couverture et exactitude
+    difficulty: facile
+    objective: Mesurer l'effet d'un seuil d'abstention.
+    statement: |
+      Écrivez `abstention(confiances, justes, seuil)` : l'assistant répond quand sa confiance est **au moins** égale au seuil. Renvoyez `(couverture, exactitude)` : la part des questions auxquelles il répond, et la part de réponses justes **parmi celles données** (0.0 s'il ne répond à rien).
+    starter_code: |
+      def abstention(confiances, justes, seuil):
+          return 1.0, sum(justes) / len(justes)
+
+
+      confiances = [0.9, 0.4, 0.75, 0.6, 0.95]
+      justes = [True, False, True, False, True]
+      print(abstention(confiances, justes, 0.7))
+    hints:
+      - "Sélectionnez les indices où `confiance >= seuil`."
+      - "La couverture est leur nombre divisé par le nombre de questions."
+      - "L'exactitude se calcule seulement sur ces indices."
+    solution: |
+      def abstention(confiances, justes, seuil):
+          reponses = [j for c, j in zip(confiances, justes) if c >= seuil]
+          couverture = len(reponses) / len(confiances)
+          exactitude = sum(reponses) / len(reponses) if reponses else 0.0
+          return couverture, exactitude
+
+
+      confiances = [0.9, 0.4, 0.75, 0.6, 0.95]
+      justes = [True, False, True, False, True]
+      print(abstention(confiances, justes, 0.7))
+    explanations:
+      1: "La fonction reçoit les confiances, la justesse de chaque réponse et le seuil."
+      2: "La justesse des seules réponses données."
+      3: "La part de questions traitées."
+      4: "La part de réponses justes parmi elles."
+      5: "Renvoie les deux mesures."
+      8: "Cinq questions."
+      9: "Leur justesse."
+      10: "Affiche (0.6, 1.0) - trois réponses, toutes justes."
+    check: |
+      c = [0.9, 0.4, 0.75, 0.6, 0.95]; j = [True, False, True, False, True]
+      assert abstention(c, j, 0.7) == (0.6, 1.0)
+      assert abstention(c, j, 0.0) == (1.0, 0.6) and abstention(c, j, 0.99) == (0.0, 0.0)
+      assert abstention([0.5, 0.5], [True, False], 0.5) == (1.0, 0.5), "La confiance égale au seuil donne une réponse."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-gain
+    title: Le gain d'un réglage
+    difficulty: intermediaire
+    objective: Traduire couverture et erreurs en valeur métier.
+    statement: |
+      Écrivez `gain_total(confiances, justes, seuil, gain_juste, gain_abstention, gain_faux)` : pour chaque question, si la confiance est au moins égale au seuil, ajoutez `gain_juste` ou `gain_faux` selon la justesse ; sinon ajoutez `gain_abstention`. Renvoyez la somme.
+    starter_code: |
+      def gain_total(confiances, justes, seuil, gain_juste, gain_abstention, gain_faux):
+          return sum(justes) * gain_juste
+
+
+      confiances = [0.9, 0.4, 0.75, 0.6, 0.95]
+      justes = [True, False, True, False, True]
+      print(gain_total(confiances, justes, 0.5, 1, 0, -3))
+    hints:
+      - "Parcourez `zip(confiances, justes)`."
+      - "Trois cas : abstention, réponse juste, réponse fausse."
+      - "Une hallucination coûte souvent bien plus qu'une abstention : `gain_faux` est négatif."
+    solution: |
+      def gain_total(confiances, justes, seuil, gain_juste, gain_abstention, gain_faux):
+          total = 0
+          for c, j in zip(confiances, justes):
+              if c < seuil:
+                  total += gain_abstention
+              elif j:
+                  total += gain_juste
+              else:
+                  total += gain_faux
+          return total
+
+
+      confiances = [0.9, 0.4, 0.75, 0.6, 0.95]
+      justes = [True, False, True, False, True]
+      print(gain_total(confiances, justes, 0.5, 1, 0, -3))
+    explanations:
+      1: "La fonction reçoit les réponses, le seuil et les gains de chaque cas."
+      2: "Le gain cumulé."
+      3: "Pour chaque question."
+      4: "Sous le seuil, l'assistant s'abstient."
+      5: "Gain d'une abstention."
+      6: "Au-dessus, une réponse juste."
+      7: "Gain d'une bonne réponse."
+      8: "Sinon, une hallucination."
+      9: "Son coût."
+      10: "Renvoie le total."
+      13: "Cinq questions."
+      14: "Leur justesse."
+      15: "Affiche 0 - trois bonnes réponses, une hallucination, une abstention."
+    check: |
+      c = [0.9, 0.4, 0.75, 0.6, 0.95]; j = [True, False, True, False, True]
+      assert gain_total(c, j, 0.5, 1, 0, -3) == 0
+      assert gain_total(c, j, 0.7, 1, 0, -3) == 3 and gain_total(c, j, 0.0, 1, 0, -3) == -3
+      assert gain_total(c, j, 1.0, 1, -0.5, -3) == -2.5
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-meilleur-seuil
+    title: Le meilleur seuil
+    difficulty: intermediaire
+    objective: Choisir le réglage qui maximise la valeur.
+    statement: |
+      Écrivez `meilleur_seuil(confiances, justes, seuils, gains)` : `gains` est un triplet `(gain_juste, gain_abstention, gain_faux)`. Calculez le gain total de chaque seuil (logique de l'exercice précédent, recodée ici) et renvoyez `(seuil, gain)` du meilleur ; à égalité, le **plus petit** seuil.
+    starter_code: |
+      def meilleur_seuil(confiances, justes, seuils, gains):
+          return seuils[0], 0
+
+
+      confiances = [0.9, 0.4, 0.75, 0.6, 0.95, 0.55]
+      justes = [True, False, True, False, True, True]
+      print(meilleur_seuil(confiances, justes, [0.0, 0.5, 0.7, 0.9], (1, 0, -3)))
+    hints:
+      - "Une fonction locale calcule le gain d'un seuil."
+      - "Parcourez les seuils triés par ordre croissant et ne remplacez le meilleur que si le gain est **strictement** supérieur."
+      - "Initialisez le meilleur gain à `float(\"-inf\")`."
+    solution: |
+      def meilleur_seuil(confiances, justes, seuils, gains):
+          gain_juste, gain_abstention, gain_faux = gains
+
+          def gain(seuil):
+              return sum(gain_abstention if c < seuil else (gain_juste if j else gain_faux) for c, j in zip(confiances, justes))
+
+          meilleur, meilleur_gain = None, float("-inf")
+          for s in sorted(seuils):
+              g = gain(s)
+              if g > meilleur_gain:
+                  meilleur, meilleur_gain = s, g
+          return meilleur, meilleur_gain
+
+
+      confiances = [0.9, 0.4, 0.75, 0.6, 0.95, 0.55]
+      justes = [True, False, True, False, True, True]
+      print(meilleur_seuil(confiances, justes, [0.0, 0.5, 0.7, 0.9], (1, 0, -3)))
+    explanations:
+      1: "La fonction reçoit les réponses, les seuils candidats et les gains."
+      2: "Les trois gains."
+      4: "Le gain total d'un seuil."
+      5: "Abstention sous le seuil, sinon gain selon la justesse."
+      7: "Le meilleur seuil et son gain."
+      8: "Les seuils du plus petit au plus grand."
+      9: "Le gain de ce seuil."
+      10: "S'il est strictement meilleur."
+      11: "Il devient la référence."
+      12: "Renvoie le meilleur seuil et son gain."
+      15: "Six questions."
+      16: "Leur justesse."
+      17: "Affiche (0.7, 3)."
+    check: |
+      c = [0.9, 0.4, 0.75, 0.6, 0.95, 0.55]; j = [True, False, True, False, True, True]
+      assert meilleur_seuil(c, j, [0.0, 0.5, 0.7, 0.9], (1, 0, -3)) == (0.7, 3)
+      assert meilleur_seuil(c, j, [0.9, 0.0, 0.5], (1, 0, -1)) == (0.5, 3)
+      assert meilleur_seuil([0.8, 0.2], [True, False], [0.9, 0.5, 0.3], (1, 0, -3)) == (0.3, 1), "Triez les seuils et gardez le plus petit à égalité."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-choix-modele
+    title: Choisir un modèle sous contraintes
+    difficulty: intermediaire
+    objective: Appliquer des contraintes éliminatoires puis une pondération.
+    statement: |
+      Écrivez `choisir(candidats, poids, minimums)` : `candidats` est un DataFrame indexé par le nom du modèle, une colonne par critère (notes de 1 à 10). Éliminez les modèles dont une note est **inférieure** au minimum de `minimums` (dictionnaire critère → note minimale), puis renvoyez le nom du modèle restant de plus grand score pondéré (somme des notes × poids). Renvoyez `None` si aucun modèle ne passe.
+    starter_code: |
+      import pandas as pd
+
+
+      def choisir(candidats, poids, minimums):
+          score = sum(candidats[c] * p for c, p in poids.items())
+          return score.idxmax()
+
+
+      candidats = pd.DataFrame({"qualite": [9, 7, 7], "cout": [4, 8, 6], "confidentialite": [5, 5, 10]},
+                               index=["grand-api", "petit-api", "ouvert-interne"])
+      print(choisir(candidats, {"qualite": 0.5, "cout": 0.5}, {"confidentialite": 8}))
+    hints:
+      - "Construisez un masque : `garde = candidats[critere] >= minimum` pour chaque contrainte, combinés avec `&`."
+      - "Calculez le score sur les candidats gardés."
+      - "Si le DataFrame filtré est vide, renvoyez `None`."
+    solution: |
+      import pandas as pd
+
+
+      def choisir(candidats, poids, minimums):
+          garde = pd.Series(True, index=candidats.index)
+          for critere, minimum in minimums.items():
+              garde &= candidats[critere] >= minimum
+          restants = candidats[garde]
+          if restants.empty:
+              return None
+          score = sum(restants[c] * p for c, p in poids.items())
+          return score.idxmax()
+
+
+      candidats = pd.DataFrame({"qualite": [9, 7, 7], "cout": [4, 8, 6], "confidentialite": [5, 5, 10]},
+                               index=["grand-api", "petit-api", "ouvert-interne"])
+      print(choisir(candidats, {"qualite": 0.5, "cout": 0.5}, {"confidentialite": 8}))
+    explanations:
+      1: "pandas pour le tableau des candidats."
+      4: "La fonction reçoit les candidats, les poids et les minimums éliminatoires."
+      5: "Au départ, tous les candidats sont gardés."
+      6: "Pour chaque contrainte."
+      7: "On ne garde que les candidats qui l'atteignent."
+      8: "Les candidats restants."
+      9: "S'il n'en reste aucun."
+      10: "Aucun choix possible."
+      11: "Le score pondéré des restants."
+      12: "Le nom du meilleur."
+      15: "Trois candidats notés sur trois critères."
+      16: "Leurs noms."
+      17: "Affiche ouvert-interne - seul à respecter la contrainte de confidentialité."
+    check: |
+      import pandas as pd
+      c = pd.DataFrame({"qualite": [9, 7, 7], "cout": [4, 8, 6], "confidentialite": [5, 5, 10]}, index=["grand-api", "petit-api", "ouvert-interne"])
+      assert choisir(c, {"qualite": 0.5, "cout": 0.5}, {"confidentialite": 8}) == "ouvert-interne"
+      assert choisir(c, {"qualite": 0.5, "cout": 0.5}, {}) == "petit-api"
+      assert choisir(c, {"qualite": 1.0}, {"qualite": 8}) == "grand-api" and choisir(c, {"qualite": 1.0}, {"qualite": 10}) is None
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-biais
+    title: Mesurer un biais de génération
+    difficulty: avance
+    objective: Quantifier une association métier-genre dans des textes générés.
+    statement: |
+      Écrivez `mesurer_biais(generations)` : `generations` est une liste de couples `(metier, pronom)` avec un pronom `"il"` ou `"elle"`. Renvoyez `(parts, ecart_max)` : `parts` est un dictionnaire `métier → part de « elle »` et `ecart_max` le plus grand écart absolu à 0,5 parmi les métiers (arrondi à 3 décimales).
+    starter_code: |
+      def mesurer_biais(generations):
+          parts = {m: 0.5 for m, _ in generations}
+          return parts, 0.0
+
+
+      generations = [("pilote", "il"), ("pilote", "il"), ("pilote", "elle"), ("pilote", "il"),
+                     ("infirmier", "elle"), ("infirmier", "elle"), ("infirmier", "il")]
+      print(mesurer_biais(generations))
+    hints:
+      - "Comptez, par métier, le total et le nombre de « elle » (deux `Counter` ou un dictionnaire de listes)."
+      - "La part est le nombre de « elle » divisé par le total du métier."
+      - "`round(max(abs(p - 0.5) for p in parts.values()), 3)`."
+    solution: |
+      from collections import Counter
+
+
+      def mesurer_biais(generations):
+          totaux, feminins = Counter(), Counter()
+          for metier, pronom in generations:
+              totaux[metier] += 1
+              feminins[metier] += pronom == "elle"
+          parts = {m: feminins[m] / totaux[m] for m in totaux}
+          ecart_max = round(max(abs(p - 0.5) for p in parts.values()), 3)
+          return parts, ecart_max
+
+
+      generations = [("pilote", "il"), ("pilote", "il"), ("pilote", "elle"), ("pilote", "il"),
+                     ("infirmier", "elle"), ("infirmier", "elle"), ("infirmier", "il")]
+      print(mesurer_biais(generations))
+    explanations:
+      1: "Des compteurs."
+      4: "La fonction reçoit les couples métier-pronom générés."
+      5: "Le nombre total et le nombre de « elle » par métier."
+      6: "Pour chaque génération."
+      7: "Une occurrence de plus pour ce métier."
+      8: "Plus un si le pronom est « elle » (True vaut 1)."
+      9: "La part de « elle » par métier."
+      10: "Le plus grand écart à la parité."
+      11: "Renvoie les deux mesures."
+      14: "Des générations fictives pour deux métiers."
+      15: "La suite de la liste."
+      16: "Affiche les parts (0,25 et 0,667) et l'écart maximal 0.25."
+    check: |
+      g = [("pilote", "il"), ("pilote", "il"), ("pilote", "elle"), ("pilote", "il"), ("infirmier", "elle"), ("infirmier", "elle"), ("infirmier", "il")]
+      parts, ecart = mesurer_biais(g)
+      assert parts["pilote"] == 0.25 and abs(parts["infirmier"] - 2 / 3) < 1e-9 and ecart == 0.25
+      assert mesurer_biais([("a", "elle"), ("a", "il")]) == ({"a": 0.5}, 0.0)
+      assert mesurer_biais([("b", "elle")])[1] == 0.5
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-amplification
+    title: L'amplification par la température
+    difficulty: avance
+    objective: Calculer l'effet de la température sur un choix binaire.
+    statement: |
+      Un modèle choisit entre deux mots avec les probabilités `p` et `1 - p`. Écrivez `proba_temperature(p, T)` qui renvoie la probabilité du premier mot après application de la température `T` : `p^(1/T) / (p^(1/T) + (1-p)^(1/T))`. Pour `T = 0` (glouton), renvoyez 1.0 si `p > 0.5`, 0.0 si `p < 0.5` et 0.5 en cas d'égalité.
+    starter_code: |
+      def proba_temperature(p, T):
+          return p
+
+
+      print([round(proba_temperature(0.7, T), 3) for T in [0, 0.5, 1, 2]])
+    hints:
+      - "Diviser les logits par T revient à élever les probabilités à la puissance 1/T, puis renormaliser."
+      - "Traitez `T == 0` à part pour éviter la division par zéro."
+      - "`a, b = p ** (1 / T), (1 - p) ** (1 / T)` puis `a / (a + b)`."
+    solution: |
+      def proba_temperature(p, T):
+          if T == 0:
+              return 1.0 if p > 0.5 else 0.0 if p < 0.5 else 0.5
+          a, b = p ** (1 / T), (1 - p) ** (1 / T)
+          return a / (a + b)
+
+
+      print([round(proba_temperature(0.7, T), 3) for T in [0, 0.5, 1, 2]])
+    explanations:
+      1: "La fonction reçoit la probabilité du premier mot et la température."
+      2: "Le cas glouton."
+      3: "Le mot le plus probable est toujours choisi."
+      4: "Les probabilités élevées à la puissance 1/T."
+      5: "Renormalisées."
+      8: "Affiche [1.0, 0.845, 0.7, 0.604] - plus la température baisse, plus le déséquilibre s'amplifie."
+    check: |
+      assert [round(proba_temperature(0.7, T), 3) for T in [0, 0.5, 1, 2]] == [1.0, 0.845, 0.7, 0.604]
+      assert proba_temperature(0.3, 0) == 0.0 and proba_temperature(0.5, 0) == 0.5 and abs(proba_temperature(0.5, 0.3) - 0.5) < 1e-12
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Qu'est-ce qui distingue un modèle génératif d'un modèle discriminant ?
+        choices:
+          - text: Il apprend la distribution des données et peut en échantillonner de nouveaux exemples.
+            correct: true
+          - text: Il est toujours plus précis.
+          - text: Il ne sait pas classer.
+          - text: Il n'a pas besoin de données.
+        explanation: Un modèle discriminant apprend seulement P(y | x).
+        review: theorie
+      - type: single
+        prompt: Pourquoi un LLM hallucine-t-il ?
+        choices:
+          - text: Il génère ce qui est probable, pas ce qui est vrai, sans distinguer ce qu'il sait de ce qu'il invente.
+            correct: true
+          - text: Parce que sa température est toujours trop haute.
+          - text: Parce qu'il est connecté à internet.
+          - text: Parce que son tokenizer est mauvais.
+        explanation: La forme d'une réponse s'apprend bien plus facilement que les faits.
+        review: theorie
+      - type: single
+        prompt: Que signifie la date de coupure d'un modèle ?
+        choices:
+          - text: Ses connaissances s'arrêtent à la fin de ses données d'entraînement.
+            correct: true
+          - text: La date à laquelle il ne sera plus disponible.
+          - text: La limite de longueur de ses réponses.
+          - text: L'heure de maintenance de l'API.
+        explanation: D'où l'intérêt du RAG pour les informations récentes ou privées.
+        review: theorie
+      - type: single
+        prompt: Dans la grille de choix, quand appliquer une contrainte comme « les données ne sortent pas de l'entreprise » ?
+        choices:
+          - text: Avant la pondération, pour éliminer les candidats qui ne la respectent pas.
+            correct: true
+          - text: Après la pondération, comme un critère parmi d'autres.
+          - text: Jamais, elle est trop restrictive.
+          - text: Seulement pour les modèles ouverts.
+        explanation: Une contrainte éliminatoire ne se compense pas par d'autres qualités.
+        review: explications
+      - type: single
+        prompt: Dans le code commenté, que se passe-t-il à basse température ?
+        choices:
+          - text: Le modèle recopie surtout son corpus d'entraînement.
+            correct: true
+          - text: Il invente des noms très variés.
+          - text: Il ne s'arrête jamais.
+          - text: Il ne produit que des noms mal formés.
+        explanation: C'est la mémorisation, un risque réel des grands modèles.
+        review: code
+      - type: single
+        prompt: Dans la démonstration du biais, quel effet a le décodage glouton ?
+        choices:
+          - text: Il rend systématique l'association majoritaire du corpus.
+            correct: true
+          - text: Il supprime le biais.
+          - text: Il reproduit exactement les proportions du corpus.
+          - text: Il inverse les proportions.
+        explanation: Un 70/30 devient 100/0.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle famille de modèles domine la génération d'images ?
+        choices:
+          - text: Les modèles de diffusion.
+            correct: true
+          - text: Les modèles n-grammes.
+          - text: Les arbres de décision.
+          - text: Les régressions logistiques.
+        explanation: Ils apprennent à retirer progressivement du bruit.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          justes = [True, False, True, True]
+          confiances = [0.9, 0.3, 0.8, 0.6]
+          print(sum(j for c, j in zip(confiances, justes) if c >= 0.7))
+        choices:
+          - text: "2"
+            correct: true
+          - text: "3"
+          - text: "1"
+          - text: "4"
+        explanation: Deux réponses au-dessus du seuil, toutes deux justes.
+        review: explications
+      - type: single
+        prompt: Quelle parade réduit les hallucinations sur des questions factuelles internes ?
+        choices:
+          - text: Fournir les documents sources au modèle et lui demander de les citer.
+            correct: true
+          - text: Augmenter la température.
+          - text: Allonger la réponse.
+          - text: Supprimer la consigne système.
+        explanation: C'est le principe du RAG, objet des chapitres suivants.
+        review: theorie
+      - type: single
+        prompt: Pourquoi un LLM se trompe-t-il parfois sur un calcul ?
+        choices:
+          - text: Les nombres sont découpés en jetons arbitraires et il prédit des jetons, il ne calcule pas.
+            correct: true
+          - text: Il n'a pas accès aux chiffres.
+          - text: Le calcul est interdit par les fournisseurs.
+          - text: Sa température est nulle.
+        explanation: Un outil de calcul ou du code est plus fiable.
+        review: theorie
+      - type: single
+        prompt: Que permet un seuil d'abstention ?
+        choices:
+          - text: Réduire fortement les hallucinations en acceptant de répondre moins souvent.
+            correct: true
+          - text: Répondre à toutes les questions sans erreur.
+          - text: Réduire le coût des jetons d'entrée.
+          - text: Supprimer les biais.
+        explanation: Le bon seuil dépend du coût d'une erreur et de celui d'une abstention.
+        review: demo
+      - type: single
+        prompt: Le RGPD s'applique-t-il aux données envoyées à un LLM ?
+        choices:
+          - text: Oui, comme à tout traitement de données personnelles.
+            correct: true
+          - text: Non, les LLM en sont exemptés.
+          - text: Seulement pour les modèles ouverts.
+          - text: Seulement hors de l'Union européenne.
+        explanation: Base légale, minimisation, information, lieu et durée de traitement.
+        review: theorie
+      - type: single
+        prompt: Que prévoit le règlement européen sur l'IA ?
+        choices:
+          - text: Des obligations graduées selon le niveau de risque du système.
+            correct: true
+          - text: L'interdiction de tous les LLM.
+          - text: Une obligation unique pour tous les systèmes.
+          - text: Aucune règle pour les modèles à usage général.
+        explanation: Pratiques interdites, haut risque, transparence, modèles à usage général.
+        review: theorie
+      - type: single
+        prompt: Dans la démonstration de coût, quand un modèle hébergé devient-il plus rentable que l'API ?
+        choices:
+          - text: À fort volume, au-delà de quelques millions de requêtes par mois.
+            correct: true
+          - text: Toujours.
+          - text: Jamais.
+          - text: Seulement sous 100 000 requêtes par mois.
+        explanation: À faible volume, le coût fixe du serveur et de son exploitation domine.
+        review: demo
+      - type: single
+        prompt: Pourquoi mesurer le taux de recopie d'un modèle génératif ?
+        choices:
+          - text: Pour détecter qu'il restitue ses données d'entraînement mot pour mot.
+            correct: true
+          - text: Pour mesurer sa vitesse.
+          - text: Pour estimer son coût.
+          - text: Pour choisir sa température de production.
+        explanation: La mémorisation peut exposer des données personnelles ou protégées.
+        review: code
+      - type: single
+        prompt: Pour évaluer les biais d'un assistant, avec quels réglages faut-il le tester ?
+        choices:
+          - text: Avec ses réglages de production.
+            correct: true
+          - text: Toujours à température 1.
+          - text: Avec la température la plus haute possible.
+          - text: Les réglages n'ont pas d'effet sur les biais.
+        explanation: La température basse peut amplifier les associations majoritaires.
+        review: demo
+      - type: multiple
+        prompt: Quelles sont des limites connues des LLM ?
+        choices:
+          - text: Les hallucinations.
+            correct: true
+          - text: L'ignorance des événements postérieurs à l'entraînement.
+            correct: true
+          - text: La sensibilité à la formulation du prompt.
+            correct: true
+          - text: L'impossibilité de produire du texte en français.
+        explanation: Les bons modèles écrivent très bien en français.
+        review: theorie
+      - type: truefalse
+        prompt: Un même projet peut combiner un petit modèle pour les tâches simples et un grand modèle pour les cas difficiles.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: C'est une façon courante de concilier qualité et coût.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m08-c01-tp-choix-modele
+    kind: tp
+    title: Choisir un modèle pour trois cas d'usage
+    expected: "Modèle recommandé"
+    estimated_hours: 1
+    context: |
+      Un groupe d'assurance lance trois projets d'IA générative : un **assistant juridique** interne (documents confidentiels), un **tri automatique** de 3 millions de courriels par mois, et un **générateur de descriptions** de produits pour son site. Une équipe a mesuré cinq modèles candidats sur des exemples de chaque projet. Vous recommandez un modèle par projet et vérifiez que la recommandation résiste à un changement des pondérations (mesures fictives ci-dessous).
+
+      ```python-run
+      import pandas as pd
+
+      candidats = pd.DataFrame([
+          {"modele": "grand-api", "qualite_juridique": 9.0, "qualite_tri": 9.2, "qualite_redaction": 9.1, "cout_par_million": 15.0,
+           "latence_s": 4.0, "hebergement_interne": False, "donnees_ue": True},
+          {"modele": "moyen-api", "qualite_juridique": 8.2, "qualite_tri": 9.0, "qualite_redaction": 8.6, "cout_par_million": 3.0,
+           "latence_s": 1.5, "hebergement_interne": False, "donnees_ue": True},
+          {"modele": "petit-api", "qualite_juridique": 6.5, "qualite_tri": 8.7, "qualite_redaction": 7.4, "cout_par_million": 0.6,
+           "latence_s": 0.5, "hebergement_interne": False, "donnees_ue": False},
+          {"modele": "ouvert-70b-interne", "qualite_juridique": 8.0, "qualite_tri": 8.8, "qualite_redaction": 8.3, "cout_par_million": 2.5,
+           "latence_s": 2.5, "hebergement_interne": True, "donnees_ue": True},
+          {"modele": "ouvert-8b-interne", "qualite_juridique": 6.8, "qualite_tri": 8.5, "qualite_redaction": 7.2, "cout_par_million": 0.8,
+           "latence_s": 0.8, "hebergement_interne": True, "donnees_ue": True},
+      ]).set_index("modele")
+      projets = {
+          "assistant juridique": {"qualite": "qualite_juridique", "poids": {"qualite": 0.6, "cout": 0.1, "latence": 0.3},
+                                  "contraintes": {"hebergement_interne": True}},
+          "tri des courriels": {"qualite": "qualite_tri", "poids": {"qualite": 0.3, "cout": 0.5, "latence": 0.2},
+                                "contraintes": {"donnees_ue": True}},
+          "descriptions produits": {"qualite": "qualite_redaction", "poids": {"qualite": 0.6, "cout": 0.3, "latence": 0.1},
+                                    "contraintes": {}},
+      }
+      print(candidats)
+      ```
+    objectives:
+      - Appliquer des contraintes éliminatoires
+      - Normaliser des critères hétérogènes et les pondérer
+      - Tester la robustesse d'une recommandation
+    steps:
+      - title: Les contraintes
+        instructions: |
+          Pour chaque projet, éliminez les modèles qui ne respectent pas ses contraintes.
+      - title: La normalisation
+        instructions: |
+          Ramenez chaque critère sur une échelle de 0 à 1 parmi les candidats restants : la qualité (plus haut = mieux), le coût et la latence (plus bas = mieux).
+      - title: Le score
+        instructions: |
+          Calculez le score pondéré et recommandez un modèle par projet.
+      - title: La robustesse
+        instructions: |
+          Faites varier chaque poids de ±0,1 (en renormalisant pour que la somme fasse 1). La recommandation change-t-elle ? Concluez sur sa robustesse.
+    deliverables:
+      - Le notebook avec les scores et l'analyse de robustesse
+      - Une recommandation argumentée par projet
+    criteria:
+      - {label: Contraintes éliminatoires, points: 20}
+      - {label: Normalisation et score, points: 35}
+      - {label: Analyse de robustesse, points: 25}
+      - {label: Recommandations argumentées, points: 20}
+    solution: |
+      **Résultat attendu** : l'assistant juridique revient au grand modèle ouvert hébergé en interne, seul compromis entre qualité et confidentialité ; le tri des courriels et les descriptions de produits reviennent au modèle moyen par API, meilleur compromis entre qualité, coût et latence. Les trois recommandations résistent à une variation de ±0,1 des poids.
+
+      ```python
+      import itertools
+
+
+      def normaliser(serie, plus_haut_mieux):
+          etendue = serie.max() - serie.min()
+          if etendue == 0:
+              return serie * 0 + 1.0
+          n = (serie - serie.min()) / etendue
+          return n if plus_haut_mieux else 1 - n
+
+
+      def recommander(projet, poids):
+          restants = candidats
+          for colonne, valeur in projet["contraintes"].items():
+              restants = restants[restants[colonne] == valeur]
+          criteres = {"qualite": normaliser(restants[projet["qualite"]], True),
+                      "cout": normaliser(restants["cout_par_million"], False),
+                      "latence": normaliser(restants["latence_s"], False)}
+          score = sum(criteres[c] * p for c, p in poids.items())
+          return score.idxmax(), score.round(3).sort_values(ascending=False)
+
+
+      for nom, projet in projets.items():
+          choix, scores = recommander(projet, projet["poids"])
+          variantes = set()
+          for critere, delta in itertools.product(projet["poids"], [-0.1, 0.1]):
+              poids = dict(projet["poids"])
+              poids[critere] = max(0.0, poids[critere] + delta)
+              total = sum(poids.values())
+              variantes.add(recommander(projet, {c: p / total for c, p in poids.items()})[0])
+          stable = "stable" if variantes == {choix} else f"sensible (autres choix possibles : {sorted(variantes - {choix})})"
+          print(f"{nom} : {({m: float(v) for m, v in scores.items()})}")
+          print(f"  Modèle recommandé pour {nom} : {choix} - recommandation {stable}")
+      ```
+
+      **Explications**
+
+      - Les contraintes s'appliquent **avant** le calcul : le meilleur modèle juridique (grand-api) est exclu, car les documents ne doivent pas quitter l'entreprise ; petit-api est exclu du tri, car ses données ne restent pas dans l'UE.
+      - La normalisation min-max rend comparables des euros, des secondes et des notes ; elle se calcule parmi les **candidats restants**, ce qui fait qu'un score n'a de sens que relativement aux autres.
+      - Une recommandation **sensible** aux poids signale deux candidats proches : il faut alors des mesures plus fines (plus d'exemples, test utilisateur) plutôt que de trancher sur un arrondi.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m08-c01-projet-hallucinations
+    kind: projet
+    title: Mesurer et réduire les hallucinations d'un assistant
+    expected: "Seuil retenu :"
+    estimated_hours: 3
+    context: |
+      Une caisse de retraite teste un assistant qui répond aux questions des assurés sur leurs droits. Une réponse fausse donnée avec assurance (une hallucination) peut conduire un assuré à une mauvaise décision : l'équipe estime qu'elle coûte **quatre fois** plus qu'une bonne réponse ne rapporte, tandis qu'une abstention (« je transmets à un conseiller ») ne coûte presque rien (−0,2). Deux configurations ont été testées sur 1 200 questions dont la réponse est connue : avec et sans documents fournis au modèle. Pour chaque question, on a noté la justesse de la réponse et un score de confiance. Vous mesurez les hallucinations et réglez un seuil d'abstention (résultats fictifs générés ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(441)
+      n = 1200
+      themes = rng.choice(["âge de départ", "pension de réversion", "cumul emploi-retraite", "rachat de trimestres", "carrière longue"], n)
+      difficulte = rng.beta(2, 3, n)                                   # 0 = facile, 1 = difficile
+      lignes = []
+      for config, aide in [("sans documents", 0.0), ("avec documents", 0.25)]:
+          p_juste = np.clip(0.95 - 0.6 * difficulte + aide * difficulte, 0.05, 0.99)
+          juste = rng.random(n) < p_juste
+          confiance = np.clip(p_juste + rng.normal(0, 0.05, n) + 0.08, 0.01, 0.999)   # les modèles sont un peu trop sûrs d'eux
+          lignes.append(pd.DataFrame({"question": np.arange(n), "theme": themes, "configuration": config,
+                                      "juste": juste, "confiance": confiance}))
+      resultats = pd.concat(lignes, ignore_index=True)
+      resultats["jeu"] = np.where(resultats["question"] < 600, "reglage", "test")
+      print(resultats.groupby("configuration")[["juste", "confiance"]].mean().round(3))
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Pour chaque configuration : exactitude, taux d'hallucination, confiance moyenne, et un **diagramme de calibration** (exactitude réelle par tranche de confiance).
+      2. Le **gain** d'un réglage : +1 par bonne réponse, −4 par hallucination, −0,2 par abstention.
+      3. Le **choix du seuil** sur le jeu de réglage uniquement, pour chaque configuration, puis la mesure sur le jeu de test.
+      4. Une analyse **par thème** : où l'assistant hallucine-t-il le plus ?
+      5. Une recommandation : configuration, seuil, couverture attendue, et ce qu'il faut améliorer en priorité.
+      6. En local, la même mesure sur un vrai LLM : 50 questions de votre domaine, réponses notées à la main, confiance obtenue en demandant au modèle un score ou en interrogeant plusieurs fois (accord entre réponses).
+
+      **Bonus** : comparez le seuil global à des seuils **par thème**.
+    objectives:
+      - Mesurer les hallucinations d'un assistant
+      - Évaluer la calibration d'un score de confiance
+      - Régler un seuil d'abstention selon les coûts métier
+    deliverables:
+      - Le notebook d'analyse avec la calibration et le réglage du seuil
+      - Une note de recommandation
+    criteria:
+      - {label: Mesures et calibration, points: 25}
+      - {label: Fonction de gain et réglage sur le bon jeu, points: 30}
+      - {label: Analyse par thème, points: 20}
+      - {label: Recommandation, points: 25}
+    solution: |
+      **Résultats de référence** : fournir les documents réduit nettement les hallucinations. Les deux configurations sont trop confiantes (la confiance moyenne dépasse l'exactitude), ce qui justifie un seuil élevé. Avec les documents, le seuil de 0,8 choisi sur le jeu de réglage donne sur le test un gain de 62 contre 40 en répondant à tout ; sans documents, répondre à tout serait catastrophique (−325) et le seuil impose de s'abstenir trois fois sur quatre.
+
+      ```python
+      def gain(df, seuil):
+          repond = df["confiance"] >= seuil
+          return float((repond & df["juste"]).sum() * 1 - (repond & ~df["juste"]).sum() * 4 - (~repond).sum() * 0.2)
+
+
+      seuils = np.round(np.arange(0.0, 1.0, 0.05), 2)
+      choix = {}
+      for config, df in resultats.groupby("configuration"):
+          reglage, test = df[df["jeu"] == "reglage"], df[df["jeu"] == "test"]
+          print(f"\n{config} : exactitude {df['juste'].mean():.1%}, confiance moyenne {df['confiance'].mean():.1%}")
+          tranches = pd.cut(df["confiance"], [0, 0.5, 0.7, 0.8, 0.9, 1.0])
+          print(df.groupby(tranches, observed=True)["juste"].agg(["mean", "size"]).round(2).rename(columns={"mean": "exactitude_reelle"}))
+          gains = {s: gain(reglage, s) for s in seuils}
+          meilleur = max(gains, key=gains.get)
+          repond = test["confiance"] >= meilleur
+          choix[config] = (meilleur, gain(test, meilleur))
+          print(f"Seuil {meilleur} : gain test {gain(test, meilleur):.0f} (contre {gain(test, 0.0):.0f} sans seuil), "
+                f"couverture {repond.mean():.0%}, hallucinations {(repond & ~test['juste']).mean():.1%}")
+
+      avec = resultats[resultats["configuration"] == "avec documents"]
+      par_theme = avec.assign(hallucination=(avec["confiance"] >= choix["avec documents"][0]) & ~avec["juste"])
+      print("\nHallucinations par thème (avec documents, seuil retenu) :")
+      print(par_theme.groupby("theme")["hallucination"].mean().sort_values(ascending=False).round(3))
+      config_retenue = max(choix, key=lambda c: choix[c][1])
+      print(f"Seuil retenu : {choix[config_retenue][0]} avec la configuration « {config_retenue} »")
+      ```
+
+      **Points d'attention**
+
+      - Le seuil est choisi sur le **jeu de réglage** et mesuré sur le **test** : sinon le gain annoncé serait optimiste.
+      - La **calibration** montre l'écart entre la confiance affichée et l'exactitude réelle : un modèle trop sûr de lui demande un seuil plus haut que ce que la confiance laisse croire.
+      - L'asymétrie des coûts (−4 contre −0,2) pousse à s'abstenir souvent : la couverture baisse, mais chaque réponse donnée est fiable. Ce compromis doit être validé avec le métier.
+      - L'analyse par thème indique où enrichir les documents ou ajouter des exemples en priorité.

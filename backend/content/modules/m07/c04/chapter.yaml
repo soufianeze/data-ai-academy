@@ -1,0 +1,899 @@
+# Module 7, chapitre 4 : Transformers et architecture GPT
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur l'architecture GPT, l'attention causale, la génération autorégressive et les réglages d'échantillonnage.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-masque
+    title: Le masque causal
+    difficulty: facile
+    objective: Construire le masque qui empêche de regarder le futur.
+    statement: |
+      Écrivez `masque_causal(n)` qui renvoie une matrice booléenne `n × n` valant `True` là où l'attention est **interdite** : la position `i` (ligne) ne peut pas regarder une position `j > i` (colonne).
+    starter_code: |
+      import numpy as np
+
+
+      def masque_causal(n):
+          return np.zeros((n, n), dtype=bool)
+
+
+      print(masque_causal(3).astype(int))
+    hints:
+      - "Les positions interdites sont strictement au-dessus de la diagonale."
+      - "`np.triu(matrice, k=1)` garde ce qui est strictement au-dessus de la diagonale."
+      - "`np.triu(np.ones((n, n), dtype=bool), k=1)`."
+    solution: |
+      import numpy as np
+
+
+      def masque_causal(n):
+          return np.triu(np.ones((n, n), dtype=bool), k=1)
+
+
+      print(masque_causal(3).astype(int))
+    explanations:
+      1: "NumPy pour les matrices."
+      4: "La fonction reçoit la longueur de la séquence."
+      5: "True strictement au-dessus de la diagonale, False ailleurs."
+      8: "Affiche [[0 1 1] [0 0 1] [0 0 0]]."
+    check: |
+      import numpy as np
+      m = masque_causal(4)
+      assert m.dtype == bool and m.shape == (4, 4)
+      assert m[0, 1] and m[2, 3] and not m[1, 1] and not m[3, 0] and m.sum() == 6
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-temperature
+    title: Appliquer une température
+    difficulty: facile
+    objective: Transformer des logits en probabilités réglables.
+    statement: |
+      Écrivez `appliquer_temperature(logits, T)` qui renvoie le softmax de `logits / T` (calcul stable : soustrayez le maximum avant l'exponentielle).
+    starter_code: |
+      import numpy as np
+
+
+      def appliquer_temperature(logits, T):
+          e = np.exp(logits)
+          return e / e.sum()
+
+
+      print(np.round(appliquer_temperature(np.array([2.0, 1.0, 0.0]), 0.5), 3))
+    hints:
+      - "Divisez d'abord les logits par `T`."
+      - "Soustrayez le maximum : `z - z.max()`, ce qui ne change pas le résultat mais évite les débordements."
+      - "Puis `e / e.sum()`."
+    solution: |
+      import numpy as np
+
+
+      def appliquer_temperature(logits, T):
+          z = logits / T
+          e = np.exp(z - z.max())
+          return e / e.sum()
+
+
+      print(np.round(appliquer_temperature(np.array([2.0, 1.0, 0.0]), 0.5), 3))
+    explanations:
+      1: "NumPy pour les calculs."
+      4: "La fonction reçoit les logits et la température."
+      5: "Les logits divisés par la température."
+      6: "Exponentielle après soustraction du maximum, pour la stabilité."
+      7: "Normalisation pour obtenir des probabilités."
+      10: "Affiche [0.867 0.117 0.016] - la distribution est plus piquée qu'à T = 1."
+    check: |
+      import numpy as np
+      p = appliquer_temperature(np.array([2.0, 1.0, 0.0]), 0.5)
+      assert np.allclose(p, [0.8668, 0.1173, 0.0159], atol=1e-3)
+      assert np.allclose(appliquer_temperature(np.array([1.0, 1.0]), 3.0), [0.5, 0.5])
+      big = appliquer_temperature(np.array([1000.0, 999.0]), 1.0)
+      assert np.isfinite(big).all() and abs(big.sum() - 1) < 1e-9, "Soustrayez le maximum pour éviter les débordements."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-perplexite
+    title: La perplexité
+    difficulty: facile
+    objective: Évaluer un modèle de langage.
+    statement: |
+      Écrivez `perplexite(probas)` : `probas` contient les probabilités qu'un modèle a données à chaque jeton réel d'un texte. Renvoyez l'exponentielle de la moyenne des `-log`, sous forme de `float`.
+    starter_code: |
+      import numpy as np
+
+
+      def perplexite(probas):
+          return float(np.mean(probas))
+
+
+      print(round(perplexite(np.array([0.5, 0.25, 0.125])), 3))
+    hints:
+      - "La perte moyenne est `-np.mean(np.log(probas))`."
+      - "La perplexité est son exponentielle."
+      - "`float(np.exp(-np.mean(np.log(probas))))`."
+    solution: |
+      import numpy as np
+
+
+      def perplexite(probas):
+          return float(np.exp(-np.mean(np.log(probas))))
+
+
+      print(round(perplexite(np.array([0.5, 0.25, 0.125])), 3))
+    explanations:
+      1: "NumPy pour les calculs."
+      4: "La fonction reçoit les probabilités des jetons réels."
+      5: "L'exponentielle de la perte moyenne."
+      8: "Affiche 4.0 - la moyenne géométrique des inverses 2, 4 et 8."
+    check: |
+      import numpy as np
+      assert abs(perplexite(np.array([0.5, 0.25, 0.125])) - 4.0) < 1e-9
+      assert abs(perplexite(np.full(10, 1 / 7)) - 7.0) < 1e-9 and abs(perplexite(np.ones(3)) - 1.0) < 1e-12
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-top-k
+    title: Le filtre top-k
+    difficulty: intermediaire
+    objective: Restreindre le tirage aux jetons les plus probables.
+    statement: |
+      Écrivez `filtre_top_k(probas, k)` qui renvoie une nouvelle distribution : les `k` jetons les plus probables gardent leur probabilité, renormalisée pour que la somme fasse 1, les autres reçoivent 0.
+    starter_code: |
+      import numpy as np
+
+
+      def filtre_top_k(probas, k):
+          return probas[:k] / probas[:k].sum()
+
+
+      print(np.round(filtre_top_k(np.array([0.1, 0.5, 0.15, 0.25]), 2), 3))
+    hints:
+      - "`np.argsort(-probas)[:k]` donne les indices des k plus probables."
+      - "Créez `q = np.zeros_like(probas)` puis recopiez les probabilités gardées."
+      - "Renvoyez `q / q.sum()`."
+    solution: |
+      import numpy as np
+
+
+      def filtre_top_k(probas, k):
+          garde = np.argsort(-probas)[:k]
+          q = np.zeros_like(probas)
+          q[garde] = probas[garde]
+          return q / q.sum()
+
+
+      print(np.round(filtre_top_k(np.array([0.1, 0.5, 0.15, 0.25]), 2), 3))
+    explanations:
+      1: "NumPy pour les calculs."
+      4: "La fonction reçoit une distribution et le nombre de jetons gardés."
+      5: "Les indices des k jetons les plus probables."
+      6: "Une distribution nulle de même taille."
+      7: "Les jetons gardés retrouvent leur probabilité."
+      8: "Renormalisation."
+      11: "Affiche [0. 0.667 0. 0.333]."
+    check: |
+      import numpy as np
+      q = filtre_top_k(np.array([0.1, 0.5, 0.15, 0.25]), 2)
+      assert q.shape == (4,) and np.allclose(q, [0, 2 / 3, 0, 1 / 3])
+      assert np.allclose(filtre_top_k(np.array([0.2, 0.3, 0.5]), 3), [0.2, 0.3, 0.5])
+      assert np.allclose(filtre_top_k(np.array([0.3, 0.1, 0.6]), 1), [0, 0, 1])
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-top-p
+    title: Le filtre top-p
+    difficulty: intermediaire
+    objective: Restreindre le tirage au noyau de la distribution.
+    statement: |
+      Écrivez `filtre_top_p(probas, p)` : triez les jetons par probabilité décroissante et gardez le **plus petit** ensemble de tête dont la probabilité cumulée atteint au moins `p`. Renormalisez, les autres jetons reçoivent 0.
+    starter_code: |
+      import numpy as np
+
+
+      def filtre_top_p(probas, p):
+          q = np.where(probas >= p, probas, 0.0)
+          return q / q.sum()
+
+
+      print(np.round(filtre_top_p(np.array([0.1, 0.5, 0.15, 0.25]), 0.8), 3))
+    hints:
+      - "`ordre = np.argsort(-probas)` puis `cumul = np.cumsum(probas[ordre])`."
+      - "`np.searchsorted(cumul, p) + 1` donne le nombre de jetons à garder."
+      - "Même fin que pour le top-k : recopiez les probabilités gardées puis renormalisez."
+    solution: |
+      import numpy as np
+
+
+      def filtre_top_p(probas, p):
+          ordre = np.argsort(-probas)
+          cumul = np.cumsum(probas[ordre])
+          n = int(np.searchsorted(cumul, p) + 1)
+          garde = ordre[:n]
+          q = np.zeros_like(probas)
+          q[garde] = probas[garde]
+          return q / q.sum()
+
+
+      print(np.round(filtre_top_p(np.array([0.1, 0.5, 0.15, 0.25]), 0.8), 3))
+    explanations:
+      1: "NumPy pour les calculs."
+      4: "La fonction reçoit une distribution et la masse visée."
+      5: "Les jetons du plus probable au moins probable."
+      6: "Les probabilités cumulées dans cet ordre."
+      7: "Le nombre de jetons nécessaires pour atteindre p."
+      8: "Les indices gardés."
+      9: "Une distribution nulle de même taille."
+      10: "Les jetons gardés retrouvent leur probabilité."
+      11: "Renormalisation."
+      14: "Affiche [0. 0.556 0.167 0.278] - trois jetons pour atteindre 0,8."
+    check: |
+      import numpy as np
+      q = filtre_top_p(np.array([0.1, 0.5, 0.15, 0.25]), 0.8)
+      assert np.allclose(q, [0, 0.5 / 0.9, 0.15 / 0.9, 0.25 / 0.9])
+      assert np.allclose(filtre_top_p(np.array([0.1, 0.5, 0.15, 0.25]), 0.5), [0, 1, 0, 0])
+      assert np.allclose(filtre_top_p(np.array([0.1, 0.5, 0.15, 0.25]), 0.7), [0, 2 / 3, 0, 1 / 3])
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-bigrammes
+    title: Un modèle bigramme
+    difficulty: intermediaire
+    objective: Estimer la distribution du mot suivant par comptage.
+    statement: |
+      Écrivez `probas_suivant(phrases, mot)` : `phrases` est une liste de phrases (listes de mots). Renvoyez un dictionnaire `mot suivant → probabilité`, estimée par la fréquence des mots qui suivent immédiatement `mot`. Si `mot` n'est jamais suivi de rien, renvoyez `{}`.
+    starter_code: |
+      from collections import Counter
+
+
+      def probas_suivant(phrases, mot):
+          return dict(Counter(m for p in phrases for m in p))
+
+
+      phrases = [["le", "chat", "dort"], ["le", "chien", "dort"], ["le", "chat", "mange"]]
+      print(probas_suivant(phrases, "le"))
+    hints:
+      - "`zip(p, p[1:])` donne les couples (mot, mot suivant) d'une phrase."
+      - "Comptez les mots suivants quand le premier élément vaut `mot`."
+      - "Divisez chaque compte par le total."
+    solution: |
+      from collections import Counter
+
+
+      def probas_suivant(phrases, mot):
+          comptes = Counter(b for p in phrases for a, b in zip(p, p[1:]) if a == mot)
+          total = sum(comptes.values())
+          return {m: c / total for m, c in comptes.items()}
+
+
+      phrases = [["le", "chat", "dort"], ["le", "chien", "dort"], ["le", "chat", "mange"]]
+      print(probas_suivant(phrases, "le"))
+    explanations:
+      1: "Le compteur."
+      4: "La fonction reçoit les phrases et le mot de contexte."
+      5: "Les mots qui suivent immédiatement le mot donné."
+      6: "Le nombre total d'occurrences suivies."
+      7: "Chaque compte divisé par le total ; dictionnaire vide si total est nul."
+      10: "Trois phrases."
+      11: "Affiche {'chat': 0.666..., 'chien': 0.333...}."
+    check: |
+      phrases = [["le", "chat", "dort"], ["le", "chien", "dort"], ["le", "chat", "mange"]]
+      p = probas_suivant(phrases, "le")
+      assert set(p) == {"chat", "chien"} and abs(p["chat"] - 2 / 3) < 1e-9
+      assert probas_suivant(phrases, "chat") == {"dort": 0.5, "mange": 0.5}
+      assert probas_suivant(phrases, "dort") == {} and probas_suivant(phrases, "zèbre") == {}
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-glouton
+    title: La boucle de génération
+    difficulty: avance
+    objective: Écrire la génération autorégressive gloutonne.
+    statement: |
+      Écrivez `generer_glouton(prochain, debut, maxi)` : `prochain(contexte)` renvoie un dictionnaire `mot → probabilité` pour le mot suivant. Partant de la liste `debut`, ajoutez à chaque tour le mot **le plus probable**, jusqu'à ajouter `"."` ou avoir généré `maxi` mots. Si `prochain` renvoie un dictionnaire vide, arrêtez. Renvoyez **seulement** les mots générés.
+    starter_code: |
+      table = {"le": {"chat": 0.6, "chien": 0.4}, "chat": {"dort": 0.7, ".": 0.3}, "dort": {"bien": 0.5, ".": 0.5}, "bien": {".": 1.0}}
+
+
+      def prochain(contexte):
+          return table.get(contexte[-1], {})
+
+
+      def generer_glouton(prochain, debut, maxi):
+          return list(prochain(debut))[:maxi]
+
+
+      print(generer_glouton(prochain, ["le"], 10))
+    hints:
+      - "Gardez une copie du contexte : `contexte = list(debut)`."
+      - "`max(probas, key=probas.get)` donne le mot le plus probable."
+      - "Arrêtez quand le mot est `\".\"`, quand on a généré `maxi` mots, ou quand `probas` est vide."
+    solution: |
+      table = {"le": {"chat": 0.6, "chien": 0.4}, "chat": {"dort": 0.7, ".": 0.3}, "dort": {"bien": 0.5, ".": 0.5}, "bien": {".": 1.0}}
+
+
+      def prochain(contexte):
+          return table.get(contexte[-1], {})
+
+
+      def generer_glouton(prochain, debut, maxi):
+          contexte, generes = list(debut), []
+          while len(generes) < maxi:
+              probas = prochain(contexte)
+              if not probas:
+                  break
+              mot = max(probas, key=probas.get)
+              contexte.append(mot)
+              generes.append(mot)
+              if mot == ".":
+                  break
+          return generes
+
+
+      print(generer_glouton(prochain, ["le"], 10))
+    explanations:
+      1: "Une table fictive qui donne la distribution du mot suivant selon le dernier mot."
+      4: "Le « modèle » - il ne regarde que le dernier mot du contexte."
+      5: "La distribution, ou un dictionnaire vide si le mot est inconnu."
+      8: "La fonction reçoit le modèle, le début et la longueur maximale."
+      9: "Le contexte, copié pour ne pas modifier la liste reçue, et les mots générés."
+      10: "Tant que la limite n'est pas atteinte."
+      11: "La distribution du mot suivant."
+      12: "Si le modèle ne propose rien."
+      13: "On s'arrête."
+      14: "Le choix glouton - le mot le plus probable."
+      15: "Il rejoint le contexte."
+      16: "Et la liste des mots générés."
+      17: "Si c'est la fin de phrase."
+      18: "On s'arrête."
+      19: "Renvoie les mots générés."
+      22: "Affiche ['chat', 'dort', 'bien', '.'] - à égalité, max garde le premier mot rencontré."
+    check: |
+      assert generer_glouton(prochain, ["le"], 10) == ["chat", "dort", "bien", "."]
+      assert generer_glouton(prochain, ["le"], 2) == ["chat", "dort"]
+      assert generer_glouton(prochain, ["zèbre"], 5) == []
+      d = ["le"]; generer_glouton(prochain, d, 5); assert d == ["le"], "La liste de départ ne doit pas être modifiée."
+      boucle = lambda c: {"encore": 1.0}
+      assert generer_glouton(boucle, ["a"], 3) == ["encore"] * 3
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-memoire
+    title: Le budget mémoire d'un LLM
+    difficulty: avance
+    objective: Estimer la mémoire des poids et du cache KV.
+    statement: |
+      Écrivez `memoire(nb_params, L, d, n_jetons, octets=2)` qui renvoie `(poids_go, cache_go)` en gigaoctets (1 Go = 10⁹ octets) :
+
+      - les poids occupent `nb_params × octets` ;
+      - le cache KV garde, pour chacun des `L` blocs et chacun des `n_jetons`, une clé et une valeur de dimension `d` : `2 × L × d × n_jetons × octets`.
+    starter_code: |
+      def memoire(nb_params, L, d, n_jetons, octets=2):
+          return nb_params / 1e9, 0.0
+
+
+      poids, cache = memoire(7e9, 32, 4096, 4096)
+      print(f"{poids:.1f} Go de poids, {cache:.2f} Go de cache")
+    hints:
+      - "Les poids : `nb_params * octets / 1e9`."
+      - "Le cache : `2 * L * d * n_jetons * octets / 1e9`."
+      - "Le facteur 2 vient de la clé et de la valeur."
+    solution: |
+      def memoire(nb_params, L, d, n_jetons, octets=2):
+          poids_go = nb_params * octets / 1e9
+          cache_go = 2 * L * d * n_jetons * octets / 1e9
+          return poids_go, cache_go
+
+
+      poids, cache = memoire(7e9, 32, 4096, 4096)
+      print(f"{poids:.1f} Go de poids, {cache:.2f} Go de cache")
+    explanations:
+      1: "La fonction reçoit la taille du modèle, sa forme, la longueur du contexte et la précision."
+      2: "Chaque paramètre occupe octets octets."
+      3: "Une clé et une valeur par bloc, par jeton et par dimension."
+      4: "Renvoie les deux tailles."
+      7: "Un modèle de 7 milliards de paramètres, 32 blocs de dimension 4096, contexte de 4096 jetons."
+      8: "Affiche 14.0 Go de poids, 2.15 Go de cache."
+    check: |
+      p, c = memoire(7e9, 32, 4096, 4096)
+      assert abs(p - 14.0) < 1e-9 and abs(c - 2.147483648) < 1e-9
+      p2, c2 = memoire(1e9, 10, 100, 1000, octets=4)
+      assert abs(p2 - 4.0) < 1e-9 and abs(c2 - 0.008) < 1e-12
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quel est l'objectif de pré-entraînement d'un GPT ?
+        choices:
+          - text: Prédire le jeton suivant.
+            correct: true
+          - text: Retrouver des mots masqués au milieu de la phrase.
+          - text: Classer des documents.
+          - text: Traduire des phrases.
+        explanation: C'est l'objectif des modèles décodeurs ; BERT retrouve des mots masqués.
+        review: theorie
+      - type: single
+        prompt: À quoi sert le masque causal ?
+        choices:
+          - text: Empêcher chaque position de regarder les positions suivantes.
+            correct: true
+          - text: Supprimer les mots vides.
+          - text: Réduire la taille du vocabulaire.
+          - text: Accélérer le softmax.
+        explanation: Il permet d'entraîner toutes les positions en parallèle sans tricher.
+        review: theorie
+      - type: single
+        prompt: Que produit une température de 0,3 par rapport à 1 ?
+        choices:
+          - text: Une distribution plus piquée, donc un texte plus prévisible.
+            correct: true
+          - text: Une distribution plus plate.
+          - text: Un texte plus long.
+          - text: Aucun changement.
+        explanation: Les logits divisés par 0,3 creusent les écarts.
+        review: explications
+      - type: single
+        prompt: En quoi le top-p diffère-t-il du top-k ?
+        choices:
+          - text: Le nombre de candidats gardés s'adapte à la forme de la distribution.
+            correct: true
+          - text: Il garde toujours p candidats.
+          - text: Il ne renormalise pas.
+          - text: Il ne s'applique qu'à température nulle.
+        explanation: Il garde le plus petit ensemble dont la masse atteint p.
+        review: explications
+      - type: single
+        prompt: Dans le GPT miniature, que vérifie le test de causalité ?
+        choices:
+          - text: Changer le dernier jeton ne modifie pas les logits des positions précédentes.
+            correct: true
+          - text: Le modèle génère toujours le même texte.
+          - text: Les poids sont normalisés.
+          - text: Le vocabulaire est complet.
+        explanation: Les positions passées ne voient pas le futur.
+        review: code
+      - type: single
+        prompt: Dans la démonstration, pourquoi le top-p à 0,9 aide-t-il peu à température 2 ?
+        choices:
+          - text: Il est calculé sur une distribution déjà aplatie par la température.
+            correct: true
+          - text: Il est désactivé au-delà de T = 1.
+          - text: Il ne garde qu'un seul jeton.
+          - text: Le modèle trigramme ne le permet pas.
+        explanation: Il faut alors presque tous les mots pour atteindre 90 % de la masse.
+        review: demo
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quelle famille de modèles utilise une attention bidirectionnelle et un objectif de mots masqués ?
+        choices:
+          - text: Les encodeurs, comme BERT.
+            correct: true
+          - text: Les décodeurs, comme GPT.
+          - text: Les modèles n-grammes.
+          - text: Les réseaux convolutifs.
+        explanation: Ils servent surtout à la classification et aux embeddings.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          print(np.triu(np.ones((3, 3), dtype=bool), k=1).sum())
+        choices:
+          - text: "3"
+            correct: true
+          - text: "6"
+          - text: "9"
+          - text: "0"
+        explanation: Trois cases strictement au-dessus de la diagonale.
+        review: explications
+      - type: single
+        prompt: Pendant la génération, à quoi sert le cache KV ?
+        choices:
+          - text: À ne pas recalculer les clés et valeurs des jetons déjà traités.
+            correct: true
+          - text: À stocker le vocabulaire.
+          - text: À mémoriser les réponses précédentes des utilisateurs.
+          - text: À compresser les poids.
+        explanation: Seul le nouveau jeton est calculé à chaque pas.
+        review: theorie
+      - type: single
+        prompt: Pourquoi la génération de jetons de sortie est-elle plus lente que la lecture du prompt ?
+        choices:
+          - text: Les jetons de sortie sont produits un par un, le prompt est traité en parallèle.
+            correct: true
+          - text: Les jetons de sortie sont plus longs.
+          - text: Le prompt est mis en cache par l'utilisateur.
+          - text: Elle ne l'est pas.
+        explanation: C'est aussi pourquoi les API facturent la sortie plus cher.
+        review: theorie
+      - type: single
+        prompt: Quelle stratégie choisit toujours le jeton le plus probable ?
+        choices:
+          - text: Le décodage glouton.
+            correct: true
+          - text: Le top-p.
+          - text: L'échantillonnage à température 1.
+          - text: Le top-k avec k = 50.
+        explanation: Il équivaut à une température nulle et produit souvent des répétitions.
+        review: explications
+      - type: single
+        prompt: Une perplexité de 4 signifie que le modèle...
+        choices:
+          - text: hésite en moyenne comme entre 4 jetons équiprobables.
+            correct: true
+          - text: se trompe 4 fois sur 10.
+          - text: a 4 couches.
+          - text: génère 4 jetons par seconde.
+        explanation: C'est l'exponentielle de la perte moyenne.
+        review: explications
+      - type: single
+        prompt: Pourquoi ne peut-on pas comparer les perplexités de deux modèles aux tokenizers différents ?
+        choices:
+          - text: Les jetons n'ont pas la même taille, donc la perte par jeton n'a pas le même sens.
+            correct: true
+          - text: La perplexité dépend de la température.
+          - text: Elle est toujours égale à la taille du vocabulaire.
+          - text: On peut toujours les comparer.
+        explanation: Un tokenizer aux jetons plus courts a mécaniquement une perplexité plus basse par jeton.
+        review: theorie
+      - type: single
+        prompt: Combien de paramètres compte environ un bloc Transformer de dimension d ?
+        choices:
+          - text: 12 d²
+            correct: true
+          - text: d
+          - text: 4 d
+          - text: d³
+        explanation: 4 d² pour l'attention et 8 d² pour le feed-forward.
+        review: code
+      - type: single
+        prompt: Quelle mémoire occupent les poids d'un modèle de 7 milliards de paramètres en 16 bits ?
+        choices:
+          - text: Environ 14 Go
+            correct: true
+          - text: Environ 7 Go
+          - text: Environ 28 Go
+          - text: Environ 1,4 Go
+        explanation: 2 octets par paramètre.
+        review: theorie
+      - type: single
+        prompt: Dans la démonstration de température, que se passe-t-il à T = 2,5 ?
+        choices:
+          - text: Presque aucune phrase générée n'est plausible.
+            correct: true
+          - text: Toutes les phrases sont identiques.
+          - text: Le modèle ne génère rien.
+          - text: Les phrases sont plus courtes mais toutes correctes.
+        explanation: Le tirage pioche dans la longue traîne des mots improbables.
+        review: demo
+      - type: multiple
+        prompt: Quelles étapes transforment un modèle pré-entraîné en assistant ?
+        choices:
+          - text: L'ajustement supervisé sur des instructions et leurs réponses.
+            correct: true
+          - text: L'alignement sur des préférences humaines (RLHF, DPO).
+            correct: true
+          - text: L'augmentation de la température.
+          - text: La suppression du masque causal.
+        explanation: Le pré-entraînement seul donne un modèle qui complète du texte.
+        review: theorie
+      - type: truefalse
+        prompt: Pendant l'entraînement d'un GPT, une seule passe sur une séquence fournit une prédiction pour chaque position.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: Grâce au masque causal, toutes les positions sont entraînées en parallèle.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m07-c04-tp-generation
+    kind: tp
+    title: Régler la génération d'un assistant de rédaction
+    expected: "Réglage retenu :"
+    estimated_hours: 1.5
+    context: |
+      Un site de mobilier veut générer automatiquement des accroches pour ses fiches produits. L'équipe éditoriale exige des phrases **plausibles** (sans enchaînement absurde) mais **variées** d'une fiche à l'autre. En attendant l'accès à un vrai LLM, vous mettez au point la méthode de réglage sur un modèle trigramme entraîné sur les descriptions existantes : la démarche (générer, mesurer, choisir) sera la même avec un GPT (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+
+      rng = np.random.default_rng(361)
+      sujets = ["ce fauteuil", "cette lampe", "ce canapé", "cette table", "ce bureau", "cette chaise", "ce tapis", "cette étagère"]
+      qualites = ["robuste", "élégant", "confortable", "compact", "léger", "moderne", "durable", "pratique"]
+      matieres = ["en chêne massif", "en métal brossé", "en lin naturel", "en velours", "en rotin", "en verre trempé"]
+      usages = ["pour le salon", "pour le bureau", "pour la chambre", "pour les petits espaces", "pour la terrasse"]
+      finales = ["livré monté", "facile à entretenir", "garanti cinq ans", "fabriqué en France", "disponible en trois coloris"]
+
+
+      def description():
+          s = [rng.choice(sujets), "est", rng.choice(qualites)]
+          if rng.random() < 0.7:
+              s += ["et", rng.choice(qualites)]
+          s += [rng.choice(matieres)]
+          if rng.random() < 0.6:
+              s += [",", "idéal", rng.choice(usages)]
+          if rng.random() < 0.5:
+              s += [",", rng.choice(finales)]
+          return " ".join(s).split() + ["."]
+
+
+      corpus = [description() for _ in range(3000)]
+      entrainement = corpus[:2500]
+      print(" ".join(entrainement[0]))
+      print(f"{len(entrainement)} descriptions d'entraînement")
+      ```
+    objectives:
+      - Implémenter température et top-p dans une boucle de génération
+      - Définir des mesures de qualité d'un texte généré
+      - Choisir un réglage sous contrainte
+    steps:
+      - title: Le modèle
+        instructions: |
+          Construisez un modèle trigramme (comptes du mot suivant selon les deux mots précédents, lissage additif `k = 0.1`) et une fonction `generer(temperature, top_p)` qui produit une description jusqu'au point final (25 mots au plus).
+      - title: Les mesures
+        instructions: |
+          Sur 150 descriptions générées par réglage, mesurez la **plausibilité** (part des phrases dont tous les trigrammes existent dans le corpus d'entraînement) et la **diversité** (part de bigrammes distincts).
+      - title: La grille
+        instructions: |
+          Testez les températures 0,5 à 2,0 et les top-p `None`, 0,95, 0,9, 0,7 et 0,5. Présentez les résultats dans un tableau.
+      - title: Le choix
+        instructions: |
+          Retenez le réglage le plus **divers** parmi ceux qui atteignent au moins 95 % de plausibilité. Quel réglage conseillez-vous pour une fiche technique, où l'exactitude prime ?
+    deliverables:
+      - Le notebook avec le modèle, la grille et le tableau
+      - Une recommandation de quelques lignes
+    criteria:
+      - {label: Modèle et boucle de génération, points: 30}
+      - {label: Mesures de qualité, points: 25}
+      - {label: Grille et tableau, points: 25}
+      - {label: Choix argumenté, points: 20}
+    solution: |
+      **Résultat attendu** : sans top-p, la plausibilité chute dès T = 1. Un top-p bas permet de monter la température sans perdre la plausibilité ; le réglage retenu combine une température élevée et un top-p de 0,7.
+
+      ```python
+      import pandas as pd
+      from collections import Counter, defaultdict
+
+      vocab = sorted({m for p in entrainement for m in p})
+      V = len(vocab)
+      comptes = defaultdict(Counter)
+      for p in entrainement:
+          m = ["<d>", "<d>"] + p
+          for i in range(2, len(m)):
+              comptes[(m[i - 2], m[i - 1])][m[i]] += 1
+
+
+      def generer(temperature=1.0, top_p=None, maxi=25):
+          m = ["<d>", "<d>"]
+          while len(m) < maxi + 2:
+              ctx = comptes[(m[-2], m[-1])]
+              p = np.array([ctx[w] for w in vocab], dtype=float) + 0.1
+              logits = np.log(p / p.sum()) / temperature
+              q = np.exp(logits - logits.max())
+              q = q / q.sum()
+              if top_p is not None:
+                  ordre = np.argsort(-q)
+                  n = int(np.searchsorted(np.cumsum(q[ordre]), top_p) + 1)
+                  filtre = np.zeros_like(q)
+                  filtre[ordre[:n]] = q[ordre[:n]]
+                  q = filtre / filtre.sum()
+              mot = vocab[rng.choice(V, p=q)]
+              m.append(mot)
+              if mot == ".":
+                  break
+          return m[2:]
+
+
+      trigrammes_vus = {tuple(p[i:i + 3]) for p in entrainement for i in range(len(p) - 2)}
+
+
+      def mesurer(phrases):
+          plausibles = np.mean([all(tuple(p[i:i + 3]) in trigrammes_vus for i in range(len(p) - 2)) for p in phrases])
+          bigrammes = [tuple(p[i:i + 2]) for p in phrases for i in range(len(p) - 1)]
+          return plausibles, len(set(bigrammes)) / len(bigrammes)
+
+
+      lignes = []
+      for T in [0.5, 0.7, 1.0, 1.3, 1.6, 2.0]:
+          for top_p in [None, 0.95, 0.9, 0.7, 0.5]:
+              v, div = mesurer([generer(T, top_p) for _ in range(150)])
+              lignes.append({"température": T, "top_p": top_p, "plausibles": v, "diversité": div})
+      grille = pd.DataFrame(lignes)
+      print(grille.pivot(index="température", columns="top_p", values="plausibles").round(2))
+      admissibles = grille[grille["plausibles"] >= 0.95]
+      choix = admissibles.loc[admissibles["diversité"].idxmax()]
+      print(f"Réglage retenu : température {choix['température']}, top-p {choix['top_p']} "
+            f"({choix['plausibles']:.0%} plausibles, diversité {choix['diversité']:.2f})")
+      ```
+
+      **Explications**
+
+      - La température et le top-p jouent dans des sens opposés : la première **élargit** la distribution, le second **coupe** sa traîne. Les combiner donne un contrôle plus fin que chacun seul.
+      - La plausibilité est mesurée ici par un critère simple (trigrammes déjà vus) ; avec un vrai LLM, on utilise une relecture humaine sur un échantillon ou un modèle évaluateur (chapitre 6).
+      - Pour une **fiche technique**, l'exactitude prime : température 0 (choix glouton) ou très basse. La variété n'a d'intérêt que pour les textes d'accroche.
+      - Les résultats dépendent du tirage : relancez avec une autre graine pour vérifier que le choix est stable.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m07-c04-projet-autocompletion
+    kind: projet
+    title: Un modèle d'autocomplétion évalué par perplexité
+    expected: "Meilleur modèle :"
+    estimated_hours: 3
+    context: |
+      Le service client d'un site marchand veut proposer une **autocomplétion** dans le formulaire de contact : trois suggestions pour le mot suivant, comme sur un clavier de téléphone. Vous construisez des modèles de langage n-grammes de complexité croissante, vous les évaluez par la **perplexité** et par la **précision des trois suggestions**, et vous comparez avec un petit GPT entraîné localement. Les messages de test contiennent des mots parasites (« svp », « urgent ») qui créent des contextes jamais vus (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+
+      rng = np.random.default_rng(371)
+      debuts = ["bonjour", "bonjour ,", "madame , monsieur ,", "bonsoir ,"]
+      demandes = {
+          "livraison": ["ma commande n' est toujours pas arrivée", "le colis indiqué livré n' est pas dans ma boîte", "la livraison a du retard depuis {j} jours"],
+          "remboursement": ["je n' ai pas reçu le remboursement de ma commande", "le remboursement promis il y a {j} jours n' apparaît pas",
+                            "je souhaite être remboursé du produit défectueux"],
+          "compte": ["je n' arrive plus à me connecter à mon compte", "je souhaite modifier mon adresse e-mail", "mon mot de passe ne fonctionne plus"],
+          "produit": ["le produit reçu ne fonctionne pas", "l' article est arrivé cassé", "la taille ne correspond pas à ma commande"],
+      }
+      suites = ["pouvez-vous m' aider ?", "merci de me tenir informé .", "pouvez-vous vérifier ?", "merci d' avance pour votre aide .", "j' attends votre retour ."]
+      fins = ["cordialement", "bonne journée", "merci", "bien à vous"]
+
+
+      def message():
+          m = [rng.choice(debuts)]
+          theme = rng.choice(list(demandes))
+          m.append(rng.choice(demandes[theme]).format(j=rng.choice(["trois", "cinq", "dix", "quinze"])) + " .")
+          if rng.random() < 0.5:
+              m.append(rng.choice(demandes[theme]).format(j=rng.choice(["trois", "cinq", "dix"])) + " .")
+          m += [rng.choice(suites), rng.choice(fins)]
+          return " ".join(m).split()
+
+
+      parasites = ["svp", "urgent", "stp", "hier", "déjà", "encore", "vraiment"]
+
+
+      def bruiter(m):
+          sortie = []
+          for mot in m:
+              sortie.append(mot)
+              if rng.random() < 0.08:
+                  sortie.append(rng.choice(parasites))
+          return sortie
+
+
+      messages = [message() for _ in range(3000)]
+      entrainement = messages[:2000]
+      validation = [bruiter(m) for m in messages[2000:2500]]
+      test = [bruiter(m) for m in messages[2500:]]
+      print(" ".join(test[0]))
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Des modèles **unigramme**, **bigramme** et **trigramme** avec lissage additif (`k = 0.01`) ; les mots absents de l'entraînement deviennent `<inconnu>`.
+      2. Un modèle **interpolé** : $P = \lambda_1 P_1 + \lambda_2 P_2 + \lambda_3 P_3$, avec les $\lambda$ choisis sur la **validation** par une petite grille.
+      3. L'évaluation sur le test : **perplexité** et **précision au top 3** (le mot réel est parmi les trois suggestions).
+      4. Une fonction `suggerer(debut_de_message)` qui renvoie les trois mots suggérés.
+      5. En local avec PyTorch, un petit GPT de mots (2 blocs, dimension 64) entraîné sur les mêmes messages, comparé aux n-grammes avec les mêmes mesures.
+      6. Une note : modèle recommandé, latence et taille, limites.
+
+      **Bonus** : mesurez le gain de frappe, c'est-à-dire la part des caractères que l'utilisateur n'aurait pas eu à taper en acceptant les suggestions correctes.
+    objectives:
+      - Construire et lisser des modèles de langage n-grammes
+      - Évaluer un modèle de langage par perplexité et par une mesure métier
+      - Régler des hyperparamètres sur un jeu de validation
+    deliverables:
+      - Le notebook avec les modèles, le réglage et l'évaluation
+      - La fonction de suggestion et la note de recommandation
+    criteria:
+      - {label: Modèles n-grammes lissés, points: 25}
+      - {label: Interpolation réglée sur la validation, points: 25}
+      - {label: Évaluation (perplexité et top 3), points: 25}
+      - {label: Fonction de suggestion et note, points: 25}
+    solution: |
+      **Résultats de référence** : l'unigramme est inutilisable (perplexité supérieure à 100) ; le contexte fait tout. Le trigramme bat le bigramme, et l'interpolation améliore encore la perplexité car elle se rabat sur les ordres inférieurs quand les mots parasites créent des contextes inconnus.
+
+      ```python
+      from collections import Counter, defaultdict
+
+      vocab = sorted({m for msg in entrainement for m in msg} | {"<inconnu>"})
+      connus = set(vocab)
+      V = len(vocab)
+
+
+      def normaliser(msg):
+          return [m if m in connus else "<inconnu>" for m in msg]
+
+
+      comptes = {}
+      for n in [1, 2, 3]:
+          comptes[n] = defaultdict(Counter)
+          for msg in entrainement:
+              m = ["<d>"] * (n - 1) + msg
+              for i in range(n - 1, len(m)):
+                  comptes[n][tuple(m[i - n + 1:i])][m[i]] += 1
+
+
+      def distribution(n, contexte, k=0.01):
+          c = comptes[n][tuple(contexte[len(contexte) - n + 1:]) if n > 1 else ()]
+          p = np.array([c[w] for w in vocab], dtype=float) + k
+          return p / p.sum()
+
+
+      def distribution_interpolee(contexte, lambdas):
+          return sum(l * distribution(n, contexte) for l, n in zip(lambdas, [1, 2, 3]))
+
+
+      position = {w: i for i, w in enumerate(vocab)}
+
+
+      def evaluer(dist, messages, top3=False):
+          log_p, total, reussites = 0.0, 0, 0
+          for msg in messages:
+              contexte = ["<d>", "<d>"]
+              for mot in normaliser(msg):
+                  p = dist(contexte)
+                  log_p += np.log(p[position[mot]])
+                  reussites += position[mot] in np.argsort(-p)[:3]
+                  total += 1
+                  contexte.append(mot)
+          return np.exp(-log_p / total), reussites / total
+
+
+      grille = [(0.1, 0.3, 0.6), (0.05, 0.25, 0.7), (0.02, 0.18, 0.8), (0.1, 0.4, 0.5)]
+      scores_validation = {l: evaluer(lambda c, l=l: distribution_interpolee(c, l), validation[:200])[0] for l in grille}
+      meilleurs_lambdas = min(scores_validation, key=scores_validation.get)
+      print("Lambdas retenus sur la validation :", meilleurs_lambdas)
+
+      modeles = {
+          "unigramme": lambda c: distribution(1, c),
+          "bigramme": lambda c: distribution(2, c),
+          "trigramme": lambda c: distribution(3, c),
+          "interpolé": lambda c: distribution_interpolee(c, meilleurs_lambdas),
+      }
+      perplexites = {}
+      for nom, dist in modeles.items():
+          ppl, top3 = evaluer(dist, test)
+          perplexites[nom] = ppl
+          print(f"{nom:<10} : perplexité {ppl:7.2f} | mot réel dans les 3 suggestions : {top3:.1%}")
+
+
+      def suggerer(debut):
+          contexte = ["<d>", "<d>"] + normaliser(debut.split())
+          p = modeles["interpolé"](contexte)
+          return [vocab[i] for i in np.argsort(-p)[:3]]
+
+
+      print("Suggestions après « bonjour , je n' » :", suggerer("bonjour , je n'"))
+      print(f"Meilleur modèle : {min(perplexites, key=perplexites.get)}")
+      ```
+
+      **Points d'attention**
+
+      - Les $\lambda$ sont choisis sur la **validation**, jamais sur le test : sinon la perplexité de test serait optimiste.
+      - La perplexité et la précision au top 3 ne classent pas toujours les modèles de la même façon : la perplexité pénalise fortement les mots auxquels le modèle donne une probabilité quasi nulle, ce que l'interpolation évite.
+      - Un petit GPT entraîné localement atteint une perplexité comparable sur des messages aussi réguliers ; il prend l'avantage quand les phrases sont plus longues et plus variées, car il partage l'information entre contextes proches.
+      - En production, l'autocomplétion doit répondre en quelques millisecondes : un modèle n-gramme bien lissé reste souvent un excellent choix.
