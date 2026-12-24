@@ -1,0 +1,1152 @@
+# Module 1, chapitre 2 : Fonctions et programmation orientée objet
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les fonctions et les classes.
+      Elle s'ajoute depuis l'espace administrateur (lien YouTube vérifié ou fichier importé).
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-prix-ttc
+    title: Calculer un prix TTC
+    difficulty: facile
+    objective: Définir une fonction avec un paramètre par défaut et renvoyer un résultat arrondi.
+    statement: |
+      Écrivez la fonction `prix_ttc(prix_ht, taux_tva=0.20)` qui **renvoie** le prix toutes taxes comprises, arrondi à deux décimales.
+
+      - `prix_ttc(100)` renvoie `120.0` ;
+      - `prix_ttc(80, 0.10)` renvoie `88.0` ;
+      - `prix_ttc(19.99)` renvoie `23.99`.
+
+      La fonction ne doit rien afficher : elle renvoie sa valeur avec `return`.
+    starter_code: |
+      def prix_ttc(prix_ht, taux_tva=0.20):
+          """Renvoie le prix TTC arrondi au centime."""
+          pass
+
+
+      print(prix_ttc(100), prix_ttc(80, 0.10), prix_ttc(19.99))
+    hints:
+      - Le prix TTC vaut prix HT × (1 + taux de TVA).
+      - "`round(valeur, 2)` arrondit à deux décimales."
+      - "Remplacez `pass` par `return round(prix_ht * (1 + taux_tva), 2)`."
+    solution: |
+      def prix_ttc(prix_ht, taux_tva=0.20):
+          """Renvoie le prix TTC arrondi au centime."""
+          return round(prix_ht * (1 + taux_tva), 2)
+
+
+      print(prix_ttc(100), prix_ttc(80, 0.10), prix_ttc(19.99))
+    explanations:
+      1: La signature déclare deux paramètres ; taux_tva vaut 0.20 si l'appelant ne le précise pas.
+      2: La docstring décrit ce que renvoie la fonction.
+      3: return renvoie le prix TTC arrondi à deux décimales et termine la fonction.
+      6: Trois appels de contrôle, dont un qui remplace le taux par défaut.
+    check: |
+      assert prix_ttc(100) == 120.0, f"prix_ttc(100) renvoie {prix_ttc(100)} au lieu de 120.0."
+      assert prix_ttc(80, 0.10) == 88.0, "prix_ttc(80, 0.10) doit renvoyer 88.0."
+      assert prix_ttc(19.99) == 23.99, "prix_ttc(19.99) doit renvoyer 23.99 (pensez à round)."
+      assert prix_ttc(50, taux_tva=0) == 50, "Avec un taux nul, le prix TTC égale le prix HT."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-tranche-age
+    title: Segmenter des clients par âge
+    difficulty: facile
+    objective: Renvoyer une valeur selon des conditions et appliquer une fonction à une liste.
+    statement: |
+      1. Écrivez `tranche_age(age)` qui renvoie :
+
+      | Âge | Tranche |
+      |---|---|
+      | moins de 25 ans | `"18-24"` |
+      | de 25 à 34 ans | `"25-34"` |
+      | de 35 à 49 ans | `"35-49"` |
+      | 50 ans et plus | `"50+"` |
+
+      2. Construisez `tranches`, la liste des tranches des âges de `ages`, dans le même ordre, en appelant votre fonction.
+    starter_code: |
+      def tranche_age(age):
+          pass
+
+
+      ages = [19, 25, 34, 35, 49, 50, 67, 24]
+      tranches = []
+      print(tranches)
+    hints:
+      - Testez les seuils dans l'ordre croissant avec `if`, `elif` et `else`, et un `return` dans chaque branche.
+      - "Un `return` termine la fonction : après `if age < 25: return \"18-24\"`, inutile de vérifier `age >= 25` ensuite."
+      - "Une compréhension de liste construit la liste en une ligne : `[tranche_age(a) for a in ages]`."
+    solution: |
+      def tranche_age(age):
+          if age < 25:
+              return "18-24"
+          if age < 35:
+              return "25-34"
+          if age < 50:
+              return "35-49"
+          return "50+"
+
+
+      ages = [19, 25, 34, 35, 49, 50, 67, 24]
+      tranches = [tranche_age(a) for a in ages]
+      print(tranches)
+    explanations:
+      1: La fonction reçoit un âge et renverra le libellé de sa tranche.
+      2: Premier seuil, le plus bas.
+      3: return sort immédiatement de la fonction avec le libellé.
+      4: Ce test n'est atteint que si age >= 25, grâce au return précédent.
+      5: Tranche 25-34.
+      6: Atteint seulement si age >= 35.
+      7: Tranche 35-49.
+      8: Tous les cas restants (50 ans et plus).
+      11: Les âges à segmenter.
+      12: La compréhension de liste appelle la fonction pour chaque âge, dans l'ordre.
+      13: Affichage de contrôle.
+    check: |
+      attendu = ["18-24", "25-34", "25-34", "35-49", "35-49", "50+", "50+", "18-24"]
+      assert tranche_age(30) == "25-34", "tranche_age doit renvoyer (et non afficher) la tranche."
+      assert tranches == attendu, f"tranches vaut {tranches} au lieu de {attendu}."
+      assert tranche_age(0) == "18-24" and tranche_age(120) == "50+", "Vérifiez les cas extrêmes."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-resume-serie
+    title: Renvoyer plusieurs valeurs
+    difficulty: facile
+    objective: Renvoyer un tuple et le déballer dans plusieurs variables.
+    statement: |
+      Écrivez `resume(valeurs)` qui renvoie, **dans cet ordre**, le minimum, le maximum et la moyenne arrondie à une décimale d'une liste de nombres.
+
+      Appelez-la sur `ventes` en déballant le résultat dans les variables `bas`, `haut` et `moyenne`.
+    starter_code: |
+      def resume(valeurs):
+          pass
+
+
+      ventes = [1250, 980, 1430, 760, 2110, 2540]
+      bas, haut, moyenne = None, None, None
+      print(bas, haut, moyenne)
+    hints:
+      - "`min()`, `max()` et `sum()` / `len()` donnent les trois indicateurs."
+      - "`return a, b, c` renvoie un tuple de trois éléments."
+      - "Le déballage s'écrit `bas, haut, moyenne = resume(ventes)`."
+    solution: |
+      def resume(valeurs):
+          moyenne = round(sum(valeurs) / len(valeurs), 1)
+          return min(valeurs), max(valeurs), moyenne
+
+
+      ventes = [1250, 980, 1430, 760, 2110, 2540]
+      bas, haut, moyenne = resume(ventes)
+      print(bas, haut, moyenne)
+    explanations:
+      1: La fonction reçoit une liste de nombres.
+      2: La moyenne est calculée puis arrondie à une décimale. Cette variable est locale à la fonction.
+      3: Trois valeurs séparées par des virgules forment un tuple renvoyé en une fois.
+      6: Les ventes à résumer.
+      7: Le tuple renvoyé est déballé dans trois variables, dans l'ordre.
+      8: Affiche 760 2540 1511.7.
+    check: |
+      r = resume([1, 2, 6])
+      assert isinstance(r, tuple) and len(r) == 3, "resume doit renvoyer un tuple de trois valeurs."
+      assert r == (1, 6, 3.0), f"resume([1, 2, 6]) renvoie {r} au lieu de (1, 6, 3.0)."
+      assert (bas, haut, moyenne) == (760, 2540, 1511.7), "Déballez le résultat de resume(ventes) dans bas, haut, moyenne."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-remise-panier
+    title: Une remise paramétrable
+    difficulty: intermediaire
+    objective: Combiner paramètres positionnels, valeurs par défaut et arguments nommés.
+    statement: |
+      Écrivez `appliquer_remise(montant, taux=0.10, seuil=500)` :
+
+      - si `montant` atteint au moins `seuil`, la fonction renvoie le montant diminué de `taux`, arrondi à deux décimales ;
+      - sinon, elle renvoie le montant inchangé.
+
+      Puis calculez `remises`, la liste des montants remisés de `paniers` avec un **taux de 15 %** et le **seuil par défaut**, en utilisant un argument nommé.
+    starter_code: |
+      def appliquer_remise(montant, taux=0.10, seuil=500):
+          pass
+
+
+      paniers = [320.0, 500.0, 845.5, 499.99, 1200.0]
+      remises = []
+      print(remises)
+    hints:
+      - "La condition s'écrit `if montant >= seuil:`."
+      - "Montant remisé : `round(montant * (1 - taux), 2)`."
+      - "Dans la compréhension, passez le taux par son nom : `appliquer_remise(p, taux=0.15)`."
+    solution: |
+      def appliquer_remise(montant, taux=0.10, seuil=500):
+          if montant >= seuil:
+              return round(montant * (1 - taux), 2)
+          return montant
+
+
+      paniers = [320.0, 500.0, 845.5, 499.99, 1200.0]
+      remises = [appliquer_remise(p, taux=0.15) for p in paniers]
+      print(remises)
+    explanations:
+      1: Deux paramètres optionnels, avec leurs valeurs par défaut placées après le paramètre obligatoire.
+      2: Le seuil est inclus (>=), comme demandé.
+      3: On retire le pourcentage de remise et on arrondit au centime.
+      4: Sous le seuil, le montant est renvoyé tel quel.
+      7: Les paniers à traiter.
+      8: L'argument nommé taux=0.15 remplace seulement le taux ; le seuil garde sa valeur par défaut.
+      9: Affiche [320.0, 425.0, 718.67, 499.99, 1020.0].
+    check: |
+      assert appliquer_remise(1000) == 900.0, "Avec les valeurs par défaut, 1000 doit devenir 900.0."
+      assert appliquer_remise(100) == 100, "Sous le seuil, le montant ne change pas."
+      assert appliquer_remise(300, seuil=200, taux=0.5) == 150.0, "Les deux paramètres doivent pouvoir être nommés."
+      assert remises == [320.0, 425.0, 718.67, 499.99, 1020.0], f"remises vaut {remises}."
+      assert "taux=" in _code_, "Utilisez un argument nommé (taux=...) pour le taux de 15 %."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-tri-catalogue
+    title: Trier un catalogue avec une lambda
+    difficulty: intermediaire
+    objective: Utiliser une fonction comme clé de tri, sur un ou deux critères.
+    statement: |
+      À partir de la liste `produits` (dictionnaires `nom`, `categorie`, `prix`) :
+
+      1. `par_prix` : la liste des **noms** triés par prix **décroissant** ;
+      2. `par_categorie` : la liste des **noms** triés par catégorie (ordre alphabétique), puis par prix **croissant** à l'intérieur d'une même catégorie ;
+      3. `moins_de_50` : les noms des produits à moins de 50 MAD, dans l'ordre d'origine, obtenus avec `filter` et une lambda.
+    starter_code: |
+      produits = [
+          {"nom": "Amlou", "categorie": "épicerie", "prix": 85.0},
+          {"nom": "Savon noir", "categorie": "cosmétique", "prix": 25.0},
+          {"nom": "Thé vert", "categorie": "épicerie", "prix": 45.0},
+          {"nom": "Huile d'argan", "categorie": "cosmétique", "prix": 95.5},
+          {"nom": "Dattes", "categorie": "épicerie", "prix": 120.0},
+          {"nom": "Ghassoul", "categorie": "cosmétique", "prix": 30.0},
+      ]
+
+      par_prix = []
+      par_categorie = []
+      moins_de_50 = []
+      print(par_prix, par_categorie, moins_de_50, sep="\n")
+    hints:
+      - "`sorted(produits, key=lambda p: p[\"prix\"], reverse=True)` trie les dictionnaires par prix décroissant."
+      - Une clé qui renvoie un tuple, comme `(p["categorie"], p["prix"])`, trie sur deux critères successifs.
+      - "`filter(lambda p: p[\"prix\"] < 50, produits)` garde les produits à moins de 50 MAD ; extrayez ensuite les noms."
+    solution: |
+      produits = [
+          {"nom": "Amlou", "categorie": "épicerie", "prix": 85.0},
+          {"nom": "Savon noir", "categorie": "cosmétique", "prix": 25.0},
+          {"nom": "Thé vert", "categorie": "épicerie", "prix": 45.0},
+          {"nom": "Huile d'argan", "categorie": "cosmétique", "prix": 95.5},
+          {"nom": "Dattes", "categorie": "épicerie", "prix": 120.0},
+          {"nom": "Ghassoul", "categorie": "cosmétique", "prix": 30.0},
+      ]
+
+      tries = sorted(produits, key=lambda p: p["prix"], reverse=True)
+      par_prix = [p["nom"] for p in tries]
+      tries = sorted(produits, key=lambda p: (p["categorie"], p["prix"]))
+      par_categorie = [p["nom"] for p in tries]
+      moins_de_50 = [p["nom"] for p in filter(lambda p: p["prix"] < 50, produits)]
+      print(par_prix, par_categorie, moins_de_50, sep="\n")
+    explanations:
+      1: Les données de départ, une liste de dictionnaires.
+      2: Chaque dictionnaire décrit un produit.
+      3: Produit de la catégorie cosmétique.
+      4: Un autre produit d'épicerie.
+      5: Produit cosmétique le plus cher.
+      6: Produit d'épicerie le plus cher.
+      7: Dernier produit.
+      8: Fin de la liste.
+      10: La lambda renvoie le prix de chaque produit ; reverse=True inverse l'ordre pour aller du plus cher au moins cher.
+      11: On ne garde que les noms, dans l'ordre du tri.
+      12: La clé est un tuple (catégorie, prix) ; Python compare d'abord la catégorie, puis le prix en cas d'égalité.
+      13: Extraction des noms dans ce nouvel ordre.
+      14: filter conserve les produits pour lesquels la lambda renvoie True, sans changer leur ordre.
+      15: sep="\n" affiche chaque liste sur sa propre ligne.
+    check: |
+      assert par_prix == ["Dattes", "Huile d'argan", "Amlou", "Thé vert", "Ghassoul", "Savon noir"], f"par_prix vaut {par_prix}."
+      assert par_categorie == ["Savon noir", "Ghassoul", "Huile d'argan", "Thé vert", "Amlou", "Dattes"], f"par_categorie vaut {par_categorie}."
+      assert moins_de_50 == ["Savon noir", "Thé vert", "Ghassoul"], f"moins_de_50 vaut {moins_de_50}."
+      assert "lambda" in _code_ and "filter" in _code_, "Utilisez des lambdas et la fonction filter."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-compte-bancaire
+    title: Une classe CompteBancaire
+    difficulty: intermediaire
+    objective: Écrire une classe avec un constructeur, des attributs et des méthodes qui appliquent des règles.
+    statement: |
+      Complétez la classe `CompteBancaire` :
+
+      - `__init__(self, titulaire, solde=0)` enregistre le titulaire, le solde et crée une liste vide `historique` ;
+      - `deposer(self, montant)` ajoute le montant au solde et enregistre `("dépôt", montant)` dans l'historique ;
+      - `retirer(self, montant)` retire le montant **seulement si le solde est suffisant** : la méthode enregistre alors `("retrait", montant)` et renvoie `True` ; sinon elle ne change rien et renvoie `False`.
+
+      Le programme de test crée un compte, effectue des opérations et affiche le solde final (`1150`).
+    starter_code: |
+      class CompteBancaire:
+          def __init__(self, titulaire, solde=0):
+              self.titulaire = titulaire
+              self.solde = solde
+              self.historique = []
+
+          def deposer(self, montant):
+              pass
+
+          def retirer(self, montant):
+              pass
+
+
+      compte = CompteBancaire("Yasmine", 500)
+      compte.deposer(1000)
+      compte.retirer(350)
+      compte.retirer(5000)
+      print(compte.solde, compte.historique)
+    hints:
+      - "Dans une méthode, les attributs se lisent et se modifient via `self` : `self.solde += montant`."
+      - "`self.historique.append((\"dépôt\", montant))` ajoute un tuple à la liste de l'objet."
+      - "Dans `retirer`, commencez par `if montant > self.solde: return False`."
+    solution: |
+      class CompteBancaire:
+          def __init__(self, titulaire, solde=0):
+              self.titulaire = titulaire
+              self.solde = solde
+              self.historique = []
+
+          def deposer(self, montant):
+              self.solde += montant
+              self.historique.append(("dépôt", montant))
+
+          def retirer(self, montant):
+              if montant > self.solde:
+                  return False
+              self.solde -= montant
+              self.historique.append(("retrait", montant))
+              return True
+
+
+      compte = CompteBancaire("Yasmine", 500)
+      compte.deposer(1000)
+      compte.retirer(350)
+      compte.retirer(5000)
+      print(compte.solde, compte.historique)
+    explanations:
+      1: Déclaration de la classe, le plan de tous les comptes.
+      2: Le constructeur est appelé automatiquement à la création d'un compte ; solde vaut 0 par défaut.
+      3: self.titulaire est un attribut propre à chaque compte.
+      4: Le solde initial.
+      5: Chaque compte reçoit sa propre liste d'historique, créée ici et non en valeur par défaut.
+      7: Méthode de dépôt ; self désigne le compte concerné.
+      8: Le solde augmente du montant déposé.
+      9: L'opération est tracée sous forme de tuple.
+      11: Méthode de retrait.
+      12: Règle métier, on refuse un retrait supérieur au solde.
+      13: Refus signalé par False, sans rien modifier.
+      14: Retrait autorisé, le solde diminue.
+      15: L'opération est tracée.
+      16: Succès signalé par True.
+      19: Création d'un compte avec un solde initial de 500.
+      20: Dépôt de 1000, le solde passe à 1500.
+      21: Retrait accepté, le solde passe à 1150.
+      22: Retrait refusé, car 5000 dépasse le solde.
+      23: Affiche 1150 et les deux opérations enregistrées.
+    check: |
+      assert compte.solde == 1150, f"Le solde final vaut {compte.solde} au lieu de 1150."
+      assert compte.historique == [("dépôt", 1000), ("retrait", 350)], f"historique vaut {compte.historique}."
+      c = CompteBancaire("Test")
+      assert c.retirer(10) is False and c.solde == 0, "Un retrait supérieur au solde doit renvoyer False sans rien changer."
+      c.deposer(100)
+      assert c.retirer(40) is True and c.solde == 60, "Un retrait possible doit renvoyer True et diminuer le solde."
+      assert CompteBancaire("Autre").historique == [], "Chaque compte doit avoir son propre historique."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-heritage-employes
+    title: Héritage et polymorphisme
+    difficulty: avance
+    objective: Spécialiser une classe parent et traiter des objets différents de façon uniforme.
+    statement: |
+      La classe `Employe` calcule un coût annuel de 12 salaires mensuels. Créez deux classes enfants :
+
+      - `Commercial(Employe)` : reçoit en plus `ventes` (chiffre d'affaires annuel) ; son coût annuel ajoute une **commission de 3 %** des ventes ;
+      - `Manager(Employe)` : reçoit en plus `prime` ; son coût annuel ajoute la prime.
+
+      Utilisez `super()` dans les constructeurs **et** dans `cout_annuel`. Calculez ensuite `masse_salariale`, la somme des coûts annuels de l'`equipe`, en une ligne.
+    starter_code: |
+      class Employe:
+          def __init__(self, nom, salaire):
+              self.nom = nom
+              self.salaire = salaire
+
+          def cout_annuel(self):
+              return self.salaire * 12
+
+
+      class Commercial(Employe):
+          def __init__(self, nom, salaire, ventes):
+              # Appelez le constructeur du parent, puis enregistrez ventes
+              pass
+
+
+      class Manager(Employe):
+          def __init__(self, nom, salaire, prime):
+              # Appelez le constructeur du parent, puis enregistrez prime
+              pass
+
+
+      equipe = [
+          Employe("Sara", 9000),
+          Commercial("Mehdi", 8000, ventes=1_200_000),
+          Manager("Ines", 16000, prime=30000),
+      ]
+      masse_salariale = 0
+      print(masse_salariale)
+    hints:
+      - "Le constructeur enfant commence par `super().__init__(nom, salaire)`, puis enregistre son attribut propre."
+      - "Dans `Commercial.cout_annuel`, renvoyez `super().cout_annuel() + 0.03 * self.ventes`."
+      - "La masse salariale s'obtient avec `sum(e.cout_annuel() for e in equipe)`."
+    solution: |
+      class Employe:
+          def __init__(self, nom, salaire):
+              self.nom = nom
+              self.salaire = salaire
+
+          def cout_annuel(self):
+              return self.salaire * 12
+
+
+      class Commercial(Employe):
+          def __init__(self, nom, salaire, ventes):
+              super().__init__(nom, salaire)
+              self.ventes = ventes
+
+          def cout_annuel(self):
+              return super().cout_annuel() + 0.03 * self.ventes
+
+
+      class Manager(Employe):
+          def __init__(self, nom, salaire, prime):
+              super().__init__(nom, salaire)
+              self.prime = prime
+
+          def cout_annuel(self):
+              return super().cout_annuel() + self.prime
+
+
+      equipe = [
+          Employe("Sara", 9000),
+          Commercial("Mehdi", 8000, ventes=1_200_000),
+          Manager("Ines", 16000, prime=30000),
+      ]
+      masse_salariale = sum(e.cout_annuel() for e in equipe)
+      print(masse_salariale)
+    explanations:
+      1: La classe parent, fournie.
+      2: Son constructeur enregistre le nom et le salaire mensuel.
+      3: Attribut nom.
+      4: Attribut salaire.
+      6: Coût annuel de base.
+      7: Douze salaires mensuels.
+      10: Commercial hérite de tous les attributs et méthodes d'Employe.
+      11: Le constructeur enfant reçoit un paramètre supplémentaire.
+      12: super().__init__ exécute le constructeur du parent, qui enregistre nom et salaire.
+      13: Puis on enregistre l'attribut propre au commercial.
+      15: Redéfinition de la méthode du parent.
+      16: On réutilise le calcul du parent et on ajoute 3 % des ventes.
+      19: Manager hérite aussi d'Employe.
+      20: Constructeur avec la prime en plus.
+      21: Partie commune déléguée au parent.
+      22: Attribut propre au manager.
+      24: Redéfinition pour ajouter la prime.
+      25: Coût de base plus prime.
+      28: L'équipe mélange trois types d'objets.
+      29: Une employée standard, 108 000 MAD par an.
+      30: Un commercial, 96 000 + 36 000 de commission.
+      31: Une manager, 192 000 + 30 000 de prime.
+      32: Fin de la liste.
+      33: Polymorphisme, chaque objet applique sa propre version de cout_annuel ; total de 462 000.
+      34: Affiche 462000.0.
+    check: |
+      assert issubclass(Commercial, Employe) and issubclass(Manager, Employe), "Les deux classes doivent hériter d'Employe."
+      c = Commercial("X", 1000, ventes=100000)
+      assert getattr(c, "nom", None) == "X" and getattr(c, "salaire", None) == 1000, "Le constructeur de Commercial doit appeler celui d'Employe."
+      assert abs(c.cout_annuel() - 15000) < 1e-6, f"Commercial(1000, ventes=100000) coûte {c.cout_annuel()} au lieu de 15000."
+      m = Manager("Y", 2000, prime=5000)
+      assert m.cout_annuel() == 29000, f"Manager(2000, prime=5000) coûte {m.cout_annuel()} au lieu de 29000."
+      assert abs(masse_salariale - 462000) < 1e-6, f"masse_salariale vaut {masse_salariale} au lieu de 462000."
+      assert _code_.count("super()") >= 4, "Utilisez super() dans les constructeurs et dans cout_annuel."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-inventaire-dataclass
+    title: Un inventaire avec des dataclasses
+    difficulty: avance
+    objective: Combiner une dataclass, une classe conteneur, une propriété et des méthodes spéciales.
+    statement: |
+      1. Complétez la dataclass `Produit` (champs `nom: str`, `prix: float`, `stock: int = 0`) et ajoutez-lui une **propriété** `valeur` égale à `prix * stock`.
+      2. Complétez la classe `Inventaire` :
+         - `ajouter(produit)` ajoute un produit à la liste `produits` ;
+         - `valeur_totale()` renvoie la somme des valeurs, arrondie à deux décimales ;
+         - `ruptures()` renvoie la liste des **noms** des produits dont le stock est nul ;
+         - `__len__` renvoie le nombre de produits ;
+         - `__contains__(nom)` renvoie `True` si un produit porte ce nom (ce qui permet d'écrire `"Thé" in inventaire`).
+    starter_code: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Produit:
+          nom: str
+          prix: float
+          stock: int = 0
+
+
+      class Inventaire:
+          def __init__(self):
+              self.produits = []
+
+          def ajouter(self, produit):
+              pass
+
+          def valeur_totale(self):
+              return 0
+
+          def ruptures(self):
+              return []
+
+          def __len__(self):
+              return 0
+
+          def __contains__(self, nom):
+              return False
+
+
+      inv = Inventaire()
+      inv.ajouter(Produit("Thé vert", 45.0, 12))
+      inv.ajouter(Produit("Amlou", 85.0))
+      inv.ajouter(Produit("Huile d'argan", 95.5, 4))
+      print(len(inv), inv.valeur_totale(), inv.ruptures(), "Amlou" in inv)
+    hints:
+      - "Une propriété se déclare avec `@property` au-dessus d'une méthode `def valeur(self):`."
+      - "`round(sum(p.valeur for p in self.produits), 2)` calcule la valeur totale."
+      - "`any(p.nom == nom for p in self.produits)` répond à la question « ce nom est-il présent ? »."
+    solution: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Produit:
+          nom: str
+          prix: float
+          stock: int = 0
+
+          @property
+          def valeur(self):
+              return self.prix * self.stock
+
+
+      class Inventaire:
+          def __init__(self):
+              self.produits = []
+
+          def ajouter(self, produit):
+              self.produits.append(produit)
+
+          def valeur_totale(self):
+              return round(sum(p.valeur for p in self.produits), 2)
+
+          def ruptures(self):
+              return [p.nom for p in self.produits if p.stock == 0]
+
+          def __len__(self):
+              return len(self.produits)
+
+          def __contains__(self, nom):
+              return any(p.nom == nom for p in self.produits)
+
+
+      inv = Inventaire()
+      inv.ajouter(Produit("Thé vert", 45.0, 12))
+      inv.ajouter(Produit("Amlou", 85.0))
+      inv.ajouter(Produit("Huile d'argan", 95.5, 4))
+      print(len(inv), inv.valeur_totale(), inv.ruptures(), "Amlou" in inv)
+    explanations:
+      1: On importe le décorateur dataclass de la bibliothèque standard.
+      4: Le décorateur génère __init__, __repr__ et __eq__ à partir des champs annotés.
+      5: Déclaration de la classe de données.
+      6: Champ obligatoire nom.
+      7: Champ obligatoire prix.
+      8: Champ optionnel, placé après les champs obligatoires.
+      10: "@property transforme la méthode suivante en attribut calculé."
+      11: La propriété se lit p.valeur, sans parenthèses.
+      12: Elle est recalculée à chaque lecture, donc toujours à jour.
+      15: La classe conteneur.
+      16: Constructeur.
+      17: Chaque inventaire possède sa propre liste de produits.
+      19: Méthode d'ajout.
+      20: Le produit est ajouté à la fin de la liste.
+      22: Valeur totale du stock.
+      23: Une expression génératrice lit la propriété valeur de chaque produit ; le total est arrondi.
+      25: Produits en rupture.
+      26: Compréhension avec filtre, on ne garde que les noms des stocks nuls.
+      28: Méthode spéciale appelée par len(inv).
+      29: Le nombre de produits de la liste.
+      31: Méthode spéciale appelée par l'opérateur in.
+      32: any renvoie True dès qu'un produit porte le nom cherché.
+      35: Création d'un inventaire vide.
+      36: Ajout d'un produit avec 12 unités.
+      37: Stock par défaut à 0, donc en rupture.
+      38: Ajout d'un troisième produit.
+      39: Affiche 3 922.0 ['Amlou'] True.
+    check: |
+      p = Produit("X", 10.0, 3)
+      assert getattr(p, "valeur", None) == 30.0, "Produit doit avoir une propriété valeur égale à prix * stock."
+      assert len(inv) == 3, f"len(inv) vaut {len(inv)} au lieu de 3."
+      assert inv.valeur_totale() == 922.0, f"valeur_totale() renvoie {inv.valeur_totale()} au lieu de 922.0."
+      assert inv.ruptures() == ["Amlou"], f"ruptures() renvoie {inv.ruptures()}."
+      assert "Amlou" in inv and "Café" not in inv, "L'opérateur in doit rechercher un produit par son nom."
+      assert isinstance(type(p).__dict__.get("valeur"), property), "valeur doit être déclarée avec @property."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          def double(x):
+              print(x * 2)
+
+          resultat = double(4)
+          print(resultat)
+        choices:
+          - text: "`8` puis `8`"
+          - text: "`8` puis `None`"
+            correct: true
+          - text: "`None` puis `8`"
+          - text: Une erreur
+        explanation: >-
+          `double` affiche 8 mais ne contient pas de `return` : elle renvoie donc `None`, que l'on stocke
+          dans `resultat` puis que l'on affiche.
+        review: explications
+      - type: single
+        prompt: Quelle signature est invalide ?
+        choices:
+          - text: "`def f(a, b=2):`"
+          - text: "`def f(a=1, b):`"
+            correct: true
+          - text: "`def f(*args, **kwargs):`"
+          - text: "`def f(a, *, b):`"
+        explanation: >-
+          Un paramètre sans valeur par défaut ne peut pas suivre un paramètre qui en a une :
+          Python ne saurait pas à quel paramètre associer un argument positionnel unique.
+        review: theorie
+      - type: single
+        prompt: Que contient `infos` lors de l'appel `fiche("Sara", ville="Rabat", age=29)` ?
+        code: |
+          def fiche(nom, **infos):
+              return infos
+        choices:
+          - text: "`{\"ville\": \"Rabat\", \"age\": 29}`"
+            correct: true
+          - text: "`(\"Rabat\", 29)`"
+          - text: "`[\"ville\", \"age\"]`"
+          - text: "`{\"nom\": \"Sara\", \"ville\": \"Rabat\", \"age\": 29}`"
+        explanation: >-
+          `**infos` rassemble les arguments **nommés supplémentaires** dans un dictionnaire.
+          `nom` a son propre paramètre et n'y figure donc pas.
+        review: theorie
+      - type: truefalse
+        prompt: Dans une méthode, `self` désigne la classe elle-même.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: >-
+          `self` désigne l'**objet** (l'instance) sur lequel la méthode est appelée. C'est pourquoi
+          `self.solde` est propre à chaque compte.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          noms = ["Ines", "Al", "Mehdi"]
+          print(sorted(noms, key=len))
+        choices:
+          - text: "`['Al', 'Ines', 'Mehdi']`"
+            correct: true
+          - text: "`['Al', 'Mehdi', 'Ines']`"
+          - text: "`['Mehdi', 'Ines', 'Al']`"
+          - text: "`[2, 4, 5]`"
+        explanation: >-
+          La clé `len` trie selon la longueur de chaque nom (2, 4, 5). `sorted` renvoie les noms eux-mêmes,
+          pas les clés.
+        review: explications
+      - type: multiple
+        prompt: Quelles affirmations sur l'héritage sont exactes ?
+        choices:
+          - text: Une classe enfant hérite des méthodes de sa classe parent.
+            correct: true
+          - text: Une classe enfant peut redéfinir une méthode du parent.
+            correct: true
+          - text: "`super()` permet d'appeler la version de la méthode du parent."
+            correct: true
+          - text: Une classe enfant ne peut pas ajouter de nouveaux attributs.
+        explanation: >-
+          L'enfant hérite de tout ce que définit le parent, peut le redéfinir, l'étendre avec `super()`
+          et ajouter ses propres attributs et méthodes.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          def f(a, b=10):
+              return a + b
+
+          print(f(5), f(5, 1), f(b=0, a=3))
+        choices:
+          - text: "`15 6 3`"
+            correct: true
+          - text: "`15 6 0`"
+          - text: "`5 6 3`"
+          - text: Une erreur, car l'ordre des arguments est inversé.
+        explanation: >-
+          `f(5)` utilise b = 10, `f(5, 1)` remplace b, et les arguments nommés peuvent être passés dans n'importe quel ordre.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          def ajouter(x, liste=[]):
+              liste.append(x)
+              return liste
+
+          ajouter(1)
+          print(ajouter(2))
+        choices:
+          - text: "`[2]`"
+          - text: "`[1, 2]`"
+            correct: true
+          - text: "`[1]`"
+          - text: Une erreur
+        explanation: >-
+          La liste par défaut est créée **une seule fois**, à la définition de la fonction. Les deux appels
+          partagent donc la même liste. La parade : `liste=None` puis `if liste is None: liste = []`.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          total = 0
+
+          def compter(n):
+              total = n * 2
+              return total
+
+          compter(5)
+          print(total)
+        choices:
+          - text: "`10`"
+          - text: "`0`"
+            correct: true
+          - text: "`5`"
+          - text: Une erreur `UnboundLocalError`
+        explanation: >-
+          L'affectation `total = n * 2` dans la fonction crée une variable **locale** qui masque la globale.
+          La variable globale `total` vaut toujours 0.
+        review: theorie
+      - type: single
+        prompt: Que renvoie `min_max([4, 1, 9])` ?
+        code: |
+          def min_max(valeurs):
+              return min(valeurs), max(valeurs)
+        choices:
+          - text: "Le tuple `(1, 9)`"
+            correct: true
+          - text: "La liste `[1, 9]`"
+          - text: Seulement `1`, car le premier return s'arrête
+          - text: Une erreur, une fonction ne renvoie qu'une valeur
+        explanation: Plusieurs valeurs séparées par des virgules forment un **tuple**, que l'on peut déballer.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          def total(*nombres):
+              return sum(nombres)
+
+          print(total(1, 2, 3), total())
+        choices:
+          - text: "`6 0`"
+            correct: true
+          - text: "`6 None`"
+          - text: Une erreur au second appel
+          - text: "`(1, 2, 3) ()`"
+        explanation: "`*nombres` collecte les arguments dans un tuple, éventuellement vide ; `sum(())` vaut 0."
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          ventes = [("lun", 300), ("mar", 120), ("mer", 450)]
+          meilleur = max(ventes, key=lambda v: v[1])
+          print(meilleur[0])
+        choices:
+          - text: "`mer`"
+            correct: true
+          - text: "`450`"
+          - text: "`mar`"
+          - text: "`lun`"
+        explanation: >-
+          La lambda indique à `max` de comparer les montants (`v[1]`). `max` renvoie le tuple entier,
+          dont on affiche le premier élément.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          class Compteur:
+              def __init__(self):
+                  self.valeur = 0
+
+              def incrementer(self):
+                  self.valeur += 1
+                  return self
+
+          c = Compteur()
+          c.incrementer().incrementer()
+          d = Compteur()
+          print(c.valeur, d.valeur)
+        choices:
+          - text: "`2 0`"
+            correct: true
+          - text: "`2 2`"
+          - text: "`1 0`"
+          - text: Une erreur
+        explanation: >-
+          `incrementer` renvoie l'objet lui-même, ce qui permet d'enchaîner deux appels sur `c`.
+          `d` est un autre objet, avec son propre attribut `valeur`.
+        review: code
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          class Animal:
+              def cri(self):
+                  return "..."
+
+          class Chat(Animal):
+              def cri(self):
+                  return "miaou"
+
+          class Poisson(Animal):
+              pass
+
+          print([a.cri() for a in [Chat(), Poisson()]])
+        choices:
+          - text: "`['miaou', '...']`"
+            correct: true
+          - text: "`['miaou', None]`"
+          - text: "`['...', '...']`"
+          - text: Une erreur, Poisson n'a pas de méthode cri
+        explanation: >-
+          `Chat` redéfinit `cri`, `Poisson` hérite de la version d'`Animal`. C'est le polymorphisme :
+          le même appel produit un comportement propre à chaque classe.
+        review: theorie
+      - type: single
+        prompt: Quelle méthode spéciale est appelée par `len(objet)` ?
+        choices:
+          - text: "`__len__`"
+            correct: true
+          - text: "`__size__`"
+          - text: "`__count__`"
+          - text: "`__repr__`"
+        explanation: "`len()` appelle `__len__`, qui doit renvoyer un entier positif ou nul."
+        review: explications
+      - type: multiple
+        prompt: "Que génère automatiquement `@dataclass` pour une classe aux champs annotés ?"
+        choices:
+          - text: "`__init__`"
+            correct: true
+          - text: "`__repr__`"
+            correct: true
+          - text: "`__eq__`"
+            correct: true
+          - text: Une méthode qui enregistre l'objet dans une base de données
+        explanation: >-
+          Par défaut, `@dataclass` écrit le constructeur, une représentation lisible et la comparaison
+          champ par champ. Rien n'est enregistré nulle part.
+        review: theorie
+      - type: truefalse
+        prompt: Une propriété déclarée avec `@property` s'utilise comme un attribut, sans parenthèses.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: >-
+          `article.prix_ttc` appelle la méthode décorée et renvoie sa valeur, recalculée à chaque lecture.
+        review: explications
+      - type: single
+        prompt: Une fonction « pure »…
+        choices:
+          - text: renvoie toujours le même résultat pour les mêmes arguments et ne modifie rien à l'extérieur.
+            correct: true
+          - text: ne contient aucune boucle.
+          - text: ne prend aucun paramètre.
+          - text: utilise uniquement des variables globales.
+        explanation: >-
+          Une fonction pure dépend uniquement de ses paramètres et n'a pas d'effet de bord : elle est
+          prévisible, facile à tester et à réutiliser.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m01-c02-tp-nettoyage
+    kind: tp
+    title: Une bibliothèque de fonctions de nettoyage
+    expected: "Chiffre d'affaires valide : 6312.40 MAD"
+    estimated_hours: 2
+    context: |
+      Un site de vente en ligne exporte ses commandes depuis un vieux système : montants en texte, villes mal orthographiées, e-mails parfois invalides, doublons (données fictives). Vous écrivez une petite **bibliothèque de fonctions** réutilisables pour fiabiliser ces données avant toute analyse.
+
+      ```python-run
+      commandes = [
+          {"id": "C001", "client": "sara@mail.ma", "ville": " Rabat", "montant": "1 250,00"},
+          {"id": "C002", "client": "mehdi@mail.ma", "ville": "fès", "montant": "480.5"},
+          {"id": "C003", "client": "ines.mail.ma", "ville": "Casablanca", "montant": "920"},
+          {"id": "C002", "client": "mehdi@mail.ma", "ville": "fès", "montant": "480.5"},
+          {"id": "C004", "client": "karim@mail.ma", "ville": "CASABLANCA ", "montant": "N/A"},
+          {"id": "C005", "client": "salma@mail.ma", "ville": "Marrakech", "montant": "2 100,90"},
+          {"id": "C006", "client": "yasmine@mail.ma", "ville": "rabat", "montant": "1 310"},
+          {"id": "C007", "client": "adil@mail", "ville": "Agadir", "montant": "75,25"},
+          {"id": "C008", "client": "nadia@mail.ma", "ville": " Fès ", "montant": "1171"},
+      ]
+      print(len(commandes), "lignes brutes")
+      ```
+    objectives:
+      - Découper un traitement de données en fonctions courtes, documentées et testées
+      - Utiliser des valeurs par défaut, des valeurs de retour multiples et des fonctions en argument
+      - Produire un rapport de qualité des données
+    steps:
+      - title: Convertir les montants
+        instructions: |
+          Écrivez `nettoyer_montant(texte)` qui transforme `"1 250,00"` en `1250.0` et renvoie `None` pour une valeur non numérique comme `"N/A"`.
+      - title: Normaliser les villes
+        instructions: |
+          Écrivez `normaliser_ville(texte)` qui retire les espaces et met la première lettre en majuscule (`" fès "` devient `"Fès"`).
+      - title: Valider les e-mails
+        instructions: |
+          Écrivez `email_valide(email)` : exactement un `@` et un point dans la partie après l'`@`.
+      - title: Supprimer les doublons
+        instructions: |
+          Écrivez `dedoublonner(lignes, cle="id")` qui conserve la première occurrence de chaque identifiant.
+      - title: Orchestrer
+        instructions: |
+          Écrivez `nettoyer(lignes)` qui applique les étapes précédentes et renvoie **deux** listes : les lignes valides (montant et e-mail corrects) et les lignes rejetées accompagnées de leur motif.
+      - title: Rapport
+        instructions: |
+          Affichez le nombre de lignes valides et rejetées, le motif de chaque rejet, le chiffre d'affaires valide et le chiffre d'affaires par ville, trié du plus grand au plus petit.
+    deliverables:
+      - Le module `nettoyage.py` contenant les fonctions documentées
+      - Le script principal qui affiche le rapport
+    criteria:
+      - {label: Exactitude des fonctions et du rapport, points: 40}
+      - {label: Découpage en fonctions courtes et réutilisables, points: 25}
+      - {label: Docstrings et noms explicites, points: 20}
+      - {label: Lisibilité du rapport, points: 15}
+    solution: |
+      **Résultats attendus** : 9 lignes brutes, 1 doublon supprimé, 2 e-mails invalides (C003, C007) et 1 montant illisible (C004) rejetés ; 5 lignes valides pour **6 312,40 MAD** ; Rabat en tête (2 560,00 MAD).
+
+      ```python
+      def nettoyer_montant(texte):
+          """'1 250,00' -> 1250.0 ; None si le texte n'est pas un nombre."""
+          propre = texte.replace(" ", "").replace(",", ".")
+          if propre.replace(".", "", 1).isdigit():
+              return float(propre)
+          return None
+
+
+      def normaliser_ville(texte):
+          """' fès ' -> 'Fès'."""
+          return texte.strip().capitalize()
+
+
+      def email_valide(email):
+          """Un seul @ et un point dans le domaine."""
+          return email.count("@") == 1 and "." in email.split("@")[1]
+
+
+      def dedoublonner(lignes, cle="id"):
+          """Garde la première occurrence de chaque valeur de cle."""
+          vues, uniques = set(), []
+          for ligne in lignes:
+              if ligne[cle] not in vues:
+                  vues.add(ligne[cle])
+                  uniques.append(ligne)
+          return uniques
+
+
+      def nettoyer(lignes):
+          """Renvoie (valides, rejets) ; chaque rejet est un couple (ligne, motif)."""
+          valides, rejets = [], []
+          for ligne in dedoublonner(lignes):
+              montant = nettoyer_montant(ligne["montant"])
+              if not email_valide(ligne["client"]):
+                  rejets.append((ligne, "e-mail invalide"))
+              elif montant is None:
+                  rejets.append((ligne, "montant illisible"))
+              else:
+                  valides.append({**ligne, "ville": normaliser_ville(ligne["ville"]), "montant": montant})
+          return valides, rejets
+
+
+      valides, rejets = nettoyer(commandes)
+      print(f"Doublons supprimés : {len(commandes) - len(dedoublonner(commandes))}")
+      print(f"Lignes valides : {len(valides)} | rejetées : {len(rejets)}")
+      for ligne, motif in rejets:
+          print(f"  {ligne['id']} : {motif}")
+      ca = sum(l["montant"] for l in valides)
+      print(f"Chiffre d'affaires valide : {ca:.2f} MAD")
+      par_ville = {}
+      for l in valides:
+          par_ville[l["ville"]] = par_ville.get(l["ville"], 0) + l["montant"]
+      for ville, montant in sorted(par_ville.items(), key=lambda p: p[1], reverse=True):
+          print(f"  {ville:<12}{montant:>10.2f} MAD")
+      ```
+
+      **Explications**
+
+      - Chaque fonction a **une** responsabilité et se teste seule : `nettoyer_montant("N/A")` doit renvoyer `None`.
+      - `nettoyer` renvoie un **tuple** de deux listes, déballé en `valides, rejets`.
+      - `{**ligne, "ville": ...}` crée une **copie** de la ligne avec des valeurs corrigées, sans modifier les données d'origine.
+      - Le paramètre `cle="id"` de `dedoublonner` permet de réutiliser la fonction sur une autre colonne.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m01-c02-projet-stock
+    kind: projet
+    title: Gestionnaire de stock orienté objet
+    expected: "Valeur du stock : 10026.50 MAD"
+    estimated_hours: 3
+    context: |
+      Une coopérative de produits du terroir gère son stock dans un tableur. Elle vous demande un petit programme orienté objet pour enregistrer les entrées et sorties de marchandises, détecter les produits à réapprovisionner et valoriser le stock (données fictives).
+
+      ```python-run
+      catalogue = [
+          # (référence, nom, catégorie, prix unitaire, stock initial, seuil d'alerte)
+          ("ARG-250", "Huile d'argan 250 ml", "cosmétique", 95.5, 40, 10),
+          ("AML-500", "Amlou 500 g", "épicerie", 85.0, 25, 8),
+          ("DAT-1KG", "Dattes Mejhoul 1 kg", "fruits secs", 120.0, 60, 15),
+          ("SAV-NOI", "Savon noir", "cosmétique", 25.0, 100, 20),
+          ("SAF-1G", "Safran 1 g", "épicerie", 60.0, 30, 10),
+      ]
+      mouvements = [
+          # (référence, quantité : positive pour une entrée, négative pour une sortie)
+          ("ARG-250", -32), ("AML-500", -10), ("DAT-1KG", -20), ("SAV-NOI", -85),
+          ("SAF-1G", 20), ("AML-500", -12), ("ARG-250", 15), ("DAT-1KG", -5),
+      ]
+      print(len(catalogue), "produits,", len(mouvements), "mouvements")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Une classe `Produit` (référence, nom, catégorie, prix, stock, seuil) avec les méthodes `entree(q)` et `sortie(q)` ; une sortie supérieure au stock est refusée (la méthode renvoie `False`).
+      2. Une propriété `valeur` (prix × stock) et une méthode `a_reapprovisionner()` (stock inférieur ou égal au seuil).
+      3. Une classe `Entrepot` qui contient les produits, applique une liste de mouvements et compte les mouvements refusés.
+      4. La valeur totale du stock, la valeur par catégorie et la liste des produits à réapprovisionner.
+      5. Un rapport aligné en colonnes.
+
+      **Bonus** : une classe `ProduitPerissable(Produit)` avec une date limite, et une méthode qui liste les produits périmés à une date donnée.
+    objectives:
+      - Modéliser un besoin métier avec des classes qui collaborent
+      - Protéger les règles métier dans les méthodes plutôt que dans le programme principal
+      - Restituer des indicateurs fiables et lisibles
+    deliverables:
+      - Le script `stock.py` avec les classes documentées
+      - Un fichier README présentant l'outil et un exemple de sortie
+      - Le lien vers votre dépôt Git, à renseigner ci-dessous
+    criteria:
+      - {label: Fonctionnalités 1 à 5 présentes et justes, points: 40}
+      - {label: Conception des classes (responsabilités, encapsulation), points: 30}
+      - {label: Lisibilité et documentation du code, points: 15}
+      - {label: Qualité du rapport, points: 15}
+    solution: |
+      **Résultats de référence** : aucun mouvement refusé ; valeur du stock **10 026,50 MAD** ; fruits secs en tête (4 200,00 MAD) ; à réapprovisionner : Amlou 500 g (3 unités) et Savon noir (15 unités).
+
+      ```python
+      class Produit:
+          def __init__(self, ref, nom, categorie, prix, stock, seuil):
+              self.ref, self.nom, self.categorie = ref, nom, categorie
+              self.prix, self.stock, self.seuil = prix, stock, seuil
+
+          def entree(self, quantite):
+              self.stock += quantite
+              return True
+
+          def sortie(self, quantite):
+              if quantite > self.stock:
+                  return False                      # règle métier : pas de stock négatif
+              self.stock -= quantite
+              return True
+
+          @property
+          def valeur(self):
+              return self.prix * self.stock
+
+          def a_reapprovisionner(self):
+              return self.stock <= self.seuil
+
+
+      class Entrepot:
+          def __init__(self, produits):
+              self.produits = {p.ref: p for p in produits}   # accès direct par référence
+              self.refus = 0
+
+          def appliquer(self, mouvements):
+              for ref, quantite in mouvements:
+                  produit = self.produits[ref]
+                  ok = produit.entree(quantite) if quantite > 0 else produit.sortie(-quantite)
+                  if not ok:
+                      self.refus += 1
+
+          def valeur_totale(self):
+              return sum(p.valeur for p in self.produits.values())
+
+          def valeur_par_categorie(self):
+              resultat = {}
+              for p in self.produits.values():
+                  resultat[p.categorie] = resultat.get(p.categorie, 0) + p.valeur
+              return dict(sorted(resultat.items(), key=lambda c: c[1], reverse=True))
+
+          def a_reapprovisionner(self):
+              return [p for p in self.produits.values() if p.a_reapprovisionner()]
+
+
+      entrepot = Entrepot([Produit(*ligne) for ligne in catalogue])
+      entrepot.appliquer(mouvements)
+      print(f"{'Référence':<10}{'Produit':<24}{'Stock':>6}{'Valeur':>12}")
+      for p in entrepot.produits.values():
+          print(f"{p.ref:<10}{p.nom:<24}{p.stock:>6}{p.valeur:>12.2f}")
+      print(f"\nMouvements refusés : {entrepot.refus}")
+      print(f"Valeur du stock : {entrepot.valeur_totale():.2f} MAD")
+      for categorie, valeur in entrepot.valeur_par_categorie().items():
+          print(f"  {categorie:<12}{valeur:>12.2f} MAD")
+      print("À réapprovisionner :", ", ".join(f"{p.nom} ({p.stock})" for p in entrepot.a_reapprovisionner()))
+      ```
+
+      **Points d'attention**
+
+      - La règle « pas de stock négatif » vit dans `Produit.sortie` : aucun code extérieur ne peut la contourner par erreur.
+      - `Produit(*ligne)` déballe chaque tuple du catalogue dans les paramètres du constructeur.
+      - Le dictionnaire `{p.ref: p}` permet de retrouver un produit en temps constant à partir de sa référence.
+      - La valeur est une **propriété** : elle est toujours cohérente avec le stock courant.

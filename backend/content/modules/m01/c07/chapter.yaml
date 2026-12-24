@@ -1,0 +1,990 @@
+# Module 1, chapitre 7 : Manipulation et nettoyage des données
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur le nettoyage des données avec pandas.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-diagnostic
+    title: Diagnostiquer un jeu de données
+    difficulty: facile
+    objective: Mesurer les valeurs manquantes et les doublons avant toute correction.
+    statement: |
+      Sans rien modifier dans `df`, calculez :
+
+      1. `manquants` : le nombre de valeurs manquantes **par colonne** (une `Series`) ;
+      2. `colonne_pire` : le nom de la colonne qui a le plus de valeurs manquantes ;
+      3. `nb_doublons` : le nombre de lignes qui sont des doublons exacts d'une ligne précédente ;
+      4. `taux_complet` : la proportion de lignes **sans aucune** valeur manquante, arrondie à 2 décimales.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      df = pd.DataFrame({
+          "id": [1, 2, 3, 3, 4, 5, 6],
+          "ville": ["Rabat", "Fès", None, None, "Agadir", "Rabat", None],
+          "age": [29, np.nan, 34, 34, np.nan, 41, 38],
+          "revenu": [12500, 9800, np.nan, np.nan, 15000, 7600, 8800],
+      })
+
+      manquants = None
+      colonne_pire = None
+      nb_doublons = None
+      taux_complet = None
+      print(manquants, colonne_pire, nb_doublons, taux_complet, sep="\n")
+    hints:
+      - "`df.isna().sum()` compte les valeurs manquantes de chaque colonne ; `idxmax()` donne la colonne maximale."
+      - "`df.duplicated().sum()` compte les doublons exacts (la première occurrence n'est pas comptée)."
+      - "`df.notna().all(axis=1)` vaut True pour les lignes complètes ; sa moyenne est une proportion."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      df = pd.DataFrame({
+          "id": [1, 2, 3, 3, 4, 5, 6],
+          "ville": ["Rabat", "Fès", None, None, "Agadir", "Rabat", None],
+          "age": [29, np.nan, 34, 34, np.nan, 41, 38],
+          "revenu": [12500, 9800, np.nan, np.nan, 15000, 7600, 8800],
+      })
+
+      manquants = df.isna().sum()
+      colonne_pire = manquants.idxmax()
+      nb_doublons = int(df.duplicated().sum())
+      taux_complet = round(df.notna().all(axis=1).mean(), 2)
+      print(manquants, colonne_pire, nb_doublons, taux_complet, sep="\n")
+    explanations:
+      1: "Import de NumPy, pour np.nan."
+      2: "Import de pandas."
+      4: "Un petit jeu de données avec des défauts."
+      5: "Identifiants ; la ligne 3 apparaît deux fois."
+      6: "None est reconnu comme valeur manquante dans une colonne de textes."
+      7: "np.nan marque les âges manquants."
+      8: "Revenus, avec deux valeurs manquantes."
+      9: "Fin du DataFrame."
+      11: "isna produit un masque de même forme que df ; la somme par colonne compte les True."
+      12: "idxmax renvoie l'étiquette du maximum, la colonne ville avec 3 manquants."
+      13: "duplicated marque chaque ligne identique à une ligne précédente ; il y en a une."
+      14: "all(axis=1) vérifie, ligne par ligne, que toutes les valeurs sont présentes ; 2 lignes sur 7 sont complètes."
+      15: "Affichage de contrôle."
+    check: |
+      import pandas as pd
+      assert isinstance(manquants, pd.Series) and manquants.to_dict() == {"id": 0, "ville": 3, "age": 2, "revenu": 2}, f"manquants : {manquants}."
+      assert colonne_pire == "ville", f"colonne_pire vaut {colonne_pire}."
+      assert nb_doublons == 1, f"nb_doublons vaut {nb_doublons} au lieu de 1."
+      assert taux_complet == 0.29, f"taux_complet vaut {taux_complet} au lieu de 0.29."
+      assert len(df) == 7, "Le diagnostic ne doit pas modifier df."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-conversion-numerique
+    title: Convertir des montants en texte
+    difficulty: facile
+    objective: Convertir une colonne texte en nombres en rendant visibles les valeurs illisibles.
+    statement: |
+      La colonne `montant` est en texte : espaces des milliers, virgule décimale, valeurs illisibles.
+
+      1. Créez la colonne `montant_num` (float) avec `pd.to_numeric(..., errors="coerce")`, après avoir retiré les espaces et remplacé la virgule par un point.
+      2. `illisibles` : la liste des textes d'origine qui n'ont pas pu être convertis.
+      3. `total` : la somme des montants convertis.
+    starter_code: |
+      import pandas as pd
+
+      df = pd.DataFrame({"montant": ["1 250,50", "980", "N/A", "2 100", "douze", "75,25", "3 400,00"]})
+
+      illisibles = []
+      total = None
+      print(df, illisibles, total, sep="\n")
+    hints:
+      - "`df[\"montant\"].str.replace(\" \", \"\").str.replace(\",\", \".\")` prépare le texte."
+      - "`pd.to_numeric(texte, errors=\"coerce\")` renvoie NaN pour ce qui n'est pas un nombre."
+      - "Le masque `df[\"montant_num\"].isna()` permet de retrouver les textes d'origine illisibles."
+    solution: |
+      import pandas as pd
+
+      df = pd.DataFrame({"montant": ["1 250,50", "980", "N/A", "2 100", "douze", "75,25", "3 400,00"]})
+
+      texte = df["montant"].str.replace(" ", "").str.replace(",", ".")
+      df["montant_num"] = pd.to_numeric(texte, errors="coerce")
+      illisibles = df.loc[df["montant_num"].isna(), "montant"].tolist()
+      total = df["montant_num"].sum()
+      print(df, illisibles, total, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Des montants saisis sous forme de texte, avec des formats variés."
+      5: "On retire les espaces des milliers puis on remplace la virgule décimale par un point."
+      6: "to_numeric convertit en nombres ; errors=\"coerce\" remplace les valeurs illisibles par NaN au lieu de lever une erreur."
+      7: "Les valeurs devenues NaN correspondent aux textes illisibles, que l'on relit dans la colonne d'origine."
+      8: "sum ignore les NaN ; le total vaut 7805.75."
+      9: "Affichage de contrôle."
+    check: |
+      assert "montant_num" in df and df["montant_num"].dtype == float, "Créez la colonne montant_num de type float."
+      assert illisibles == ["N/A", "douze"], f"illisibles vaut {illisibles}."
+      assert total is not None and abs(total - 7805.75) < 1e-6, f"total vaut {total} au lieu de 7805.75."
+      assert df["montant"].iloc[0] == "1 250,50", "Conservez la colonne d'origine intacte."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-normaliser-villes
+    title: Harmoniser des libellés
+    difficulty: facile
+    objective: Normaliser un texte et le relier à un libellé officiel par une table de correspondance.
+    statement: |
+      1. Créez la colonne `cle` : la ville sans espaces autour, en minuscules.
+      2. Créez la colonne `ville_propre` en appliquant le dictionnaire `CORRESPONDANCES` à `cle` avec `map`.
+      3. `non_reconnues` : la liste des villes **d'origine** sans correspondance.
+      4. `effectifs` : le nombre de lignes par `ville_propre` (dictionnaire).
+    starter_code: |
+      import pandas as pd
+
+      df = pd.DataFrame({"ville": [" Fès", "FES", "fès ", "Fez", "Casa", "casablanca", "RABAT", "Rabat ", "Oujda"]})
+      CORRESPONDANCES = {"fès": "Fès", "fes": "Fès", "fez": "Fès", "casa": "Casablanca",
+                         "casablanca": "Casablanca", "rabat": "Rabat"}
+
+      non_reconnues = []
+      effectifs = {}
+      print(df, non_reconnues, effectifs, sep="\n")
+    hints:
+      - "`df[\"ville\"].str.strip().str.lower()` construit la clé."
+      - "`df[\"cle\"].map(CORRESPONDANCES)` renvoie NaN pour les clés absentes du dictionnaire."
+      - "`df[\"ville_propre\"].value_counts().to_dict()` compte les lignes par ville."
+    solution: |
+      import pandas as pd
+
+      df = pd.DataFrame({"ville": [" Fès", "FES", "fès ", "Fez", "Casa", "casablanca", "RABAT", "Rabat ", "Oujda"]})
+      CORRESPONDANCES = {"fès": "Fès", "fes": "Fès", "fez": "Fès", "casa": "Casablanca",
+                         "casablanca": "Casablanca", "rabat": "Rabat"}
+
+      df["cle"] = df["ville"].str.strip().str.lower()
+      df["ville_propre"] = df["cle"].map(CORRESPONDANCES)
+      non_reconnues = df.loc[df["ville_propre"].isna(), "ville"].tolist()
+      effectifs = df["ville_propre"].value_counts().to_dict()
+      print(df, non_reconnues, effectifs, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Neuf saisies de villes, avec de nombreuses variantes."
+      4: "La table de correspondance de la clé technique vers le libellé officiel."
+      5: "Suite de la table."
+      7: "La clé technique supprime les différences d'espaces et de casse."
+      8: "map remplace chaque clé par son libellé officiel, ou NaN si elle n'est pas dans la table."
+      9: "Les villes sans correspondance restent visibles pour être ajoutées à la table ou corrigées."
+      10: "value_counts ignore les NaN et compte chaque ville officielle."
+      11: "Affichage de contrôle."
+    check: |
+      assert "cle" in df, "Créez la colonne cle."
+      assert df["cle"].tolist()[:3] == ["fès", "fes", "fès"], "La clé doit être sans espaces et en minuscules."
+      assert df["ville_propre"].tolist()[:7] == ["Fès", "Fès", "Fès", "Fès", "Casablanca", "Casablanca", "Rabat"], "Vérifiez ville_propre."
+      assert non_reconnues == ["Oujda"], f"non_reconnues vaut {non_reconnues}."
+      assert effectifs == {"Fès": 4, "Casablanca": 2, "Rabat": 2}, f"effectifs vaut {effectifs}."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-dates-multiformats
+    title: Des dates aux formats multiples
+    difficulty: intermediaire
+    objective: Convertir des dates saisies dans plusieurs formats connus et isoler les dates invalides.
+    statement: |
+      Les dates de `df["saisie"]` utilisent trois formats : `AAAA-MM-JJ`, `JJ/MM/AAAA` et `JJ.MM.AAAA`.
+
+      1. Créez la colonne `date` en essayant les trois formats **explicitement**, l'un après l'autre (`format=...`, `errors="coerce"`, puis `fillna`).
+      2. `invalides` : la liste des saisies qui ne correspondent à aucune date valide.
+      3. `mois` : le nombre de dates valides par mois (dictionnaire numéro du mois → effectif).
+    starter_code: |
+      import pandas as pd
+
+      df = pd.DataFrame({"saisie": ["2026-03-05", "17/03/2026", "02.04.2026", "2026-04-28", "31/04/2026",
+                                    "15.05.2026", "hier", "2026-05-20"]})
+
+      invalides = []
+      mois = {}
+      print(df, invalides, mois, sep="\n")
+    hints:
+      - "Initialisez avec `pd.to_datetime(df[\"saisie\"], format=\"%Y-%m-%d\", errors=\"coerce\")`."
+      - "Complétez avec `.fillna(pd.to_datetime(..., format=\"%d/%m/%Y\", errors=\"coerce\"))`, puis le format `%d.%m.%Y`."
+      - "Le 31 avril n'existe pas : il reste `NaT`. `df[\"date\"].dt.month.value_counts()` compte par mois."
+    solution: |
+      import pandas as pd
+
+      df = pd.DataFrame({"saisie": ["2026-03-05", "17/03/2026", "02.04.2026", "2026-04-28", "31/04/2026",
+                                    "15.05.2026", "hier", "2026-05-20"]})
+
+      date = pd.to_datetime(df["saisie"], format="%Y-%m-%d", errors="coerce")
+      for fmt in ["%d/%m/%Y", "%d.%m.%Y"]:
+          date = date.fillna(pd.to_datetime(df["saisie"], format=fmt, errors="coerce"))
+      df["date"] = date
+      invalides = df.loc[df["date"].isna(), "saisie"].tolist()
+      mois = df["date"].dt.month.value_counts().sort_index().astype(int).to_dict()
+      print(df, invalides, mois, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Huit saisies de dates aux formats variés."
+      4: "Suite des saisies, dont une date impossible et un texte."
+      6: "Premier format essayé ; les saisies qui ne le respectent pas deviennent NaT."
+      7: "On essaie ensuite les deux autres formats, un par un."
+      8: "fillna ne remplace que les dates encore manquantes : une date déjà reconnue n'est jamais réinterprétée."
+      9: "La colonne finale."
+      10: "Les saisies restées NaT sont invalides, le 31 avril et « hier »."
+      11: "dt.month extrait le mois des dates valides ; value_counts compte, sort_index trie par mois."
+      12: "Affichage de contrôle."
+    check: |
+      import pandas as pd
+      assert "date" in df and pd.api.types.is_datetime64_any_dtype(df["date"]), "Créez la colonne date de type date."
+      assert df["date"].iloc[1] == pd.Timestamp("2026-03-17") and df["date"].iloc[2] == pd.Timestamp("2026-04-02"), "Vérifiez la lecture des formats JJ/MM/AAAA et JJ.MM.AAAA."
+      assert invalides == ["31/04/2026", "hier"], f"invalides vaut {invalides}."
+      assert mois == {3: 2, 4: 2, 5: 2}, f"mois vaut {mois}."
+      assert "format=" in _code_, "Précisez explicitement chaque format avec format=."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-imputation-groupe
+    title: Imputer par groupe et garder la trace
+    difficulty: intermediaire
+    objective: Remplacer des valeurs manquantes par la médiane de leur groupe et signaler les valeurs imputées.
+    statement: |
+      Des loyers sont manquants. Pour chaque ligne :
+
+      1. Créez `loyer_impute`, un booléen qui vaut `True` si le loyer était manquant.
+      2. Remplacez les loyers manquants par la **médiane des loyers de la même ville et du même nombre de pièces**.
+      3. `nb_imputes` : le nombre de loyers imputés.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      logements = pd.DataFrame({
+          "ville": ["Rabat", "Rabat", "Rabat", "Rabat", "Fès", "Fès", "Fès", "Fès"],
+          "pieces": [2, 2, 3, 3, 2, 2, 2, 3],
+          "loyer": [4200, np.nan, 5600, 6000, 2800, 3000, np.nan, np.nan],
+      })
+
+      nb_imputes = None
+      print(logements, nb_imputes, sep="\n")
+    hints:
+      - "Créez d'abord l'indicateur : `logements[\"loyer_impute\"] = logements[\"loyer\"].isna()`."
+      - "`logements.groupby([\"ville\", \"pieces\"])[\"loyer\"].transform(\"median\")` renvoie la médiane du groupe sur chaque ligne."
+      - "Un groupe dont tous les loyers sont manquants garde une médiane manquante : c'est le cas de Fès en 3 pièces."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      logements = pd.DataFrame({
+          "ville": ["Rabat", "Rabat", "Rabat", "Rabat", "Fès", "Fès", "Fès", "Fès"],
+          "pieces": [2, 2, 3, 3, 2, 2, 2, 3],
+          "loyer": [4200, np.nan, 5600, 6000, 2800, 3000, np.nan, np.nan],
+      })
+
+      logements["loyer_impute"] = logements["loyer"].isna()
+      mediane = logements.groupby(["ville", "pieces"])["loyer"].transform("median")
+      logements["loyer"] = logements["loyer"].fillna(mediane)
+      nb_imputes = int((logements["loyer_impute"] & logements["loyer"].notna()).sum())
+      print(logements, nb_imputes, sep="\n")
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Huit logements."
+      5: "Leur ville."
+      6: "Leur nombre de pièces."
+      7: "Trois loyers manquants."
+      8: "Fin du DataFrame."
+      10: "L'indicateur est créé avant l'imputation, sinon l'information serait perdue."
+      11: "transform calcule la médiane de chaque groupe ville × pièces et la renvoie sur chaque ligne ; les NaN sont ignorés."
+      12: "fillna ne remplace que les loyers manquants par la médiane de leur groupe."
+      13: "Fès en 3 pièces n'a aucun loyer connu et reste manquant ; seuls 2 loyers ont réellement été imputés."
+      14: "Affichage de contrôle."
+    check: |
+      import pandas as pd
+      assert "loyer_impute" in logements and logements["loyer_impute"].tolist() == [False, True, False, False, False, False, True, True], "loyer_impute doit indiquer les loyers manquants à l'origine."
+      assert logements["loyer"].iloc[1] == 4200 and logements["loyer"].iloc[6] == 2900, "Imputez par la médiane du groupe ville × pièces."
+      assert pd.isna(logements["loyer"].iloc[7]), "Fès en 3 pièces n'a aucun loyer connu : la valeur reste manquante."
+      assert nb_imputes == 2, f"nb_imputes vaut {nb_imputes} au lieu de 2."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-doublons-cle
+    title: Des doublons approximatifs
+    difficulty: intermediaire
+    objective: Détecter des doublons sur une clé normalisée et conserver la version la plus récente.
+    statement: |
+      Un fichier clients contient des doublons « approximatifs » : même e-mail avec une casse ou des espaces différents.
+
+      1. Créez la colonne `email_norm` (sans espaces autour, en minuscules).
+      2. `nb_doublons` : le nombre de lignes en double sur `email_norm`.
+      3. `uniques` : un DataFrame avec **une ligne par client**, en gardant la mise à jour (`maj`) la **plus récente**, trié par `email_norm`.
+    starter_code: |
+      import pandas as pd
+
+      clients = pd.DataFrame({
+          "email": ["sara@mail.ma", "SARA@mail.ma ", "mehdi@mail.ma", " Mehdi@Mail.ma", "ines@mail.ma", "sara@mail.ma"],
+          "telephone": ["0612", "0699", "0655", "0655", "0677", "0611"],
+          "maj": pd.to_datetime(["2026-01-10", "2026-06-02", "2026-03-15", "2026-02-01", "2026-04-20", "2026-03-01"]),
+      })
+
+      nb_doublons = None
+      uniques = None
+      print(clients, nb_doublons, uniques, sep="\n")
+    hints:
+      - "`clients[\"email\"].str.strip().str.lower()` construit la clé."
+      - "`clients.duplicated(\"email_norm\").sum()` compte les lignes en double."
+      - "Triez par `maj`, puis `drop_duplicates(\"email_norm\", keep=\"last\")`, puis triez par `email_norm`."
+    solution: |
+      import pandas as pd
+
+      clients = pd.DataFrame({
+          "email": ["sara@mail.ma", "SARA@mail.ma ", "mehdi@mail.ma", " Mehdi@Mail.ma", "ines@mail.ma", "sara@mail.ma"],
+          "telephone": ["0612", "0699", "0655", "0655", "0677", "0611"],
+          "maj": pd.to_datetime(["2026-01-10", "2026-06-02", "2026-03-15", "2026-02-01", "2026-04-20", "2026-03-01"]),
+      })
+
+      clients["email_norm"] = clients["email"].str.strip().str.lower()
+      nb_doublons = int(clients.duplicated("email_norm").sum())
+      uniques = (clients.sort_values("maj")
+                 .drop_duplicates("email_norm", keep="last")
+                 .sort_values("email_norm"))
+      print(clients, nb_doublons, uniques, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Six lignes pour seulement trois clients réels."
+      4: "Les e-mails, avec des variantes de casse et d'espaces."
+      5: "Les téléphones, qui permettent de voir quelle version est conservée."
+      6: "La date de dernière mise à jour de chaque ligne."
+      7: "Fin du DataFrame."
+      9: "La clé normalisée réunit les variantes d'un même e-mail."
+      10: "duplicated sur la clé marque 3 lignes en double (2 pour Sara, 1 pour Mehdi)."
+      11: "Tri chronologique, la version la plus récente de chaque client se retrouve en dernier."
+      12: "keep=\"last\" conserve donc la mise à jour la plus récente."
+      13: "Tri final par e-mail, pour un résultat lisible et stable."
+      14: "Affichage de contrôle."
+    check: |
+      import pandas as pd
+      assert "email_norm" in clients and clients["email_norm"].nunique() == 3, "email_norm doit réunir les variantes : 3 clients."
+      assert nb_doublons == 3, f"nb_doublons vaut {nb_doublons} au lieu de 3."
+      assert isinstance(uniques, pd.DataFrame) and uniques["email_norm"].tolist() == ["ines@mail.ma", "mehdi@mail.ma", "sara@mail.ma"], "uniques doit contenir un client par e-mail, trié."
+      assert uniques["telephone"].tolist() == ["0677", "0655", "0699"], f"Gardez la version la plus récente : {uniques['telephone'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-aberrantes-iqr
+    title: Détecter des valeurs aberrantes
+    difficulty: avance
+    objective: Appliquer la règle de l'IQR et distinguer valeurs impossibles et valeurs extrêmes.
+    statement: |
+      1. Les âges hors de l'intervalle `[18, 100]` sont **impossibles** : remplacez-les par `NaN` dans la colonne `age` et comptez-les dans `nb_impossibles`.
+      2. Pour le `panier`, calculez `q1`, `q3` et les bornes `bas` et `haut` de la règle de l'IQR (1,5 × IQR).
+      3. Créez la colonne booléenne `panier_atypique`.
+      4. `ids_atypiques` : la liste des `id` dont le panier est atypique. Ces lignes ne sont **pas** supprimées.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+
+      df = pd.DataFrame({
+          "id": range(1, 11),
+          "age": [29, 41, 212, 34, -3, 52, 38, 27, 45, 33],
+          "panier": [180, 220, 195, 410, 205, 230, 190, 3900, 215, 15],
+      })
+
+      nb_impossibles = None
+      q1 = q3 = bas = haut = None
+      ids_atypiques = []
+      print(df, nb_impossibles, (q1, q3, bas, haut), ids_atypiques, sep="\n")
+    hints:
+      - "`~df[\"age\"].between(18, 100)` marque les âges impossibles ; comptez-les **avant** de les remplacer."
+      - "`q1, q3 = df[\"panier\"].quantile([0.25, 0.75])` puis `bas = q1 - 1.5 * (q3 - q1)`."
+      - "`~df[\"panier\"].between(bas, haut)` vaut True pour les valeurs atypiques."
+    solution: |
+      import numpy as np
+      import pandas as pd
+
+      df = pd.DataFrame({
+          "id": range(1, 11),
+          "age": [29, 41, 212, 34, -3, 52, 38, 27, 45, 33],
+          "panier": [180, 220, 195, 410, 205, 230, 190, 3900, 215, 15],
+      })
+
+      impossibles = ~df["age"].between(18, 100)
+      nb_impossibles = int(impossibles.sum())
+      df.loc[impossibles, "age"] = np.nan
+      q1, q3 = df["panier"].quantile([0.25, 0.75])
+      bas, haut = q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)
+      df["panier_atypique"] = ~df["panier"].between(bas, haut)
+      ids_atypiques = df.loc[df["panier_atypique"], "id"].tolist()
+      print(df, nb_impossibles, (q1, q3, bas, haut), ids_atypiques, sep="\n")
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      4: "Dix clients."
+      5: "Identifiants de 1 à 10."
+      6: "Deux âges impossibles, 212 et -3."
+      7: "Des paniers, dont un très élevé et un très faible."
+      8: "Fin du DataFrame."
+      10: "between inclut les bornes ; le ~ inverse le masque pour marquer les âges hors de l'intervalle."
+      11: "On compte avant de modifier la colonne."
+      12: "Une valeur impossible est une erreur, remplacée par une valeur manquante."
+      13: "Premier et troisième quartiles, 191.25 et 227.5."
+      14: "Les bornes de la règle de l'IQR, 136.875 et 281.875."
+      15: "True pour les paniers en dehors des bornes."
+      16: "Les paniers atypiques sont signalés mais conservés, ce sont peut-être de vrais clients."
+      17: "Affichage de contrôle."
+    check: |
+      import pandas as pd
+      assert nb_impossibles == 2, f"nb_impossibles vaut {nb_impossibles} au lieu de 2."
+      assert df["age"].isna().sum() == 2 and df["age"].max() == 52, "Remplacez les âges impossibles par NaN."
+      assert q1 is not None and (round(q1, 2), round(q3, 2)) == (191.25, 227.5), f"Quartiles : {q1}, {q3}."
+      assert (round(bas, 2), round(haut, 2)) == (136.88, 281.88), f"Bornes : {bas}, {haut}."
+      assert ids_atypiques == [4, 8, 10], f"ids_atypiques vaut {ids_atypiques}."
+      assert len(df) == 10 and "panier_atypique" in df, "Ne supprimez pas les lignes atypiques : signalez-les dans panier_atypique."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-pipeline
+    title: Un pipeline de nettoyage
+    difficulty: avance
+    objective: Organiser le nettoyage en fonctions enchaînées avec pipe, sans modifier les données brutes.
+    statement: |
+      Écrivez trois fonctions qui reçoivent un DataFrame et en renvoient un **nouveau** (sans modifier celui qu'elles reçoivent) :
+
+      - `normaliser(df)` : `ville` sans espaces et avec une majuscule initiale (`capitalize`), `email` sans espaces et en minuscules ;
+      - `convertir(df)` : `age` converti en nombre (`errors="coerce"`) ;
+      - `filtrer(df)` : supprime les doublons sur `email` (garder le premier) et les lignes dont l'âge est manquant ou hors de `[18, 100]`.
+
+      Enchaînez-les avec `pipe` sur `brut` pour obtenir `propre`. `brut` doit rester **inchangé**.
+    starter_code: |
+      import pandas as pd
+
+      brut = pd.DataFrame({
+          "email": ["sara@mail.ma", " SARA@mail.ma", "mehdi@mail.ma", "ines@mail.ma", "karim@mail.ma", "salma@mail.ma"],
+          "ville": [" rabat", "Rabat", "FÈS", "agadir ", "Tanger", " fès"],
+          "age": ["29", "29", "trente", "34", "212", "41"],
+      })
+
+
+      def normaliser(df):
+          return df
+
+
+      def convertir(df):
+          return df
+
+
+      def filtrer(df):
+          return df
+
+
+      propre = brut.pipe(normaliser).pipe(convertir).pipe(filtrer)
+      print(propre)
+    hints:
+      - "Utilisez `df.assign(colonne=...)` : la méthode renvoie toujours un nouveau DataFrame."
+      - "`pd.to_numeric(df[\"age\"], errors=\"coerce\")` transforme « trente » en NaN."
+      - "`df.drop_duplicates(\"email\")` puis `df[df[\"age\"].between(18, 100)]` : `between` renvoie False pour NaN."
+    solution: |
+      import pandas as pd
+
+      brut = pd.DataFrame({
+          "email": ["sara@mail.ma", " SARA@mail.ma", "mehdi@mail.ma", "ines@mail.ma", "karim@mail.ma", "salma@mail.ma"],
+          "ville": [" rabat", "Rabat", "FÈS", "agadir ", "Tanger", " fès"],
+          "age": ["29", "29", "trente", "34", "212", "41"],
+      })
+
+
+      def normaliser(df):
+          return df.assign(ville=df["ville"].str.strip().str.capitalize(),
+                           email=df["email"].str.strip().str.lower())
+
+
+      def convertir(df):
+          return df.assign(age=pd.to_numeric(df["age"], errors="coerce"))
+
+
+      def filtrer(df):
+          df = df.drop_duplicates("email")
+          return df[df["age"].between(18, 100)]
+
+
+      propre = brut.pipe(normaliser).pipe(convertir).pipe(filtrer)
+      print(propre)
+    explanations:
+      1: "Import de pandas."
+      3: "Les données brutes, qui ne doivent jamais être modifiées."
+      4: "Des e-mails, dont un doublon approximatif."
+      5: "Des villes mal saisies."
+      6: "Des âges en texte, dont un illisible et un impossible."
+      7: "Fin du DataFrame."
+      10: "Première étape du pipeline."
+      11: "assign renvoie une copie avec les colonnes remplacées ; df n'est pas modifié."
+      12: "La même opération pour les e-mails."
+      15: "Deuxième étape."
+      16: "Conversion de l'âge ; « trente » devient NaN."
+      19: "Troisième étape."
+      20: "Suppression des doublons sur l'e-mail normalisé ; drop_duplicates renvoie un nouveau DataFrame."
+      21: "between renvoie False pour NaN et pour 212 ; seules les lignes valides sont gardées."
+      24: "pipe passe le DataFrame à chaque fonction, dans l'ordre, comme une chaîne de traitement."
+      25: "Affiche les 4 lignes propres, Sara, Ines, Karim exclu, Salma."
+    check: |
+      import pandas as pd
+      assert brut["ville"].iloc[0] == " rabat" and brut["age"].iloc[0] == "29", "brut ne doit pas être modifié : utilisez assign ou copy."
+      assert propre["email"].tolist() == ["sara@mail.ma", "ines@mail.ma", "salma@mail.ma"], f"Emails gardés : {propre['email'].tolist()}."
+      assert propre["ville"].tolist() == ["Rabat", "Agadir", "Fès"], f"Villes : {propre['ville'].tolist()}."
+      assert propre["age"].tolist() == [29, 34, 41], f"Âges : {propre['age'].tolist()}."
+      assert ".pipe(" in _code_, "Enchaînez les étapes avec pipe."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Pourquoi lire un fichier avec `dtype=str` pour le diagnostic ?
+        choices:
+          - text: Pour éviter des conversions silencieuses (zéros initiaux perdus, valeurs illisibles masquées).
+            correct: true
+          - text: Parce que pandas ne sait pas lire les nombres.
+          - text: Pour accélérer le chargement.
+          - text: Pour supprimer automatiquement les doublons.
+        explanation: >-
+          En gardant le texte d'origine, on voit exactement ce qui est dans le fichier ; les conversions sont ensuite
+          faites explicitement et leurs échecs comptés.
+        review: theorie
+      - type: single
+        prompt: Que renvoie `pd.to_numeric(pd.Series(["12", "abc"]), errors="coerce")` ?
+        choices:
+          - text: "`[12.0, NaN]`"
+            correct: true
+          - text: Une erreur ValueError
+          - text: "`[12, \"abc\"]`"
+          - text: "`[12.0, 0.0]`"
+        explanation: "`errors=\"coerce\"` remplace les valeurs non convertibles par NaN au lieu de lever une erreur."
+        review: theorie
+      - type: single
+        prompt: Un stock vaut 0 dans un fichier. Que faut-il faire ?
+        choices:
+          - text: Vérifier avec le métier si 0 signifie « aucun stock » ou « inconnu » avant de décider.
+            correct: true
+          - text: Le remplacer systématiquement par NaN.
+          - text: Supprimer la ligne.
+          - text: Le remplacer par la moyenne.
+        explanation: Zéro peut être une vraie valeur ou un marqueur de valeur manquante ; seul le contexte métier tranche.
+        review: explications
+      - type: single
+        prompt: "Quelle stratégie convient pour imputer l'âge manquant de clients dont l'âge varie fortement selon le canal ?"
+        choices:
+          - text: La médiane de l'âge dans le même canal.
+            correct: true
+          - text: La moyenne globale de l'âge.
+          - text: La valeur 0.
+          - text: La dernière valeur connue (`ffill`).
+        explanation: L'imputation par groupe respecte la relation entre l'âge et le canal ; une valeur globale la gommerait.
+        review: theorie
+      - type: single
+        prompt: Que fait `df.drop_duplicates("email", keep="last")` ?
+        choices:
+          - text: Garde, pour chaque e-mail, la dernière ligne dans l'ordre du DataFrame.
+            correct: true
+          - text: Garde la ligne la plus récente selon une colonne de date.
+          - text: Supprime toutes les lignes dont l'e-mail apparaît plusieurs fois.
+          - text: Supprime la colonne email.
+        explanation: >-
+          `keep` se réfère à l'ordre des lignes. Pour garder la plus récente, triez d'abord par date.
+        review: theorie
+      - type: truefalse
+        prompt: Une valeur extrême mais possible (un très gros panier) doit toujours être supprimée.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: >-
+          Une valeur extrême est une information : on la signale et on utilise des indicateurs robustes. Seules les
+          valeurs impossibles sont des erreurs.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le module suivant.
+    questions:
+      - type: single
+        prompt: Dans quel ordre procéder pour nettoyer un jeu de données ?
+        choices:
+          - text: Diagnostiquer, documenter, décider des règles, appliquer, vérifier.
+            correct: true
+          - text: Supprimer les lignes incomplètes, puis analyser.
+          - text: Corriger directement dans le fichier brut avec un tableur.
+          - text: Imputer toutes les valeurs manquantes par 0, puis diagnostiquer.
+        explanation: La démarche commence par le diagnostic et se termine par des contrôles ; les données brutes restent intactes.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          s = pd.Series(["1 200", "850", "N/A"])
+          n = pd.to_numeric(s.str.replace(" ", ""), errors="coerce")
+          print(n.sum(), n.isna().sum())
+        choices:
+          - text: "`2050.0 1`"
+            correct: true
+          - text: "`2050.0 0`"
+          - text: Une erreur ValueError
+          - text: "`nan 1`"
+        explanation: "« N/A » devient NaN ; `sum` ignore les NaN, et `isna().sum()` en compte un."
+        review: explications
+      - type: single
+        prompt: Que donne `pd.to_datetime("31/04/2026", format="%d/%m/%Y", errors="coerce")` ?
+        choices:
+          - text: "`NaT`, car le 31 avril n'existe pas"
+            correct: true
+          - text: Le 1er mai 2026
+          - text: Le 30 avril 2026
+          - text: Une erreur
+        explanation: Avec `errors="coerce"`, une date impossible devient `NaT` (*Not a Time*), qu'il faut signaler.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          s = pd.Series(["Fès", " fes", "FES ", "Fez"])
+          print(s.str.strip().str.lower().nunique())
+        choices:
+          - text: "`3`"
+            correct: true
+          - text: "`1`"
+          - text: "`2`"
+          - text: "`4`"
+        explanation: >-
+          On obtient « fès », « fes », « fes » et « fez » : trois valeurs distinctes. Accents et variantes
+          d'écriture demandent en plus une table de correspondance.
+        review: explications
+      - type: single
+        prompt: "Pour les valeurs [10, 12, 14, 16, 100], avec Q1 = 12 et Q3 = 16, quelle est la borne haute de la règle de l'IQR ?"
+        choices:
+          - text: "22"
+            correct: true
+          - text: "16"
+          - text: "24"
+          - text: "100"
+        explanation: IQR = 16 − 12 = 4 ; borne haute = Q3 + 1,5 × IQR = 16 + 6 = 22. La valeur 100 est donc atypique.
+        review: theorie
+      - type: single
+        prompt: Pourquoi créer une colonne indicatrice `age_manquant` avant d'imputer ?
+        choices:
+          - text: Pour conserver l'information que la valeur était absente, utile à l'analyse et aux modèles.
+            correct: true
+          - text: Parce que `fillna` l'exige.
+          - text: Pour supprimer ensuite ces lignes.
+          - text: Pour accélérer l'imputation.
+        explanation: Une valeur imputée n'est pas une valeur observée ; l'indicateur permet d'en tenir compte.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          df = pd.DataFrame({"a": [1, 1, 2], "b": ["x", "x", "y"]})
+          print(df.duplicated().tolist())
+        choices:
+          - text: "`[False, True, False]`"
+            correct: true
+          - text: "`[True, True, False]`"
+          - text: "`[False, False, False]`"
+          - text: "`[True, False, False]`"
+        explanation: "`duplicated` marque les répétitions **après** la première occurrence (`keep=\"first\"` par défaut)."
+        review: theorie
+      - type: single
+        prompt: "Quel est l'avantage d'enchaîner des fonctions avec `df.pipe(f).pipe(g)` ?"
+        choices:
+          - text: Le nettoyage devient une suite d'étapes nommées, testables et rejouables.
+            correct: true
+          - text: Les fonctions s'exécutent en parallèle.
+          - text: pandas corrige automatiquement les erreurs.
+          - text: Les données brutes sont modifiées sur place, ce qui économise la mémoire.
+        explanation: "`pipe` passe le résultat de chaque étape à la suivante, ce qui rend le pipeline lisible et reproductible."
+        review: code
+      - type: single
+        prompt: Une date de livraison est antérieure à la date de commande. De quel type de problème s'agit-il ?
+        choices:
+          - text: Une incohérence entre colonnes.
+            correct: true
+          - text: Une valeur manquante.
+          - text: Un doublon.
+          - text: Un problème de type.
+        explanation: Chaque valeur est valide isolément ; c'est leur combinaison qui est impossible.
+        review: explications
+      - type: multiple
+        prompt: Quelles valeurs sont reconnues comme manquantes avec `pd.read_csv(..., na_values=["-", "N/A"])` ?
+        choices:
+          - text: Une cellule vide
+            correct: true
+          - text: "`-`"
+            correct: true
+          - text: "`N/A`"
+            correct: true
+          - text: "`0`"
+        explanation: Les cellules vides sont toujours manquantes ; `na_values` ajoute des marqueurs. `0` reste une valeur.
+        review: explications
+      - type: single
+        prompt: Que fait `serie.interpolate()` sur `[10, NaN, NaN, 16]` ?
+        choices:
+          - text: "Renvoie `[10, 12, 14, 16]`"
+            correct: true
+          - text: "Renvoie `[10, 10, 10, 16]`"
+          - text: "Renvoie `[10, 13, 13, 16]`"
+          - text: Supprime les valeurs manquantes
+        explanation: L'interpolation linéaire répartit l'écart régulièrement entre les valeurs connues.
+        review: demo
+      - type: truefalse
+        prompt: Il est acceptable de corriger les données directement dans le fichier brut si l'on note les modifications.
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: >-
+          Les données brutes restent intactes ; le nettoyage est un code rejouable qui produit un nouveau fichier.
+          C'est ce qui rend le travail vérifiable et reproductible.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m01-c07-tp-clients
+    kind: tp
+    title: Nettoyer un fichier clients
+    expected: "Lignes propres : 8"
+    estimated_hours: 2.5
+    context: |
+      Le service marketing veut lancer une campagne et vous transmet l'export de son fichier clients (données fictives). Avant tout envoi, le fichier doit être fiable : un e-mail en double, c'est un client agacé ; un e-mail invalide, c'est un envoi perdu.
+
+      ```python-run
+      import io
+      import pandas as pd
+
+      brut = pd.read_csv(io.StringIO("""id;nom;email;telephone;ville;date_naissance;revenu;inscription
+      1;Sara Alami;sara.alami@mail.ma;06 12 34 56 78;Rabat;1997-03-14;12 500;2024-01-12
+      2;mehdi BENNANI;Mehdi.Bennani@Mail.ma ;0612-98-76-54;FES;22/07/1990;9800;12/02/2024
+      3;Ines Tazi;ines.tazi@mail.ma;+212 6 55 44 33 22; rabat ;1993-11-02;N/A;2024-03-05
+      4;Karim Idrissi;karim.idrissi@mail;0677889900;Agadir;1885-05-01;15000;2024-04-18
+      5;Salma Fassi;salma.fassi@mail.ma;06 11 22 33 44;Fès;1985-09-30;-1;2024-05-02
+      6;Ines TAZI;INES.TAZI@mail.ma;06 55 44 33 22;Rabat;02/11/1993;10200;2025-02-11
+      7;Adil Berrada;adil.berrada@mail.ma;;Casa;1999-01-25;8700;2024-06-19
+      8;Nadia Chraibi;nadia.chraibi@mail.ma;0661234567;Marrakech;;11300;2024-07-08
+      9;Hamza Ouazzani;hamza.ouazzani@mail.ma;06-61-23-45-68;Tanger;2001-12-12;7400;2024-08-30
+      10;Leila Benjelloun;leila.b@mail.ma;0699001122;casablanca;1988-04-17;21 000;2024-09-14
+      """), sep=";", dtype=str)
+      print(brut.shape)
+      ```
+    objectives:
+      - Établir un diagnostic chiffré de la qualité d'un fichier
+      - Appliquer des règles de nettoyage justifiées (types, formats, doublons, valeurs impossibles)
+      - Produire un fichier propre et un rapport d'anomalies
+    steps:
+      - title: Diagnostic
+        instructions: |
+          Comptez les valeurs manquantes par colonne et les doublons exacts. Repérez à l'œil les autres problèmes (formats, casse, valeurs impossibles).
+      - title: Textes
+        instructions: |
+          Normalisez le nom (`title`), l'e-mail (minuscules, sans espaces) et la ville (table de correspondance : `casa` et `casablanca` → `Casablanca`, `fes` → `Fès`…).
+      - title: Téléphones
+        instructions: |
+          Ne gardez que les chiffres, remplacez l'indicatif `212` initial par `0` et vérifiez qu'il reste 10 chiffres ; sinon, valeur manquante.
+      - title: Dates et revenus
+        instructions: |
+          Convertissez les dates (deux formats) et les revenus (espaces des milliers). Un revenu négatif ou une date de naissance avant 1900 sont des valeurs impossibles.
+      - title: Doublons
+        instructions: |
+          Supprimez les doublons sur l'e-mail normalisé en gardant l'inscription la plus récente.
+      - title: Validation et rapport
+        instructions: |
+          Écartez les e-mails invalides, puis affichez un rapport : lignes brutes, lignes propres, anomalies par type.
+    deliverables:
+      - Le script `nettoyage_clients.py`
+      - Le fichier `clients_propres.csv`
+      - Le rapport d'anomalies
+    criteria:
+      - {label: Exactitude du fichier propre, points: 35}
+      - {label: Justification et traçabilité des règles, points: 25}
+      - {label: Organisation du code en étapes réutilisables, points: 25}
+      - {label: Rapport d'anomalies, points: 15}
+    solution: |
+      **Résultats attendus** : 10 lignes brutes ; Ines Tazi saisie deux fois (version de 2025 conservée) ; l'e-mail de Karim est invalide ; 8 lignes propres ; 2 revenus illisibles ou impossibles et 2 dates de naissance manquantes ou impossibles (dont 1885) laissés en valeurs manquantes ; 1 téléphone manquant.
+
+      ```python
+      import re
+
+      VILLES = {"rabat": "Rabat", "fes": "Fès", "fès": "Fès", "agadir": "Agadir", "casa": "Casablanca",
+                "casablanca": "Casablanca", "marrakech": "Marrakech", "tanger": "Tanger"}
+      anomalies = {}
+
+      def compter(nom, n):
+          if n:
+              anomalies[nom] = anomalies.get(nom, 0) + int(n)
+
+      def telephone(texte):
+          if not isinstance(texte, str):
+              return None
+          chiffres = re.sub(r"\D", "", texte)
+          if chiffres.startswith("212"):
+              chiffres = "0" + chiffres[3:]
+          return chiffres if len(chiffres) == 10 else None
+
+      def date_multi(serie):
+          iso = pd.to_datetime(serie, format="%Y-%m-%d", errors="coerce")
+          return iso.fillna(pd.to_datetime(serie, format="%d/%m/%Y", errors="coerce"))
+
+      df = brut.copy()
+      df["nom"] = df["nom"].str.strip().str.title()
+      df["email"] = df["email"].str.strip().str.lower()
+      df["ville"] = df["ville"].str.strip().str.lower().map(VILLES)
+      df["telephone"] = df["telephone"].map(telephone)
+      compter("téléphone manquant ou invalide", df["telephone"].isna().sum())
+
+      df["revenu"] = pd.to_numeric(df["revenu"].str.replace(" ", ""), errors="coerce")
+      df.loc[df["revenu"] < 0, "revenu"] = float("nan")
+      compter("revenu illisible ou impossible", df["revenu"].isna().sum())
+
+      df["date_naissance"] = date_multi(df["date_naissance"])
+      df.loc[df["date_naissance"] < "1900-01-01", "date_naissance"] = pd.NaT
+      compter("date de naissance manquante ou impossible", df["date_naissance"].isna().sum())
+      df["inscription"] = date_multi(df["inscription"])
+
+      avant = len(df)
+      df = df.sort_values("inscription").drop_duplicates("email", keep="last")
+      compter("doublon (même e-mail)", avant - len(df))
+
+      valide = df["email"].str.match(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$")
+      compter("e-mail invalide (ligne écartée)", (~valide).sum())
+      propre = df[valide].sort_values("id", key=lambda s: s.astype(int))
+      propre.to_csv("clients_propres.csv", index=False, sep=";")
+
+      print(f"Lignes brutes : {len(brut)}")
+      print(f"Lignes propres : {len(propre)}")
+      for nom, n in anomalies.items():
+          print(f"  - {nom} : {n}")
+      print(propre[["id", "nom", "email", "telephone", "ville"]].to_string(index=False))
+      ```
+
+      **Explications**
+
+      - Chaque règle alimente le dictionnaire `anomalies` : le rapport est produit **par le code**, pas rédigé à la main.
+      - Le téléphone est normalisé avec une expression régulière (`\D` désigne tout ce qui n'est pas un chiffre).
+      - Les valeurs impossibles deviennent des valeurs manquantes ; seules les lignes inutilisables pour la campagne (e-mail invalide) sont écartées.
+      - Les doublons sont supprimés **après** normalisation de l'e-mail, sinon « INES.TAZI@mail.ma » et « ines.tazi@mail.ma » resteraient deux clients.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m01-c07-projet-immobilier
+    kind: projet
+    title: Pipeline de nettoyage d'annonces immobilières
+    expected: "Annonces exploitables : 9 / 12"
+    estimated_hours: 4
+    context: |
+      Une start-up immobilière collecte des annonces sur plusieurs sites et veut estimer les prix au mètre carré par ville. Les annonces sont du texte semi-structuré, avec des doublons entre sites et des valeurs fantaisistes (données fictives). Vous construisez le pipeline qui les transforme en table propre.
+
+      ```python-run
+      import pandas as pd
+
+      annonces = pd.DataFrame({
+          "source": ["siteA", "siteB", "siteA", "siteC", "siteB", "siteA", "siteC", "siteB", "siteA", "siteC", "siteB", "siteA"],
+          "titre": [
+              "Appartement 85 m² Rabat Agdal",
+              "Appart 85m2 - Rabat (Agdal)",
+              "Studio 32 m² Fès centre",
+              "Villa 280 m² Marrakech Palmeraie",
+              "Appartement 120 m² Casablanca Maarif",
+              "Appartement 64 m² Tanger",
+              "Studio 3 m² Fès",
+              "Appartement 95 m² Rabat Hay Riad",
+              "Duplex 150 m² Casablanca Anfa",
+              "Appartement 70 m² Agadir",
+              "Villa 300 m² marrakech",
+              "Appartement 58 m² Tanger Malabata",
+          ],
+          "prix": ["1 250 000", "1250000", "420 000 DH", "4,8 M", "2 100 000", "780000", "350 000", "1 480 000",
+                   "prix sur demande", "890 000", "5 200 000", "690 000"],
+          "publication": ["2026-11-02", "03/11/2026", "2026-11-05", "2026-11-07", "08/11/2026", "2026-11-10",
+                          "2026-11-12", "13/11/2026", "2026-11-15", "2026-11-18", "20/11/2026", "2026-11-22"],
+      })
+      print(annonces.shape)
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Extraire du titre le type de bien, la surface (m² ou m2) et la ville (liste de villes connues, insensible à la casse).
+      2. Convertir le prix : espaces, suffixes « DH », notation « 4,8 M » (millions) ; « prix sur demande » devient une valeur manquante.
+      3. Convertir les dates de publication (deux formats).
+      4. Supprimer les doublons inter-sites : même type, même surface, même ville et même prix ; garder la première publication.
+      5. Écarter les annonces inexploitables (prix manquant, surface inférieure à 9 m²) avec leur motif.
+      6. Calculer le prix au m², puis la médiane par ville et par type, et repérer les prix au m² atypiques (règle de l'IQR).
+      7. Un rapport : annonces brutes, exploitables, écartées par motif, tableau des médianes.
+
+      **Bonus** : une fonction `nettoyer_annonces(df)` documentée qui encapsule tout le pipeline, et trois tests (`assert`) qui vérifient son comportement sur des cas limites.
+    objectives:
+      - Transformer du texte semi-structuré en données exploitables
+      - Concevoir un pipeline de nettoyage complet, traçable et réutilisable
+      - Produire un indicateur métier fiable (prix au m²) à partir de données imparfaites
+    deliverables:
+      - Le notebook ou script `pipeline_annonces.py`
+      - Le fichier `annonces_propres.csv`
+      - Un README qui documente chaque règle de nettoyage
+    criteria:
+      - {label: Extraction et conversions correctes, points: 30}
+      - {label: Gestion des doublons et des annonces inexploitables, points: 25}
+      - {label: Qualité du pipeline (fonctions, traçabilité, tests), points: 25}
+      - {label: Rapport et indicateurs, points: 20}
+    solution: |
+      **Résultats de référence** : 12 annonces brutes ; 1 doublon inter-sites (Rabat, 85 m²) ; 2 annonces écartées (prix sur demande, studio de 3 m²) ; **9 annonces exploitables**.
+
+      ```python
+      import re
+      import numpy as np
+
+      VILLES = ["Rabat", "Casablanca", "Fès", "Marrakech", "Tanger", "Agadir"]
+      motifs = []
+
+      def extraire(titre):
+          type_bien = titre.split()[0].lower().replace("appart", "appartement").replace("appartementement", "appartement")
+          surface = re.search(r"(\d+)\s*m(?:²|2)", titre)
+          ville = next((v for v in VILLES if v.lower() in titre.lower()), None)
+          return pd.Series({"type": type_bien, "surface": float(surface.group(1)) if surface else np.nan, "ville": ville})
+
+      def convertir_prix(texte):
+          t = texte.upper().replace("DH", "").strip()
+          if t.endswith("M"):
+              return float(t[:-1].replace(",", ".").strip()) * 1_000_000
+          t = t.replace(" ", "")
+          return float(t) if t.isdigit() else np.nan
+
+      df = annonces.join(annonces["titre"].apply(extraire))
+      df["prix"] = annonces["prix"].map(convertir_prix)
+      iso = pd.to_datetime(df["publication"], format="%Y-%m-%d", errors="coerce")
+      df["publication"] = iso.fillna(pd.to_datetime(df["publication"], format="%d/%m/%Y", errors="coerce"))
+
+      avant = len(df)
+      df = df.sort_values("publication").drop_duplicates(["type", "surface", "ville", "prix"], keep="first")
+      motifs += ["doublon inter-sites"] * (avant - len(df))
+
+      inexploitable = df["prix"].isna() | (df["surface"] < 9)
+      for _, ligne in df[inexploitable].iterrows():
+          motifs.append("prix manquant" if pd.isna(ligne["prix"]) else "surface invraisemblable")
+      propre = df[~inexploitable].copy()
+      propre["prix_m2"] = (propre["prix"] / propre["surface"]).round()
+
+      q1, q3 = propre["prix_m2"].quantile([0.25, 0.75])
+      propre["prix_m2_atypique"] = ~propre["prix_m2"].between(q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1))
+      propre.to_csv("annonces_propres.csv", index=False, sep=";")
+
+      print(f"Annonces brutes : {len(annonces)}")
+      print(f"Annonces exploitables : {len(propre)} / {len(annonces)}")
+      print("Écartées :", pd.Series(motifs).value_counts().to_dict())
+      print(propre.pivot_table(index="ville", columns="type", values="prix_m2", aggfunc="median").round())
+      ```
+
+      **Points d'attention**
+
+      - L'extraction par expressions régulières est testée sur toutes les variantes rencontrées (« m² », « m2 », « 85m2 »).
+      - La notation « 4,8 M » est un piège classique : sans règle dédiée, elle deviendrait une valeur manquante ou, pire, 4,8 MAD.
+      - Le dédoublonnage porte sur des colonnes **nettoyées** : sur les titres bruts, les deux annonces de Rabat ne seraient pas reconnues.
+      - Chaque annonce écartée a un motif : le rapport permet d'améliorer la collecte à la source.

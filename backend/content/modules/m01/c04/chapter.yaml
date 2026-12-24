@@ -1,0 +1,899 @@
+# Module 1, chapitre 4 : NumPy, calcul numérique et tableaux
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur NumPy (tableaux, vectorisation,
+      broadcasting). Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-premiers-tableaux
+    title: Premiers tableaux
+    difficulty: facile
+    objective: Créer un tableau, appliquer une opération vectorisée et filtrer avec un masque.
+    statement: |
+      1. Créez `a`, le tableau des entiers de 1 à 20 inclus, avec `np.arange`.
+      2. Créez `carres`, le tableau des carrés de `a`, **sans boucle**.
+      3. Créez `multiples_3`, les éléments de `a` divisibles par 3, avec un masque booléen.
+      4. Calculez `somme_carres`, la somme des carrés.
+    starter_code: |
+      import numpy as np
+
+      a = None
+      carres = None
+      multiples_3 = None
+      somme_carres = None
+      print(a, carres, multiples_3, somme_carres, sep="\n")
+    hints:
+      - "`np.arange(debut, fin)` s'arrête **avant** `fin` : pour inclure 20, écrivez `np.arange(1, 21)`."
+      - "`a ** 2` élève chaque élément au carré."
+      - "Le masque `a % 3 == 0` sélectionne les multiples de 3 : `a[a % 3 == 0]`."
+    solution: |
+      import numpy as np
+
+      a = np.arange(1, 21)
+      carres = a ** 2
+      multiples_3 = a[a % 3 == 0]
+      somme_carres = carres.sum()
+      print(a, carres, multiples_3, somme_carres, sep="\n")
+    explanations:
+      1: "Import de NumPy sous son alias conventionnel np."
+      3: "arange fonctionne comme range mais renvoie un tableau ; 21 est exclu."
+      4: "L'opérateur ** s'applique à chaque élément, sans boucle."
+      5: "a % 3 == 0 produit un tableau de booléens, utilisé comme masque de sélection."
+      6: "La méthode sum additionne tous les éléments, soit 2870."
+      7: "Affiche les quatre résultats, un par ligne."
+    check: |
+      import numpy as np
+      assert isinstance(a, np.ndarray) and a.tolist() == list(range(1, 21)), "a doit être le tableau des entiers de 1 à 20."
+      assert isinstance(carres, np.ndarray) and carres.tolist() == [x * x for x in range(1, 21)], "carres doit contenir les carrés de a."
+      assert isinstance(multiples_3, np.ndarray) and multiples_3.tolist() == [3, 6, 9, 12, 15, 18], f"multiples_3 vaut {multiples_3}."
+      assert somme_carres == 2870, f"somme_carres vaut {somme_carres} au lieu de 2870."
+      assert "for " not in _code_, "Pas de boucle : utilisez les opérations vectorisées."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-ttc-vectorise
+    title: Des prix TTC vectorisés
+    difficulty: facile
+    objective: Appliquer un calcul à tout un tableau et combiner deux tableaux élément par élément.
+    statement: |
+      1. Calculez `prix_ttc`, les prix TTC (TVA de 20 %) arrondis à deux décimales avec `np.round`.
+      2. Calculez `montants`, le montant TTC de chaque ligne (prix TTC × quantité).
+      3. Calculez `total`, la somme des montants, arrondie à deux décimales.
+    starter_code: |
+      import numpy as np
+
+      prix_ht = np.array([45.0, 85.0, 95.5, 25.0, 120.0])
+      quantites = np.array([3, 2, 1, 6, 2])
+
+      prix_ttc = None
+      montants = None
+      total = None
+      print(prix_ttc, montants, total)
+    hints:
+      - "Multiplier un tableau par un nombre multiplie chacun de ses éléments : `prix_ht * 1.2`."
+      - "Deux tableaux de même forme se multiplient élément par élément : `prix_ttc * quantites`."
+      - "`round(float(montants.sum()), 2)` donne un total arrondi."
+    solution: |
+      import numpy as np
+
+      prix_ht = np.array([45.0, 85.0, 95.5, 25.0, 120.0])
+      quantites = np.array([3, 2, 1, 6, 2])
+
+      prix_ttc = np.round(prix_ht * 1.2, 2)
+      montants = prix_ttc * quantites
+      total = round(float(montants.sum()), 2)
+      print(prix_ttc, montants, total)
+    explanations:
+      1: "Import de NumPy."
+      3: "Les prix hors taxes de cinq produits."
+      4: "Les quantités commandées, dans le même ordre."
+      6: "Le scalaire 1.2 multiplie chaque prix, puis np.round arrondit chaque résultat au centime."
+      7: "Les deux tableaux ont la même forme (5,), la multiplication se fait élément par élément."
+      8: "sum additionne les cinq montants ; float convertit le scalaire NumPy en nombre Python avant l'arrondi."
+      9: "Affiche les prix TTC, les montants et le total de 948.6."
+    check: |
+      import numpy as np
+      assert prix_ttc is not None and montants is not None and total is not None, "Complétez prix_ttc, montants et total."
+      assert np.allclose(prix_ttc, [54.0, 102.0, 114.6, 30.0, 144.0]), f"prix_ttc vaut {prix_ttc}."
+      assert np.allclose(montants, [162.0, 204.0, 114.6, 180.0, 288.0]), f"montants vaut {montants}."
+      assert abs(total - 948.6) < 1e-6, f"total vaut {total} au lieu de 948.6."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-reshape-trimestres
+    title: Des mois aux trimestres
+    difficulty: facile
+    objective: Restructurer un vecteur avec reshape et agréger selon un axe.
+    statement: |
+      Le tableau `ca` contient le chiffre d'affaires des 12 mois de l'année (en milliers de MAD).
+
+      1. Construisez `par_trimestre`, un tableau de forme `(4, 3)` : une ligne par trimestre, une colonne par mois.
+      2. Calculez `ca_trimestres`, le total de chaque trimestre (4 valeurs).
+      3. Trouvez `meilleur`, le **numéro** du meilleur trimestre (de 1 à 4).
+    starter_code: |
+      import numpy as np
+
+      ca = np.array([52, 48, 61, 58, 63, 67, 55, 49, 70, 74, 81, 95])
+
+      par_trimestre = None
+      ca_trimestres = None
+      meilleur = None
+      print(par_trimestre, ca_trimestres, meilleur, sep="\n")
+    hints:
+      - "`ca.reshape(4, 3)` range les 12 valeurs en 4 lignes de 3, dans l'ordre."
+      - "`sum(axis=1)` additionne le long de chaque ligne : on obtient une valeur par trimestre."
+      - "`argmax()` renvoie l'indice (à partir de 0) de la plus grande valeur : ajoutez 1."
+    solution: |
+      import numpy as np
+
+      ca = np.array([52, 48, 61, 58, 63, 67, 55, 49, 70, 74, 81, 95])
+
+      par_trimestre = ca.reshape(4, 3)
+      ca_trimestres = par_trimestre.sum(axis=1)
+      meilleur = int(ca_trimestres.argmax()) + 1
+      print(par_trimestre, ca_trimestres, meilleur, sep="\n")
+    explanations:
+      1: "Import de NumPy."
+      3: "Douze valeurs mensuelles, de janvier à décembre."
+      5: "reshape réorganise les 12 valeurs en 4 lignes de 3 colonnes, sans les copier."
+      6: "axis=1 agrège chaque ligne, ce qui donne le total de chaque trimestre."
+      7: "argmax renvoie l'indice du maximum (3 pour le 4e trimestre) ; on ajoute 1 pour obtenir un numéro."
+      8: "Affiche le tableau, les totaux [161 188 174 250] et le numéro 4."
+    check: |
+      import numpy as np
+      assert isinstance(par_trimestre, np.ndarray) and par_trimestre.shape == (4, 3), "par_trimestre doit avoir la forme (4, 3)."
+      assert par_trimestre[1].tolist() == [58, 63, 67], "Chaque ligne doit contenir les trois mois d'un trimestre, dans l'ordre."
+      assert np.array_equal(ca_trimestres, [161, 188, 174, 250]), f"ca_trimestres vaut {ca_trimestres}."
+      assert meilleur == 4, f"meilleur vaut {meilleur} au lieu de 4."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-masques-capteur
+    title: Nettoyer des relevés de capteur
+    difficulty: intermediaire
+    objective: Remplacer des valeurs aberrantes par NaN et calculer des statistiques qui les ignorent.
+    statement: |
+      Un capteur de température écrit `-999` quand il est en panne.
+
+      1. Créez `propres`, une **copie** de `releves` en `float` où les `-999` sont remplacés par `np.nan`.
+      2. Calculez `nb_pannes`, le nombre de relevés en panne.
+      3. Calculez `moyenne`, la moyenne des relevés valides arrondie à 2 décimales.
+      4. Calculez `jours_chauds`, le nombre de relevés valides strictement supérieurs à 30 °C.
+    starter_code: |
+      import numpy as np
+
+      releves = np.array([24.5, 26.0, -999, 31.2, 33.8, -999, 29.9, 35.1, 22.4, -999, 30.0])
+
+      propres = None
+      nb_pannes = None
+      moyenne = None
+      jours_chauds = None
+      print(propres, nb_pannes, moyenne, jours_chauds, sep="\n")
+    hints:
+      - "`propres = releves.astype(float)` crée une copie ; puis `propres[propres == -999] = np.nan`."
+      - "`np.isnan(propres).sum()` compte les valeurs manquantes."
+      - "`np.nanmean` ignore les `nan` ; une comparaison avec `nan` vaut toujours `False`, donc `(propres > 30).sum()` les exclut naturellement."
+    solution: |
+      import numpy as np
+
+      releves = np.array([24.5, 26.0, -999, 31.2, 33.8, -999, 29.9, 35.1, 22.4, -999, 30.0])
+
+      propres = releves.astype(float)
+      propres[propres == -999] = np.nan
+      nb_pannes = int(np.isnan(propres).sum())
+      moyenne = round(float(np.nanmean(propres)), 2)
+      jours_chauds = int((propres > 30).sum())
+      print(propres, nb_pannes, moyenne, jours_chauds, sep="\n")
+    explanations:
+      1: "Import de NumPy."
+      3: "Les relevés bruts ; -999 signale une panne."
+      5: "astype renvoie toujours un nouveau tableau, l'original reste intact."
+      6: "Le masque sélectionne les pannes et l'affectation les remplace toutes par nan en une instruction."
+      7: "isnan renvoie un masque ; sa somme compte les True, soit 3 pannes."
+      8: "nanmean calcule la moyenne en ignorant les nan, soit 29.11."
+      9: "Toute comparaison avec nan vaut False, les pannes ne sont donc pas comptées ; 30.0 n'est pas strictement supérieur à 30."
+      10: "Affiche les quatre résultats."
+    check: |
+      import numpy as np
+      assert isinstance(propres, np.ndarray) and propres.dtype.kind == "f", "propres doit être un tableau de float."
+      assert np.isnan(propres).sum() == 3 and (releves == -999).sum() == 3, "Remplacez les -999 de propres (et seulement de propres) par np.nan."
+      assert nb_pannes == 3, f"nb_pannes vaut {nb_pannes} au lieu de 3."
+      assert moyenne == 29.11, f"moyenne vaut {moyenne} au lieu de 29.11."
+      assert jours_chauds == 3, f"jours_chauds vaut {jours_chauds} au lieu de 3."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-broadcasting-magasins
+    title: Chiffre d'affaires par magasin
+    difficulty: intermediaire
+    objective: Utiliser le broadcasting entre une matrice et un vecteur puis agréger selon les deux axes.
+    statement: |
+      `quantites` contient les ventes de 4 produits (colonnes) dans 3 magasins (lignes) ; `prix` le prix de chaque produit.
+
+      1. Calculez `ca`, la matrice des chiffres d'affaires (même forme que `quantites`) **sans boucle**.
+      2. Calculez `ca_magasins` (un total par magasin) et `ca_produits` (un total par produit).
+      3. Trouvez `meilleur_magasin`, le **nom** du magasin au plus fort chiffre d'affaires.
+      4. Calculez `parts`, la part de chaque magasin dans le total, arrondie à 3 décimales.
+    starter_code: |
+      import numpy as np
+
+      magasins = np.array(["Rabat", "Fès", "Agadir"])
+      quantites = np.array([[12, 5, 30, 10],
+                            [20, 7, 25, 14],
+                            [9, 3, 40, 8]])
+      prix = np.array([45.0, 85.0, 25.0, 120.0])
+
+      ca = None
+      ca_magasins = None
+      ca_produits = None
+      meilleur_magasin = None
+      parts = None
+      print(ca, ca_magasins, ca_produits, meilleur_magasin, parts, sep="\n")
+    hints:
+      - "`quantites * prix` multiplie chaque ligne par le vecteur des prix : formes (3, 4) et (4,) compatibles."
+      - "`sum(axis=1)` donne un total par ligne (magasin), `sum(axis=0)` un total par colonne (produit)."
+      - "`magasins[ca_magasins.argmax()]` ; les parts valent `ca_magasins / ca_magasins.sum()`."
+    solution: |
+      import numpy as np
+
+      magasins = np.array(["Rabat", "Fès", "Agadir"])
+      quantites = np.array([[12, 5, 30, 10],
+                            [20, 7, 25, 14],
+                            [9, 3, 40, 8]])
+      prix = np.array([45.0, 85.0, 25.0, 120.0])
+
+      ca = quantites * prix
+      ca_magasins = ca.sum(axis=1)
+      ca_produits = ca.sum(axis=0)
+      meilleur_magasin = magasins[ca_magasins.argmax()]
+      parts = np.round(ca_magasins / ca_magasins.sum(), 3)
+      print(ca, ca_magasins, ca_produits, meilleur_magasin, parts, sep="\n")
+    explanations:
+      1: "Import de NumPy."
+      3: "Les étiquettes des lignes."
+      4: "Ventes du magasin de Rabat pour les 4 produits."
+      5: "Ventes de Fès."
+      6: "Ventes d'Agadir ; la matrice a la forme (3, 4)."
+      7: "Un prix par produit, forme (4,)."
+      9: "Broadcasting, le vecteur des prix est appliqué à chacune des 3 lignes."
+      10: "Total de chaque ligne, un chiffre d'affaires par magasin."
+      11: "Total de chaque colonne, un chiffre d'affaires par produit."
+      12: "argmax donne l'indice du magasin le plus performant, utilisé pour lire son nom."
+      13: "Chaque total est divisé par le total général (broadcasting d'un scalaire), puis arrondi."
+      14: "Affiche tous les résultats."
+    check: |
+      import numpy as np
+      assert isinstance(ca, np.ndarray) and ca.shape == (3, 4), "ca doit avoir la forme (3, 4)."
+      assert np.allclose(ca_magasins, [2915.0, 3800.0, 2620.0]), f"ca_magasins vaut {ca_magasins}."
+      assert np.allclose(ca_produits, [1845.0, 1275.0, 2375.0, 3840.0]), f"ca_produits vaut {ca_produits}."
+      assert meilleur_magasin == "Fès", f"meilleur_magasin vaut {meilleur_magasin}."
+      assert np.allclose(parts, [0.312, 0.407, 0.281]), f"parts vaut {parts}."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-normalisation
+    title: Normaliser chaque colonne
+    difficulty: intermediaire
+    objective: Appliquer une normalisation min-max colonne par colonne grâce à axis et au broadcasting.
+    statement: |
+      `clients` décrit 5 clients par trois variables d'échelles très différentes : âge, revenu mensuel, nombre d'achats.
+
+      La normalisation **min-max** ramène chaque colonne entre 0 et 1 : `(x - min) / (max - min)`, où min et max sont ceux **de la colonne**.
+
+      1. Calculez `mins` et `maxs`, les minimums et maximums de chaque colonne.
+      2. Calculez `normalises` (même forme que `clients`), arrondi à 3 décimales.
+    starter_code: |
+      import numpy as np
+
+      clients = np.array([[25, 4200, 3],
+                          [41, 9800, 12],
+                          [33, 6100, 7],
+                          [58, 15000, 2],
+                          [29, 5100, 9]], dtype=float)
+
+      mins = None
+      maxs = None
+      normalises = None
+      print(mins, maxs, normalises, sep="\n")
+    hints:
+      - "`clients.min(axis=0)` renvoie un minimum par colonne (forme `(3,)`)."
+      - "`clients - mins` : la forme `(5, 3)` moins `(3,)` est compatible, le vecteur est soustrait de chaque ligne."
+      - "Divisez par `maxs - mins`, puis arrondissez avec `np.round(..., 3)`."
+    solution: |
+      import numpy as np
+
+      clients = np.array([[25, 4200, 3],
+                          [41, 9800, 12],
+                          [33, 6100, 7],
+                          [58, 15000, 2],
+                          [29, 5100, 9]], dtype=float)
+
+      mins = clients.min(axis=0)
+      maxs = clients.max(axis=0)
+      normalises = np.round((clients - mins) / (maxs - mins), 3)
+      print(mins, maxs, normalises, sep="\n")
+    explanations:
+      1: "Import de NumPy."
+      3: "Cinq clients décrits par l'âge, le revenu et le nombre d'achats."
+      4: "Deuxième client."
+      5: "Troisième client."
+      6: "Quatrième client."
+      7: "Cinquième client ; dtype=float garantit des calculs décimaux."
+      9: "axis=0 parcourt les lignes et renvoie un minimum par colonne, [25, 4200, 2]."
+      10: "Un maximum par colonne, [58, 15000, 12]."
+      11: "Les vecteurs de forme (3,) sont appliqués à chaque ligne par broadcasting ; chaque colonne est ramenée entre 0 et 1."
+      12: "Affiche les résultats."
+    check: |
+      import numpy as np
+      assert mins is not None and maxs is not None, "Calculez mins et maxs."
+      assert np.allclose(mins, [25, 4200, 2]) and np.allclose(maxs, [58, 15000, 12]), "mins et maxs doivent être calculés par colonne (axis=0)."
+      assert isinstance(normalises, np.ndarray) and normalises.shape == (5, 3), "normalises doit avoir la forme (5, 3)."
+      assert np.allclose(normalises.min(axis=0), 0) and np.allclose(normalises.max(axis=0), 1), "Chaque colonne doit aller de 0 à 1."
+      assert np.allclose(normalises[2], [0.242, 0.176, 0.5]), f"Troisième client : {normalises[2]}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-segmentation-select
+    title: Segmenter des clients sans if
+    difficulty: avance
+    objective: Exprimer des règles métier à plusieurs conditions avec np.select et des masques combinés.
+    statement: |
+      Segmentez chaque client selon son panier moyen et son nombre de commandes sur l'année, **dans cet ordre de priorité** :
+
+      | Règle | Segment |
+      |---|---|
+      | panier ≥ 500 **et** commandes ≥ 10 | `"premium"` |
+      | commandes ≥ 10 | `"fidèle"` |
+      | panier ≥ 500 | `"gros panier"` |
+      | commandes ≤ 1 | `"inactif"` |
+      | sinon | `"standard"` |
+
+      1. Construisez `segments` avec `np.select`, sans boucle ni `if`.
+      2. Construisez `effectifs`, un dictionnaire segment → nombre de clients, avec `np.unique(..., return_counts=True)`.
+    starter_code: |
+      import numpy as np
+
+      panier = np.array([650, 120, 820, 300, 90, 540, 410, 75, 980, 260])
+      commandes = np.array([14, 22, 3, 6, 1, 11, 12, 0, 2, 4])
+
+      segments = None
+      effectifs = {}
+      print(segments, effectifs, sep="\n")
+    hints:
+      - "Combinez deux conditions avec `&` et des parenthèses : `(panier >= 500) & (commandes >= 10)`."
+      - "`np.select(liste_conditions, liste_valeurs, default=\"standard\")` applique la première condition vraie."
+      - "`valeurs, nombres = np.unique(segments, return_counts=True)` puis `dict(zip(...))` ; convertissez les nombres avec `int()` si besoin."
+    solution: |
+      import numpy as np
+
+      panier = np.array([650, 120, 820, 300, 90, 540, 410, 75, 980, 260])
+      commandes = np.array([14, 22, 3, 6, 1, 11, 12, 0, 2, 4])
+
+      conditions = [
+          (panier >= 500) & (commandes >= 10),
+          commandes >= 10,
+          panier >= 500,
+          commandes <= 1,
+      ]
+      choix = ["premium", "fidèle", "gros panier", "inactif"]
+      segments = np.select(conditions, choix, default="standard")
+      valeurs, nombres = np.unique(segments, return_counts=True)
+      effectifs = {str(v): int(n) for v, n in zip(valeurs, nombres)}
+      print(segments, effectifs, sep="\n")
+    explanations:
+      1: "Import de NumPy."
+      3: "Le panier moyen de 10 clients."
+      4: "Leur nombre de commandes, dans le même ordre."
+      6: "La liste des conditions, chacune est un masque de 10 booléens."
+      7: "Les deux critères doivent être vrais ; & combine les masques, les parenthèses sont obligatoires."
+      8: "Deuxième règle, testée seulement si la première est fausse."
+      9: "Troisième règle."
+      10: "Quatrième règle."
+      11: "Fin de la liste des conditions."
+      12: "Les segments associés, dans le même ordre que les conditions."
+      13: "np.select retient, pour chaque client, la valeur de la première condition vraie ; sinon la valeur par défaut."
+      14: "unique renvoie les segments distincts triés et, avec return_counts, leurs effectifs."
+      15: "On construit un dictionnaire de types Python simples."
+      16: "Affiche les segments puis les effectifs."
+    check: |
+      import numpy as np
+      attendu = ["premium", "fidèle", "gros panier", "standard", "inactif", "premium", "fidèle", "inactif", "gros panier", "standard"]
+      assert segments is not None and list(segments) == attendu, f"segments vaut {segments}."
+      assert effectifs == {"fidèle": 2, "gros panier": 2, "inactif": 2, "premium": 2, "standard": 2}, f"effectifs vaut {effectifs}."
+      assert "np.select" in _code_ and "if " not in _code_, "Utilisez np.select, sans if."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-monte-carlo-des
+    title: Simulation de Monte-Carlo
+    difficulty: avance
+    objective: Simuler un grand nombre d'expériences aléatoires de façon vectorisée et reproductible.
+    statement: |
+      On lance **deux dés** 200 000 fois. Avec le générateur `rng` fourni (graine 0) et **sans boucle** :
+
+      1. Tirez `des`, un tableau d'entiers de forme `(200000, 2)` compris entre 1 et 6.
+      2. Calculez `sommes`, la somme des deux dés pour chaque lancer.
+      3. Estimez `proba_10_plus`, la probabilité d'obtenir une somme d'au moins 10 (la valeur exacte est 6/36 ≈ 0,1667).
+      4. Calculez `frequences`, un tableau de 11 valeurs : la fréquence de chaque somme de 2 à 12. Utilisez `np.bincount`.
+    starter_code: |
+      import numpy as np
+
+      rng = np.random.default_rng(0)
+      n = 200_000
+
+      des = None
+      sommes = None
+      proba_10_plus = None
+      frequences = None
+      print(proba_10_plus, frequences)
+    hints:
+      - "`rng.integers(1, 7, size=(n, 2))` : la borne supérieure est exclue."
+      - "`des.sum(axis=1)` additionne les deux colonnes ; `(sommes >= 10).mean()` est une proportion."
+      - "`np.bincount(sommes, minlength=13)` compte les sommes de 0 à 12 ; gardez les indices 2 à 12 et divisez par `n`."
+    solution: |
+      import numpy as np
+
+      rng = np.random.default_rng(0)
+      n = 200_000
+
+      des = rng.integers(1, 7, size=(n, 2))
+      sommes = des.sum(axis=1)
+      proba_10_plus = (sommes >= 10).mean()
+      frequences = np.bincount(sommes, minlength=13)[2:] / n
+      print(proba_10_plus, frequences)
+    explanations:
+      1: "Import de NumPy."
+      3: "Générateur aléatoire moderne avec une graine, pour des résultats reproductibles."
+      4: "Le nombre de lancers simulés ; le tiret bas rend le nombre lisible."
+      6: "Une matrice de n lignes et 2 colonnes d'entiers de 1 à 6 (7 est exclu)."
+      7: "Somme de chaque ligne, donc de chaque lancer."
+      8: "La moyenne d'un masque booléen est la proportion de True, une estimation de la probabilité."
+      9: "bincount compte les occurrences de chaque entier ; on ignore les sommes 0 et 1, impossibles, et on divise par n."
+      10: "Affiche l'estimation (proche de 0.1667) et les 11 fréquences."
+    check: |
+      import numpy as np
+      assert isinstance(des, np.ndarray) and des.shape == (200000, 2), "des doit avoir la forme (200000, 2)."
+      assert des.min() == 1 and des.max() == 6, "Les dés doivent valoir de 1 à 6."
+      assert sommes is not None and sommes.shape == (200000,), "sommes doit contenir une valeur par lancer."
+      assert proba_10_plus is not None and abs(proba_10_plus - 1 / 6) < 0.005, f"proba_10_plus vaut {proba_10_plus}."
+      assert frequences is not None and len(frequences) == 11 and abs(frequences.sum() - 1) < 1e-9, "frequences doit contenir 11 fréquences de somme 1."
+      assert abs(frequences[5] - 6 / 36) < 0.005, "La somme 7 doit être la plus fréquente (environ 1/6)."
+      assert "for " not in _code_, "Pas de boucle : tout se fait avec des opérations vectorisées."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Pourquoi un tableau NumPy est-il plus rapide qu'une liste pour le calcul ?
+        choices:
+          - text: Ses éléments ont un type unique, sont stockés de façon contiguë et traités par du code compilé.
+            correct: true
+          - text: Il utilise automatiquement la carte graphique.
+          - text: Il compresse les nombres en mémoire.
+          - text: Il exécute les boucles for en parallèle.
+        explanation: >-
+          L'homogénéité et la contiguïté permettent à du code C de traiter tout le tableau sans passer par
+          l'interpréteur pour chaque élément.
+        review: theorie
+      - type: single
+        prompt: Quelle est la forme de `np.zeros((3, 4))` ?
+        choices:
+          - text: "`(3, 4)` : 3 lignes et 4 colonnes"
+            correct: true
+          - text: "`(4, 3)` : 4 lignes et 3 colonnes"
+          - text: "`(12,)`"
+          - text: "`(3,)`"
+        explanation: La forme se lit (lignes, colonnes). Le tableau contient 12 zéros répartis sur 3 lignes.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          t = np.array([4, 9, 2, 7])
+          print(t[t > 3])
+        choices:
+          - text: "`[4 9 7]`"
+            correct: true
+          - text: "`[True True False True]`"
+          - text: "`[9 7]`"
+          - text: "`3`"
+        explanation: >-
+          `t > 3` produit un masque booléen ; utilisé comme index, il ne garde que les éléments où il vaut True.
+        review: theorie
+      - type: single
+        prompt: Pour une matrice `m` de forme `(5, 3)`, quelle est la forme de `m.mean(axis=0)` ?
+        choices:
+          - text: "`(3,)` : une moyenne par colonne"
+            correct: true
+          - text: "`(5,)` : une moyenne par ligne"
+          - text: Un seul nombre
+          - text: "`(5, 3)`"
+        explanation: >-
+          `axis=0` agrège en descendant les lignes : l'axe 0 disparaît, il reste une valeur par colonne.
+        review: theorie
+      - type: single
+        prompt: Comment combiner deux conditions sur des tableaux NumPy ?
+        choices:
+          - text: "`(a > 0) & (b < 5)`"
+            correct: true
+          - text: "`a > 0 and b < 5`"
+          - text: "`a > 0 & b < 5`"
+          - text: "`(a > 0) + (b < 5)`"
+        explanation: >-
+          `and` ne fonctionne pas élément par élément et lève une erreur. `&` le fait, mais il est prioritaire sur
+          les comparaisons : les parenthèses sont indispensables.
+        review: theorie
+      - type: truefalse
+        prompt: "Les formes `(4, 3)` et `(3,)` sont compatibles pour le broadcasting."
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: >-
+          En comparant les dimensions depuis la droite, 3 et 3 sont égales : le vecteur est appliqué à chacune
+          des 4 lignes.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          print(np.arange(2, 11, 3))
+        choices:
+          - text: "`[2 5 8]`"
+            correct: true
+          - text: "`[2 5 8 11]`"
+          - text: "`[3 6 9]`"
+          - text: "`[2 4 6 8 10]`"
+        explanation: "`arange(début, fin, pas)` commence à 2, avance de 3 et s'arrête avant 11."
+        review: theorie
+      - type: single
+        prompt: Quel est le `dtype` de `np.array([1, 2, 3.5])` ?
+        choices:
+          - text: "`float64`"
+            correct: true
+          - text: "`int64`"
+          - text: "`object`"
+          - text: Un mélange d'int et de float
+        explanation: Un tableau est homogène ; un seul décimal suffit à convertir tous les éléments en float.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          m = np.arange(12).reshape(3, 4)
+          print(m[1, 2], m[:, 0])
+        choices:
+          - text: "`6 [0 4 8]`"
+            correct: true
+          - text: "`9 [0 1 2 3]`"
+          - text: "`6 [0 1 2 3]`"
+          - text: "`7 [0 4 8]`"
+        explanation: >-
+          La ligne 1 contient 4, 5, 6, 7 ; sa colonne 2 vaut 6. `m[:, 0]` est la première colonne : 0, 4, 8.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          a = np.array([1, 2, 3, 4])
+          b = a[1:3]
+          b[0] = 99
+          print(a)
+        choices:
+          - text: "`[ 1 99  3  4]`"
+            correct: true
+          - text: "`[1 2 3 4]`"
+          - text: "`[99  2  3  4]`"
+          - text: Une erreur
+        explanation: >-
+          Une tranche est une **vue** sur les mêmes données : modifier `b` modifie `a`. Utilisez `.copy()`
+          pour obtenir un tableau indépendant.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          t = np.array([3, -1, 8, -5])
+          print(np.where(t > 0, t, 0))
+        choices:
+          - text: "`[3 0 8 0]`"
+            correct: true
+          - text: "`[0 2]`"
+          - text: "`[3 8]`"
+          - text: "`[True False True False]`"
+        explanation: >-
+          `np.where(condition, si_vrai, si_faux)` choisit élément par élément : les valeurs négatives sont remplacées par 0.
+        review: theorie
+      - type: single
+        prompt: Quelle est la forme du résultat de `np.ones((3, 1)) + np.ones(4)` ?
+        choices:
+          - text: "`(3, 4)`"
+            correct: true
+          - text: "`(3, 1)`"
+          - text: "`(4,)`"
+          - text: Une erreur de forme
+        explanation: >-
+          Depuis la droite : 1 et 4 sont compatibles (1 s'étire en 4), puis 3 face à une dimension absente,
+          traitée comme 1. Le résultat a la forme (3, 4).
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          v = np.array([2.0, np.nan, 4.0])
+          print(v.mean(), np.nanmean(v))
+        choices:
+          - text: "`nan 3.0`"
+            correct: true
+          - text: "`3.0 3.0`"
+          - text: "`2.0 3.0`"
+          - text: Une erreur
+        explanation: >-
+          Toute opération qui touche un `nan` renvoie `nan`. Les fonctions `np.nan...` ignorent les valeurs manquantes.
+        review: explications
+      - type: single
+        prompt: Que renvoie `np.argsort(np.array([30, 10, 20]))` ?
+        choices:
+          - text: "`[1 2 0]`"
+            correct: true
+          - text: "`[10 20 30]`"
+          - text: "`[2 0 1]`"
+          - text: "`[0 1 2]`"
+        explanation: >-
+          `argsort` renvoie les **indices** qui trient le tableau : d'abord l'indice 1 (10), puis 2 (20), puis 0 (30).
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import numpy as np
+          ventes = np.array([[1, 2], [3, 4], [5, 6]])
+          print(ventes.sum(axis=1))
+        choices:
+          - text: "`[ 3  7 11]`"
+            correct: true
+          - text: "`[ 9 12]`"
+          - text: "`21`"
+          - text: "`[[ 3] [ 7] [11]]`"
+        explanation: "`axis=1` additionne le long de chaque ligne : 1 + 2, 3 + 4, 5 + 6."
+        review: theorie
+      - type: multiple
+        prompt: Quelles expressions produisent une **copie** indépendante des données de `t` ?
+        choices:
+          - text: "`t[t > 0]`"
+            correct: true
+          - text: "`t[[0, 2]]`"
+            correct: true
+          - text: "`t[1:3].copy()`"
+            correct: true
+          - text: "`t[1:3]`"
+        explanation: >-
+          L'indexation booléenne et l'indexation par liste renvoient des copies ; une tranche simple est une vue,
+          sauf si l'on appelle `.copy()`.
+        review: explications
+      - type: single
+        prompt: Pourquoi fixer une graine avec `np.random.default_rng(42)` ?
+        choices:
+          - text: Pour obtenir les mêmes tirages à chaque exécution et rendre les résultats reproductibles.
+            correct: true
+          - text: Pour obtenir des nombres plus aléatoires.
+          - text: Pour limiter les tirages à 42 valeurs.
+          - text: Pour accélérer la génération.
+        explanation: >-
+          Une graine fixe initialise le générateur dans le même état : les expériences, les simulations et les
+          modèles deviennent reproductibles.
+        review: theorie
+      - type: single
+        prompt: "Qu'affiche `np.arange(6).reshape(2, -1).shape` ?"
+        choices:
+          - text: "`(2, 3)`"
+            correct: true
+          - text: "`(2, -1)`"
+          - text: "`(3, 2)`"
+          - text: Une erreur
+        explanation: "`-1` demande à NumPy de calculer la dimension manquante : 6 éléments en 2 lignes font 3 colonnes."
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m01-c04-tp-climat
+    kind: tp
+    title: Analyse vectorisée de températures
+    expected: "Ville la plus chaude en moyenne : Marrakech"
+    estimated_hours: 2
+    context: |
+      Un bureau d'études prépare une note sur le climat de cinq villes marocaines. Vous disposez des températures moyennes mensuelles (en °C, valeurs indicatives arrondies) ; deux mesures sont manquantes (`np.nan`). Toute l'analyse se fait **sans boucle de calcul** : les boucles ne servent qu'à l'affichage.
+
+      ```python-run
+      import numpy as np
+
+      villes = np.array(["Tanger", "Rabat", "Fès", "Marrakech", "Agadir"])
+      mois = np.array(["jan", "fév", "mar", "avr", "mai", "jun", "jul", "aoû", "sep", "oct", "nov", "déc"])
+      temperatures = np.array([
+          [12.5, 13.0, 14.5, 15.5, 18.0, 21.0, 23.5, 24.0, 22.5, 19.5, 15.5, 13.0],
+          [12.5, 13.5, 14.5, 15.5, 17.5, 20.0, 22.0, 22.5, 21.5, 19.0, 15.5, 13.5],
+          [10.0, 11.5, 13.5, np.nan, 19.5, 24.0, 28.0, 28.0, 24.5, 20.0, 14.5, 11.0],
+          [12.0, 14.0, 16.5, 18.5, 22.0, 25.5, 29.5, 29.5, 26.0, 22.0, 16.5, 13.0],
+          [14.5, 15.5, 17.0, 17.5, 19.0, 20.5, np.nan, 23.0, 22.0, 20.5, 18.0, 15.0],
+      ])
+      print(temperatures.shape)
+      ```
+    objectives:
+      - Manipuler une matrice ville × mois avec des opérations vectorisées
+      - Gérer des valeurs manquantes
+      - Utiliser axis, argmax, masques et broadcasting pour répondre à des questions métier
+    steps:
+      - title: Valeurs manquantes
+        instructions: |
+          Comptez les valeurs manquantes, puis remplacez chacune par la moyenne des deux mois voisins de la même ville.
+      - title: Indicateurs par ville
+        instructions: |
+          Calculez pour chaque ville la moyenne annuelle, le minimum, le maximum et l'amplitude (max − min).
+      - title: Mois extrêmes
+        instructions: |
+          Pour chaque ville, trouvez le mois le plus chaud et le mois le plus froid.
+      - title: Écarts à la moyenne nationale
+        instructions: |
+          Calculez la moyenne de chaque mois sur les cinq villes, puis l'écart de chaque ville à cette moyenne (broadcasting).
+      - title: Mois de chaleur
+        instructions: |
+          Comptez, pour chaque ville, le nombre de mois à 25 °C ou plus.
+      - title: Rapport
+        instructions: |
+          Affichez un tableau récapitulatif trié par moyenne annuelle décroissante et une conclusion d'une phrase.
+    deliverables:
+      - Le script ou notebook `climat.py`
+      - Le rapport affiché
+    criteria:
+      - {label: Exactitude des calculs, points: 40}
+      - {label: Vectorisation (aucune boucle de calcul), points: 30}
+      - {label: Traitement des valeurs manquantes, points: 15}
+      - {label: Clarté du rapport, points: 15}
+    solution: |
+      **Résultats attendus** : 2 valeurs manquantes (Fès en avril, Agadir en juillet), remplacées par 16,5 °C et 21,75 °C ; Marrakech est la ville la plus chaude en moyenne (20,4 °C) ; Fès a le climat le plus contrasté (amplitude de 18 °C) et Agadir le plus stable (8,5 °C).
+
+      ```python
+      # 1. Valeurs manquantes : moyenne des deux mois voisins (les nan ne sont ni en janvier ni en décembre)
+      lignes, colonnes = np.nonzero(np.isnan(temperatures))
+      print("Valeurs manquantes :", len(lignes))
+      temperatures[lignes, colonnes] = (temperatures[lignes, colonnes - 1] + temperatures[lignes, colonnes + 1]) / 2
+
+      # 2. Indicateurs par ville (axis=1 : le long des mois)
+      moyennes = temperatures.mean(axis=1)
+      minimums, maximums = temperatures.min(axis=1), temperatures.max(axis=1)
+      amplitudes = maximums - minimums
+
+      # 3. Mois extrêmes
+      mois_chaud = mois[temperatures.argmax(axis=1)]
+      mois_froid = mois[temperatures.argmin(axis=1)]
+
+      # 4. Écart à la moyenne nationale de chaque mois : (5, 12) - (12,)
+      moyenne_nationale = temperatures.mean(axis=0)
+      ecarts = temperatures - moyenne_nationale
+      ecart_moyen = ecarts.mean(axis=1)
+
+      # 5. Mois de chaleur
+      mois_chauds = (temperatures >= 25).sum(axis=1)
+
+      # 6. Rapport
+      ordre = np.argsort(-moyennes)
+      print(f"{'Ville':<10}{'Moy.':>6}{'Min':>6}{'Max':>6}{'Ampl.':>7}{'Écart':>7}  Chaud Froid  ≥25°C")
+      for i in ordre:
+          print(f"{villes[i]:<10}{moyennes[i]:>6.1f}{minimums[i]:>6.1f}{maximums[i]:>6.1f}{amplitudes[i]:>7.1f}"
+                f"{ecart_moyen[i]:>+7.1f}  {mois_chaud[i]:<5} {mois_froid[i]:<5} {mois_chauds[i]:>4}")
+      print(f"Ville la plus chaude en moyenne : {villes[moyennes.argmax()]}")
+      print(f"Climat le plus contrasté : {villes[amplitudes.argmax()]} ; le plus stable : {villes[amplitudes.argmin()]}")
+      ```
+
+      **Explications**
+
+      - `np.nonzero(masque)` renvoie les coordonnées (lignes, colonnes) des valeurs manquantes ; l'indexation par listes les remplace toutes en une instruction.
+      - `colonnes - 1` et `colonnes + 1` désignent les mois voisins : la méthode suppose qu'aucune valeur manquante n'est en janvier ou en décembre, ce que l'on a vérifié.
+      - Le broadcasting `(5, 12) - (12,)` retire à chaque ville la moyenne nationale du même mois.
+      - Seule la boucle d'affichage parcourt les villes.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m01-c04-projet-portefeuille
+    kind: projet
+    title: Simulateur de portefeuille d'investissement
+    expected: "Meilleur ratio rendement / volatilité : Portefeuille prudent"
+    estimated_hours: 3
+    context: |
+      Une conseillère financière veut comparer trois répartitions d'un portefeuille entre quatre placements (actions marocaines, actions internationales, obligations, monétaire) à partir de 12 mois de rendements mensuels (données fictives, à visée pédagogique uniquement ; ce projet ne constitue pas un conseil en investissement).
+
+      ```python-run
+      import numpy as np
+
+      actifs = np.array(["Actions MA", "Actions monde", "Obligations", "Monétaire"])
+      rendements = np.array([   # rendements mensuels en %, 12 mois × 4 actifs
+          [ 2.1,  1.5,  0.4, 0.25], [-1.8, -2.4,  0.6, 0.25], [ 3.2,  2.8,  0.2, 0.25],
+          [ 0.9,  1.1, -0.3, 0.25], [-2.5, -3.1,  0.8, 0.25], [ 1.7,  2.2,  0.3, 0.25],
+          [ 2.8,  1.9,  0.1, 0.25], [-0.6,  0.4,  0.5, 0.25], [ 1.2, -1.5,  0.4, 0.25],
+          [ 3.5,  2.6, -0.2, 0.25], [-1.1,  0.8,  0.6, 0.25], [ 2.4,  1.7,  0.3, 0.25],
+      ]) / 100
+      repartitions = {
+          "Portefeuille prudent":   np.array([0.10, 0.10, 0.50, 0.30]),
+          "Portefeuille équilibré": np.array([0.30, 0.25, 0.35, 0.10]),
+          "Portefeuille dynamique": np.array([0.50, 0.40, 0.10, 0.00]),
+      }
+      capital = 100_000
+      print(rendements.shape, list(repartitions))
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Rendement mensuel de chaque portefeuille : produit matriciel entre les rendements et les poids.
+      2. Valeur du capital mois après mois (`np.cumprod`) et rendement annuel.
+      3. Volatilité (écart-type des rendements mensuels) et nombre de mois négatifs.
+      4. Perte maximale depuis un sommet (*maximum drawdown*) : `valeur / np.maximum.accumulate(valeur) - 1`, puis le minimum.
+      5. Ratio rendement / volatilité, et désignation du portefeuille au meilleur ratio.
+      6. Un tableau comparatif aligné.
+
+      **Bonus** : 1 000 simulations de Monte-Carlo en tirant au hasard (avec remise) les mois historiques, pour estimer la probabilité de finir l'année en perte.
+    objectives:
+      - Utiliser le produit matriciel et les fonctions cumulatives de NumPy
+      - Calculer des indicateurs de risque et de performance sans boucle
+      - Comparer des scénarios et justifier une recommandation chiffrée
+    deliverables:
+      - Le script ou notebook `portefeuille.py`
+      - Un README présentant les indicateurs et le tableau comparatif
+      - Le lien vers votre dépôt Git, à renseigner ci-dessous
+    criteria:
+      - {label: Exactitude des indicateurs, points: 40}
+      - {label: Vectorisation et usage de NumPy, points: 25}
+      - {label: Qualité de l'analyse comparative, points: 20}
+      - {label: Présentation du code et des résultats, points: 15}
+    solution: |
+      **Résultats de référence** : le portefeuille dynamique a le meilleur rendement annuel (9,7 %) mais la plus forte volatilité et la plus forte perte maximale (−2,4 %) ; le **portefeuille prudent** obtient le meilleur ratio rendement / volatilité (17,5), avec un rendement de 4,8 %. Le « meilleur » choix dépend donc du risque que le client accepte : c'est ce que votre analyse doit expliquer.
+
+      ```python
+      poids = np.vstack(list(repartitions.values()))          # (3, 4) : un portefeuille par ligne
+      noms = np.array(list(repartitions))
+      r_portefeuilles = rendements @ poids.T                   # (12, 4) @ (4, 3) -> (12, 3)
+
+      valeur = capital * np.cumprod(1 + r_portefeuilles, axis=0)   # valeur fin de mois
+      rendement_annuel = valeur[-1] / capital - 1
+      volatilite = r_portefeuilles.std(axis=0)
+      mois_negatifs = (r_portefeuilles < 0).sum(axis=0)
+      drawdown = (valeur / np.maximum.accumulate(valeur, axis=0) - 1).min(axis=0)
+      ratio = rendement_annuel / volatilite
+
+      print(f"{'Portefeuille':<24}{'Final':>11}{'Rend.':>8}{'Vol.':>7}{'Mois<0':>8}{'Perte max':>11}{'Ratio':>7}")
+      for i, nom in enumerate(noms):
+          print(f"{nom:<24}{valeur[-1, i]:>11,.0f}{rendement_annuel[i]:>8.1%}{volatilite[i]:>7.2%}"
+                f"{mois_negatifs[i]:>8}{drawdown[i]:>11.2%}{ratio[i]:>7.2f}")
+      print("Meilleur ratio rendement / volatilité :", noms[ratio.argmax()])
+
+      # Bonus : Monte-Carlo par rééchantillonnage des mois
+      rng = np.random.default_rng(1)
+      tirages = rng.integers(0, 12, size=(1000, 12))           # 1 000 années de 12 mois tirés au hasard
+      finals = np.prod(1 + r_portefeuilles[tirages], axis=1)   # (1000, 3)
+      print("Probabilité de perte sur un an :", dict(zip(noms, (finals < 1).mean(axis=0).round(3))))
+      ```
+
+      **Points d'attention**
+
+      - Le produit matriciel `rendements @ poids.T` calcule en une opération la moyenne pondérée de chaque mois pour chaque portefeuille.
+      - `np.cumprod(1 + r)` compose les rendements : 10 % puis −10 % ne donnent pas 0 %, mais −1 %.
+      - `np.maximum.accumulate` mémorise le sommet atteint jusqu'à chaque mois ; la perte maximale est le pire écart à ce sommet.
+      - Un rendement élevé ne suffit pas : le ratio rapporte le gain au risque pris.

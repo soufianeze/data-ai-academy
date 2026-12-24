@@ -1,0 +1,956 @@
+# Module 1, chapitre 6 : Visualisation avec Matplotlib et Seaborn
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# Les tests inspectent les objets Matplotlib (fig, ax) créés par le code de l'apprenant.
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur Matplotlib et Seaborn.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-courbe
+    title: Une première courbe
+    difficulty: facile
+    objective: Tracer une courbe avec l'interface objet et annoter titre et axes.
+    statement: |
+      Avec `fig, ax = plt.subplots()`, tracez l'évolution du chiffre d'affaires mensuel :
+
+      - une seule courbe, avec des marqueurs ronds (`marker="o"`) ;
+      - le titre `Évolution du chiffre d'affaires` ;
+      - l'axe des abscisses intitulé `Mois` et celui des ordonnées `Milliers de MAD`.
+    starter_code: |
+      import matplotlib.pyplot as plt
+
+      mois = ["jan", "fév", "mar", "avr", "mai", "jun"]
+      ca = [52, 48, 61, 58, 63, 67]
+
+      fig, ax = plt.subplots()
+      # Tracez la courbe et annotez le graphique
+
+      plt.show()
+    hints:
+      - "`ax.plot(mois, ca, marker=\"o\")` trace la courbe."
+      - "Les textes se règlent avec `ax.set_title(...)`, `ax.set_xlabel(...)` et `ax.set_ylabel(...)`."
+      - Respectez exactement les libellés demandés, apostrophe comprise.
+    solution: |
+      import matplotlib.pyplot as plt
+
+      mois = ["jan", "fév", "mar", "avr", "mai", "jun"]
+      ca = [52, 48, 61, 58, 63, 67]
+
+      fig, ax = plt.subplots()
+      ax.plot(mois, ca, marker="o")
+      ax.set_title("Évolution du chiffre d'affaires")
+      ax.set_xlabel("Mois")
+      ax.set_ylabel("Milliers de MAD")
+      plt.show()
+    explanations:
+      1: "Le module pyplot de Matplotlib, importé sous l'alias plt."
+      3: "Les étiquettes de l'axe horizontal."
+      4: "Les valeurs à tracer."
+      6: "Crée une figure et un système d'axes ; on travaille ensuite avec les méthodes de ax."
+      7: "Trace une ligne reliant les points, avec un marqueur rond sur chacun."
+      8: "Le titre du graphique."
+      9: "Le libellé de l'axe horizontal."
+      10: "Le libellé de l'axe vertical, avec l'unité."
+      11: "Affiche la figure."
+    check: |
+      assert len(ax.lines) == 1, f"Le graphique doit contenir une courbe ; il en contient {len(ax.lines)}."
+      assert list(ax.lines[0].get_ydata()) == [52, 48, 61, 58, 63, 67], "La courbe doit tracer les valeurs de ca."
+      assert ax.lines[0].get_marker() == "o", "Ajoutez des marqueurs ronds avec marker=\"o\"."
+      assert ax.get_title() == "Évolution du chiffre d'affaires", f"Titre : {ax.get_title()!r}."
+      assert ax.get_xlabel() == "Mois" and ax.get_ylabel() == "Milliers de MAD", "Vérifiez les libellés des axes."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-barres-triees
+    title: Des barres triées
+    difficulty: facile
+    objective: Trier des catégories avant de les représenter en barres.
+    statement: |
+      Représentez le chiffre d'affaires par ville en **barres verticales**, triées de la plus grande à la plus petite valeur. Titre : `Chiffre d'affaires par ville`.
+
+      Construisez d'abord la liste `villes_triees` et la liste `ca_tries` correspondante.
+    starter_code: |
+      import matplotlib.pyplot as plt
+
+      ca_villes = {"Rabat": 2915, "Fès": 3800, "Agadir": 2620, "Tanger": 1980, "Casablanca": 5120}
+
+      villes_triees = []
+      ca_tries = []
+
+      fig, ax = plt.subplots()
+      plt.show()
+    hints:
+      - "`sorted(ca_villes, key=ca_villes.get, reverse=True)` trie les villes par valeur décroissante."
+      - "`[ca_villes[v] for v in villes_triees]` construit les valeurs dans le même ordre."
+      - "`ax.bar(villes_triees, ca_tries)` trace une barre par ville."
+    solution: |
+      import matplotlib.pyplot as plt
+
+      ca_villes = {"Rabat": 2915, "Fès": 3800, "Agadir": 2620, "Tanger": 1980, "Casablanca": 5120}
+
+      villes_triees = sorted(ca_villes, key=ca_villes.get, reverse=True)
+      ca_tries = [ca_villes[v] for v in villes_triees]
+
+      fig, ax = plt.subplots()
+      ax.bar(villes_triees, ca_tries)
+      ax.set_title("Chiffre d'affaires par ville")
+      plt.show()
+    explanations:
+      1: "Import de pyplot."
+      3: "Les données à représenter, dans un ordre quelconque."
+      5: "La clé de tri est la valeur associée à chaque ville ; reverse=True donne l'ordre décroissant."
+      6: "Les valeurs, dans le même ordre que les villes."
+      8: "Création de la figure et des axes."
+      9: "Une barre par ville ; la hauteur est le chiffre d'affaires."
+      10: "Le titre."
+      11: "Affichage."
+    check: |
+      assert villes_triees == ["Casablanca", "Fès", "Rabat", "Agadir", "Tanger"], f"villes_triees vaut {villes_triees}."
+      hauteurs = [p.get_height() for p in ax.patches]
+      assert hauteurs == [5120, 3800, 2915, 2620, 1980], f"Hauteurs des barres : {hauteurs}."
+      assert ax.get_title() == "Chiffre d'affaires par ville", f"Titre : {ax.get_title()!r}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-histogramme
+    title: Un histogramme
+    difficulty: facile
+    objective: Représenter une distribution et repérer sa médiane.
+    statement: |
+      1. Tracez l'histogramme des délais de livraison avec **12 classes**.
+      2. Ajoutez une ligne verticale pointillée (`linestyle="--"`) à la **médiane**, avec `ax.axvline`.
+      3. Titre : `Distribution des délais de livraison` ; axe horizontal : `Jours`.
+    starter_code: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+
+      rng = np.random.default_rng(0)
+      delais = rng.gamma(shape=3, scale=1, size=500)
+
+      fig, ax = plt.subplots()
+      plt.show()
+    hints:
+      - "`ax.hist(delais, bins=12)` dessine 12 barres."
+      - "`np.median(delais)` donne la médiane."
+      - "`ax.axvline(valeur, linestyle=\"--\", color=\"black\")` trace une verticale."
+    solution: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+
+      rng = np.random.default_rng(0)
+      delais = rng.gamma(shape=3, scale=1, size=500)
+
+      fig, ax = plt.subplots()
+      ax.hist(delais, bins=12, edgecolor="white")
+      ax.axvline(np.median(delais), linestyle="--", color="black")
+      ax.set_title("Distribution des délais de livraison")
+      ax.set_xlabel("Jours")
+      plt.show()
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pyplot."
+      4: "Générateur aléatoire avec graine, pour des données reproductibles."
+      5: "500 délais simulés selon une loi gamma, asymétrique comme beaucoup de durées réelles."
+      7: "Création de la figure et des axes."
+      8: "L'histogramme compte les délais dans 12 intervalles de même largeur ; le contour blanc sépare les barres."
+      9: "Une ligne verticale à la médiane, en pointillés."
+      10: "Le titre."
+      11: "Le libellé de l'axe horizontal, avec l'unité."
+      12: "Affichage."
+    check: |
+      import numpy as np
+      assert len(ax.patches) == 12, f"L'histogramme doit avoir 12 barres ; il en a {len(ax.patches)}."
+      assert len(ax.lines) == 1, "Ajoutez une ligne verticale à la médiane avec ax.axvline."
+      x = ax.lines[0].get_xdata()[0]
+      assert abs(x - np.median(delais)) < 1e-9, "La ligne verticale doit être placée à la médiane."
+      assert ax.lines[0].get_linestyle() == "--", "La ligne doit être en pointillés."
+      assert ax.get_title() == "Distribution des délais de livraison" and ax.get_xlabel() == "Jours", "Vérifiez le titre et l'axe."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-subplots
+    title: Deux graphiques côte à côte
+    difficulty: intermediaire
+    objective: Composer une figure de plusieurs axes avec subplots.
+    statement: |
+      Créez une figure de **1 ligne et 2 colonnes** :
+
+      - à gauche, le nuage de points de `depenses` en fonction de `revenu`, titre `Dépenses selon le revenu` ;
+      - à droite, l'histogramme des `depenses` avec 15 classes, titre `Distribution des dépenses`.
+
+      Donnez à la figure le titre général `Profil des clients` avec `fig.suptitle`.
+    starter_code: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+
+      rng = np.random.default_rng(1)
+      revenu = rng.uniform(3000, 15000, 120)
+      depenses = 0.12 * revenu + rng.normal(0, 250, 120)
+
+      fig, axes = plt.subplots()
+      plt.show()
+    hints:
+      - "`fig, axes = plt.subplots(1, 2, figsize=(10, 4))` : `axes` est un tableau de deux Axes."
+      - "`axes[0].scatter(revenu, depenses)` et `axes[1].hist(depenses, bins=15)`."
+      - "Le titre général s'ajoute avec `fig.suptitle(\"Profil des clients\")`."
+    solution: |
+      import numpy as np
+      import matplotlib.pyplot as plt
+
+      rng = np.random.default_rng(1)
+      revenu = rng.uniform(3000, 15000, 120)
+      depenses = 0.12 * revenu + rng.normal(0, 250, 120)
+
+      fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+      axes[0].scatter(revenu, depenses, alpha=0.6)
+      axes[0].set_title("Dépenses selon le revenu")
+      axes[1].hist(depenses, bins=15)
+      axes[1].set_title("Distribution des dépenses")
+      fig.suptitle("Profil des clients")
+      fig.tight_layout()
+      plt.show()
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pyplot."
+      4: "Générateur avec graine."
+      5: "120 revenus mensuels simulés."
+      6: "Des dépenses proportionnelles au revenu, avec du bruit."
+      8: "Une grille d'une ligne et deux colonnes ; axes contient les deux systèmes d'axes."
+      9: "Le premier graphique est un nuage de points semi-transparents."
+      10: "Son titre."
+      11: "Le second graphique est un histogramme."
+      12: "Son titre."
+      13: "Le titre général, au-dessus des deux graphiques."
+      14: "Ajuste les marges pour que les titres ne se chevauchent pas."
+      15: "Affichage."
+    check: |
+      assert len(fig.axes) == 2, f"La figure doit contenir 2 graphiques ; elle en contient {len(fig.axes)}."
+      gauche, droite = fig.axes
+      assert len(gauche.collections) == 1 and len(gauche.collections[0].get_offsets()) == 120, "À gauche : un nuage de 120 points."
+      assert len(droite.patches) == 15, "À droite : un histogramme de 15 classes."
+      assert gauche.get_title() == "Dépenses selon le revenu" and droite.get_title() == "Distribution des dépenses", "Vérifiez les titres."
+      assert fig._suptitle is not None and fig._suptitle.get_text() == "Profil des clients", "Ajoutez le titre général avec fig.suptitle."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-pandas-plot
+    title: Tracer depuis un DataFrame
+    difficulty: intermediaire
+    objective: Préparer un tableau croisé avec pandas et le représenter en barres groupées.
+    statement: |
+      1. Construisez `tableau`, un tableau croisé de la somme des montants avec les **mois en lignes** (dans l'ordre oct, nov, déc) et les **canaux en colonnes**.
+      2. Tracez-le en barres groupées avec `tableau.plot(kind="bar", rot=0)` et récupérez l'objet `ax` renvoyé.
+      3. Titre : `Ventes par mois et par canal` ; axe vertical : `MAD`.
+    starter_code: |
+      import pandas as pd
+      import matplotlib.pyplot as plt
+
+      ventes = pd.DataFrame({
+          "mois": ["oct", "oct", "nov", "nov", "nov", "déc", "déc", "oct", "déc"],
+          "canal": ["web", "boutique", "web", "boutique", "web", "web", "boutique", "web", "boutique"],
+          "montant": [1200, 800, 900, 1100, 600, 2100, 1300, 400, 500],
+      })
+
+      tableau = None
+      ax = None
+      plt.show()
+    hints:
+      - "`ventes.pivot_table(index=\"mois\", columns=\"canal\", values=\"montant\", aggfunc=\"sum\")` puis `.reindex([\"oct\", \"nov\", \"déc\"])`."
+      - "`ax = tableau.plot(kind=\"bar\", rot=0)` renvoie les axes du graphique."
+      - "Personnalisez ensuite avec `ax.set_title(...)` et `ax.set_ylabel(...)`."
+    solution: |
+      import pandas as pd
+      import matplotlib.pyplot as plt
+
+      ventes = pd.DataFrame({
+          "mois": ["oct", "oct", "nov", "nov", "nov", "déc", "déc", "oct", "déc"],
+          "canal": ["web", "boutique", "web", "boutique", "web", "web", "boutique", "web", "boutique"],
+          "montant": [1200, 800, 900, 1100, 600, 2100, 1300, 400, 500],
+      })
+
+      tableau = (ventes.pivot_table(index="mois", columns="canal", values="montant", aggfunc="sum")
+                 .reindex(["oct", "nov", "déc"]))
+      ax = tableau.plot(kind="bar", rot=0)
+      ax.set_title("Ventes par mois et par canal")
+      ax.set_ylabel("MAD")
+      plt.show()
+    explanations:
+      1: "Import de pandas."
+      2: "Import de pyplot."
+      4: "Les ventes au format long, une ligne par vente."
+      5: "Le mois de chaque vente."
+      6: "Le canal de vente."
+      7: "Le montant."
+      8: "Fin du DataFrame."
+      10: "Le tableau croisé additionne les montants par mois et par canal."
+      11: "reindex impose l'ordre chronologique des lignes au lieu de l'ordre alphabétique."
+      12: "La méthode plot de pandas trace une barre par cellule, groupées par mois, et renvoie les axes."
+      13: "Titre."
+      14: "Unité de l'axe vertical."
+      15: "Affichage."
+    check: |
+      import pandas as pd
+      assert isinstance(tableau, pd.DataFrame) and tableau.index.tolist() == ["oct", "nov", "déc"], "Les mois doivent être en lignes, dans l'ordre oct, nov, déc."
+      assert tableau.loc["nov"].to_dict() == {"boutique": 1100, "web": 1500}, f"Ligne nov : {tableau.loc['nov'].to_dict()}."
+      assert ax is not None and len(ax.patches) == 6, "Le graphique doit contenir 6 barres (3 mois × 2 canaux)."
+      assert ax.get_title() == "Ventes par mois et par canal" and ax.get_ylabel() == "MAD", "Vérifiez le titre et l'axe."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-seaborn-boxplot
+    title: Comparer des distributions avec Seaborn
+    difficulty: intermediaire
+    objective: Utiliser Seaborn avec un DataFrame au format long et imposer l'ordre des catégories.
+    statement: |
+      Avec Seaborn, tracez une **boîte à moustaches** du temps de traitement (`minutes`) par équipe, sur l'axe `ax` fourni :
+
+      - les équipes dans l'ordre `Support`, `Ventes`, `Technique` ;
+      - le titre `Temps de traitement par équipe`.
+
+      Calculez aussi `medianes`, la médiane des minutes par équipe (une `Series` pandas).
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+      import seaborn as sns
+      import matplotlib.pyplot as plt
+
+      rng = np.random.default_rng(3)
+      tickets = pd.DataFrame({
+          "equipe": np.repeat(["Ventes", "Technique", "Support"], 50),
+          "minutes": np.concatenate([rng.normal(25, 6, 50), rng.normal(48, 12, 50), rng.normal(18, 4, 50)]),
+      })
+
+      fig, ax = plt.subplots()
+      medianes = None
+      plt.show()
+    hints:
+      - "`sns.boxplot(data=tickets, x=\"equipe\", y=\"minutes\", order=[...], ax=ax)`."
+      - "Le paramètre `ax=ax` indique à Seaborn sur quels axes dessiner."
+      - "`tickets.groupby(\"equipe\")[\"minutes\"].median()` donne les médianes."
+    solution: |
+      import numpy as np
+      import pandas as pd
+      import seaborn as sns
+      import matplotlib.pyplot as plt
+
+      rng = np.random.default_rng(3)
+      tickets = pd.DataFrame({
+          "equipe": np.repeat(["Ventes", "Technique", "Support"], 50),
+          "minutes": np.concatenate([rng.normal(25, 6, 50), rng.normal(48, 12, 50), rng.normal(18, 4, 50)]),
+      })
+
+      fig, ax = plt.subplots()
+      sns.boxplot(data=tickets, x="equipe", y="minutes", order=["Support", "Ventes", "Technique"], ax=ax)
+      ax.set_title("Temps de traitement par équipe")
+      medianes = tickets.groupby("equipe")["minutes"].median()
+      plt.show()
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      3: "Import de Seaborn sous son alias conventionnel sns."
+      4: "Import de pyplot."
+      6: "Générateur avec graine."
+      7: "Un DataFrame au format long, une ligne par ticket."
+      8: "L'équipe de chaque ticket, 50 tickets par équipe."
+      9: "Les durées de traitement, simulées pour chaque équipe."
+      10: "Fin du DataFrame."
+      12: "Création de la figure et des axes."
+      13: "Seaborn regroupe automatiquement les lignes par équipe ; order impose l'ordre des boîtes et ax la zone de dessin."
+      14: "Le titre."
+      15: "Les médianes, pour commenter le graphique avec des chiffres."
+      16: "Affichage."
+    check: |
+      import pandas as pd
+      etiquettes = [t.get_text() for t in ax.get_xticklabels()]
+      assert etiquettes == ["Support", "Ventes", "Technique"], f"Ordre des équipes : {etiquettes}."
+      assert ax.get_title() == "Temps de traitement par équipe", f"Titre : {ax.get_title()!r}."
+      assert isinstance(medianes, pd.Series) and medianes.idxmax() == "Technique", "medianes doit donner la médiane de chaque équipe."
+      assert "sns.boxplot" in _code_, "Utilisez sns.boxplot."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-couleur-accent
+    title: Une couleur d'accent
+    difficulty: avance
+    objective: Concevoir un graphique de communication qui met en valeur un seul élément.
+    statement: |
+      La direction veut voir où se situe **Fès** parmi les agences. Tracez des **barres horizontales** :
+
+      - triées pour que la plus grande valeur soit **en haut** ;
+      - toutes en gris `#C7CCD6`, sauf Fès en bleu `#2952E3` ;
+      - avec la valeur affichée au bout de chaque barre (`ax.text`) ;
+      - un titre qui énonce le message : `Fès, deuxième agence du réseau` ;
+      - sans les bordures haute et droite.
+    starter_code: |
+      import matplotlib.pyplot as plt
+
+      ca = {"Rabat": 2915, "Fès": 3800, "Agadir": 2620, "Tanger": 1980, "Casablanca": 5120, "Oujda": 1450}
+
+      fig, ax = plt.subplots(figsize=(7, 4))
+      plt.show()
+    hints:
+      - "`sorted(ca.items(), key=lambda p: p[1])` trie du plus petit au plus grand : avec `barh`, le dernier élément est en haut."
+      - "Construisez la liste des couleurs avec une compréhension : `\"#2952E3\" if ville == \"Fès\" else \"#C7CCD6\"`."
+      - "`ax.spines[[\"top\", \"right\"]].set_visible(False)` retire les deux bordures."
+    solution: |
+      import matplotlib.pyplot as plt
+
+      ca = {"Rabat": 2915, "Fès": 3800, "Agadir": 2620, "Tanger": 1980, "Casablanca": 5120, "Oujda": 1450}
+
+      fig, ax = plt.subplots(figsize=(7, 4))
+      paires = sorted(ca.items(), key=lambda p: p[1])
+      villes = [v for v, _ in paires]
+      valeurs = [c for _, c in paires]
+      couleurs = ["#2952E3" if v == "Fès" else "#C7CCD6" for v in villes]
+      ax.barh(villes, valeurs, color=couleurs)
+      for i, valeur in enumerate(valeurs):
+          ax.text(valeur + 50, i, f"{valeur:,}", va="center")
+      ax.set_title("Fès, deuxième agence du réseau")
+      ax.spines[["top", "right"]].set_visible(False)
+      plt.show()
+    explanations:
+      1: "Import de pyplot."
+      3: "Le chiffre d'affaires des six agences."
+      5: "Création de la figure, plus large que haute."
+      6: "Tri croissant des couples (ville, valeur)."
+      7: "Les noms de villes dans cet ordre."
+      8: "Les valeurs dans le même ordre."
+      9: "Une couleur par barre, le bleu d'accent pour Fès seulement."
+      10: "barh place le premier élément en bas, la plus grande valeur se retrouve donc en haut."
+      11: "Une étiquette par barre ; i est la position verticale de la barre."
+      12: "Le texte est placé juste après le bout de la barre et centré verticalement."
+      13: "Un titre qui énonce le message plutôt que de décrire le graphique."
+      14: "Retire les bordures qui n'apportent pas d'information."
+      15: "Affichage."
+    check: |
+      from matplotlib.colors import to_hex
+      barres = ax.patches
+      assert len(barres) == 6, "Le graphique doit contenir 6 barres."
+      largeurs = [b.get_width() for b in barres]
+      assert largeurs == sorted(largeurs), "Triez les barres pour que la plus grande soit en haut (ordre croissant avec barh)."
+      couleurs = [to_hex(b.get_facecolor()) for b in barres]
+      assert couleurs.count("#2952e3") == 1 and couleurs[largeurs.index(3800)] == "#2952e3", "Seule la barre de Fès doit être bleue."
+      assert couleurs.count("#c7ccd6") == 5, "Les autres barres doivent être grises (#C7CCD6)."
+      assert len(ax.texts) == 6, "Affichez la valeur au bout de chaque barre."
+      assert ax.get_title() == "Fès, deuxième agence du réseau", f"Titre : {ax.get_title()!r}."
+      assert not ax.spines["top"].get_visible() and not ax.spines["right"].get_visible(), "Retirez les bordures haute et droite."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-heatmap-correlations
+    title: Une carte de corrélations
+    difficulty: avance
+    objective: Calculer une matrice de corrélation et la représenter avec une échelle adaptée.
+    statement: |
+      1. Calculez `correlations`, la matrice de corrélation du DataFrame `indicateurs`.
+      2. Tracez-la avec `sns.heatmap` sur l'axe `ax` : valeurs annotées avec deux décimales, palette `"RdBu_r"`, échelle fixée de -1 à 1.
+      3. Titre : `Corrélations entre indicateurs`.
+      4. `paire_max` : le couple de variables **différentes** le plus corrélé (en valeur absolue), sous la forme d'un tuple trié alphabétiquement.
+    starter_code: |
+      import numpy as np
+      import pandas as pd
+      import seaborn as sns
+      import matplotlib.pyplot as plt
+
+      rng = np.random.default_rng(0)
+      pub = rng.uniform(1000, 5000, 100)
+      indicateurs = pd.DataFrame({"publicite": pub})
+      indicateurs["visites"] = 2 * pub + rng.normal(0, 900, 100)
+      indicateurs["ventes"] = 0.05 * indicateurs["visites"] + rng.normal(0, 70, 100)
+      indicateurs["meteo"] = rng.normal(22, 4, 100)
+
+      fig, ax = plt.subplots(figsize=(6, 5))
+      correlations = None
+      paire_max = None
+      plt.show()
+    hints:
+      - "`indicateurs.corr()` renvoie un DataFrame carré de corrélations."
+      - "`sns.heatmap(correlations, annot=True, fmt=\".2f\", cmap=\"RdBu_r\", vmin=-1, vmax=1, ax=ax)`."
+      - "Parcourez les couples avec deux boucles imbriquées en ignorant la diagonale, ou utilisez `correlations.abs().where(...)` ; gardez le couple au maximum."
+    solution: |
+      import numpy as np
+      import pandas as pd
+      import seaborn as sns
+      import matplotlib.pyplot as plt
+
+      rng = np.random.default_rng(0)
+      pub = rng.uniform(1000, 5000, 100)
+      indicateurs = pd.DataFrame({"publicite": pub})
+      indicateurs["visites"] = 2 * pub + rng.normal(0, 900, 100)
+      indicateurs["ventes"] = 0.05 * indicateurs["visites"] + rng.normal(0, 70, 100)
+      indicateurs["meteo"] = rng.normal(22, 4, 100)
+
+      fig, ax = plt.subplots(figsize=(6, 5))
+      correlations = indicateurs.corr()
+      sns.heatmap(correlations, annot=True, fmt=".2f", cmap="RdBu_r", vmin=-1, vmax=1, ax=ax)
+      ax.set_title("Corrélations entre indicateurs")
+      paires = [(a, b) for a in correlations.columns for b in correlations.columns if a < b]
+      paire_max = max(paires, key=lambda p: abs(correlations.loc[p[0], p[1]]))
+      plt.show()
+    explanations:
+      1: "Import de NumPy."
+      2: "Import de pandas."
+      3: "Import de Seaborn."
+      4: "Import de pyplot."
+      6: "Générateur avec graine."
+      7: "Budget publicitaire simulé."
+      8: "Le DataFrame des indicateurs, une colonne par variable."
+      9: "Les visites dépendent de la publicité."
+      10: "Les ventes dépendent des visites."
+      11: "La météo est indépendante des autres variables."
+      13: "Création de la figure et des axes."
+      14: "corr calcule le coefficient de Pearson entre chaque paire de colonnes."
+      15: "heatmap colore chaque cellule ; annot affiche les valeurs, fmt fixe deux décimales, vmin et vmax figent l'échelle."
+      16: "Le titre."
+      17: "Tous les couples de colonnes distinctes, chacun une seule fois grâce à a < b, qui garantit aussi l'ordre alphabétique."
+      18: "Le couple dont la corrélation est la plus forte en valeur absolue."
+      19: "Affichage."
+    check: |
+      import pandas as pd
+      assert isinstance(correlations, pd.DataFrame) and correlations.shape == (4, 4), "correlations doit être une matrice 4 × 4."
+      assert len(ax.texts) == 16, "Annotez les 16 cellules avec annot=True."
+      assert ax.texts[1].get_text() == f"{correlations.iloc[0, 1]:.2f}", "Les annotations doivent avoir deux décimales."
+      maillage = ax.collections[0]
+      assert maillage.norm.vmin == -1 and maillage.norm.vmax == 1, "Fixez l'échelle de -1 à 1 avec vmin et vmax."
+      assert ax.get_title() == "Corrélations entre indicateurs", f"Titre : {ax.get_title()!r}."
+      assert paire_max == ("publicite", "visites"), f"paire_max vaut {paire_max}."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: "Dans `fig, ax = plt.subplots()`, que représente `ax` ?"
+        choices:
+          - text: Une zone de tracé (un système d'axes) dans la figure.
+            correct: true
+          - text: La figure entière.
+          - text: L'axe horizontal seulement.
+          - text: Le titre du graphique.
+        explanation: La figure est la feuille ; chaque `Axes` est une zone de tracé avec ses axes, son titre et ses éléments.
+        review: theorie
+      - type: single
+        prompt: Quel graphique choisir pour montrer la distribution des âges de 2 000 clients ?
+        choices:
+          - text: Un histogramme
+            correct: true
+          - text: Un camembert
+          - text: Une courbe
+          - text: Un nuage de points
+        explanation: L'histogramme compte les valeurs par intervalle et montre la forme de la distribution.
+        review: theorie
+      - type: single
+        prompt: Pourquoi les barres d'un diagramme en barres doivent-elles partir de zéro ?
+        choices:
+          - text: Parce que la longueur de la barre représente la valeur ; tronquer l'axe déforme les comparaisons.
+            correct: true
+          - text: Parce que Matplotlib l'impose.
+          - text: Pour que le graphique soit plus coloré.
+          - text: Ce n'est jamais nécessaire.
+        explanation: L'œil compare des longueurs. Avec un axe tronqué, 86 et 89 peuvent sembler varier du simple au triple.
+        review: theorie
+      - type: single
+        prompt: "Que fait `plt.subplots(2, 3)` ?"
+        choices:
+          - text: Crée une figure avec une grille de 2 lignes et 3 colonnes de graphiques.
+            correct: true
+          - text: Crée 2 figures de 3 graphiques chacune.
+          - text: Crée un graphique de 2 cm sur 3 cm.
+          - text: Trace les points (2, 3).
+        explanation: "`axes` est alors un tableau NumPy de forme (2, 3) ; `axes[1, 2]` est le graphique en bas à droite."
+        review: theorie
+      - type: single
+        prompt: "Dans Seaborn, à quoi sert le paramètre `hue` ?"
+        choices:
+          - text: À distinguer les groupes d'une colonne par la couleur.
+            correct: true
+          - text: À régler la luminosité du graphique.
+          - text: À choisir le type de graphique.
+          - text: À trier les catégories.
+        explanation: "`hue=\"canal\"` dessine chaque canal d'une couleur différente et ajoute la légende."
+        review: theorie
+      - type: multiple
+        prompt: Quelles pratiques rendent un graphique de communication plus lisible ?
+        choices:
+          - text: Un titre qui énonce le message principal.
+            correct: true
+          - text: Des axes annotés avec leur unité.
+            correct: true
+          - text: Une couleur d'accent pour l'élément important.
+            correct: true
+          - text: Un effet 3D pour donner du relief.
+        explanation: La 3D déforme les longueurs et les angles ; elle nuit à la lecture des valeurs.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quel graphique convient le mieux pour suivre le chiffre d'affaires quotidien sur un an ?
+        choices:
+          - text: Une courbe
+            correct: true
+          - text: Un camembert
+          - text: Une boîte à moustaches
+          - text: Un diagramme en barres empilées
+        explanation: Une évolution dans le temps se représente par une courbe, éventuellement accompagnée d'une moyenne mobile.
+        review: theorie
+      - type: single
+        prompt: Pour comparer les distributions de salaires de quatre services, quel graphique est le plus informatif ?
+        choices:
+          - text: Une boîte à moustaches par service
+            correct: true
+          - text: Un diagramme en barres des moyennes
+          - text: Un camembert des effectifs
+          - text: Une courbe des salaires triés
+        explanation: >-
+          La boîte à moustaches montre médiane, dispersion et valeurs atypiques ; une barre de moyenne cache
+          toute la forme de la distribution.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import matplotlib.pyplot as plt
+          fig, axes = plt.subplots(2, 3)
+          print(axes.shape, len(fig.axes))
+        choices:
+          - text: "`(2, 3) 6`"
+            correct: true
+          - text: "`(3, 2) 6`"
+          - text: "`(2, 3) 1`"
+          - text: "`(6,) 6`"
+        explanation: "`axes` est un tableau 2 × 3 et la figure contient six systèmes d'axes."
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import matplotlib.pyplot as plt
+          fig, ax = plt.subplots()
+          ax.bar(["a", "b", "c"], [3, 1, 2])
+          ax.plot([0, 1, 2], [1, 2, 3])
+          print(len(ax.patches), len(ax.lines))
+        choices:
+          - text: "`3 1`"
+            correct: true
+          - text: "`1 3`"
+          - text: "`3 3`"
+          - text: "`4 0`"
+        explanation: Chaque barre est un rectangle (`patch`) ; la courbe est une seule ligne (`Line2D`).
+        review: explications
+      - type: single
+        prompt: Pourquoi utiliser `ax.barh` plutôt que `ax.bar` pour 12 produits aux noms longs ?
+        choices:
+          - text: Les libellés se lisent horizontalement sans se chevaucher.
+            correct: true
+          - text: Les barres horizontales sont plus précises.
+          - text: "`ax.bar` ne gère pas plus de 10 barres."
+          - text: Les barres horizontales partent toujours de zéro.
+        explanation: Les barres horizontales laissent toute la place aux libellés, placés sur l'axe vertical.
+        review: explications
+      - type: single
+        prompt: Quelle palette choisir pour une matrice de corrélation (valeurs de -1 à 1) ?
+        choices:
+          - text: Une palette divergente centrée sur 0, avec une échelle fixée de -1 à 1.
+            correct: true
+          - text: Une palette séquentielle du blanc au noir, échelle automatique.
+          - text: Une palette qualitative (une couleur différente par cellule).
+          - text: Un seul niveau de gris.
+        explanation: >-
+          Une palette divergente distingue clairement les corrélations négatives et positives ; fixer l'échelle
+          évite d'exagérer de petites valeurs.
+        review: explications
+      - type: single
+        prompt: Que fait `df.plot(kind="bar")` sur un DataFrame de 3 lignes et 2 colonnes ?
+        choices:
+          - text: Trace 6 barres, groupées par ligne, une couleur par colonne, et renvoie un objet Axes.
+            correct: true
+          - text: Trace 3 barres seulement.
+          - text: Trace 2 graphiques séparés.
+          - text: Renvoie None, car pandas ne sait pas tracer.
+        explanation: L'index fournit les groupes de l'axe horizontal et chaque colonne devient une série colorée.
+        review: theorie
+      - type: single
+        prompt: "Avec `ax.hist(valeurs, bins=5)`, que se passe-t-il pour une distribution qui comporte deux groupes bien distincts ?"
+        choices:
+          - text: Les deux groupes risquent d'être fondus dans les mêmes classes et de devenir invisibles.
+            correct: true
+          - text: Matplotlib ajoute automatiquement des classes.
+          - text: Les deux groupes sont affichés dans deux couleurs.
+          - text: Rien de particulier, 5 classes suffisent toujours.
+        explanation: Le nombre de classes change la lecture d'un histogramme ; essayez plusieurs valeurs en exploration.
+        review: explications
+      - type: single
+        prompt: "Quel argument passe-t-on à une fonction Seaborn pour dessiner dans un système d'axes existant ?"
+        choices:
+          - text: "`ax=ax`"
+            correct: true
+          - text: "`fig=fig`"
+          - text: "`axis=0`"
+          - text: "`subplot=ax`"
+        explanation: La plupart des fonctions Seaborn « au niveau des axes » acceptent `ax=` pour s'intégrer à une grille `subplots`.
+        review: code
+      - type: multiple
+        prompt: Quelles affirmations sur `fig.savefig` sont exactes ?
+        choices:
+          - text: "Le format est déduit de l'extension (`.png`, `.svg`, `.pdf`)."
+            correct: true
+          - text: "`dpi` règle la résolution des images matricielles."
+            correct: true
+          - text: "`bbox_inches=\"tight\"` retire les marges blanches superflues."
+            correct: true
+          - text: Une figure SVG perd en netteté quand on l'agrandit.
+        explanation: "Le SVG est vectoriel : il reste net à toutes les tailles, contrairement au PNG."
+        review: demo
+      - type: single
+        prompt: Un graphique montre douze catégories dans un camembert. Quelle amélioration proposer ?
+        choices:
+          - text: Un diagramme en barres trié, éventuellement avec une couleur d'accent.
+            correct: true
+          - text: Un camembert en 3D.
+          - text: Ajouter une légende de douze couleurs.
+          - text: Un nuage de points.
+        explanation: L'œil compare mal des angles proches ; des barres triées rendent la comparaison immédiate.
+        review: theorie
+      - type: truefalse
+        prompt: Le quartet d'Anscombe montre que des jeux de données aux statistiques identiques peuvent avoir des graphiques très différents.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: C'est pourquoi on visualise toujours ses données avant de se fier à des résumés chiffrés.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m01-c06-tp-dashboard
+    kind: tp
+    title: Le tableau de bord visuel d'une boutique
+    expected: "Tableau de bord enregistré : 4 graphiques"
+    estimated_hours: 2
+    context: |
+      La gérante d'une boutique en ligne veut un tableau de bord d'une page pour sa réunion mensuelle : évolution des ventes, meilleurs produits, répartition par canal et distribution des paniers (données fictives générées ci-dessous).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(2026)
+      n = 600
+      commandes = pd.DataFrame({
+          "date": pd.to_datetime("2026-07-01") + pd.to_timedelta(rng.integers(0, 184, n), unit="D"),
+          "produit": rng.choice(["Huile d'argan", "Dattes", "Thé vert", "Amlou", "Safran", "Savon noir"], n,
+                                p=[0.22, 0.25, 0.2, 0.15, 0.08, 0.1]),
+          "canal": rng.choice(["web", "boutique", "marketplace"], n, p=[0.5, 0.3, 0.2]),
+          "montant": rng.gamma(shape=4, scale=60, size=n).round(2),
+      })
+      print(commandes.shape, commandes["date"].min().date(), commandes["date"].max().date())
+      ```
+    objectives:
+      - Préparer les données de chaque graphique avec pandas
+      - Choisir le type de graphique adapté à chaque question
+      - Assembler une figure de plusieurs graphiques lisible et homogène
+    steps:
+      - title: Préparer les agrégats
+        instructions: |
+          Calculez le CA par mois, le CA par produit (trié), la part de chaque canal et conservez la série des montants.
+      - title: Évolution
+        instructions: |
+          En haut à gauche, une courbe du CA mensuel avec des marqueurs et un titre qui énonce la tendance.
+      - title: Produits
+        instructions: |
+          En haut à droite, des barres horizontales triées du CA par produit, avec une couleur d'accent sur le meilleur produit.
+      - title: Canaux
+        instructions: |
+          En bas à gauche, la part de chaque canal en barres (en %), avec les valeurs affichées.
+      - title: Paniers
+        instructions: |
+          En bas à droite, l'histogramme des montants avec la médiane en pointillés.
+      - title: Finitions et export
+        instructions: |
+          Titre général, bordures inutiles retirées, `tight_layout`, puis enregistrement en PNG (150 dpi).
+    deliverables:
+      - Le script `tableau_de_bord.py`
+      - L'image `tableau_de_bord.png`
+    criteria:
+      - {label: Pertinence du type de chaque graphique, points: 30}
+      - {label: Exactitude des agrégats représentés, points: 25}
+      - {label: Lisibilité (titres, axes, couleurs, ordre), points: 30}
+      - {label: Export et organisation du code, points: 15}
+    solution: |
+      **Résultat attendu** : une figure 2 × 2 enregistrée en PNG, dont chaque graphique répond à une question précise ; les dattes sont le produit au plus fort chiffre d'affaires.
+
+      ```python
+      import matplotlib.pyplot as plt
+
+      ACCENT, GRIS = "#2952E3", "#C7CCD6"
+      ca_mois = commandes.groupby(commandes["date"].dt.to_period("M"))["montant"].sum() / 1000
+      ca_produits = commandes.groupby("produit")["montant"].sum().sort_values()
+      parts_canal = commandes["canal"].value_counts(normalize=True).sort_values(ascending=False) * 100
+
+      fig, axes = plt.subplots(2, 2, figsize=(12, 8))
+      fig.suptitle("Boutique en ligne : second semestre 2026", fontsize=14, fontweight="bold")
+
+      ax = axes[0, 0]
+      ax.plot(ca_mois.index.strftime("%b"), ca_mois.values, marker="o", color=ACCENT)
+      ax.set_title("Chiffre d'affaires mensuel")
+      ax.set_ylabel("Milliers de MAD")
+      ax.set_ylim(0, ca_mois.max() * 1.2)
+
+      ax = axes[0, 1]
+      couleurs = [ACCENT if p == ca_produits.idxmax() else GRIS for p in ca_produits.index]
+      ax.barh(ca_produits.index, ca_produits.values / 1000, color=couleurs)
+      ax.set_title(f"{ca_produits.idxmax()} : premier produit en chiffre d'affaires")
+      ax.set_xlabel("Milliers de MAD")
+
+      ax = axes[1, 0]
+      barres = ax.bar(parts_canal.index, parts_canal.values, color=[ACCENT, GRIS, GRIS])
+      ax.bar_label(barres, fmt="%.0f %%")
+      ax.set_title("Répartition des commandes par canal")
+      ax.set_ylabel("% des commandes")
+
+      ax = axes[1, 1]
+      ax.hist(commandes["montant"], bins=25, color=ACCENT, edgecolor="white")
+      ax.axvline(commandes["montant"].median(), color="black", linestyle="--",
+                 label=f"Médiane : {commandes['montant'].median():.0f} MAD")
+      ax.set_title("Distribution du montant des commandes")
+      ax.set_xlabel("MAD")
+      ax.legend(frameon=False)
+
+      for ax in axes.flat:
+          ax.spines[["top", "right"]].set_visible(False)
+      fig.tight_layout()
+      fig.savefig("tableau_de_bord.png", dpi=150, bbox_inches="tight")
+      print(f"Tableau de bord enregistré : {len(fig.axes)} graphiques")
+      print("Produit en tête :", ca_produits.idxmax())
+      ```
+
+      **Explications**
+
+      - Les agrégats sont calculés **avant** le tracé : chaque graphique ne fait que les représenter.
+      - Le meilleur produit est repéré par `idxmax` et coloré automatiquement : si les données changent, la couleur suit.
+      - `ax.bar_label` ajoute les valeurs sur les barres sans calculer leurs positions à la main.
+      - Le même style (couleur d'accent, bordures retirées) est appliqué à tous les graphiques pour une page homogène.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m01-c06-projet-infographie
+    kind: projet
+    title: Infographie sur la qualité de l'air
+    expected: "Infographie enregistrée : 3 graphiques"
+    estimated_hours: 3
+    context: |
+      Une association environnementale vous demande une infographie claire sur la qualité de l'air dans quatre villes, à partir de relevés quotidiens de particules fines PM2.5 sur un an (données fictives générées ci-dessous ; seuil de référence journalier retenu : 15 µg/m³).
+
+      ```python-run
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(7)
+      jours = pd.date_range("2026-01-01", "2026-12-31", freq="D")
+      profils = {"Casablanca": (22, 7), "Rabat": (16, 5), "Marrakech": (19, 6), "Ifrane": (8, 3)}
+      lignes = []
+      for ville, (moyenne, ecart) in profils.items():
+          saison = 4 * np.cos(2 * np.pi * (jours.dayofyear - 15) / 365)      # plus de pollution en hiver
+          valeurs = np.clip(moyenne + saison + rng.normal(0, ecart, len(jours)), 1, None)
+          lignes.append(pd.DataFrame({"date": jours, "ville": ville, "pm25": valeurs.round(1)}))
+      air = pd.concat(lignes, ignore_index=True)
+      SEUIL = 15
+      print(air.shape)
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Un graphique de l'évolution mensuelle (moyenne par mois) des quatre villes, avec la ligne du seuil.
+      2. Un graphique du nombre de jours de dépassement du seuil par ville, trié, avec les valeurs affichées.
+      3. Un graphique qui compare les distributions des quatre villes (boîtes à moustaches ou violons).
+      4. Des titres qui énoncent chacun un message, une source et une note de lecture.
+      5. L'export en PNG et en SVG, et un court texte (5 lignes) qui accompagne l'infographie.
+
+      **Bonus** : un calendrier thermique (*heatmap* jour × mois) pour la ville la plus polluée.
+    objectives:
+      - Concevoir une communication visuelle à destination du grand public
+      - Choisir et justifier les représentations
+      - Produire des fichiers prêts à publier
+    deliverables:
+      - Le script ou notebook `infographie_air.py`
+      - Les fichiers `infographie_air.png` et `infographie_air.svg`
+      - Le texte d'accompagnement
+    criteria:
+      - {label: Clarté du message de chaque graphique, points: 35}
+      - {label: Pertinence des représentations, points: 25}
+      - {label: Exactitude des données représentées, points: 20}
+      - {label: Finition et export, points: 20}
+    solution: |
+      **Résultats de référence** : Casablanca dépasse le seuil le plus souvent, Ifrane presque jamais ; la pollution est plus forte en hiver dans toutes les villes.
+
+      ```python
+      import matplotlib.pyplot as plt
+      import seaborn as sns
+
+      ordre = air.groupby("ville")["pm25"].median().sort_values(ascending=False).index.tolist()
+      mensuel = air.groupby([air["date"].dt.month, "ville"])["pm25"].mean().unstack()[ordre]
+      depassements = (air.assign(depasse=air["pm25"] > SEUIL)
+                      .groupby("ville")["depasse"].sum().sort_values())
+
+      sns.set_theme(style="white")
+      fig, axes = plt.subplots(1, 3, figsize=(16, 5))
+      fig.suptitle("Particules fines PM2.5 en 2026 : l'hiver et les grandes villes concentrent la pollution",
+                   fontsize=13, fontweight="bold")
+
+      ax = axes[0]
+      for ville in ordre:
+          ax.plot(mensuel.index, mensuel[ville], marker="o", markersize=3, label=ville)
+      ax.axhline(SEUIL, color="crimson", linestyle="--", linewidth=1)
+      ax.text(12, SEUIL + 0.5, "seuil", color="crimson", ha="right")
+      ax.set_xticks(range(1, 13))
+      ax.set_title("Plus de particules en hiver")
+      ax.set_xlabel("Mois")
+      ax.set_ylabel("PM2.5 moyen (µg/m³)")
+      ax.legend(frameon=False, fontsize=8)
+
+      ax = axes[1]
+      couleurs = ["#2952E3" if v == depassements.idxmax() else "#C7CCD6" for v in depassements.index]
+      barres = ax.barh(depassements.index, depassements.values, color=couleurs)
+      ax.bar_label(barres, padding=3)
+      ax.set_title(f"{depassements.idxmax()} : {depassements.max()} jours au-dessus du seuil")
+      ax.set_xlabel("Jours de dépassement en 2026")
+
+      ax = axes[2]
+      sns.boxplot(data=air, x="ville", y="pm25", order=ordre, ax=ax, color="#93A3F5")
+      ax.axhline(SEUIL, color="crimson", linestyle="--", linewidth=1)
+      ax.set_title("Des écarts marqués entre villes")
+      ax.set_xlabel("")
+      ax.set_ylabel("PM2.5 quotidien (µg/m³)")
+
+      for ax in axes:
+          ax.spines[["top", "right"]].set_visible(False)
+      fig.text(0.01, -0.02, "Source : relevés fictifs à visée pédagogique. Seuil de référence journalier retenu : 15 µg/m³.",
+               fontsize=8, color="grey")
+      fig.tight_layout()
+      fig.savefig("infographie_air.png", dpi=150, bbox_inches="tight")
+      fig.savefig("infographie_air.svg", bbox_inches="tight")
+      print(f"Infographie enregistrée : {len(fig.axes)} graphiques")
+      print("Jours de dépassement :", depassements.sort_values(ascending=False).to_dict())
+      ```
+
+      **Points d'attention**
+
+      - Un même **ordre des villes** (par médiane décroissante) est utilisé dans les trois graphiques : le lecteur n'a pas à se réorienter.
+      - Le seuil apparaît dans deux graphiques, avec la même couleur et le même style.
+      - Les titres énoncent des constats (« Plus de particules en hiver ») plutôt que de décrire les axes.
+      - La source et la nature fictive des données sont indiquées sur la figure elle-même.

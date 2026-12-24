@@ -1,0 +1,965 @@
+# Module 1, chapitre 5 : pandas, manipuler des données tabulaires
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur pandas (sélection, groupby, jointures).
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-premier-dataframe
+    title: Premier DataFrame
+    difficulty: facile
+    objective: Construire un DataFrame à partir d'un dictionnaire et lire ses caractéristiques.
+    statement: |
+      1. Construisez le DataFrame `df` à partir du dictionnaire `donnees`.
+      2. Récupérez `nb_lignes` et `nb_colonnes` à partir de `df.shape`.
+      3. Calculez `prix_moyen`, la moyenne de la colonne `prix`, arrondie à 2 décimales.
+      4. Calculez `valeur_stock`, la somme de `prix × stock` sur tous les produits.
+    starter_code: |
+      import pandas as pd
+
+      donnees = {
+          "produit": ["Thé vert", "Amlou", "Savon noir", "Dattes", "Ghassoul"],
+          "prix": [45.0, 85.0, 25.0, 120.0, 30.0],
+          "stock": [12, 0, 40, 18, 25],
+      }
+
+      df = None
+      nb_lignes, nb_colonnes = 0, 0
+      prix_moyen = None
+      valeur_stock = None
+      print(df, nb_lignes, nb_colonnes, prix_moyen, valeur_stock)
+    hints:
+      - "`pd.DataFrame(donnees)` crée une colonne par clé du dictionnaire."
+      - "`df.shape` est un tuple (lignes, colonnes) que l'on peut déballer."
+      - "`(df[\"prix\"] * df[\"stock\"]).sum()` multiplie les colonnes ligne à ligne puis additionne."
+    solution: |
+      import pandas as pd
+
+      donnees = {
+          "produit": ["Thé vert", "Amlou", "Savon noir", "Dattes", "Ghassoul"],
+          "prix": [45.0, 85.0, 25.0, 120.0, 30.0],
+          "stock": [12, 0, 40, 18, 25],
+      }
+
+      df = pd.DataFrame(donnees)
+      nb_lignes, nb_colonnes = df.shape
+      prix_moyen = round(df["prix"].mean(), 2)
+      valeur_stock = (df["prix"] * df["stock"]).sum()
+      print(df, nb_lignes, nb_colonnes, prix_moyen, valeur_stock)
+    explanations:
+      1: "Import de pandas sous son alias conventionnel pd."
+      3: "Un dictionnaire dont chaque clé deviendra une colonne."
+      4: "Colonne de textes."
+      5: "Colonne de décimaux."
+      6: "Colonne d'entiers."
+      7: "Fin du dictionnaire."
+      9: "Le constructeur crée un DataFrame de 5 lignes et 3 colonnes, avec un index de 0 à 4."
+      10: "shape vaut (5, 3), déballé en deux variables."
+      11: "mean calcule la moyenne de la colonne, 61.0."
+      12: "Multiplication colonne par colonne puis somme, soit 4450.0."
+      13: "Affichage de contrôle."
+    check: |
+      import pandas as pd
+      assert isinstance(df, pd.DataFrame), "df doit être un DataFrame."
+      assert list(df.columns) == ["produit", "prix", "stock"], f"Colonnes : {list(df.columns)}."
+      assert (nb_lignes, nb_colonnes) == (5, 3), f"Dimensions : {nb_lignes} × {nb_colonnes}."
+      assert prix_moyen == 61.0, f"prix_moyen vaut {prix_moyen} au lieu de 61.0."
+      assert valeur_stock == 4450.0, f"valeur_stock vaut {valeur_stock} au lieu de 4450.0."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-loc-iloc
+    title: Sélectionner avec loc et iloc
+    difficulty: facile
+    objective: Distinguer la sélection par étiquettes de la sélection par positions.
+    statement: |
+      Le DataFrame `df` est indexé par le nom du produit.
+
+      1. `prix_amlou` : le prix de l'amlou, avec `loc`.
+      2. `trois_premiers` : les trois premières lignes et seulement la colonne `prix`, avec `iloc` (une `Series`).
+      3. `cosmetiques` : la **liste** des noms des produits de la catégorie `"cosmétique"`, dans l'ordre du tableau.
+    starter_code: |
+      import pandas as pd
+
+      df = pd.DataFrame({
+          "produit": ["Thé vert", "Amlou", "Savon noir", "Dattes", "Ghassoul", "Huile d'argan"],
+          "categorie": ["épicerie", "épicerie", "cosmétique", "fruits secs", "cosmétique", "cosmétique"],
+          "prix": [45.0, 85.0, 25.0, 120.0, 30.0, 95.5],
+      }).set_index("produit")
+
+      prix_amlou = None
+      trois_premiers = None
+      cosmetiques = []
+      print(prix_amlou, trois_premiers, cosmetiques, sep="\n")
+    hints:
+      - "`df.loc[\"Amlou\", \"prix\"]` lit une cellule par son étiquette de ligne et son nom de colonne."
+      - "Avec `iloc`, la colonne `prix` est à la position 1 : `df.iloc[0:3, 1]`."
+      - "Un masque sur la colonne `categorie`, puis `.index.tolist()` donne les noms (l'index)."
+    solution: |
+      import pandas as pd
+
+      df = pd.DataFrame({
+          "produit": ["Thé vert", "Amlou", "Savon noir", "Dattes", "Ghassoul", "Huile d'argan"],
+          "categorie": ["épicerie", "épicerie", "cosmétique", "fruits secs", "cosmétique", "cosmétique"],
+          "prix": [45.0, 85.0, 25.0, 120.0, 30.0, 95.5],
+      }).set_index("produit")
+
+      prix_amlou = df.loc["Amlou", "prix"]
+      trois_premiers = df.iloc[0:3, 1]
+      cosmetiques = df[df["categorie"] == "cosmétique"].index.tolist()
+      print(prix_amlou, trois_premiers, cosmetiques, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Construction du DataFrame."
+      4: "Les noms de produits."
+      5: "Leur catégorie."
+      6: "Leur prix."
+      7: "set_index fait de la colonne produit l'index du tableau ; les noms deviennent les étiquettes des lignes."
+      9: "loc sélectionne par étiquettes, ligne Amlou et colonne prix."
+      10: "iloc sélectionne par positions, lignes 0 à 2 (3 exclu) et colonne en position 1."
+      11: "Le masque garde les lignes cosmétiques ; leur index contient les noms, convertis en liste."
+      12: "Affichage de contrôle."
+    check: |
+      import pandas as pd
+      assert prix_amlou == 85.0, f"prix_amlou vaut {prix_amlou}."
+      assert isinstance(trois_premiers, pd.Series), "trois_premiers doit être une Series (une seule colonne)."
+      assert trois_premiers.tolist() == [45.0, 85.0, 25.0], f"trois_premiers vaut {trois_premiers.tolist()}."
+      assert cosmetiques == ["Savon noir", "Ghassoul", "Huile d'argan"], f"cosmetiques vaut {cosmetiques}."
+      assert "iloc" in _code_ and "loc[" in _code_, "Utilisez loc et iloc."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-filtres
+    title: Filtrer des commandes
+    difficulty: facile
+    objective: Combiner plusieurs conditions pour filtrer les lignes d'un DataFrame.
+    statement: |
+      1. `rabat_300` : les commandes de **Rabat** d'un montant **strictement supérieur à 300**.
+      2. `ids_rabat_300` : la liste de leurs identifiants.
+      3. `nb_thé_ou_epicerie` : le nombre de commandes dont la catégorie est `"thé"` **ou** `"épicerie"` (utilisez `isin`).
+    starter_code: |
+      import pandas as pd
+
+      commandes = pd.DataFrame({
+          "id": [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008],
+          "ville": ["Rabat", "Fès", "Rabat", "Agadir", "Rabat", "Fès", "Rabat", "Tanger"],
+          "categorie": ["thé", "cosmétique", "épicerie", "thé", "cosmétique", "épicerie", "thé", "épicerie"],
+          "montant": [180.0, 420.0, 640.0, 310.0, 255.0, 120.0, 880.0, 470.0],
+      })
+
+      rabat_300 = None
+      ids_rabat_300 = []
+      nb_thé_ou_epicerie = 0
+      print(rabat_300, ids_rabat_300, nb_thé_ou_epicerie, sep="\n")
+    hints:
+      - "Deux conditions : `(commandes[\"ville\"] == \"Rabat\") & (commandes[\"montant\"] > 300)`."
+      - "`rabat_300[\"id\"].tolist()` extrait les identifiants."
+      - "`commandes[\"categorie\"].isin([\"thé\", \"épicerie\"]).sum()` compte les lignes correspondantes."
+    solution: |
+      import pandas as pd
+
+      commandes = pd.DataFrame({
+          "id": [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008],
+          "ville": ["Rabat", "Fès", "Rabat", "Agadir", "Rabat", "Fès", "Rabat", "Tanger"],
+          "categorie": ["thé", "cosmétique", "épicerie", "thé", "cosmétique", "épicerie", "thé", "épicerie"],
+          "montant": [180.0, 420.0, 640.0, 310.0, 255.0, 120.0, 880.0, 470.0],
+      })
+
+      rabat_300 = commandes[(commandes["ville"] == "Rabat") & (commandes["montant"] > 300)]
+      ids_rabat_300 = rabat_300["id"].tolist()
+      nb_thé_ou_epicerie = int(commandes["categorie"].isin(["thé", "épicerie"]).sum())
+      print(rabat_300, ids_rabat_300, nb_thé_ou_epicerie, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Huit commandes fictives."
+      4: "Identifiants."
+      5: "Ville de livraison."
+      6: "Catégorie principale."
+      7: "Montant de la commande."
+      8: "Fin du DataFrame."
+      10: "Deux masques combinés avec & ; chaque condition est entre parenthèses."
+      11: "Les identifiants des lignes retenues, 1003 et 1007."
+      12: "isin teste l'appartenance à une liste ; la somme compte les True, soit 6."
+      13: "Affichage de contrôle."
+    check: |
+      import pandas as pd
+      assert isinstance(rabat_300, pd.DataFrame) and len(rabat_300) == 2, "rabat_300 doit contenir 2 commandes."
+      assert ids_rabat_300 == [1003, 1007], f"ids_rabat_300 vaut {ids_rabat_300}."
+      assert nb_thé_ou_epicerie == 6, f"nb_thé_ou_epicerie vaut {nb_thé_ou_epicerie} au lieu de 6."
+      assert "isin" in _code_, "Utilisez isin pour tester plusieurs catégories."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-colonnes-calculees
+    title: Créer et nettoyer des colonnes
+    difficulty: intermediaire
+    objective: Créer des colonnes calculées et utiliser les accesseurs .str et .dt.
+    statement: |
+      Complétez le DataFrame `ventes` :
+
+      1. `ville` : nettoyée (espaces retirés, première lettre en majuscule et le reste en minuscules) avec `.str`.
+      2. `date` : convertie en dates avec `pd.to_datetime` (format jour/mois/année).
+      3. `mois` : le numéro du mois de la date, avec `.dt`.
+      4. `ca` : quantité × prix.
+      5. `ca_par_ville` : le chiffre d'affaires par ville nettoyée (une `Series` indexée par ville).
+    starter_code: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "date": ["03/10/2026", "15/10/2026", "02/11/2026", "20/11/2026", "05/12/2026"],
+          "ville": [" rabat", "FÈS ", "Rabat", "fès", " AGADIR "],
+          "quantite": [12, 5, 8, 20, 10],
+          "prix": [45.0, 85.0, 95.5, 45.0, 120.0],
+      })
+
+      ca_par_ville = None
+      print(ventes, ca_par_ville, sep="\n")
+    hints:
+      - "`ventes[\"ville\"].str.strip().str.capitalize()` enchaîne deux méthodes de texte."
+      - "`pd.to_datetime(ventes[\"date\"], format=\"%d/%m/%Y\")` puis `ventes[\"date\"].dt.month`."
+      - "`ventes.groupby(\"ville\")[\"ca\"].sum()` donne le chiffre d'affaires par ville."
+    solution: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "date": ["03/10/2026", "15/10/2026", "02/11/2026", "20/11/2026", "05/12/2026"],
+          "ville": [" rabat", "FÈS ", "Rabat", "fès", " AGADIR "],
+          "quantite": [12, 5, 8, 20, 10],
+          "prix": [45.0, 85.0, 95.5, 45.0, 120.0],
+      })
+
+      ventes["ville"] = ventes["ville"].str.strip().str.capitalize()
+      ventes["date"] = pd.to_datetime(ventes["date"], format="%d/%m/%Y")
+      ventes["mois"] = ventes["date"].dt.month
+      ventes["ca"] = ventes["quantite"] * ventes["prix"]
+      ca_par_ville = ventes.groupby("ville")["ca"].sum()
+      print(ventes, ca_par_ville, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Des ventes au format brut."
+      4: "Dates au format jour/mois/année, stockées comme texte."
+      5: "Villes mal saisies (espaces, majuscules)."
+      6: "Quantités vendues."
+      7: "Prix unitaires."
+      8: "Fin du DataFrame."
+      10: "strip retire les espaces, capitalize met la première lettre en majuscule et le reste en minuscules ; FÈS devient Fès."
+      11: "to_datetime convertit le texte en dates ; le format explicite évite toute confusion entre jour et mois."
+      12: "L'accesseur dt donne accès aux composantes de la date, ici le mois."
+      13: "Colonne calculée, élément par élément."
+      14: "Agrégation par ville une fois les noms harmonisés."
+      15: "Affichage de contrôle."
+    check: |
+      import pandas as pd
+      assert ventes["ville"].tolist() == ["Rabat", "Fès", "Rabat", "Fès", "Agadir"], f"Villes : {ventes['ville'].tolist()}."
+      assert pd.api.types.is_datetime64_any_dtype(ventes["date"]), "La colonne date doit être de type date."
+      assert "mois" in ventes and ventes["mois"].tolist() == [10, 10, 11, 11, 12], "La colonne mois est incorrecte."
+      assert "ca" in ventes and ventes["ca"].tolist() == [540.0, 425.0, 764.0, 900.0, 1200.0], "La colonne ca est incorrecte."
+      assert ca_par_ville is not None and ca_par_ville.to_dict() == {"Agadir": 1200.0, "Fès": 1325.0, "Rabat": 1304.0}, f"ca_par_ville : {ca_par_ville}."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-groupby-agg
+    title: Un résumé par magasin
+    difficulty: intermediaire
+    objective: Agréger avec groupby et des agrégations nommées, puis trier le résultat.
+    statement: |
+      Construisez `resume`, un DataFrame indexé par magasin, avec les colonnes :
+
+      - `ca` : la somme des montants ;
+      - `tickets` : le nombre de ventes ;
+      - `panier_moyen` : le montant moyen, arrondi à 1 décimale ;
+
+      trié par `ca` **décroissant**. Récupérez ensuite `meilleur`, le nom du premier magasin.
+    starter_code: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "magasin": ["Rabat", "Fès", "Rabat", "Agadir", "Fès", "Rabat", "Agadir", "Fès", "Tanger"],
+          "montant": [540, 425, 750, 405, 300, 960, 280, 615, 520],
+      })
+
+      resume = None
+      meilleur = None
+      print(resume, meilleur, sep="\n")
+    hints:
+      - "`ventes.groupby(\"magasin\").agg(ca=(\"montant\", \"sum\"), ...)` crée des colonnes nommées."
+      - "Les fonctions d'agrégation s'écrivent en texte : `\"sum\"`, `\"count\"`, `\"mean\"`."
+      - "`.sort_values(\"ca\", ascending=False)` puis `resume.index[0]` ; arrondissez avec `.round({\"panier_moyen\": 1})`."
+    solution: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "magasin": ["Rabat", "Fès", "Rabat", "Agadir", "Fès", "Rabat", "Agadir", "Fès", "Tanger"],
+          "montant": [540, 425, 750, 405, 300, 960, 280, 615, 520],
+      })
+
+      resume = (ventes
+                .groupby("magasin")
+                .agg(ca=("montant", "sum"), tickets=("montant", "count"), panier_moyen=("montant", "mean"))
+                .round({"panier_moyen": 1})
+                .sort_values("ca", ascending=False))
+      meilleur = resume.index[0]
+      print(resume, meilleur, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Neuf ventes réparties sur quatre magasins."
+      4: "Le magasin de chaque vente."
+      5: "Le montant de chaque vente."
+      6: "Fin du DataFrame."
+      8: "Les parenthèses permettent d'écrire une méthode par ligne."
+      9: "On sépare les lignes en un groupe par magasin."
+      10: "Trois agrégations nommées, chacune sous la forme nouvelle_colonne=(colonne_source, fonction)."
+      11: "Arrondi de la seule colonne panier_moyen."
+      12: "Tri par chiffre d'affaires décroissant."
+      13: "Le magasin est l'index du résumé ; le premier est le meilleur, Rabat."
+      14: "Affichage de contrôle."
+    check: |
+      import pandas as pd
+      assert isinstance(resume, pd.DataFrame), "resume doit être un DataFrame."
+      assert list(resume.columns) == ["ca", "tickets", "panier_moyen"], f"Colonnes : {list(resume.columns)}."
+      assert resume.index.tolist() == ["Rabat", "Fès", "Agadir", "Tanger"], f"Ordre des magasins : {resume.index.tolist()}."
+      assert resume.loc["Rabat"].tolist() == [2250, 3, 750.0], f"Ligne Rabat : {resume.loc['Rabat'].tolist()}."
+      assert resume.loc["Fès", "panier_moyen"] == 446.7, "Le panier moyen doit être arrondi à 1 décimale."
+      assert meilleur == "Rabat", f"meilleur vaut {meilleur}."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-pivot-table
+    title: Un tableau croisé dynamique
+    difficulty: intermediaire
+    objective: Croiser deux dimensions avec pivot_table et calculer des parts en ligne.
+    statement: |
+      1. `tableau` : un tableau croisé avec les villes en lignes, les catégories en colonnes et la **somme** des montants dans les cellules (0 en l'absence de vente).
+      2. `total_villes` : le total de chaque ville (une `Series`).
+      3. `parts` : la part de chaque catégorie dans le total de **sa ville**, arrondie à 2 décimales (chaque ligne de `parts` fait 1).
+    starter_code: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "ville": ["Rabat", "Rabat", "Fès", "Fès", "Rabat", "Agadir", "Fès", "Agadir"],
+          "categorie": ["thé", "cosmétique", "thé", "épicerie", "épicerie", "thé", "thé", "cosmétique"],
+          "montant": [300, 200, 150, 250, 500, 400, 100, 100],
+      })
+
+      tableau = None
+      total_villes = None
+      parts = None
+      print(tableau, total_villes, parts, sep="\n")
+    hints:
+      - "`pd.pivot_table(ventes, index=\"ville\", columns=\"categorie\", values=\"montant\", aggfunc=\"sum\", fill_value=0)`."
+      - "`tableau.sum(axis=1)` additionne les colonnes de chaque ligne."
+      - "`tableau.div(total_villes, axis=0)` divise chaque ligne par le total de sa ville."
+    solution: |
+      import pandas as pd
+
+      ventes = pd.DataFrame({
+          "ville": ["Rabat", "Rabat", "Fès", "Fès", "Rabat", "Agadir", "Fès", "Agadir"],
+          "categorie": ["thé", "cosmétique", "thé", "épicerie", "épicerie", "thé", "thé", "cosmétique"],
+          "montant": [300, 200, 150, 250, 500, 400, 100, 100],
+      })
+
+      tableau = pd.pivot_table(ventes, index="ville", columns="categorie", values="montant",
+                               aggfunc="sum", fill_value=0)
+      total_villes = tableau.sum(axis=1)
+      parts = tableau.div(total_villes, axis=0).round(2)
+      print(tableau, total_villes, parts, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Huit ventes."
+      4: "La ville de chaque vente."
+      5: "Sa catégorie."
+      6: "Son montant."
+      7: "Fin du DataFrame."
+      9: "Les villes deviennent les lignes, les catégories les colonnes, et chaque cellule additionne les montants correspondants."
+      10: "fill_value=0 remplace les combinaisons sans vente (NaN) par 0."
+      11: "axis=1 additionne les colonnes de chaque ligne, ce qui donne le total de chaque ville."
+      12: "div avec axis=0 aligne le diviseur sur les lignes, chaque ville est divisée par son propre total."
+      13: "Affichage de contrôle."
+    check: |
+      import pandas as pd
+      assert isinstance(tableau, pd.DataFrame) and tableau.shape == (3, 3), "tableau doit croiser 3 villes et 3 catégories."
+      assert tableau.loc["Fès"].to_dict() == {"cosmétique": 0, "thé": 250, "épicerie": 250}, f"Ligne Fès : {tableau.loc['Fès'].to_dict()}."
+      assert total_villes is not None and total_villes.to_dict() == {"Agadir": 500, "Fès": 500, "Rabat": 1000}, f"total_villes : {total_villes}."
+      assert parts is not None and parts.loc["Rabat"].tolist() == [0.2, 0.3, 0.5], f"Parts de Rabat : {parts.loc['Rabat'].tolist()}."
+      assert (parts.sum(axis=1).round(2) == 1).all(), "Chaque ligne de parts doit faire 1."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-merge-controle
+    title: Une jointure contrôlée
+    difficulty: avance
+    objective: Joindre deux tables, détecter les clés sans correspondance et agréger le résultat.
+    statement: |
+      1. `enrichi` : joignez `transactions` et `produits` sur `ref` en **conservant toutes les transactions**, avec `indicator=True`.
+      2. `inconnues` : la liste triée et **sans doublon** des références absentes du référentiel produits.
+      3. Ajoutez à `enrichi` la colonne `ca` (quantité × prix).
+      4. `ca_categories` : le chiffre d'affaires par catégorie (les références inconnues, sans catégorie, sont ignorées), trié par valeur décroissante.
+    starter_code: |
+      import pandas as pd
+
+      transactions = pd.DataFrame({
+          "ref": ["P1", "P2", "P1", "P9", "P3", "P2", "P9", "P4"],
+          "quantite": [3, 1, 2, 5, 4, 2, 1, 6],
+      })
+      produits = pd.DataFrame({
+          "ref": ["P1", "P2", "P3", "P4"],
+          "categorie": ["thé", "épicerie", "cosmétique", "thé"],
+          "prix": [45.0, 85.0, 25.0, 30.0],
+      })
+
+      enrichi = None
+      inconnues = []
+      ca_categories = None
+      print(enrichi, inconnues, ca_categories, sep="\n")
+    hints:
+      - "`transactions.merge(produits, on=\"ref\", how=\"left\", indicator=True)` ajoute la colonne `_merge`."
+      - "Les lignes sans correspondance ont `_merge == \"left_only\"` ; `sorted(set(...))` supprime les doublons et trie."
+      - "`groupby(\"categorie\")` ignore les catégories manquantes ; terminez par `sort_values(ascending=False)`."
+    solution: |
+      import pandas as pd
+
+      transactions = pd.DataFrame({
+          "ref": ["P1", "P2", "P1", "P9", "P3", "P2", "P9", "P4"],
+          "quantite": [3, 1, 2, 5, 4, 2, 1, 6],
+      })
+      produits = pd.DataFrame({
+          "ref": ["P1", "P2", "P3", "P4"],
+          "categorie": ["thé", "épicerie", "cosmétique", "thé"],
+          "prix": [45.0, 85.0, 25.0, 30.0],
+      })
+
+      enrichi = transactions.merge(produits, on="ref", how="left", indicator=True)
+      inconnues = sorted(set(enrichi.loc[enrichi["_merge"] == "left_only", "ref"]))
+      enrichi["ca"] = enrichi["quantite"] * enrichi["prix"]
+      ca_categories = enrichi.groupby("categorie")["ca"].sum().sort_values(ascending=False)
+      print(enrichi, inconnues, ca_categories, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Les transactions, identifiées par une référence produit."
+      4: "Les références vendues ; P9 n'existe pas dans le référentiel."
+      5: "Les quantités."
+      6: "Fin du premier DataFrame."
+      7: "Le référentiel des produits."
+      8: "Les références connues."
+      9: "La catégorie de chaque produit."
+      10: "Le prix de chaque produit."
+      11: "Fin du référentiel."
+      13: "how=\"left\" conserve toutes les transactions ; indicator=True ajoute la colonne _merge (both ou left_only)."
+      14: "On sélectionne les références des lignes sans correspondance ; set supprime les doublons et sorted trie."
+      15: "Pour les références inconnues, le prix vaut NaN, donc le ca aussi."
+      16: "groupby écarte les catégories manquantes ; on additionne puis on trie du plus grand au plus petit."
+      17: "Affichage de contrôle."
+    check: |
+      import pandas as pd
+      assert isinstance(enrichi, pd.DataFrame) and len(enrichi) == 8, "enrichi doit conserver les 8 transactions (jointure left)."
+      assert "_merge" in enrichi, "Ajoutez indicator=True à la jointure."
+      assert inconnues == ["P9"], f"inconnues vaut {inconnues}."
+      assert ca_categories is not None and ca_categories.to_dict() == {"thé": 405.0, "épicerie": 255.0, "cosmétique": 100.0}, f"ca_categories : {ca_categories}."
+      assert ca_categories.index.tolist() == ["thé", "épicerie", "cosmétique"], "Triez par chiffre d'affaires décroissant."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-transform-rang
+    title: Comparer chaque ligne à son groupe
+    difficulty: avance
+    objective: Utiliser transform, rank et idxmax pour des analyses intra-groupe.
+    statement: |
+      Pour chaque commande du DataFrame `commandes` :
+
+      1. `part_client` : la part de la commande dans le total **de son client**, arrondie à 2 décimales (utilisez `transform`).
+      2. `rang` : le rang de la commande parmi celles de son client, 1 pour la plus grosse (entier).
+
+      Puis construisez `meilleures`, la liste des identifiants de la plus grosse commande de chaque client, **triée par client** (utilisez `idxmax`).
+    starter_code: |
+      import pandas as pd
+
+      commandes = pd.DataFrame({
+          "id": [1, 2, 3, 4, 5, 6, 7, 8],
+          "client": ["Sara", "Mehdi", "Sara", "Ines", "Mehdi", "Sara", "Ines", "Mehdi"],
+          "montant": [200.0, 150.0, 500.0, 320.0, 450.0, 300.0, 80.0, 400.0],
+      })
+
+      meilleures = []
+      print(commandes, meilleures, sep="\n")
+    hints:
+      - "`commandes.groupby(\"client\")[\"montant\"].transform(\"sum\")` renvoie le total du client sur chaque ligne."
+      - "`groupby(\"client\")[\"montant\"].rank(ascending=False)` classe à l'intérieur de chaque groupe ; convertissez avec `.astype(int)`."
+      - "`groupby(\"client\")[\"montant\"].idxmax()` renvoie l'index de la ligne maximale de chaque client, que `loc` transforme en identifiants."
+    solution: |
+      import pandas as pd
+
+      commandes = pd.DataFrame({
+          "id": [1, 2, 3, 4, 5, 6, 7, 8],
+          "client": ["Sara", "Mehdi", "Sara", "Ines", "Mehdi", "Sara", "Ines", "Mehdi"],
+          "montant": [200.0, 150.0, 500.0, 320.0, 450.0, 300.0, 80.0, 400.0],
+      })
+
+      total_client = commandes.groupby("client")["montant"].transform("sum")
+      commandes["part_client"] = (commandes["montant"] / total_client).round(2)
+      commandes["rang"] = commandes.groupby("client")["montant"].rank(ascending=False).astype(int)
+      positions = commandes.groupby("client")["montant"].idxmax()
+      meilleures = commandes.loc[positions, "id"].tolist()
+      print(commandes, meilleures, sep="\n")
+    explanations:
+      1: "Import de pandas."
+      3: "Huit commandes de trois clients."
+      4: "Identifiants."
+      5: "Client de chaque commande."
+      6: "Montants."
+      7: "Fin du DataFrame."
+      9: "transform calcule le total de chaque client et le renvoie aligné sur les 8 lignes d'origine."
+      10: "Division ligne à ligne, puis arrondi."
+      11: "rank classe les montants à l'intérieur de chaque client ; ascending=False donne le rang 1 au plus gros."
+      12: "idxmax renvoie, pour chaque client (trié par ordre alphabétique), l'index de sa plus grosse commande."
+      13: "loc lit l'identifiant de ces lignes, soit [4, 5, 3] pour Ines, Mehdi et Sara."
+      14: "Affichage de contrôle."
+    check: |
+      assert "part_client" in commandes and commandes["part_client"].tolist() == [0.2, 0.15, 0.5, 0.8, 0.45, 0.3, 0.2, 0.4], f"part_client : {commandes.get('part_client')}."
+      assert "rang" in commandes and commandes["rang"].tolist() == [3, 3, 1, 1, 1, 2, 2, 2], f"rang : {commandes.get('rang')}."
+      assert meilleures == [4, 5, 3], f"meilleures vaut {meilleures} au lieu de [4, 5, 3]."
+      assert "transform" in _code_ and "idxmax" in _code_, "Utilisez transform et idxmax."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Qu'est-ce qu'un DataFrame ?
+        choices:
+          - text: Un ensemble de colonnes (Series) qui partagent le même index.
+            correct: true
+          - text: Une liste de listes sans étiquettes.
+          - text: Un tableau NumPy dont toutes les valeurs ont le même type.
+          - text: Un fichier CSV ouvert en mémoire.
+        explanation: >-
+          Chaque colonne d'un DataFrame est une Series avec son propre type ; toutes partagent l'index des lignes.
+        review: theorie
+      - type: single
+        prompt: "Quelle méthode affiche les types des colonnes et le nombre de valeurs non nulles ?"
+        choices:
+          - text: "`df.info()`"
+            correct: true
+          - text: "`df.describe()`"
+          - text: "`df.head()`"
+          - text: "`df.shape`"
+        explanation: "`describe()` donne des statistiques, `head()` les premières lignes et `shape` les dimensions."
+        review: theorie
+      - type: single
+        prompt: Pour `df` indexé de 0 à 9, combien de lignes renvoie `df.loc[2:5]` ?
+        choices:
+          - text: "4"
+            correct: true
+          - text: "3"
+          - text: "5"
+          - text: "6"
+        explanation: >-
+          Avec `loc`, la borne de fin est **incluse** : lignes 2, 3, 4 et 5. `df.iloc[2:5]` en renverrait 3.
+        review: theorie
+      - type: single
+        prompt: Que produit `df.groupby("ville")["montant"].sum()` ?
+        choices:
+          - text: Une Series indexée par ville contenant la somme des montants de chaque ville.
+            correct: true
+          - text: La somme totale de la colonne montant.
+          - text: Un DataFrame avec une ligne par vente.
+          - text: La liste des villes distinctes.
+        explanation: Le groupby sépare les lignes par ville, additionne les montants de chaque groupe, puis combine les résultats.
+        review: theorie
+      - type: single
+        prompt: Quelle jointure conserve toutes les lignes de la table de gauche, même sans correspondance ?
+        choices:
+          - text: "`how=\"left\"`"
+            correct: true
+          - text: "`how=\"inner\"`"
+          - text: "`how=\"right\"`"
+          - text: "`how=\"cross\"`"
+        explanation: Les colonnes venant de la table de droite valent alors NaN pour les lignes sans correspondance.
+        review: theorie
+      - type: truefalse
+        prompt: "`df[df[\"prix\"] > 50][\"stock\"] = 0` est la bonne façon de modifier le stock des produits chers."
+        choices:
+          - text: Vrai
+          - text: Faux
+            correct: true
+        explanation: >-
+          Cette écriture modifie une copie temporaire. Il faut écrire `df.loc[df["prix"] > 50, "stock"] = 0`.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          s = pd.Series([10, 20, 30], index=["a", "b", "c"])
+          print(s["b"] + s.iloc[2])
+        choices:
+          - text: "`50`"
+            correct: true
+          - text: "`40`"
+          - text: "`30`"
+          - text: Une erreur
+        explanation: "`s[\"b\"]` vaut 20 (par étiquette) et `s.iloc[2]` vaut 30 (par position)."
+        review: theorie
+      - type: single
+        prompt: Pourquoi une colonne d'entiers devient-elle `float64` quand elle contient une valeur manquante ?
+        choices:
+          - text: Parce que NaN est une valeur décimale ; un tableau d'entiers NumPy ne peut pas le représenter.
+            correct: true
+          - text: Parce que pandas convertit toujours les nombres en décimaux.
+          - text: Parce que le fichier CSV contenait des virgules.
+          - text: Ce n'est jamais le cas.
+        explanation: "`np.nan` est un float. pandas propose aussi le type `Int64` (avec majuscule) qui accepte les valeurs manquantes."
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          df = pd.DataFrame({"x": [5, 3, 8, 1]})
+          print(df.iloc[1:3]["x"].tolist())
+        choices:
+          - text: "`[3, 8]`"
+            correct: true
+          - text: "`[3, 8, 1]`"
+          - text: "`[5, 3]`"
+          - text: "`[5, 3, 8]`"
+        explanation: "`iloc` utilise des positions et exclut la borne de fin : positions 1 et 2."
+        review: theorie
+      - type: single
+        prompt: "Quelle écriture filtre les lignes dont la ville est Rabat **et** le montant dépasse 100 ?"
+        choices:
+          - text: "`df[(df[\"ville\"] == \"Rabat\") & (df[\"montant\"] > 100)]`"
+            correct: true
+          - text: "`df[df[\"ville\"] == \"Rabat\" and df[\"montant\"] > 100]`"
+          - text: "`df[df[\"ville\"] == \"Rabat\" & df[\"montant\"] > 100]`"
+          - text: "`df.loc[\"Rabat\", \"montant\" > 100]`"
+        explanation: >-
+          Les masques se combinent avec `&` et chaque condition doit être entre parenthèses. `and` lève une
+          erreur ambiguë sur une Series.
+        review: theorie
+      - type: single
+        prompt: Que contient la colonne créée par `df["mois"] = df["date"].dt.month` ?
+        choices:
+          - text: Le numéro du mois (1 à 12) de chaque date.
+            correct: true
+          - text: Le nom du mois en toutes lettres.
+          - text: Le nombre de jours du mois.
+          - text: Le premier jour du mois.
+        explanation: L'accesseur `.dt` expose les composantes d'une colonne de dates ; `month` renvoie un entier.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import pandas as pd
+          df = pd.DataFrame({"g": ["a", "b", "a", "b", "a"], "v": [1, 2, 3, 4, 5]})
+          print(df.groupby("g")["v"].agg(["sum", "count"]).loc["a"].tolist())
+        choices:
+          - text: "`[9, 3]`"
+            correct: true
+          - text: "`[6, 2]`"
+          - text: "`[15, 5]`"
+          - text: "`[3, 9]`"
+        explanation: "Le groupe « a » contient 1, 3 et 5 : somme 9, effectif 3."
+        review: theorie
+      - type: single
+        prompt: "Quelle est la différence entre `agg` et `transform` après un `groupby` ?"
+        choices:
+          - text: "`agg` renvoie une ligne par groupe, `transform` une valeur par ligne d'origine."
+            correct: true
+          - text: "`transform` ne fonctionne qu'avec des textes."
+          - text: "`agg` modifie le DataFrame d'origine, `transform` non."
+          - text: Il n'y a aucune différence.
+        explanation: >-
+          `transform` diffuse le résultat du groupe sur chacune de ses lignes : idéal pour comparer une ligne à son groupe.
+        review: explications
+      - type: single
+        prompt: "Une table `commandes` (100 lignes) est jointe à `clients` avec `how=\"inner\"`. Le résultat a 92 lignes. Que peut-on en déduire ?"
+        choices:
+          - text: 8 commandes concernent des clients absents de la table clients.
+            correct: true
+          - text: 8 clients n'ont passé aucune commande.
+          - text: La jointure a échoué.
+          - text: 8 commandes sont en double.
+        explanation: >-
+          Une jointure interne élimine les commandes sans correspondance (en supposant un client par identifiant).
+          Une jointure `left` avec `indicator=True` permettrait de les identifier.
+        review: explications
+      - type: single
+        prompt: Que fait `df.melt(id_vars="magasin", var_name="mois", value_name="ca")` ?
+        choices:
+          - text: Il passe du format large (un mois par colonne) au format long (une ligne par magasin et par mois).
+            correct: true
+          - text: Il fusionne deux DataFrames sur la colonne magasin.
+          - text: Il supprime les colonnes mois et ca.
+          - text: Il trie le tableau par magasin.
+        explanation: "`melt` « fait fondre » les colonnes en lignes ; `pivot` fait l'opération inverse."
+        review: explications
+      - type: multiple
+        prompt: Quelles méthodes renvoient le nombre de valeurs manquantes de chaque colonne ?
+        choices:
+          - text: "`df.isna().sum()`"
+            correct: true
+          - text: "`df.isnull().sum()`"
+            correct: true
+          - text: "`df.count()`"
+          - text: "`df.dropna()`"
+        explanation: >-
+          `isnull` est un alias d'`isna`. `count()` renvoie le nombre de valeurs **non** manquantes et `dropna()`
+          supprime les lignes incomplètes.
+        review: theorie
+      - type: single
+        prompt: "Que renvoie `pd.cut([5, 15, 25], bins=[0, 10, 20, 30], labels=[\"bas\", \"moyen\", \"haut\"])` ?"
+        choices:
+          - text: "Les catégories `bas`, `moyen`, `haut`"
+            correct: true
+          - text: Les bornes `[0, 10, 20, 30]`
+          - text: "`[1, 2, 3]`"
+          - text: Une erreur, car il y a 4 bornes et 3 libellés
+        explanation: Quatre bornes délimitent trois intervalles, chacun associé à un libellé.
+        review: theorie
+      - type: truefalse
+        prompt: Il faut préférer une opération vectorisée (`.str`, `.dt`, arithmétique sur colonnes) à `apply` quand elle existe.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: >-
+          `apply` appelle une fonction Python pour chaque valeur ou ligne : il est souple mais beaucoup plus lent.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m01-c05-tp-chaine
+    kind: tp
+    title: Analyse des ventes d'une chaîne de magasins
+    expected: "Magasin le plus performant : Casablanca"
+    estimated_hours: 2.5
+    context: |
+      Une chaîne de quatre magasins de produits du terroir vous confie un trimestre de ventes (données fictives) et son référentiel de produits. La direction veut savoir quels magasins, produits et mois portent l'activité.
+
+      ```python-run
+      import io
+      import pandas as pd
+
+      ventes = pd.read_csv(io.StringIO("""date;magasin;ref;quantite
+      2026-10-04;Casablanca;ARG;12
+      2026-10-05;Rabat;THE;30
+      2026-10-09;Fès;DAT;8
+      2026-10-12;Casablanca;DAT;15
+      2026-10-18;Marrakech;AML;10
+      2026-10-22;Rabat;ARG;6
+      2026-10-27;Fès;THE;25
+      2026-11-02;Casablanca;THE;40
+      2026-11-06;Marrakech;ARG;9
+      2026-11-11;Rabat;DAT;12
+      2026-11-15;Fès;AML;7
+      2026-11-19;Casablanca;SAV;50
+      2026-11-24;Marrakech;THE;22
+      2026-11-29;Rabat;SAF;5
+      2026-12-03;Casablanca;ARG;18
+      2026-12-07;Fès;DAT;14
+      2026-12-10;Marrakech;DAT;11
+      2026-12-14;Rabat;AML;9
+      2026-12-18;Casablanca;SAF;8
+      2026-12-21;Fès;XXX;3
+      2026-12-23;Marrakech;SAV;35
+      2026-12-27;Rabat;THE;28
+      """), sep=";", parse_dates=["date"])
+      produits = pd.DataFrame({
+          "ref": ["ARG", "THE", "DAT", "AML", "SAV", "SAF"],
+          "libelle": ["Huile d'argan 250 ml", "Thé vert 200 g", "Dattes Mejhoul 1 kg", "Amlou 500 g", "Savon noir", "Safran 1 g"],
+          "categorie": ["cosmétique", "épicerie", "fruits secs", "épicerie", "cosmétique", "épicerie"],
+          "prix": [95.5, 45.0, 120.0, 85.0, 25.0, 60.0],
+      })
+      print(ventes.shape, produits.shape)
+      ```
+    objectives:
+      - Inspecter et contrôler des données avant analyse
+      - Enrichir une table de faits avec un référentiel par jointure
+      - Agréger, croiser et classer pour répondre à des questions métier
+    steps:
+      - title: Inspection
+        instructions: |
+          Affichez les types, la période couverte (date minimale et maximale) et le nombre de ventes par magasin.
+      - title: Jointure contrôlée
+        instructions: |
+          Joignez ventes et produits en conservant toutes les ventes. Identifiez les références inconnues et écartez ces lignes de l'analyse en le signalant.
+      - title: Chiffre d'affaires
+        instructions: |
+          Calculez le CA de chaque vente, le CA total et le CA par magasin, trié par ordre décroissant.
+      - title: Croisements
+        instructions: |
+          Construisez un tableau croisé magasin × catégorie, puis le CA par mois.
+      - title: Classements
+        instructions: |
+          Trouvez le produit le plus vendu en valeur, et pour chaque magasin sa meilleure vente (avec `idxmax`).
+      - title: Synthèse
+        instructions: |
+          Affichez une synthèse de quelques lignes : magasin le plus performant, produit vedette, mois le plus fort.
+    deliverables:
+      - Le notebook ou script `analyse_chaine.py`
+      - Le tableau croisé exporté en CSV
+    criteria:
+      - {label: Exactitude des calculs, points: 35}
+      - {label: Contrôle de la jointure et des données, points: 25}
+      - {label: Usage idiomatique de pandas, points: 25}
+      - {label: Clarté de la synthèse, points: 15}
+    solution: |
+      **Résultats attendus** : 22 ventes du 4 octobre au 27 décembre ; une référence inconnue (XXX, Fès) écartée ; CA total de **23 137,50 MAD** ; Casablanca en tête (8 195,00 MAD) ; dattes Mejhoul produit vedette ; décembre mois le plus fort.
+
+      ```python
+      # 1. Inspection
+      print(ventes.dtypes)
+      print("Période :", ventes["date"].min().date(), "->", ventes["date"].max().date())
+      print(ventes["magasin"].value_counts())
+
+      # 2. Jointure contrôlée
+      enrichi = ventes.merge(produits, on="ref", how="left", indicator=True)
+      inconnues = enrichi[enrichi["_merge"] == "left_only"]
+      print("Lignes écartées (référence inconnue) :", inconnues[["date", "magasin", "ref"]].to_dict("records"))
+      enrichi = enrichi[enrichi["_merge"] == "both"].drop(columns="_merge")
+
+      # 3. Chiffre d'affaires
+      enrichi["ca"] = enrichi["quantite"] * enrichi["prix"]
+      print(f"CA total : {enrichi['ca'].sum():.2f} MAD")
+      ca_magasins = enrichi.groupby("magasin")["ca"].sum().sort_values(ascending=False)
+      print(ca_magasins)
+
+      # 4. Croisements
+      croise = enrichi.pivot_table(index="magasin", columns="categorie", values="ca", aggfunc="sum", fill_value=0)
+      print(croise)
+      croise.to_csv("croise_magasin_categorie.csv", sep=";", decimal=",")
+      ca_mois = enrichi.groupby(enrichi["date"].dt.to_period("M"))["ca"].sum()
+      print(ca_mois)
+
+      # 5. Classements
+      ca_produits = enrichi.groupby("libelle")["ca"].sum().sort_values(ascending=False)
+      meilleures = enrichi.loc[enrichi.groupby("magasin")["ca"].idxmax(), ["magasin", "libelle", "ca"]]
+      print(meilleures)
+
+      # 6. Synthèse
+      print(f"Magasin le plus performant : {ca_magasins.index[0]} ({ca_magasins.iloc[0]:.2f} MAD)")
+      print(f"Produit vedette : {ca_produits.index[0]}")
+      print(f"Mois le plus fort : {ca_mois.idxmax()}")
+      ```
+
+      **Explications**
+
+      - La jointure `left` avec `indicator=True` rend visible la référence inconnue au lieu de la perdre silencieusement.
+      - Le CA est calculé **après** la jointure, puisque le prix vient du référentiel.
+      - `groupby(enrichi["date"].dt.to_period("M"))` regroupe directement par mois sans créer de colonne intermédiaire.
+      - `idxmax` renvoie l'index de la meilleure vente de chaque magasin, relu ensuite avec `loc`.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m01-c05-projet-rh
+    kind: projet
+    title: Tableau de bord RH en pandas
+    expected: "Taux d'absentéisme global : 1.2 %"
+    estimated_hours: 4
+    context: |
+      La responsable des ressources humaines d'une PME de 12 salariés veut un premier tableau de bord : effectifs, masse salariale, ancienneté et absentéisme par service (données fictives).
+
+      ```python-run
+      import pandas as pd
+
+      salaries = pd.DataFrame({
+          "matricule": ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12"],
+          "nom": ["Sara", "Mehdi", "Ines", "Karim", "Salma", "Yasmine", "Adil", "Nadia", "Hamza", "Leila", "Rachid", "Fatima"],
+          "service": ["Data", "Data", "Data", "Ventes", "Ventes", "Ventes", "Ventes", "RH", "RH", "Finance", "Finance", "Data"],
+          "embauche": pd.to_datetime(["2019-03-01", "2021-09-15", "2024-01-08", "2017-06-12", "2022-02-01", "2023-11-20",
+                                      "2020-05-04", "2018-09-03", "2025-03-17", "2016-01-11", "2021-04-26", "2025-10-06"]),
+          "salaire_mensuel": [18000, 14500, 11000, 16000, 9500, 8800, 12500, 13000, 8500, 21000, 15000, 10500],
+          "cadre": [True, True, False, True, False, False, True, True, False, True, True, False],
+      })
+      absences = pd.DataFrame({
+          "matricule": ["E02", "E04", "E04", "E05", "E07", "E07", "E07", "E09", "E11", "E12", "E05", "E01"],
+          "motif": ["maladie", "congé enfant", "maladie", "maladie", "maladie", "formation", "maladie", "maladie",
+                    "congé enfant", "maladie", "maladie", "formation"],
+          "jours": [3, 2, 5, 4, 6, 2, 3, 1, 2, 2, 3, 2],
+      })
+      JOURS_OUVRES = 220   # jours ouvrés théoriques par salarié sur l'année
+      AUJOURDHUI = pd.Timestamp("2026-12-31")
+      print(salaries.shape, absences.shape)
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Ancienneté de chaque salarié en années (une décimale) au 31 décembre 2026.
+      2. Par service : effectif, part de cadres, masse salariale annuelle, salaire médian, ancienneté moyenne.
+      3. Jours d'absence par salarié, **hors formation** (la formation n'est pas de l'absentéisme), en conservant les salariés sans absence (0 jour).
+      4. Taux d'absentéisme par service et global : jours d'absence / (effectif × jours ouvrés).
+      5. Le salarié le plus ancien de chaque service et les trois plus fortes absences.
+      6. Un export CSV du tableau par service et une synthèse lisible.
+
+      **Bonus** : l'écart de salaire médian entre cadres et non-cadres, et la répartition des absences par motif en pourcentage.
+    objectives:
+      - Construire des indicateurs RH à partir de deux tables liées
+      - Maîtriser les jointures, les agrégations nommées et les calculs de dates
+      - Produire un tableau de bord fiable et documenté
+    deliverables:
+      - Le notebook `tableau_bord_rh.ipynb` ou le script équivalent
+      - Le fichier `indicateurs_services.csv`
+      - Un README expliquant la définition de chaque indicateur
+    criteria:
+      - {label: Exactitude des indicateurs, points: 40}
+      - {label: Jointures et gestion des salariés sans absence, points: 20}
+      - {label: Qualité et lisibilité du code pandas, points: 25}
+      - {label: Présentation du tableau de bord, points: 15}
+    solution: |
+      **Résultats de référence** : masse salariale annuelle de 1 899 600 MAD ; service Ventes le plus touché par l'absentéisme (2,6 %) ; 31 jours d'absence hors formation sur 12 × 220 jours ouvrés, soit un **taux global de 1,2 %** ; Leila (Finance) est la salariée la plus ancienne (11 ans).
+
+      ```python
+      # 1. Ancienneté
+      salaries["anciennete"] = ((AUJOURDHUI - salaries["embauche"]).dt.days / 365.25).round(1)
+
+      # 3. Absences hors formation, salariés sans absence compris
+      jours = (absences[absences["motif"] != "formation"]
+               .groupby("matricule")["jours"].sum()
+               .rename("jours_absence"))
+      salaries = salaries.merge(jours, on="matricule", how="left").fillna({"jours_absence": 0})
+
+      # 2 et 4. Indicateurs par service
+      services = (salaries.groupby("service")
+                  .agg(effectif=("matricule", "count"),
+                       part_cadres=("cadre", "mean"),
+                       masse_annuelle=("salaire_mensuel", lambda s: s.sum() * 12),
+                       salaire_median=("salaire_mensuel", "median"),
+                       anciennete_moy=("anciennete", "mean"),
+                       jours_absence=("jours_absence", "sum")))
+      services["taux_absenteisme"] = services["jours_absence"] / (services["effectif"] * JOURS_OUVRES)
+      services = services.sort_values("masse_annuelle", ascending=False)
+      print(services.round(3))
+      services.round(3).to_csv("indicateurs_services.csv", sep=";", decimal=",")
+
+      taux_global = salaries["jours_absence"].sum() / (len(salaries) * JOURS_OUVRES)
+      print(f"Masse salariale annuelle : {salaries['salaire_mensuel'].sum() * 12:,.0f} MAD")
+      print(f"Taux d'absentéisme global : {taux_global:.1%}".replace("%", " %"))
+
+      # 5. Plus anciens et plus fortes absences
+      print(salaries.loc[salaries.groupby("service")["anciennete"].idxmax(), ["service", "nom", "anciennete"]])
+      print(salaries.nlargest(3, "jours_absence")[["nom", "service", "jours_absence"]])
+      ```
+
+      **Points d'attention**
+
+      - La jointure `left` puis `fillna(0)` conserve les salariés sans absence : sans elle, leur service aurait un taux d'absentéisme surestimé.
+      - La moyenne d'une colonne booléenne (`cadre`) est directement une proportion.
+      - Une agrégation nommée accepte une fonction (`lambda s: s.sum() * 12`) quand aucune fonction prédéfinie ne convient.
+      - Documentez la définition de chaque indicateur : « absentéisme hors formation » doit être écrit noir sur blanc.

@@ -1,0 +1,1123 @@
+# Module 1, chapitre 3 : Gestion des fichiers et des erreurs
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les fichiers, les formats CSV et JSON
+      et les exceptions. Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-ecrire-relire
+    title: Écrire puis relire un fichier texte
+    difficulty: facile
+    objective: Ouvrir un fichier en écriture puis en lecture avec with et un encodage explicite.
+    statement: |
+      1. Écrivez les trois villes de la liste `villes` dans le fichier `villes.txt`, **une par ligne**, en UTF-8.
+      2. Relisez le fichier et construisez la liste `relues` des villes lues, sans les retours à la ligne.
+      3. Calculez `nb_lignes`, le nombre de lignes du fichier.
+    starter_code: |
+      villes = ["Rabat", "Fès", "Tétouan"]
+
+      # 1. Écriture
+
+      # 2. Relecture
+      relues = []
+
+      nb_lignes = 0
+      print(relues, nb_lignes)
+    hints:
+      - "Ouvrez le fichier avec `with open(\"villes.txt\", \"w\", encoding=\"utf-8\") as f:` puis écrivez chaque ville suivie de `\"\\n\"`."
+      - "En lecture, `for ligne in f:` parcourt le fichier ligne par ligne."
+      - "`ligne.rstrip(\"\\n\")` retire le retour à la ligne final ; `len(relues)` donne le nombre de lignes."
+    solution: |
+      villes = ["Rabat", "Fès", "Tétouan"]
+
+      with open("villes.txt", "w", encoding="utf-8") as f:
+          for ville in villes:
+              f.write(ville + "\n")
+
+      relues = []
+      with open("villes.txt", encoding="utf-8") as f:
+          for ligne in f:
+              relues.append(ligne.rstrip("\n"))
+
+      nb_lignes = len(relues)
+      print(relues, nb_lignes)
+    explanations:
+      1: "Les données à écrire ; deux villes contiennent des accents."
+      3: "Le mode \"w\" crée (ou vide) le fichier ; encoding=\"utf-8\" garantit des accents corrects."
+      4: "Une ville par tour de boucle."
+      5: "write n'ajoute pas de retour à la ligne, on l'ajoute nous-mêmes."
+      7: "La liste qui recevra les villes relues."
+      8: "Sans mode précisé, le fichier est ouvert en lecture (\"r\")."
+      9: "Le fichier se parcourt ligne par ligne."
+      10: "rstrip retire le \"\\n\" final de chaque ligne."
+      12: "Une ville par ligne, donc autant de lignes que de villes relues."
+      13: "Affiche ['Rabat', 'Fès', 'Tétouan'] 3."
+    check: |
+      from pathlib import Path
+      assert Path("villes.txt").exists(), "Le fichier villes.txt n'a pas été créé."
+      contenu = Path("villes.txt").read_text(encoding="utf-8")
+      assert contenu.splitlines() == ["Rabat", "Fès", "Tétouan"], f"Contenu du fichier : {contenu!r}."
+      assert relues == ["Rabat", "Fès", "Tétouan"], f"relues vaut {relues}."
+      assert nb_lignes == 3, f"nb_lignes vaut {nb_lignes} au lieu de 3."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-pathlib
+    title: Organiser des fichiers avec pathlib
+    difficulty: facile
+    objective: Construire des chemins, créer des dossiers et interroger un chemin avec pathlib.
+    statement: |
+      1. Construisez `chemin`, le chemin `donnees/brut/2026/ventes_decembre.csv`, en assemblant les morceaux avec l'opérateur `/`.
+      2. Créez les dossiers parents nécessaires, puis écrivez dans le fichier le texte `"ville;montant\nRabat;1250\n"`.
+      3. Récupérez `nom` (le nom du fichier), `extension` (`.csv`) et `taille` (la taille du fichier en octets).
+    starter_code: |
+      from pathlib import Path
+
+      chemin = None
+
+      nom = None
+      extension = None
+      taille = None
+      print(chemin, nom, extension, taille)
+    hints:
+      - "`Path(\"donnees\") / \"brut\" / \"2026\" / \"ventes_decembre.csv\"` assemble le chemin."
+      - "`chemin.parent.mkdir(parents=True, exist_ok=True)` crée tous les dossiers intermédiaires."
+      - "`chemin.name`, `chemin.suffix` et `chemin.stat().st_size` donnent les trois informations."
+    solution: |
+      from pathlib import Path
+
+      chemin = Path("donnees") / "brut" / "2026" / "ventes_decembre.csv"
+      chemin.parent.mkdir(parents=True, exist_ok=True)
+      chemin.write_text("ville;montant\nRabat;1250\n", encoding="utf-8")
+
+      nom = chemin.name
+      extension = chemin.suffix
+      taille = chemin.stat().st_size
+      print(chemin, nom, extension, taille)
+    explanations:
+      1: "Path est la classe centrale du module pathlib."
+      3: "L'opérateur / assemble les morceaux avec le bon séparateur pour le système."
+      4: "parent désigne le dossier qui contient le fichier ; parents=True crée aussi les dossiers intermédiaires et exist_ok=True évite une erreur s'ils existent."
+      5: "write_text ouvre, écrit et ferme le fichier en une seule instruction."
+      7: "name est le nom complet du fichier, extension comprise."
+      8: "suffix est l'extension, point compris."
+      9: "stat() renvoie les métadonnées du fichier ; st_size est sa taille en octets (25 dans le navigateur ; un peu plus sous Windows, qui écrit les fins de ligne sur deux caractères)."
+      10: "Affichage de contrôle."
+    check: |
+      from pathlib import Path
+      assert isinstance(chemin, Path), "chemin doit être un objet Path."
+      assert chemin.as_posix() == "donnees/brut/2026/ventes_decembre.csv", f"chemin vaut {chemin}."
+      assert chemin.exists(), "Le fichier n'existe pas : créez les dossiers puis écrivez le fichier."
+      assert chemin.read_text(encoding="utf-8") == "ville;montant\nRabat;1250\n", "Le contenu du fichier est incorrect."
+      assert nom == "ventes_decembre.csv" and extension == ".csv", f"nom = {nom}, extension = {extension}."
+      assert taille == chemin.stat().st_size, "taille doit être la taille réelle du fichier en octets."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-conversion-securisee
+    title: Convertir sans planter
+    difficulty: facile
+    objective: Intercepter une ValueError pour écarter les valeurs invalides et les compter.
+    statement: |
+      La liste `saisies` contient des quantités saisies à la main. Parcourez-la :
+
+      - si la valeur se convertit en entier avec `int()`, ajoutez l'entier à la liste `quantites` ;
+      - sinon, ajoutez le texte d'origine à la liste `invalides`.
+
+      N'utilisez **pas** `isdigit()` : interceptez l'exception levée par `int()`. Calculez enfin `total`.
+    starter_code: |
+      saisies = ["12", "7", "dix", "-3", "4.5", " 20 ", ""]
+
+      quantites = []
+      invalides = []
+
+      total = 0
+      print(quantites, invalides, total)
+    hints:
+      - "`int(\"dix\")` lève une `ValueError` : placez la conversion dans un bloc `try`."
+      - "`int(\" 20 \")` fonctionne car `int` ignore les espaces ; `int(\"4.5\")` et `int(\"\")` échouent."
+      - "Dans `except ValueError:`, ajoutez la saisie à `invalides` ; `total = sum(quantites)`."
+    solution: |
+      saisies = ["12", "7", "dix", "-3", "4.5", " 20 ", ""]
+
+      quantites = []
+      invalides = []
+      for saisie in saisies:
+          try:
+              quantites.append(int(saisie))
+          except ValueError:
+              invalides.append(saisie)
+
+      total = sum(quantites)
+      print(quantites, invalides, total)
+    explanations:
+      1: "Des saisies hétérogènes, dont certaines invalides."
+      3: "Les quantités valides, converties en entiers."
+      4: "Les saisies rejetées, conservées telles quelles pour le rapport."
+      5: "On examine chaque saisie."
+      6: "Le bloc try contient uniquement l'opération qui peut échouer."
+      7: "int() lève une ValueError si le texte ne représente pas un entier."
+      8: "On n'intercepte que ValueError, l'erreur attendue."
+      9: "La saisie est mise de côté et la boucle continue."
+      11: "Somme des quantités valides, 12 + 7 - 3 + 20 = 36."
+      12: "Affiche [12, 7, -3, 20] ['dix', '4.5', ''] 36."
+    check: |
+      assert quantites == [12, 7, -3, 20], f"quantites vaut {quantites}."
+      assert invalides == ["dix", "4.5", ""], f"invalides vaut {invalides}."
+      assert total == 36, f"total vaut {total} au lieu de 36."
+      assert "except ValueError" in _code_, "Interceptez précisément l'exception ValueError."
+      assert "isdigit" not in _code_, "N'utilisez pas isdigit : laissez int() échouer et interceptez l'erreur."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-csv-par-ville
+    title: Écrire et lire un CSV
+    difficulty: intermediaire
+    objective: Écrire un CSV avec DictWriter, le relire avec DictReader et agréger une colonne.
+    statement: |
+      1. Écrivez la liste `commandes` dans le fichier `commandes.csv`, avec le séparateur `;` et une ligne d'en-tête (`id;ville;montant`).
+      2. Relisez le fichier avec `csv.DictReader` et construisez `ca_par_ville`, un dictionnaire ville → somme des montants (en `float`).
+    starter_code: |
+      import csv
+
+      commandes = [
+          {"id": 1, "ville": "Rabat", "montant": 1250.5},
+          {"id": 2, "ville": "Fès", "montant": 480.0},
+          {"id": 3, "ville": "Rabat", "montant": 920.0},
+          {"id": 4, "ville": "Agadir", "montant": 310.25},
+          {"id": 5, "ville": "Fès", "montant": 1100.0},
+      ]
+
+      ca_par_ville = {}
+      print(ca_par_ville)
+    hints:
+      - "`csv.DictWriter(f, fieldnames=[\"id\", \"ville\", \"montant\"], delimiter=\";\")`, puis `writeheader()` et `writerows(commandes)`."
+      - Ouvrez le fichier avec `newline=""` en écriture comme en lecture, comme le recommande le module csv.
+      - "`DictReader` renvoie des textes : convertissez avec `float(ligne[\"montant\"])` avant d'additionner."
+    solution: |
+      import csv
+
+      commandes = [
+          {"id": 1, "ville": "Rabat", "montant": 1250.5},
+          {"id": 2, "ville": "Fès", "montant": 480.0},
+          {"id": 3, "ville": "Rabat", "montant": 920.0},
+          {"id": 4, "ville": "Agadir", "montant": 310.25},
+          {"id": 5, "ville": "Fès", "montant": 1100.0},
+      ]
+
+      with open("commandes.csv", "w", newline="", encoding="utf-8") as f:
+          writer = csv.DictWriter(f, fieldnames=["id", "ville", "montant"], delimiter=";")
+          writer.writeheader()
+          writer.writerows(commandes)
+
+      ca_par_ville = {}
+      with open("commandes.csv", newline="", encoding="utf-8") as f:
+          for ligne in csv.DictReader(f, delimiter=";"):
+              ville = ligne["ville"]
+              ca_par_ville[ville] = ca_par_ville.get(ville, 0) + float(ligne["montant"])
+      print(ca_par_ville)
+    explanations:
+      1: "Le module csv de la bibliothèque standard."
+      3: "Les commandes à écrire, une liste de dictionnaires."
+      4: "Première commande."
+      5: "Deuxième commande."
+      6: "Troisième commande."
+      7: "Quatrième commande."
+      8: "Cinquième commande."
+      9: "Fin de la liste."
+      11: "Ouverture en écriture ; newline=\"\" laisse le module csv gérer les fins de ligne."
+      12: "DictWriter écrit des dictionnaires ; fieldnames fixe l'ordre des colonnes."
+      13: "Écrit la ligne d'en-tête id;ville;montant."
+      14: "Écrit toutes les commandes d'un coup."
+      16: "Le dictionnaire d'agrégation."
+      17: "Réouverture en lecture."
+      18: "DictReader utilise la première ligne comme noms de colonnes et renvoie un dictionnaire par ligne."
+      19: "La ville de la ligne courante."
+      20: "Le montant lu est un texte, converti en float avant d'être ajouté au total de la ville."
+      21: "Affiche {'Rabat': 2170.5, 'Fès': 1580.0, 'Agadir': 310.25}."
+    check: |
+      from pathlib import Path
+      assert Path("commandes.csv").exists(), "Le fichier commandes.csv n'a pas été créé."
+      lignes = Path("commandes.csv").read_text(encoding="utf-8").splitlines()
+      assert lignes[0] == "id;ville;montant", f"En-tête du fichier : {lignes[0]!r}."
+      assert len(lignes) == 6, f"Le fichier doit contenir 6 lignes (en-tête comprise), il en contient {len(lignes)}."
+      assert ca_par_ville == {"Rabat": 2170.5, "Fès": 1580.0, "Agadir": 310.25}, f"ca_par_ville vaut {ca_par_ville}."
+      assert "DictReader" in _code_, "Relisez le fichier avec csv.DictReader."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-json-config
+    title: Mettre à jour un fichier JSON
+    difficulty: intermediaire
+    objective: Charger, modifier et réécrire un fichier JSON en conservant les accents.
+    statement: |
+      Le programme crée un fichier `config.json`. Écrivez la suite :
+
+      1. Chargez le fichier dans le dictionnaire `config` avec `json.load`.
+      2. Passez `seuil_alerte` à `0.9`, ajoutez `"Tanger"` à la liste `villes` et ajoutez la clé `"version": 2`.
+      3. Réécrivez le fichier avec une indentation de 2 espaces et **sans échapper les accents**.
+      4. Relisez-le dans `relu`.
+    starter_code: |
+      import json
+      from pathlib import Path
+
+      Path("config.json").write_text('{"source": "erp", "seuil_alerte": 0.8, "villes": ["Rabat", "Fès"]}', encoding="utf-8")
+
+      config = {}
+
+      relu = {}
+      print(relu)
+    hints:
+      - "`with open(\"config.json\", encoding=\"utf-8\") as f: config = json.load(f)`."
+      - "Une modification d'un dictionnaire ou d'une liste se fait en mémoire : `config[\"villes\"].append(\"Tanger\")`."
+      - "`json.dump(config, f, ensure_ascii=False, indent=2)` écrit « Fès » tel quel au lieu de `F\\u00e8s`."
+    solution: |
+      import json
+      from pathlib import Path
+
+      Path("config.json").write_text('{"source": "erp", "seuil_alerte": 0.8, "villes": ["Rabat", "Fès"]}', encoding="utf-8")
+
+      with open("config.json", encoding="utf-8") as f:
+          config = json.load(f)
+      config["seuil_alerte"] = 0.9
+      config["villes"].append("Tanger")
+      config["version"] = 2
+      with open("config.json", "w", encoding="utf-8") as f:
+          json.dump(config, f, ensure_ascii=False, indent=2)
+
+      with open("config.json", encoding="utf-8") as f:
+          relu = json.load(f)
+      print(relu)
+    explanations:
+      1: "Le module json de la bibliothèque standard."
+      2: "Path sert ici à créer rapidement le fichier de départ."
+      4: "Le fichier de configuration initial, au format JSON."
+      6: "Ouverture en lecture du fichier JSON."
+      7: "json.load transforme le contenu du fichier en dictionnaire Python."
+      8: "Modification d'une valeur existante."
+      9: "La liste JSON est devenue une liste Python, on y ajoute une ville."
+      10: "Ajout d'une nouvelle clé."
+      11: "Réouverture en écriture, ce qui vide le fichier."
+      12: "ensure_ascii=False conserve les accents, indent=2 rend le fichier lisible."
+      14: "Relecture de contrôle."
+      15: "Le fichier est de nouveau transformé en dictionnaire."
+      16: "Affiche la configuration mise à jour."
+    check: |
+      from pathlib import Path
+      attendu = {"source": "erp", "seuil_alerte": 0.9, "villes": ["Rabat", "Fès", "Tanger"], "version": 2}
+      assert relu == attendu, f"relu vaut {relu}."
+      texte = Path("config.json").read_text(encoding="utf-8")
+      assert "Fès" in texte, "Les accents doivent être conservés : utilisez ensure_ascii=False."
+      assert '\n  "source"' in texte, "Le fichier doit être indenté de 2 espaces (indent=2)."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-lever-exception
+    title: Lever et intercepter une erreur
+    difficulty: intermediaire
+    objective: Lever une ValueError avec un message clair dans une fonction et l'intercepter dans l'appelant.
+    statement: |
+      1. Écrivez `taux_evolution(avant, apres)` qui renvoie la variation relative `(apres - avant) / avant`, arrondie à 3 décimales. Si `avant` vaut 0, la fonction **lève** une `ValueError` avec le message `"valeur de départ nulle"`.
+      2. Parcourez `series` : pour chaque couple, ajoutez au dictionnaire `resultats` l'évolution calculée, ou le texte `"non calculable"` si une `ValueError` est levée.
+    starter_code: |
+      def taux_evolution(avant, apres):
+          return 0
+
+
+      series = {"Rabat": (1000, 1250), "Fès": (0, 300), "Agadir": (800, 600)}
+      resultats = {}
+      print(resultats)
+    hints:
+      - "`raise ValueError(\"valeur de départ nulle\")` lève l'exception et interrompt la fonction."
+      - "Dans la boucle `for ville, (avant, apres) in series.items():`, placez l'appel dans un `try`."
+      - "Dans `except ValueError:`, affectez `resultats[ville] = \"non calculable\"`."
+    solution: |
+      def taux_evolution(avant, apres):
+          if avant == 0:
+              raise ValueError("valeur de départ nulle")
+          return round((apres - avant) / avant, 3)
+
+
+      series = {"Rabat": (1000, 1250), "Fès": (0, 300), "Agadir": (800, 600)}
+      resultats = {}
+      for ville, (avant, apres) in series.items():
+          try:
+              resultats[ville] = taux_evolution(avant, apres)
+          except ValueError:
+              resultats[ville] = "non calculable"
+      print(resultats)
+    explanations:
+      1: "La fonction reçoit deux valeurs."
+      2: "On détecte le cas impossible avant de calculer."
+      3: "raise lève l'exception avec un message explicite ; la fonction s'arrête ici."
+      4: "Cas normal, variation relative arrondie."
+      7: "Trois couples (avant, après) par ville."
+      8: "Le dictionnaire des résultats."
+      9: "Le couple est déballé directement dans la boucle."
+      10: "On tente le calcul."
+      11: "En cas de succès, l'évolution est enregistrée."
+      12: "L'exception levée par la fonction remonte jusqu'ici."
+      13: "On enregistre un libellé au lieu de planter."
+      14: "Affiche {'Rabat': 0.25, 'Fès': 'non calculable', 'Agadir': -0.25}."
+    check: |
+      assert taux_evolution(200, 250) == 0.25, "taux_evolution(200, 250) doit renvoyer 0.25."
+      try:
+          taux_evolution(0, 10)
+      except ValueError as e:
+          assert str(e) == "valeur de départ nulle", f"Message de l'exception : {e!r}."
+      else:
+          assert False, "taux_evolution(0, 10) doit lever une ValueError."
+      assert resultats == {"Rabat": 0.25, "Fès": "non calculable", "Agadir": -0.25}, f"resultats vaut {resultats}."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-exception-metier
+    title: Une exception métier
+    difficulty: avance
+    objective: Créer une exception personnalisée porteuse d'informations et produire un rapport de rejets.
+    statement: |
+      1. Créez l'exception `LigneInvalide`, qui hérite de `ValueError` et enregistre un attribut `champ` (le champ en cause).
+      2. Écrivez `valider(ligne)` qui lève `LigneInvalide` :
+         - avec `champ="email"` si l'e-mail ne contient pas exactement un `@` ;
+         - avec `champ="age"` si l'âge n'est pas un entier compris entre 18 et 99 (un texte non numérique est aussi invalide).
+         Sinon, elle renvoie la ligne avec l'âge converti en `int`.
+      3. Construisez `valides` (lignes validées) et `rejets`, un dictionnaire **id → champ en cause**.
+    starter_code: |
+      class LigneInvalide(ValueError):
+          pass
+
+
+      def valider(ligne):
+          return ligne
+
+
+      inscriptions = [
+          {"id": "U1", "email": "sara@mail.ma", "age": "29"},
+          {"id": "U2", "email": "mehdi.mail.ma", "age": "34"},
+          {"id": "U3", "email": "ines@mail.ma", "age": "17"},
+          {"id": "U4", "email": "karim@mail.ma", "age": "quarante"},
+          {"id": "U5", "email": "salma@mail.ma", "age": "41"},
+      ]
+      valides = []
+      rejets = {}
+      print(len(valides), rejets)
+    hints:
+      - "Le constructeur de l'exception : `def __init__(self, champ, message): super().__init__(message); self.champ = champ`."
+      - "Convertissez l'âge dans un `try` ; dans `except ValueError`, levez `LigneInvalide(\"age\", ...)`."
+      - "Dans la boucle principale, `except LigneInvalide as e:` donne accès à `e.champ`."
+    solution: |
+      class LigneInvalide(ValueError):
+          def __init__(self, champ, message):
+              super().__init__(message)
+              self.champ = champ
+
+
+      def valider(ligne):
+          if ligne["email"].count("@") != 1:
+              raise LigneInvalide("email", "e-mail invalide")
+          try:
+              age = int(ligne["age"])
+          except ValueError:
+              raise LigneInvalide("age", "âge non numérique") from None
+          if not 18 <= age <= 99:
+              raise LigneInvalide("age", "âge hors limites")
+          return {**ligne, "age": age}
+
+
+      inscriptions = [
+          {"id": "U1", "email": "sara@mail.ma", "age": "29"},
+          {"id": "U2", "email": "mehdi.mail.ma", "age": "34"},
+          {"id": "U3", "email": "ines@mail.ma", "age": "17"},
+          {"id": "U4", "email": "karim@mail.ma", "age": "quarante"},
+          {"id": "U5", "email": "salma@mail.ma", "age": "41"},
+      ]
+      valides = []
+      rejets = {}
+      for ligne in inscriptions:
+          try:
+              valides.append(valider(ligne))
+          except LigneInvalide as e:
+              rejets[ligne["id"]] = e.champ
+      print(len(valides), rejets)
+    explanations:
+      1: "L'exception métier hérite de ValueError, donc un except ValueError l'intercepte aussi."
+      2: "Son constructeur reçoit le champ en cause et un message."
+      3: "Le message est confié au constructeur parent, ce qui le rend lisible avec str(e)."
+      4: "L'attribut supplémentaire est disponible pour l'appelant."
+      7: "La fonction de validation reçoit une ligne."
+      8: "Exactement un @, sinon l'e-mail est invalide."
+      9: "On lève l'exception métier en précisant le champ."
+      10: "La conversion de l'âge peut échouer."
+      11: "int lève une ValueError pour « quarante »."
+      12: "On intercepte cette erreur technique."
+      13: "Et on la remplace par une erreur métier ; from None masque l'erreur d'origine dans la trace."
+      14: "Contrôle de la plage autorisée, écrit comme en mathématiques."
+      15: "Âge hors limites."
+      16: "Ligne valide, renvoyée sous forme de copie avec l'âge converti."
+      19: "Les inscriptions à contrôler."
+      20: "Ligne valide."
+      21: "E-mail sans @."
+      22: "Âge inférieur à 18 ans."
+      23: "Âge non numérique."
+      24: "Ligne valide."
+      25: "Fin de la liste."
+      26: "Les lignes validées."
+      27: "Le rapport des rejets."
+      28: "On traite chaque inscription."
+      29: "On tente la validation."
+      30: "Succès, la ligne convertie est conservée."
+      31: "Seule l'exception métier est interceptée."
+      32: "Le champ en cause est lu dans l'attribut de l'exception."
+      33: "Affiche 2 {'U2': 'email', 'U3': 'age', 'U4': 'age'}."
+    check: |
+      assert issubclass(LigneInvalide, ValueError), "LigneInvalide doit hériter de ValueError."
+      assert rejets == {"U2": "email", "U3": "age", "U4": "age"}, f"rejets vaut {rejets}."
+      assert [v["id"] for v in valides] == ["U1", "U5"], f"Lignes valides : {[v['id'] for v in valides]}."
+      assert valides[0]["age"] == 29, "L'âge des lignes valides doit être converti en int."
+      try:
+          valider({"id": "X", "email": "x@y.ma", "age": "120"})
+      except LigneInvalide as e:
+          assert e.champ == "age", "Un âge de 120 ans doit être rejeté avec champ='age'."
+      else:
+          assert False, "Un âge de 120 ans doit lever LigneInvalide."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-jsonl-robuste
+    title: Lire un fichier JSON Lines abîmé
+    difficulty: avance
+    objective: Combiner lecture de fichier, json.loads, plusieurs exceptions et écriture d'un fichier nettoyé.
+    statement: |
+      Le fichier `releves.jsonl` contient un relevé de capteur par ligne au format JSON. Certaines lignes sont abîmées.
+
+      Écrivez `nettoyer_jsonl(source, cible)` qui :
+
+      1. lit `source` ligne par ligne et ignore les lignes vides ;
+      2. écarte les lignes au JSON invalide (`json.JSONDecodeError`) et celles dont la clé `"valeur"` est absente (`KeyError`) ou non numérique (`TypeError` ou `ValueError` lors de `float(...)`) ;
+      3. écrit les relevés valides dans `cible`, un JSON par ligne, avec `valeur` convertie en `float` ;
+      4. renvoie le dictionnaire `{"valides": ..., "rejetes": ...}`.
+
+      Appelez la fonction et rangez le résultat dans `bilan`.
+    starter_code: |
+      import json
+      from pathlib import Path
+
+      Path("releves.jsonl").write_text(
+          '{"capteur": "T1", "valeur": 21.5}\n'
+          '{"capteur": "T2", "valeur": "19.0"}\n'
+          '{"capteur": "T1", "valeur": \n'
+          '\n'
+          '{"capteur": "T3"}\n'
+          '{"capteur": "T2", "valeur": null}\n'
+          '{"capteur": "T1", "valeur": "erreur"}\n'
+          '{"capteur": "T3", "valeur": 18}\n',
+          encoding="utf-8",
+      )
+
+
+      def nettoyer_jsonl(source, cible):
+          return {"valides": 0, "rejetes": 0}
+
+
+      bilan = nettoyer_jsonl("releves.jsonl", "releves_propres.jsonl")
+      print(bilan)
+    hints:
+      - "Ouvrez les deux fichiers dans le même `with` : `with open(source, encoding=\"utf-8\") as entree, open(cible, \"w\", encoding=\"utf-8\") as sortie:`."
+      - "Un seul `except (json.JSONDecodeError, KeyError, TypeError, ValueError):` suffit pour compter les rejets ; `float(None)` lève une `TypeError`."
+      - "Écrivez chaque relevé valide avec `sortie.write(json.dumps(releve) + \"\\n\")`."
+    solution: |
+      import json
+      from pathlib import Path
+
+      Path("releves.jsonl").write_text(
+          '{"capteur": "T1", "valeur": 21.5}\n'
+          '{"capteur": "T2", "valeur": "19.0"}\n'
+          '{"capteur": "T1", "valeur": \n'
+          '\n'
+          '{"capteur": "T3"}\n'
+          '{"capteur": "T2", "valeur": null}\n'
+          '{"capteur": "T1", "valeur": "erreur"}\n'
+          '{"capteur": "T3", "valeur": 18}\n',
+          encoding="utf-8",
+      )
+
+
+      def nettoyer_jsonl(source, cible):
+          bilan = {"valides": 0, "rejetes": 0}
+          with open(source, encoding="utf-8") as entree, open(cible, "w", encoding="utf-8") as sortie:
+              for texte in entree:
+                  if not texte.strip():
+                      continue
+                  try:
+                      releve = json.loads(texte)
+                      releve["valeur"] = float(releve["valeur"])
+                  except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+                      bilan["rejetes"] += 1
+                  else:
+                      sortie.write(json.dumps(releve) + "\n")
+                      bilan["valides"] += 1
+          return bilan
+
+
+      bilan = nettoyer_jsonl("releves.jsonl", "releves_propres.jsonl")
+      print(bilan)
+    explanations:
+      1: "Le module json."
+      2: "Path sert à créer le fichier de départ."
+      4: "Création du fichier de démonstration ; les chaînes juxtaposées sont concaténées."
+      5: "Ligne valide."
+      6: "Valeur numérique stockée en texte, convertible."
+      7: "JSON tronqué."
+      8: "Ligne vide."
+      9: "Clé valeur absente."
+      10: "Valeur null, qui devient None en Python."
+      11: "Valeur non numérique."
+      12: "Ligne valide avec un entier."
+      13: "Encodage du fichier."
+      14: "Fin de l'appel à write_text."
+      17: "La fonction reçoit les chemins des fichiers source et cible."
+      18: "Les compteurs du bilan."
+      19: "Deux fichiers ouverts dans le même with, fermés tous les deux automatiquement."
+      20: "Lecture ligne par ligne du fichier source."
+      21: "Une ligne qui ne contient que des espaces ou un retour à la ligne est vide."
+      22: "Elle est ignorée sans être comptée comme rejet."
+      23: "Le bloc try regroupe les deux opérations fragiles."
+      24: "json.loads peut lever JSONDecodeError."
+      25: "L'accès à la clé peut lever KeyError ; float peut lever TypeError (None) ou ValueError (texte)."
+      26: "Un tuple d'exceptions intercepte les quatre cas avec le même traitement."
+      27: "La ligne est comptée comme rejetée."
+      28: "else ne s'exécute que si aucune exception n'a été levée."
+      29: "Le relevé nettoyé est réécrit en JSON, suivi d'un retour à la ligne."
+      30: "Il est compté comme valide."
+      31: "Le bilan est renvoyé à l'appelant."
+      34: "Appel de la fonction."
+      35: "Affiche {'valides': 3, 'rejetes': 4}."
+    check: |
+      import json
+      from pathlib import Path
+      assert bilan == {"valides": 3, "rejetes": 4}, f"bilan vaut {bilan} au lieu de {{'valides': 3, 'rejetes': 4}}."
+      lignes = Path("releves_propres.jsonl").read_text(encoding="utf-8").splitlines()
+      assert len(lignes) == 3, f"Le fichier nettoyé contient {len(lignes)} lignes au lieu de 3."
+      valeurs = [json.loads(l)["valeur"] for l in lignes]
+      assert valeurs == [21.5, 19.0, 18.0] and all(isinstance(v, float) for v in valeurs), f"Valeurs écrites : {valeurs}."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Que se passe-t-il si l'on ouvre en mode `"w"` un fichier qui existe déjà ?
+        choices:
+          - text: Son contenu est effacé avant l'écriture.
+            correct: true
+          - text: Le texte est ajouté à la fin.
+          - text: Python lève une FileExistsError.
+          - text: Le fichier est ouvert en lecture seule.
+        explanation: >-
+          Le mode `"w"` vide le fichier. Pour ajouter à la fin, utilisez `"a"` ; pour refuser d'écraser
+          un fichier existant, utilisez `"x"`.
+        review: theorie
+      - type: single
+        prompt: Quel est l'intérêt principal de `with open(...) as f:` ?
+        choices:
+          - text: Le fichier est fermé automatiquement, même si une erreur survient.
+            correct: true
+          - text: Le fichier est lu plus rapidement.
+          - text: Le fichier est automatiquement converti en UTF-8.
+          - text: Le fichier est verrouillé pour les autres programmes.
+        explanation: >-
+          Le gestionnaire de contexte garantit l'appel de `close()` en sortie de bloc, quelle que soit
+          la façon dont on en sort.
+        review: theorie
+      - type: single
+        prompt: Quel type a `ligne["montant"]` lors d'une lecture avec `csv.DictReader` ?
+        choices:
+          - text: "`str`"
+            correct: true
+          - text: "`float`"
+          - text: "`int`"
+          - text: Le type est deviné automatiquement selon la valeur.
+        explanation: >-
+          Le module csv lit tout comme du texte. C'est à vous de convertir avec `int()` ou `float()`
+          (pandas, au chapitre 5, saura deviner les types).
+        review: explications
+      - type: single
+        prompt: Quelle fonction transforme une **chaîne** JSON en objet Python ?
+        choices:
+          - text: "`json.loads`"
+            correct: true
+          - text: "`json.load`"
+          - text: "`json.dumps`"
+          - text: "`json.dump`"
+        explanation: >-
+          Le *s* final signifie *string*. `load` lit un **fichier**, `loads` une **chaîne** ; `dump` et `dumps`
+          font le chemin inverse.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          try:
+              x = int("12")
+          except ValueError:
+              print("erreur")
+          else:
+              print("ok", x)
+          finally:
+              print("fin")
+        choices:
+          - text: "`ok 12` puis `fin`"
+            correct: true
+          - text: "`erreur` puis `fin`"
+          - text: "`ok 12` seulement"
+          - text: "`fin` seulement"
+        explanation: >-
+          Aucune exception n'est levée : le bloc `else` s'exécute, puis `finally`, qui s'exécute toujours.
+        review: theorie
+      - type: multiple
+        prompt: Quelles pratiques sont recommandées ?
+        choices:
+          - text: Préciser `encoding="utf-8"` à l'ouverture des fichiers texte.
+            correct: true
+          - text: Intercepter des types d'exception précis.
+            correct: true
+          - text: Garder le bloc `try` aussi court que possible.
+            correct: true
+          - text: Utiliser `except:` sans type pour être sûr de tout intercepter.
+        explanation: >-
+          Un `except:` nu intercepte aussi les fautes de programmation et l'interruption clavier : il masque
+          les vrais problèmes. Interceptez précisément ce que vous savez traiter.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Quel mode d'ouverture ajoute du texte à la fin d'un fichier existant ?
+        choices:
+          - text: "`\"a\"`"
+            correct: true
+          - text: "`\"w\"`"
+          - text: "`\"r\"`"
+          - text: "`\"x\"`"
+        explanation: "`\"a\"` (*append*) écrit à la fin et crée le fichier s'il n'existe pas."
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          from pathlib import Path
+          p = Path("exports") / "2026" / "ventes.csv"
+          print(p.name, p.suffix, p.parent.name)
+        choices:
+          - text: "`ventes.csv .csv 2026`"
+            correct: true
+          - text: "`ventes .csv exports`"
+          - text: "`ventes.csv csv 2026`"
+          - text: "`exports/2026/ventes.csv .csv exports`"
+        explanation: >-
+          `name` est le nom complet, `suffix` l'extension avec son point, et `parent` le dossier
+          contenant, ici `exports/2026`, dont le nom est `2026`.
+        review: theorie
+      - type: single
+        prompt: Pourquoi parcourir un fichier avec `for ligne in f:` plutôt qu'avec `f.read()` ?
+        choices:
+          - text: Une seule ligne est en mémoire à la fois, ce qui convient aux très gros fichiers.
+            correct: true
+          - text: "`f.read()` ne fonctionne qu'en mode binaire."
+          - text: "`for ligne in f:` retire automatiquement les retours à la ligne."
+          - text: "`f.read()` ne lit que la première ligne."
+        explanation: >-
+          `read()` charge tout le fichier en mémoire. La boucle lit ligne par ligne ; chaque ligne garde
+          son `\n` final, à retirer avec `rstrip`.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import json
+          texte = json.dumps({"ville": "Fès", "actif": True, "contact": None})
+          print(texte)
+        choices:
+          - text: "`{\"ville\": \"F\\u00e8s\", \"actif\": true, \"contact\": null}`"
+            correct: true
+          - text: "`{\"ville\": \"Fès\", \"actif\": True, \"contact\": None}`"
+          - text: "`{'ville': 'Fès', 'actif': True, 'contact': None}`"
+          - text: Une erreur, None n'existe pas en JSON
+        explanation: >-
+          JSON écrit `true` et `null` en minuscules. Par défaut, `ensure_ascii=True` échappe les caractères
+          non ASCII : « è » devient `\u00e8`. Ajoutez `ensure_ascii=False` pour le conserver.
+        review: theorie
+      - type: single
+        prompt: 'Quelle exception lève `{"a": 1}["b"]` ?'
+        choices:
+          - text: "`KeyError`"
+            correct: true
+          - text: "`IndexError`"
+          - text: "`ValueError`"
+          - text: "`NameError`"
+        explanation: "Accéder à une clé absente d'un dictionnaire lève `KeyError`. `dico.get(\"b\")` renverrait `None`."
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          def f(x):
+              try:
+                  return 10 / x
+              except ZeroDivisionError:
+                  return -1
+              finally:
+                  print("contrôle", end=" ")
+
+          print(f(0))
+        choices:
+          - text: "`contrôle -1`"
+            correct: true
+          - text: "`-1`"
+          - text: "`-1 contrôle`"
+          - text: Une erreur ZeroDivisionError
+        explanation: >-
+          L'exception est interceptée et la fonction s'apprête à renvoyer -1, mais `finally` s'exécute
+          **avant** que la fonction ne rende la main : « contrôle » s'affiche en premier.
+        review: explications
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          resultats = []
+          for v in ["3", "x", "5"]:
+              try:
+                  resultats.append(int(v))
+              except ValueError:
+                  continue
+          print(resultats)
+        choices:
+          - text: "`[3, 5]`"
+            correct: true
+          - text: "`[3]`"
+          - text: "`[3, None, 5]`"
+          - text: Une erreur ValueError
+        explanation: >-
+          L'erreur de conversion de `"x"` est interceptée et `continue` passe à la valeur suivante ; la
+          boucle traite donc aussi `"5"`.
+        review: explications
+      - type: single
+        prompt: Pourquoi faire hériter une exception métier de `ValueError` plutôt que d'`Exception` ?
+        choices:
+          - text: Un code qui intercepte déjà `ValueError` l'interceptera aussi.
+            correct: true
+          - text: C'est obligatoire pour pouvoir utiliser `raise`.
+          - text: Elle devient plus rapide à lever.
+          - text: Elle ne peut alors plus être interceptée par erreur.
+        explanation: >-
+          Une sous-classe s'intègre à la hiérarchie existante : `except ValueError` attrape aussi ses sous-classes.
+          Hériter d'`Exception` est aussi valide, mais moins précis.
+        review: explications
+      - type: truefalse
+        prompt: Le bloc `else` d'un `try` s'exécute uniquement si aucune exception n'a été levée dans le bloc `try`.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: >-
+          C'est l'endroit idéal pour le code qui dépend du succès du `try`, sans l'inclure dans le bloc surveillé.
+        review: theorie
+      - type: single
+        prompt: Que fait `Path("donnees/2026").mkdir(parents=True, exist_ok=True)` ?
+        choices:
+          - text: Crée `donnees` puis `2026` si nécessaire, sans erreur s'ils existent déjà.
+            correct: true
+          - text: Crée seulement `2026` et lève une erreur si `donnees` n'existe pas.
+          - text: Supprime puis recrée les dossiers.
+          - text: Vérifie l'existence des dossiers sans rien créer.
+        explanation: >-
+          `parents=True` crée les dossiers intermédiaires manquants ; `exist_ok=True` évite une `FileExistsError`.
+        review: theorie
+      - type: multiple
+        prompt: Quelles instructions lèvent une exception ?
+        choices:
+          - text: "`int(\"4.5\")`"
+            correct: true
+          - text: "`[1, 2][5]`"
+            correct: true
+          - text: "`json.loads(\"{'a': 1}\")`"
+            correct: true
+          - text: "`float(\" 4.5 \")`"
+          - text: "`{\"a\": 1}.get(\"b\")`"
+        explanation: >-
+          `int("4.5")` lève ValueError, `[1, 2][5]` IndexError, et JSON exige des guillemets doubles
+          (JSONDecodeError). `float` tolère les espaces et `get` renvoie `None`.
+        review: explications
+      - type: single
+        prompt: Pourquoi ouvrir un fichier CSV avec `newline=""` ?
+        choices:
+          - text: Pour laisser le module csv gérer lui-même les fins de ligne, y compris dans des valeurs entre guillemets.
+            correct: true
+          - text: Pour supprimer toutes les lignes vides du fichier.
+          - text: Pour que le fichier soit écrit sans en-tête.
+          - text: Pour changer le séparateur en point-virgule.
+        explanation: >-
+          Sans `newline=""`, des lignes vides parasites peuvent apparaître sous Windows et les retours
+          à la ligne inclus dans une valeur sont mal interprétés.
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m01-c03-tp-agences
+    kind: tp
+    title: Consolider les ventes de plusieurs agences
+    expected: "CA consolidé : 8351.50 MAD"
+    estimated_hours: 2
+    context: |
+      Une enseigne possède quatre agences. Chaque soir, chacune dépose un fichier CSV dans le dossier `depots/` (données fictives). Les fichiers ne sont pas tous propres : séparateur différent, montant illisible, fichier vide. Votre mission : un script de consolidation **robuste** qui produit un fichier JSON de synthèse et un rapport d'anomalies.
+
+      Le bloc ci-dessous crée les fichiers de la journée. Exécutez-le avant de commencer.
+
+      ```python-run
+      from pathlib import Path
+
+      depots = Path("depots")
+      depots.mkdir(exist_ok=True)
+      (depots / "rabat.csv").write_text(
+          "produit;quantite;prix\nThé vert;12;45\nAmlou;5;85\nHuile d'argan;8;95,5\nDattes;10;120\n", encoding="utf-8")
+      (depots / "fes.csv").write_text(
+          "produit;quantite;prix\nThé vert;20;45\nSavon noir;30;25\nDattes;deux;120\nAmlou;7;85\n", encoding="utf-8")
+      (depots / "agadir.csv").write_text(
+          "produit,quantite,prix\nHuile d'argan,25,95.5\nAmlou,4,85\nGhassoul,15,30\n", encoding="utf-8")
+      (depots / "tanger.csv").write_text("", encoding="utf-8")
+      print(sorted(p.name for p in depots.glob("*.csv")))
+      ```
+    objectives:
+      - Parcourir un dossier de fichiers avec pathlib
+      - Lire des CSV hétérogènes en détectant leur séparateur
+      - Isoler les erreurs de ligne et de fichier sans interrompre le traitement
+      - Produire un fichier JSON de synthèse et un rapport d'anomalies
+    steps:
+      - title: Lister les dépôts
+        instructions: |
+          Listez les fichiers `*.csv` du dossier `depots`, triés par nom. Le nom de l'agence est le nom du fichier sans extension.
+      - title: Détecter le séparateur
+        instructions: |
+          Écrivez `detecter_separateur(premiere_ligne)` qui renvoie `";"` si la première ligne en contient un, sinon `","`.
+      - title: Lire une agence
+        instructions: |
+          Écrivez `lire_agence(chemin)` qui renvoie la liste des lignes valides (quantité en `int`, prix en `float`, virgule décimale acceptée) et la liste des anomalies. Un fichier vide est une anomalie de fichier.
+      - title: Consolider
+        instructions: |
+          Calculez le chiffre d'affaires de chaque agence et le chiffre d'affaires consolidé.
+      - title: Produire les sorties
+        instructions: |
+          Écrivez `synthese.json` (CA par agence et total) avec `ensure_ascii=False`, puis affichez le rapport d'anomalies.
+    deliverables:
+      - Le script `consolidation.py`
+      - Le fichier `synthese.json` produit
+    criteria:
+      - {label: Exactitude de la consolidation, points: 35}
+      - {label: Robustesse (anomalies isolées, aucun plantage), points: 30}
+      - {label: Organisation du code en fonctions, points: 20}
+      - {label: Rapport et fichier de sortie, points: 15}
+    solution: |
+      **Résultats attendus** : Agadir 3 177,50 MAD, Rabat 2 929,00 MAD, Fès 2 245,00 MAD, soit un CA consolidé de **8 351,50 MAD**, avec 2 anomalies (une ligne illisible à Fès, un fichier vide à Tanger).
+
+      ```python
+      import csv
+      import json
+
+
+      def detecter_separateur(premiere_ligne):
+          return ";" if ";" in premiere_ligne else ","
+
+
+      def lire_agence(chemin):
+          texte = chemin.read_text(encoding="utf-8")
+          if not texte.strip():
+              return [], [f"{chemin.name} : fichier vide"]
+          separateur = detecter_separateur(texte.splitlines()[0])
+          lignes, anomalies = [], []
+          for numero, ligne in enumerate(csv.DictReader(texte.splitlines(), delimiter=separateur), start=2):
+              try:
+                  lignes.append({
+                      "produit": ligne["produit"],
+                      "quantite": int(ligne["quantite"]),
+                      "prix": float(ligne["prix"].replace(",", ".")),
+                  })
+              except ValueError:
+                  anomalies.append(f"{chemin.name} ligne {numero} : valeur illisible")
+          return lignes, anomalies
+
+
+      ca_agences, toutes_anomalies = {}, []
+      for chemin in sorted(depots.glob("*.csv")):
+          lignes, anomalies = lire_agence(chemin)
+          toutes_anomalies.extend(anomalies)
+          if lignes:
+              ca_agences[chemin.stem] = sum(l["quantite"] * l["prix"] for l in lignes)
+
+      total = sum(ca_agences.values())
+      synthese = {"ca_par_agence": ca_agences, "ca_consolide": total, "anomalies": len(toutes_anomalies)}
+      depots.parent.joinpath("synthese.json").write_text(
+          json.dumps(synthese, ensure_ascii=False, indent=2), encoding="utf-8")
+
+      for agence, ca in sorted(ca_agences.items(), key=lambda p: p[1], reverse=True):
+          print(f"{agence:<8}{ca:>12.2f} MAD")
+      print(f"CA consolidé : {total:.2f} MAD")
+      print("Anomalies :")
+      for a in toutes_anomalies:
+          print("  -", a)
+      ```
+
+      **Explications**
+
+      - `csv.DictReader` accepte n'importe quel itérable de lignes : `texte.splitlines()` évite de rouvrir le fichier.
+      - Le fichier vide est détecté **avant** de chercher une première ligne, qui n'existerait pas (`IndexError`).
+      - Une anomalie de ligne n'empêche pas de traiter le reste du fichier ; une anomalie de fichier n'empêche pas de traiter les autres agences.
+      - `chemin.stem` donne le nom de l'agence sans l'extension `.csv`.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m01-c03-projet-capteurs
+    kind: projet
+    title: Importateur de relevés de capteurs
+    expected: "Relevés importés : 9 / 12"
+    estimated_hours: 3
+    context: |
+      Une exploitation agricole a installé des capteurs de température et d'humidité dans ses serres. Chaque capteur envoie des relevés au format JSON Lines, avec une configuration décrite dans un fichier JSON (données fictives). On vous demande un **importateur** fiable qui valide les relevés, calcule des statistiques par capteur et produit un rapport d'anomalies.
+
+      ```python-run
+      import json
+      from pathlib import Path
+
+      Path("config_capteurs.json").write_text(json.dumps({
+          "capteurs": {"S1-T": {"type": "temperature", "min": -10, "max": 50},
+                       "S1-H": {"type": "humidite", "min": 0, "max": 100},
+                       "S2-T": {"type": "temperature", "min": -10, "max": 50}},
+          "fichier": "releves_serres.jsonl"}, ensure_ascii=False), encoding="utf-8")
+      Path("releves_serres.jsonl").write_text("\n".join([
+          '{"capteur": "S1-T", "heure": "08:00", "valeur": 18.5}',
+          '{"capteur": "S1-H", "heure": "08:00", "valeur": 72}',
+          '{"capteur": "S2-T", "heure": "08:00", "valeur": 17.0}',
+          '{"capteur": "S1-T", "heure": "12:00", "valeur": 29.5}',
+          '{"capteur": "S1-H", "heure": "12:00", "valeur": 140}',
+          '{"capteur": "S2-T", "heure": "12:00", "valeur": "28,0"}',
+          '{"capteur": "S9-X", "heure": "12:00", "valeur": 3}',
+          '{"capteur": "S1-T", "heure": "16:00", "valeur": 31.0}',
+          '{"capteur": "S1-H", "heure": "16:00", "valeur": 55}',
+          '{"capteur": "S2-T", "heure": "16:00" "valeur": 30.5}',
+          '{"capteur": "S2-T", "heure": "20:00", "valeur": 22.5}',
+          '{"capteur": "S1-H", "heure": "20:00", "valeur": 68}',
+      ]) + "\n", encoding="utf-8")
+      print("Fichiers de configuration et de relevés créés")
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Charger la configuration ; si elle est absente ou invalide, arrêter proprement avec un message clair (exception métier `ErreurConfiguration`).
+      2. Lire les relevés ligne par ligne et rejeter, avec un motif : JSON invalide, capteur inconnu, valeur non numérique, valeur hors des bornes du capteur.
+      3. Accepter les valeurs numériques écrites en texte avec une virgule décimale (`"28,0"`).
+      4. Calculer, pour chaque capteur, le nombre de relevés, le minimum, le maximum et la moyenne.
+      5. Écrire `rapport_capteurs.json` (statistiques et anomalies) et afficher un rapport lisible.
+
+      **Bonus** : une classe `Importateur` avec des méthodes courtes, et un paramètre qui permet de choisir le fichier de configuration.
+    objectives:
+      - Concevoir un import robuste à deux niveaux d'erreurs (bloquantes et de ligne)
+      - Valider des données selon une configuration externe
+      - Produire des sorties exploitables (JSON) et lisibles (rapport)
+    deliverables:
+      - Le script `import_capteurs.py`
+      - Le fichier `rapport_capteurs.json` produit
+      - Un README décrivant les règles de validation
+    criteria:
+      - {label: Règles de validation complètes et justes, points: 35}
+      - {label: Gestion des erreurs (exceptions précises, exception métier), points: 25}
+      - {label: Statistiques par capteur, points: 20}
+      - {label: Qualité du code et des sorties, points: 20}
+    solution: |
+      **Résultats de référence** : 9 relevés importés sur 12 ; 3 rejets (S1-H à 12:00 hors bornes, S9-X capteur inconnu, ligne 10 au JSON invalide) ; S1-T : 3 relevés, moyenne 26,33 °C.
+
+      ```python
+      import json
+      from pathlib import Path
+
+
+      class ErreurConfiguration(Exception):
+          """Configuration absente ou invalide : l'import ne peut pas démarrer."""
+
+
+      def charger_configuration(chemin):
+          try:
+              return json.loads(Path(chemin).read_text(encoding="utf-8"))
+          except FileNotFoundError:
+              raise ErreurConfiguration(f"fichier de configuration introuvable : {chemin}") from None
+          except json.JSONDecodeError as e:
+              raise ErreurConfiguration(f"configuration illisible : {e}") from None
+
+
+      def valider(releve, capteurs):
+          """Renvoie la valeur validée en float ou lève ValueError avec un motif."""
+          regle = capteurs.get(releve.get("capteur"))
+          if regle is None:
+              raise ValueError("capteur inconnu")
+          valeur = releve.get("valeur")
+          if isinstance(valeur, str):
+              valeur = valeur.replace(",", ".")
+          try:
+              valeur = float(valeur)
+          except (TypeError, ValueError):
+              raise ValueError("valeur non numérique") from None
+          if not regle["min"] <= valeur <= regle["max"]:
+              raise ValueError(f"valeur {valeur} hors bornes [{regle['min']}, {regle['max']}]")
+          return valeur
+
+
+      try:
+          config = charger_configuration("config_capteurs.json")
+      except ErreurConfiguration as e:
+          print("Import impossible :", e)
+      else:
+          mesures, anomalies, total = {}, [], 0
+          with open(config["fichier"], encoding="utf-8") as f:
+              for numero, texte in enumerate(f, start=1):
+                  if not texte.strip():
+                      continue
+                  total += 1
+                  try:
+                      releve = json.loads(texte)
+                      valeur = valider(releve, config["capteurs"])
+                  except json.JSONDecodeError:
+                      anomalies.append({"ligne": numero, "motif": "JSON invalide"})
+                  except ValueError as e:
+                      anomalies.append({"ligne": numero, "capteur": releve.get("capteur"), "motif": str(e)})
+                  else:
+                      mesures.setdefault(releve["capteur"], []).append(valeur)
+
+          stats = {c: {"n": len(v), "min": min(v), "max": max(v), "moyenne": round(sum(v) / len(v), 2)}
+                   for c, v in sorted(mesures.items())}
+          Path("rapport_capteurs.json").write_text(
+              json.dumps({"statistiques": stats, "anomalies": anomalies}, ensure_ascii=False, indent=2),
+              encoding="utf-8")
+
+          print(f"Relevés importés : {sum(s['n'] for s in stats.values())} / {total}")
+          for capteur, s in stats.items():
+              print(f"  {capteur:<6} n={s['n']}  min={s['min']:>5}  max={s['max']:>5}  moyenne={s['moyenne']:>6}")
+          print("Anomalies :")
+          for a in anomalies:
+              print(f"  ligne {a['ligne']} : {a['motif']}")
+      ```
+
+      **Points d'attention**
+
+      - `json.JSONDecodeError` est une sous-classe de `ValueError` : elle doit être interceptée **avant** le `except ValueError` générique, sinon son motif serait confondu avec les autres.
+      - `raise ... from None` remplace une erreur technique par une erreur métier plus parlante.
+      - `setdefault(cle, [])` crée la liste d'un capteur à son premier relevé.
+      - Les deux niveaux d'erreur sont nets : la configuration manquante arrête tout, une ligne défectueuse est seulement écartée.

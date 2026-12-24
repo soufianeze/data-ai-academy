@@ -1,0 +1,1181 @@
+# Module 2, chapitre 1 : SQL fondamental et avancé
+# Conventions : voir modules/m01/c01/chapter.yaml (`check`, `_sortie_`, `_code_`, `explanations`).
+# Les exercices exécutent du SQL dans une base SQLite en mémoire et comparent le DataFrame `resultat`.
+
+lessons:
+  - file: 01-objectifs.md
+  - file: 02-introduction.md
+  - file: 03-explications.md
+  - file: 04-videos.md
+  - file: 05-code-commente.md
+  - file: 06-demonstrations.md
+  - file: 07-exercices.md
+  - file: 08-quiz.md
+  - file: 09-tp.md
+  - file: 10-correction.md
+  - file: 11-projet.md
+  - file: 12-evaluation.md
+
+videos:
+  - title: Vidéo originale de l'Academy
+    source: placeholder
+    description: >-
+      Emplacement réservé à une vidéo pédagogique originale sur les requêtes SQL, l'agrégation et les CTE.
+      Elle s'ajoute depuis l'espace administrateur.
+
+exercises:
+  # ------------------------------------------------------------------------------------------ 1
+  - key: ex01-select-where
+    title: Filtrer et trier
+    difficulty: facile
+    objective: Écrire un SELECT avec plusieurs conditions et un tri.
+    statement: |
+      Écrivez la requête qui renvoie les colonnes `client`, `date` et `montant` des commandes **livrées** à **Rabat**, triées par date croissante.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, ville TEXT, canal TEXT, date TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, ville, canal, date, montant, statut) VALUES
+        ('Sara','Rabat','web','2026-01-04',320,'livrée'), ('Mehdi','Fès','boutique','2026-01-09',85,'livrée'),
+        ('Ines','Rabat','web','2026-01-15',1250,'livrée'), ('Karim','Agadir','web','2026-01-21',40,'annulée'),
+        ('Sara','Rabat','boutique','2026-02-02',610,'livrée'), ('Salma','Casablanca','web','2026-02-11',95,'retournée'),
+        ('Mehdi','Fès','web','2026-02-18',430,'livrée'), ('Adil','Casablanca','boutique','2026-02-25',2100,'livrée'),
+        ('Ines','Rabat','web','2026-03-03',150,'livrée'), ('Nadia','Marrakech','web','2026-03-10',780,'livrée'),
+        ('Sara','Rabat','web','2026-03-17',NULL,'en cours'), ('Adil','Casablanca','web','2026-03-24',560,'livrée');
+      """)
+
+      requete = """
+      SELECT *
+      FROM commandes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "Listez les colonnes après SELECT, séparées par des virgules : `SELECT client, date, montant`."
+      - "Deux conditions se combinent avec AND : `WHERE ville = 'Rabat' AND statut = 'livrée'`."
+      - "Le tri croissant s'écrit `ORDER BY date` (ASC est la valeur par défaut)."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, ville TEXT, canal TEXT, date TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, ville, canal, date, montant, statut) VALUES
+        ('Sara','Rabat','web','2026-01-04',320,'livrée'), ('Mehdi','Fès','boutique','2026-01-09',85,'livrée'),
+        ('Ines','Rabat','web','2026-01-15',1250,'livrée'), ('Karim','Agadir','web','2026-01-21',40,'annulée'),
+        ('Sara','Rabat','boutique','2026-02-02',610,'livrée'), ('Salma','Casablanca','web','2026-02-11',95,'retournée'),
+        ('Mehdi','Fès','web','2026-02-18',430,'livrée'), ('Adil','Casablanca','boutique','2026-02-25',2100,'livrée'),
+        ('Ines','Rabat','web','2026-03-03',150,'livrée'), ('Nadia','Marrakech','web','2026-03-10',780,'livrée'),
+        ('Sara','Rabat','web','2026-03-17',NULL,'en cours'), ('Adil','Casablanca','web','2026-03-24',560,'livrée');
+      """)
+
+      requete = """
+      SELECT client, date, montant
+      FROM commandes
+      WHERE ville = 'Rabat' AND statut = 'livrée'
+      ORDER BY date
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Le module sqlite3, inclus dans Python."
+      2: "pandas, pour récupérer le résultat sous forme de DataFrame."
+      4: "Une base temporaire en mémoire."
+      5: "executescript exécute plusieurs instructions SQL d'un coup."
+      6: "Création de la table des commandes."
+      7: "Insertion de douze commandes."
+      8: "Suite des données."
+      9: "Suite des données."
+      10: "Suite des données."
+      11: "Suite des données."
+      12: "Suite des données."
+      13: "Suite des données."
+      14: "Fin du script SQL."
+      16: "La requête est une chaîne de caractères sur plusieurs lignes."
+      17: "Les trois colonnes demandées, dans l'ordre."
+      18: "La table interrogée."
+      19: "Les deux conditions doivent être vraies ; les textes s'écrivent entre apostrophes."
+      20: "Tri par date croissante ; le format ISO se trie correctement comme du texte."
+      21: "Fin de la requête."
+      22: "read_sql exécute la requête et renvoie un DataFrame."
+      23: "Affiche les quatre commandes livrées à Rabat."
+    check: |
+      assert list(resultat.columns) == ["client", "date", "montant"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["client"].tolist() == ["Sara", "Ines", "Sara", "Ines"], f"Clients : {resultat['client'].tolist()}."
+      assert resultat["montant"].tolist() == [320, 1250, 610, 150], f"Montants : {resultat['montant'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 2
+  - key: ex02-calcul-limit
+    title: Colonne calculée et top 3
+    difficulty: facile
+    objective: Créer une colonne calculée avec un alias et limiter le résultat.
+    statement: |
+      Les montants sont TTC (TVA à 20 %). Renvoyez les **3 plus grosses commandes livrées** avec les colonnes `id`, `client` et `montant_ht` (le montant divisé par 1,2, arrondi à 2 décimales avec `ROUND`), de la plus grande à la plus petite.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, ville TEXT, canal TEXT, date TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, ville, canal, date, montant, statut) VALUES
+        ('Sara','Rabat','web','2026-01-04',320,'livrée'), ('Mehdi','Fès','boutique','2026-01-09',85,'livrée'),
+        ('Ines','Rabat','web','2026-01-15',1250,'livrée'), ('Karim','Agadir','web','2026-01-21',40,'annulée'),
+        ('Sara','Rabat','boutique','2026-02-02',610,'livrée'), ('Salma','Casablanca','web','2026-02-11',95,'retournée'),
+        ('Mehdi','Fès','web','2026-02-18',430,'livrée'), ('Adil','Casablanca','boutique','2026-02-25',2100,'livrée'),
+        ('Ines','Rabat','web','2026-03-03',150,'livrée'), ('Nadia','Marrakech','web','2026-03-10',780,'livrée'),
+        ('Sara','Rabat','web','2026-03-17',NULL,'en cours'), ('Adil','Casablanca','web','2026-03-24',560,'livrée');
+      """)
+
+      requete = """
+      SELECT *
+      FROM commandes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "`ROUND(montant / 1.2, 2) AS montant_ht` crée la colonne calculée."
+      - Triez sur le montant d'origine ou sur l'alias, en ordre décroissant (DESC).
+      - "`LIMIT 3` garde les trois premières lignes du résultat trié."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, ville TEXT, canal TEXT, date TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, ville, canal, date, montant, statut) VALUES
+        ('Sara','Rabat','web','2026-01-04',320,'livrée'), ('Mehdi','Fès','boutique','2026-01-09',85,'livrée'),
+        ('Ines','Rabat','web','2026-01-15',1250,'livrée'), ('Karim','Agadir','web','2026-01-21',40,'annulée'),
+        ('Sara','Rabat','boutique','2026-02-02',610,'livrée'), ('Salma','Casablanca','web','2026-02-11',95,'retournée'),
+        ('Mehdi','Fès','web','2026-02-18',430,'livrée'), ('Adil','Casablanca','boutique','2026-02-25',2100,'livrée'),
+        ('Ines','Rabat','web','2026-03-03',150,'livrée'), ('Nadia','Marrakech','web','2026-03-10',780,'livrée'),
+        ('Sara','Rabat','web','2026-03-17',NULL,'en cours'), ('Adil','Casablanca','web','2026-03-24',560,'livrée');
+      """)
+
+      requete = """
+      SELECT id, client, ROUND(montant / 1.2, 2) AS montant_ht
+      FROM commandes
+      WHERE statut = 'livrée'
+      ORDER BY montant DESC
+      LIMIT 3
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage de la table."
+      6: "Définition de la table."
+      7: "Insertion des commandes."
+      8: "Suite des données."
+      9: "Suite des données."
+      10: "Suite des données."
+      11: "Suite des données."
+      12: "Suite des données."
+      13: "Suite des données."
+      14: "Fin du script SQL."
+      16: "Début de la requête."
+      17: "ROUND arrondit le montant hors taxe à 2 décimales ; AS donne son nom à la colonne."
+      18: "La table interrogée."
+      19: "Seules les commandes livrées sont retenues."
+      20: "Tri décroissant sur le montant."
+      21: "LIMIT s'applique après le tri et garde les trois premières lignes."
+      22: "Fin de la requête."
+      23: "Exécution."
+      24: "Affiche Adil, Ines et Nadia."
+    check: |
+      assert list(resultat.columns) == ["id", "client", "montant_ht"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["id"].tolist() == [8, 3, 10], f"Identifiants : {resultat['id'].tolist()}."
+      assert resultat["montant_ht"].tolist() == [1750.0, 1041.67, 650.0], f"Montants HT : {resultat['montant_ht'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 3
+  - key: ex03-null
+    title: Compter les valeurs manquantes
+    difficulty: facile
+    objective: Distinguer COUNT(*) et COUNT(colonne) et tester NULL correctement.
+    statement: |
+      Écrivez une requête qui renvoie **une seule ligne** avec trois colonnes :
+
+      - `nb_total` : le nombre de commandes ;
+      - `nb_avec_montant` : le nombre de commandes dont le montant est connu ;
+      - `nb_sans_montant` : le nombre de commandes dont le montant est `NULL` (utilisez `IS NULL`).
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, montant REAL);
+      INSERT INTO commandes (client, montant) VALUES
+        ('Sara',320), ('Mehdi',85), ('Ines',1250), ('Karim',NULL), ('Sara',610), ('Salma',95),
+        ('Mehdi',NULL), ('Adil',2100), ('Ines',150), ('Nadia',780), ('Sara',NULL), ('Adil',560);
+      """)
+
+      requete = """
+      SELECT *
+      FROM commandes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "`COUNT(*)` compte les lignes, `COUNT(montant)` ignore les NULL."
+      - "`SUM(CASE WHEN montant IS NULL THEN 1 ELSE 0 END)` compte les NULL."
+      - "`montant = NULL` ne trouve jamais rien : utilisez `IS NULL`."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, montant REAL);
+      INSERT INTO commandes (client, montant) VALUES
+        ('Sara',320), ('Mehdi',85), ('Ines',1250), ('Karim',NULL), ('Sara',610), ('Salma',95),
+        ('Mehdi',NULL), ('Adil',2100), ('Ines',150), ('Nadia',780), ('Sara',NULL), ('Adil',560);
+      """)
+
+      requete = """
+      SELECT COUNT(*)       AS nb_total,
+             COUNT(montant) AS nb_avec_montant,
+             SUM(CASE WHEN montant IS NULL THEN 1 ELSE 0 END) AS nb_sans_montant
+      FROM commandes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage."
+      6: "Une table réduite à trois colonnes."
+      7: "Douze commandes, dont trois sans montant."
+      8: "Suite des données."
+      9: Suite des données.
+      10: "Fin du script SQL."
+      12: "Début de la requête."
+      13: "COUNT(*) compte toutes les lignes."
+      14: "COUNT(colonne) ne compte que les valeurs non NULL."
+      15: "Le CASE vaut 1 pour chaque montant NULL ; la somme compte ces lignes."
+      16: "Sans GROUP BY, les agrégats portent sur toute la table et le résultat tient en une ligne."
+      17: "Fin de la requête."
+      18: "Exécution."
+      19: "Affiche 12, 9 et 3."
+    check: |
+      assert len(resultat) == 1, "Le résultat doit tenir en une seule ligne."
+      assert list(resultat.columns) == ["nb_total", "nb_avec_montant", "nb_sans_montant"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat.iloc[0].tolist() == [12, 9, 3], f"Valeurs : {resultat.iloc[0].tolist()}."
+      assert "IS NULL" in _code_.upper(), "Testez les valeurs manquantes avec IS NULL."
+
+  # ------------------------------------------------------------------------------------------ 4
+  - key: ex04-group-by
+    title: Agréger par ville
+    difficulty: intermediaire
+    objective: Calculer plusieurs agrégats par groupe et trier sur l'un d'eux.
+    statement: |
+      Pour les commandes **livrées**, renvoyez par ville : `ville`, `nb` (nombre de commandes), `ca` (somme des montants) et `panier_moyen` (moyenne arrondie à 1 décimale). Triez par `ca` décroissant.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, ville TEXT, canal TEXT, date TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, ville, canal, date, montant, statut) VALUES
+        ('Sara','Rabat','web','2026-01-04',320,'livrée'), ('Mehdi','Fès','boutique','2026-01-09',85,'livrée'),
+        ('Ines','Rabat','web','2026-01-15',1250,'livrée'), ('Karim','Agadir','web','2026-01-21',40,'annulée'),
+        ('Sara','Rabat','boutique','2026-02-02',610,'livrée'), ('Salma','Casablanca','web','2026-02-11',95,'retournée'),
+        ('Mehdi','Fès','web','2026-02-18',430,'livrée'), ('Adil','Casablanca','boutique','2026-02-25',2100,'livrée'),
+        ('Ines','Rabat','web','2026-03-03',150,'livrée'), ('Nadia','Marrakech','web','2026-03-10',780,'livrée'),
+        ('Sara','Rabat','web','2026-03-17',NULL,'en cours'), ('Adil','Casablanca','web','2026-03-24',560,'livrée');
+      """)
+
+      requete = """
+      SELECT *
+      FROM commandes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - Filtrez d'abord les lignes avec WHERE, puis regroupez avec `GROUP BY ville`.
+      - "`COUNT(*) AS nb, SUM(montant) AS ca, ROUND(AVG(montant), 1) AS panier_moyen`."
+      - "`ORDER BY ca DESC` trie sur l'alias."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, ville TEXT, canal TEXT, date TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, ville, canal, date, montant, statut) VALUES
+        ('Sara','Rabat','web','2026-01-04',320,'livrée'), ('Mehdi','Fès','boutique','2026-01-09',85,'livrée'),
+        ('Ines','Rabat','web','2026-01-15',1250,'livrée'), ('Karim','Agadir','web','2026-01-21',40,'annulée'),
+        ('Sara','Rabat','boutique','2026-02-02',610,'livrée'), ('Salma','Casablanca','web','2026-02-11',95,'retournée'),
+        ('Mehdi','Fès','web','2026-02-18',430,'livrée'), ('Adil','Casablanca','boutique','2026-02-25',2100,'livrée'),
+        ('Ines','Rabat','web','2026-03-03',150,'livrée'), ('Nadia','Marrakech','web','2026-03-10',780,'livrée'),
+        ('Sara','Rabat','web','2026-03-17',NULL,'en cours'), ('Adil','Casablanca','web','2026-03-24',560,'livrée');
+      """)
+
+      requete = """
+      SELECT ville,
+             COUNT(*)              AS nb,
+             SUM(montant)          AS ca,
+             ROUND(AVG(montant), 1) AS panier_moyen
+      FROM commandes
+      WHERE statut = 'livrée'
+      GROUP BY ville
+      ORDER BY ca DESC
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage."
+      6: "Définition de la table."
+      7: "Insertion des commandes."
+      8: "Suite des données."
+      9: "Suite des données."
+      10: "Suite des données."
+      11: "Suite des données."
+      12: "Suite des données."
+      13: "Suite des données."
+      14: "Fin du script SQL."
+      16: "Début de la requête."
+      17: "La colonne de regroupement, qui figure aussi dans le GROUP BY."
+      18: "Nombre de commandes du groupe."
+      19: "Chiffre d'affaires du groupe."
+      20: "Panier moyen arrondi à une décimale."
+      21: "La table interrogée."
+      22: "Le filtre sur les lignes s'applique avant le regroupement."
+      23: "Une ligne de résultat par ville."
+      24: "Tri sur le chiffre d'affaires, du plus grand au plus petit."
+      25: "Fin de la requête."
+      26: "Exécution."
+      27: "Affiche Casablanca, Rabat, Marrakech et Fès."
+    check: |
+      assert list(resultat.columns) == ["ville", "nb", "ca", "panier_moyen"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["ville"].tolist() == ["Casablanca", "Rabat", "Marrakech", "Fès"], f"Villes : {resultat['ville'].tolist()}."
+      assert resultat["nb"].tolist() == [2, 4, 1, 2] and resultat["ca"].tolist() == [2660, 2330, 780, 515], "Vérifiez nb et ca (commandes livrées seulement)."
+      assert resultat["panier_moyen"].tolist() == [1330.0, 582.5, 780.0, 257.5], f"Paniers moyens : {resultat['panier_moyen'].tolist()}."
+
+  # ------------------------------------------------------------------------------------------ 5
+  - key: ex05-having
+    title: Filtrer des groupes avec HAVING
+    difficulty: intermediaire
+    objective: Distinguer le filtre sur les lignes (WHERE) et le filtre sur les groupes (HAVING).
+    statement: |
+      Renvoyez les clients dont le **total des commandes livrées** atteint au moins 1 000 MAD, avec les colonnes `client`, `nb_commandes` et `total`, triés par `total` décroissant.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, ville TEXT, canal TEXT, date TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, ville, canal, date, montant, statut) VALUES
+        ('Sara','Rabat','web','2026-01-04',320,'livrée'), ('Mehdi','Fès','boutique','2026-01-09',85,'livrée'),
+        ('Ines','Rabat','web','2026-01-15',1250,'livrée'), ('Karim','Agadir','web','2026-01-21',40,'annulée'),
+        ('Sara','Rabat','boutique','2026-02-02',610,'livrée'), ('Salma','Casablanca','web','2026-02-11',95,'retournée'),
+        ('Mehdi','Fès','web','2026-02-18',430,'livrée'), ('Adil','Casablanca','boutique','2026-02-25',2100,'livrée'),
+        ('Ines','Rabat','web','2026-03-03',150,'livrée'), ('Nadia','Marrakech','web','2026-03-10',780,'livrée'),
+        ('Sara','Rabat','web','2026-03-17',NULL,'en cours'), ('Adil','Casablanca','web','2026-03-24',560,'livrée');
+      """)
+
+      requete = """
+      SELECT *
+      FROM commandes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "Le statut se filtre ligne par ligne : il va dans WHERE."
+      - "Le seuil porte sur une somme par client : il va dans `HAVING SUM(montant) >= 1000`."
+      - "Sara a 930 MAD de commandes livrées : elle ne doit pas apparaître."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, ville TEXT, canal TEXT, date TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, ville, canal, date, montant, statut) VALUES
+        ('Sara','Rabat','web','2026-01-04',320,'livrée'), ('Mehdi','Fès','boutique','2026-01-09',85,'livrée'),
+        ('Ines','Rabat','web','2026-01-15',1250,'livrée'), ('Karim','Agadir','web','2026-01-21',40,'annulée'),
+        ('Sara','Rabat','boutique','2026-02-02',610,'livrée'), ('Salma','Casablanca','web','2026-02-11',95,'retournée'),
+        ('Mehdi','Fès','web','2026-02-18',430,'livrée'), ('Adil','Casablanca','boutique','2026-02-25',2100,'livrée'),
+        ('Ines','Rabat','web','2026-03-03',150,'livrée'), ('Nadia','Marrakech','web','2026-03-10',780,'livrée'),
+        ('Sara','Rabat','web','2026-03-17',NULL,'en cours'), ('Adil','Casablanca','web','2026-03-24',560,'livrée');
+      """)
+
+      requete = """
+      SELECT client, COUNT(*) AS nb_commandes, SUM(montant) AS total
+      FROM commandes
+      WHERE statut = 'livrée'
+      GROUP BY client
+      HAVING SUM(montant) >= 1000
+      ORDER BY total DESC
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage."
+      6: "Définition de la table."
+      7: "Insertion des commandes."
+      8: "Suite des données."
+      9: "Suite des données."
+      10: "Suite des données."
+      11: "Suite des données."
+      12: "Suite des données."
+      13: "Suite des données."
+      14: "Fin du script SQL."
+      16: "Début de la requête."
+      17: "Le client, son nombre de commandes et son total."
+      18: "La table interrogée."
+      19: "WHERE retire les commandes non livrées avant le regroupement."
+      20: "Un groupe par client."
+      21: "HAVING ne garde que les groupes dont la somme atteint 1 000."
+      22: "Tri décroissant sur le total."
+      23: "Fin de la requête."
+      24: "Exécution."
+      25: "Affiche Adil puis Ines."
+    check: |
+      assert list(resultat.columns) == ["client", "nb_commandes", "total"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["client"].tolist() == ["Adil", "Ines"], f"Clients : {resultat['client'].tolist()}."
+      assert resultat["total"].tolist() == [2660, 1400] and resultat["nb_commandes"].tolist() == [2, 2], "Vérifiez les totaux."
+      assert "HAVING" in _code_.upper(), "Filtrez les groupes avec HAVING."
+
+  # ------------------------------------------------------------------------------------------ 6
+  - key: ex06-case
+    title: Catégoriser avec CASE
+    difficulty: intermediaire
+    objective: Créer des catégories avec CASE WHEN et les compter.
+    statement: |
+      Classez les commandes dont le montant est connu en trois tailles : `gros` (au moins 1 000), `moyen` (au moins 300) et `petit` (le reste). Renvoyez les colonnes `taille` et `nb`, triées par `nb` décroissant.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, ville TEXT, canal TEXT, date TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, ville, canal, date, montant, statut) VALUES
+        ('Sara','Rabat','web','2026-01-04',320,'livrée'), ('Mehdi','Fès','boutique','2026-01-09',85,'livrée'),
+        ('Ines','Rabat','web','2026-01-15',1250,'livrée'), ('Karim','Agadir','web','2026-01-21',40,'annulée'),
+        ('Sara','Rabat','boutique','2026-02-02',610,'livrée'), ('Salma','Casablanca','web','2026-02-11',95,'retournée'),
+        ('Mehdi','Fès','web','2026-02-18',430,'livrée'), ('Adil','Casablanca','boutique','2026-02-25',2100,'livrée'),
+        ('Ines','Rabat','web','2026-03-03',150,'livrée'), ('Nadia','Marrakech','web','2026-03-10',780,'livrée'),
+        ('Sara','Rabat','web','2026-03-17',NULL,'en cours'), ('Adil','Casablanca','web','2026-03-24',560,'livrée');
+      """)
+
+      requete = """
+      SELECT *
+      FROM commandes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "Les conditions d'un CASE sont testées dans l'ordre : commencez par `WHEN montant >= 1000`."
+      - "Excluez les montants inconnus avec `WHERE montant IS NOT NULL`."
+      - "Regroupez sur l'alias : `GROUP BY taille`, puis `ORDER BY nb DESC`."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, ville TEXT, canal TEXT, date TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, ville, canal, date, montant, statut) VALUES
+        ('Sara','Rabat','web','2026-01-04',320,'livrée'), ('Mehdi','Fès','boutique','2026-01-09',85,'livrée'),
+        ('Ines','Rabat','web','2026-01-15',1250,'livrée'), ('Karim','Agadir','web','2026-01-21',40,'annulée'),
+        ('Sara','Rabat','boutique','2026-02-02',610,'livrée'), ('Salma','Casablanca','web','2026-02-11',95,'retournée'),
+        ('Mehdi','Fès','web','2026-02-18',430,'livrée'), ('Adil','Casablanca','boutique','2026-02-25',2100,'livrée'),
+        ('Ines','Rabat','web','2026-03-03',150,'livrée'), ('Nadia','Marrakech','web','2026-03-10',780,'livrée'),
+        ('Sara','Rabat','web','2026-03-17',NULL,'en cours'), ('Adil','Casablanca','web','2026-03-24',560,'livrée');
+      """)
+
+      requete = """
+      SELECT CASE
+                 WHEN montant >= 1000 THEN 'gros'
+                 WHEN montant >= 300  THEN 'moyen'
+                 ELSE 'petit'
+             END AS taille,
+             COUNT(*) AS nb
+      FROM commandes
+      WHERE montant IS NOT NULL
+      GROUP BY taille
+      ORDER BY nb DESC
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage."
+      6: "Définition de la table."
+      7: "Insertion des commandes."
+      8: "Suite des données."
+      9: "Suite des données."
+      10: "Suite des données."
+      11: "Suite des données."
+      12: "Suite des données."
+      13: "Suite des données."
+      14: "Fin du script SQL."
+      16: Début de la requête.
+      17: "Début de la requête et de l'expression CASE."
+      18: "Première condition testée, les commandes d'au moins 1 000."
+      19: "Testée seulement si la précédente est fausse, donc pour les montants de 300 à 999."
+      20: "Tous les autres cas."
+      21: "Fin du CASE, nommé taille."
+      22: "Le nombre de commandes de chaque taille."
+      23: "La table interrogée."
+      24: "Sans ce filtre, le montant NULL tomberait dans le ELSE et serait compté comme petit."
+      25: "Regroupement sur la catégorie calculée."
+      26: "Tri décroissant sur l'effectif."
+      27: "Fin de la requête."
+      28: "Exécution."
+      29: "Affiche moyen 5, petit 4, gros 2."
+    check: |
+      assert list(resultat.columns) == ["taille", "nb"], f"Colonnes : {list(resultat.columns)}."
+      assert dict(zip(resultat["taille"], resultat["nb"])) == {"moyen": 5, "petit": 4, "gros": 2}, f"Résultat : {resultat.values.tolist()}."
+      assert resultat["nb"].tolist() == [5, 4, 2], "Triez par nb décroissant."
+
+  # ------------------------------------------------------------------------------------------ 7
+  - key: ex07-cte-parts
+    title: Des parts de marché avec une CTE
+    difficulty: avance
+    objective: Décomposer un calcul en étapes nommées avec WITH.
+    statement: |
+      Avec une ou plusieurs CTE, calculez pour chaque ville la **part du chiffre d'affaires livré** en pourcentage (`part_pct`, arrondie à 1 décimale). Ne gardez que les villes qui pèsent **au moins 10 %**. Colonnes : `ville`, `ca`, `part_pct`, triées par `part_pct` décroissant.
+    starter_code: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, ville TEXT, canal TEXT, date TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, ville, canal, date, montant, statut) VALUES
+        ('Sara','Rabat','web','2026-01-04',320,'livrée'), ('Mehdi','Fès','boutique','2026-01-09',85,'livrée'),
+        ('Ines','Rabat','web','2026-01-15',1250,'livrée'), ('Karim','Agadir','web','2026-01-21',40,'annulée'),
+        ('Sara','Rabat','boutique','2026-02-02',610,'livrée'), ('Salma','Casablanca','web','2026-02-11',95,'retournée'),
+        ('Mehdi','Fès','web','2026-02-18',430,'livrée'), ('Adil','Casablanca','boutique','2026-02-25',2100,'livrée'),
+        ('Ines','Rabat','web','2026-03-03',150,'livrée'), ('Nadia','Marrakech','web','2026-03-10',780,'livrée'),
+        ('Sara','Rabat','web','2026-03-17',NULL,'en cours'), ('Adil','Casablanca','web','2026-03-24',560,'livrée');
+      """)
+
+      requete = """
+      SELECT *
+      FROM commandes
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    hints:
+      - "Première CTE : `ca_ville AS (SELECT ville, SUM(montant) AS ca FROM commandes WHERE statut = 'livrée' GROUP BY ville)`."
+      - "Deuxième CTE : `total AS (SELECT SUM(ca) AS ca_total FROM ca_ville)`, puis `FROM ca_ville, total`."
+      - "Écrivez `100.0 * ca / ca_total` : le `100.0` évite une division entière dans certains SGBD."
+    solution: |
+      import sqlite3
+      import pandas as pd
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, ville TEXT, canal TEXT, date TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, ville, canal, date, montant, statut) VALUES
+        ('Sara','Rabat','web','2026-01-04',320,'livrée'), ('Mehdi','Fès','boutique','2026-01-09',85,'livrée'),
+        ('Ines','Rabat','web','2026-01-15',1250,'livrée'), ('Karim','Agadir','web','2026-01-21',40,'annulée'),
+        ('Sara','Rabat','boutique','2026-02-02',610,'livrée'), ('Salma','Casablanca','web','2026-02-11',95,'retournée'),
+        ('Mehdi','Fès','web','2026-02-18',430,'livrée'), ('Adil','Casablanca','boutique','2026-02-25',2100,'livrée'),
+        ('Ines','Rabat','web','2026-03-03',150,'livrée'), ('Nadia','Marrakech','web','2026-03-10',780,'livrée'),
+        ('Sara','Rabat','web','2026-03-17',NULL,'en cours'), ('Adil','Casablanca','web','2026-03-24',560,'livrée');
+      """)
+
+      requete = """
+      WITH ca_ville AS (
+          SELECT ville, SUM(montant) AS ca
+          FROM commandes
+          WHERE statut = 'livrée'
+          GROUP BY ville
+      ),
+      total AS (
+          SELECT SUM(ca) AS ca_total FROM ca_ville
+      ),
+      parts AS (
+          SELECT ville, ca, ROUND(100.0 * ca / ca_total, 1) AS part_pct
+          FROM ca_ville, total
+      )
+      SELECT ville, ca, part_pct
+      FROM parts
+      WHERE part_pct >= 10
+      ORDER BY part_pct DESC
+      """
+      resultat = pd.read_sql(requete, con)
+      print(resultat)
+    explanations:
+      1: "Import de sqlite3."
+      2: "Import de pandas."
+      4: "Base en mémoire."
+      5: "Création et remplissage."
+      6: "Définition de la table."
+      7: "Insertion des commandes."
+      8: "Suite des données."
+      9: "Suite des données."
+      10: "Suite des données."
+      11: "Suite des données."
+      12: "Suite des données."
+      13: "Suite des données."
+      14: "Fin du script SQL."
+      16: Début de la requête.
+      17: "Début de la requête ; WITH introduit la première CTE, nommée ca_ville."
+      18: "Le chiffre d'affaires de chaque ville."
+      19: "Depuis la table des commandes."
+      20: "Commandes livrées uniquement."
+      21: "Une ligne par ville."
+      22: "Fin de la première CTE ; la virgule annonce la suivante."
+      23: "Deuxième CTE, construite sur la première."
+      24: "Le chiffre d'affaires total, sur une seule ligne."
+      25: "Fin de la deuxième CTE."
+      26: "Troisième CTE, qui calcule les parts."
+      27: "La part en pourcentage ; 100.0 force un calcul décimal."
+      28: "La virgule entre les deux CTE associe chaque ville à l'unique ligne du total."
+      29: "Fin de la troisième CTE."
+      30: "La requête principale lit la dernière étape."
+      31: "Depuis la CTE parts."
+      32: "Le filtre utilise part_pct, calculé dans l'étape précédente."
+      33: "Tri décroissant."
+      34: "Fin de la requête."
+      35: "Exécution."
+      36: "Affiche Casablanca, Rabat et Marrakech ; Fès pèse 8,2 % et disparaît."
+    check: |
+      assert list(resultat.columns) == ["ville", "ca", "part_pct"], f"Colonnes : {list(resultat.columns)}."
+      assert resultat["ville"].tolist() == ["Casablanca", "Rabat", "Marrakech"], f"Villes : {resultat['ville'].tolist()}."
+      assert resultat["part_pct"].tolist() == [42.3, 37.1, 12.4], f"Parts : {resultat['part_pct'].tolist()}."
+      assert "WITH" in _code_.upper(), "Structurez la requête avec au moins une CTE (WITH)."
+
+  # ------------------------------------------------------------------------------------------ 8
+  - key: ex08-requete-parametree
+    title: Une fonction de requête sécurisée
+    difficulty: avance
+    objective: Encapsuler une requête paramétrée dans une fonction Python résistante à l'injection.
+    statement: |
+      Écrivez la fonction `ca_client(con, client)` qui renvoie le **total des commandes livrées** du client (un `float`), ou `0.0` s'il n'en a aucune.
+
+      - Le nom du client doit être passé en **paramètre** (`?`), jamais par concaténation.
+      - Utilisez `COALESCE(SUM(montant), 0)` pour obtenir 0 au lieu de `NULL`.
+      - `con.execute(requete, (client,)).fetchone()[0]` récupère la valeur.
+    starter_code: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, montant, statut) VALUES
+        ('Sara',320,'livrée'), ('Mehdi',85,'livrée'), ('Ines',1250,'livrée'), ('Karim',40,'annulée'),
+        ('Sara',610,'livrée'), ('Salma',95,'retournée'), ('Mehdi',430,'livrée'), ('Adil',2100,'livrée'),
+        ('Ines',150,'livrée'), ('Nadia',780,'livrée'), ('Sara',NULL,'en cours'), ('Adil',560,'livrée');
+      """)
+
+
+      def ca_client(con, client):
+          return None
+
+
+      print(ca_client(con, "Sara"))
+      print(ca_client(con, "Karim"))
+    hints:
+      - "La requête : `SELECT COALESCE(SUM(montant), 0) FROM commandes WHERE client = ? AND statut = 'livrée'`."
+      - "Le second argument d'`execute` est un tuple : `(client,)`, avec la virgule."
+      - "Convertissez le résultat avec `float(...)`."
+    solution: |
+      import sqlite3
+
+      con = sqlite3.connect(":memory:")
+      con.executescript("""
+      CREATE TABLE commandes (id INTEGER PRIMARY KEY, client TEXT, montant REAL, statut TEXT);
+      INSERT INTO commandes (client, montant, statut) VALUES
+        ('Sara',320,'livrée'), ('Mehdi',85,'livrée'), ('Ines',1250,'livrée'), ('Karim',40,'annulée'),
+        ('Sara',610,'livrée'), ('Salma',95,'retournée'), ('Mehdi',430,'livrée'), ('Adil',2100,'livrée'),
+        ('Ines',150,'livrée'), ('Nadia',780,'livrée'), ('Sara',NULL,'en cours'), ('Adil',560,'livrée');
+      """)
+
+
+      def ca_client(con, client):
+          requete = """
+          SELECT COALESCE(SUM(montant), 0)
+          FROM commandes
+          WHERE client = ? AND statut = 'livrée'
+          """
+          return float(con.execute(requete, (client,)).fetchone()[0])
+
+
+      print(ca_client(con, "Sara"))
+      print(ca_client(con, "Karim"))
+    explanations:
+      1: "Import de sqlite3."
+      3: "Base en mémoire."
+      4: "Création et remplissage."
+      5: "Une table simplifiée."
+      6: "Insertion des commandes."
+      7: "Suite des données."
+      8: "Suite des données."
+      9: "Suite des données."
+      10: "Fin du script SQL."
+      13: "La fonction reçoit la connexion et le nom du client."
+      14: "Début de la requête."
+      15: "COALESCE remplace par 0 la somme NULL obtenue quand aucune ligne ne correspond."
+      16: "La table interrogée."
+      17: "Le point d'interrogation est un emplacement que SQLite remplit avec la valeur, traitée comme une donnée."
+      18: "Fin de la requête."
+      19: "execute reçoit les paramètres dans un tuple ; fetchone renvoie la seule ligne, et [0] sa seule colonne."
+      22: "Affiche 930.0, le total livré de Sara."
+      23: "Affiche 0.0, car la seule commande de Karim est annulée."
+    check: |
+      assert ca_client(con, "Sara") == 930.0, f"ca_client(con, 'Sara') renvoie {ca_client(con, 'Sara')} au lieu de 930.0."
+      assert ca_client(con, "Adil") == 2660.0, "Vérifiez le total d'Adil."
+      assert ca_client(con, "Karim") == 0.0 and isinstance(ca_client(con, "Karim"), float), "Un client sans commande livrée doit renvoyer 0.0."
+      assert ca_client(con, "x' OR '1'='1") == 0.0, "La fonction est vulnérable à l'injection SQL : utilisez un paramètre ?."
+      assert "?" in _code_, "Passez le nom du client en paramètre avec ?."
+
+quizzes:
+  # ---------------------------------------------------------------------- Quiz formatif (section 8)
+  - kind: validation
+    title: Quiz de validation
+    description: Six questions corrigées immédiatement. Ce quiz ne compte pas pour la validation du chapitre.
+    questions:
+      - type: single
+        prompt: Quel est le rôle d'une clé primaire ?
+        choices:
+          - text: Identifier chaque ligne d'une table de façon unique.
+            correct: true
+          - text: Chiffrer les données de la table.
+          - text: Trier automatiquement la table.
+          - text: Relier la table à un fichier CSV.
+        explanation: La clé primaire est unique et non nulle ; les clés étrangères des autres tables y font référence.
+        review: theorie
+      - type: single
+        prompt: Dans quel ordre logique une requête SELECT est-elle exécutée ?
+        choices:
+          - text: FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT
+            correct: true
+          - text: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT
+          - text: FROM, SELECT, WHERE, ORDER BY, GROUP BY, HAVING, LIMIT
+          - text: WHERE, FROM, SELECT, GROUP BY, ORDER BY, HAVING, LIMIT
+        explanation: C'est pourquoi un alias défini dans le SELECT n'est pas utilisable dans le WHERE.
+        review: theorie
+      - type: single
+        prompt: Quelle est la différence entre WHERE et HAVING ?
+        choices:
+          - text: WHERE filtre les lignes avant le regroupement, HAVING filtre les groupes après.
+            correct: true
+          - text: Ce sont deux synonymes.
+          - text: HAVING filtre les lignes, WHERE filtre les groupes.
+          - text: HAVING ne s'utilise qu'avec ORDER BY.
+        explanation: Une condition sur un agrégat (`SUM(montant) > 1000`) va dans HAVING.
+        review: theorie
+      - type: single
+        prompt: "Que renvoie `SELECT COUNT(*) FROM t WHERE x = NULL` ?"
+        choices:
+          - text: 0, car une comparaison avec NULL n'est jamais vraie.
+            correct: true
+          - text: Le nombre de lignes où x est NULL.
+          - text: Le nombre total de lignes.
+          - text: Une erreur de syntaxe.
+        explanation: Il faut écrire `x IS NULL`.
+        review: explications
+      - type: single
+        prompt: À quoi sert une CTE (`WITH ... AS (...)`) ?
+        choices:
+          - text: À nommer une sous-requête pour la réutiliser comme une table dans la requête principale.
+            correct: true
+          - text: À créer une table permanente.
+          - text: À accélérer automatiquement toutes les requêtes.
+          - text: À supprimer les doublons.
+        explanation: Une CTE n'existe que le temps de la requête ; elle rend un calcul complexe lisible, étape par étape.
+        review: theorie
+      - type: single
+        prompt: Pourquoi passer une valeur saisie par l'utilisateur en paramètre (`?`) ?
+        choices:
+          - text: Pour empêcher l'injection SQL, car la valeur est traitée comme une donnée et jamais comme du code.
+            correct: true
+          - text: Parce que SQLite refuse les chaînes de caractères.
+          - text: Pour que la requête s'exécute plus vite.
+          - text: Pour convertir automatiquement les types.
+        explanation: La concaténation permet à une saisie comme `x' OR '1'='1` de modifier la requête.
+        review: theorie
+
+  # ---------------------------------------------------------------------- Évaluation finale (section 12)
+  - kind: final
+    title: Évaluation finale du chapitre
+    description: Douze questions. Le score minimum affiché en haut du chapitre débloque le chapitre suivant.
+    questions:
+      - type: single
+        prompt: Que signifie que SQL est un langage déclaratif ?
+        choices:
+          - text: On décrit le résultat voulu ; le SGBD choisit comment l'obtenir.
+            correct: true
+          - text: Il faut déclarer toutes les variables avant de les utiliser.
+          - text: Chaque requête doit être déclarée dans un fichier.
+          - text: Le langage ne permet pas de calculs.
+        explanation: L'optimiseur du SGBD choisit l'ordre des opérations et l'utilisation des index.
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import sqlite3
+          con = sqlite3.connect(":memory:")
+          con.executescript("CREATE TABLE t (v REAL); INSERT INTO t VALUES (10), (NULL), (20);")
+          print(con.execute("SELECT COUNT(*), COUNT(v), AVG(v) FROM t").fetchone())
+        choices:
+          - text: "`(3, 2, 15.0)`"
+            correct: true
+          - text: "`(3, 3, 10.0)`"
+          - text: "`(2, 2, 15.0)`"
+          - text: "`(3, 2, 10.0)`"
+        explanation: "`COUNT(*)` compte les lignes ; `COUNT(v)` et `AVG(v)` ignorent la valeur NULL."
+        review: explications
+      - type: single
+        prompt: Quelle requête est invalide en SQL standard ?
+        choices:
+          - text: "`SELECT ville, client, SUM(montant) FROM commandes GROUP BY ville`"
+            correct: true
+          - text: "`SELECT ville, SUM(montant) FROM commandes GROUP BY ville`"
+          - text: "`SELECT ville, COUNT(*) FROM commandes GROUP BY ville HAVING COUNT(*) > 1`"
+          - text: "`SELECT COUNT(*) FROM commandes`"
+        explanation: "`client` n'est ni agrégé ni dans le GROUP BY : on ne sait pas quel client afficher pour une ville."
+        review: theorie
+      - type: single
+        prompt: Que renvoie `WHERE ville LIKE 'Ca%'` ?
+        choices:
+          - text: Les villes qui commencent par « Ca ».
+            correct: true
+          - text: Les villes qui contiennent « Ca% » littéralement.
+          - text: Les villes qui finissent par « Ca ».
+          - text: Les villes de moins de 3 lettres.
+        explanation: "`%` remplace n'importe quelle suite de caractères (y compris vide)."
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import sqlite3
+          con = sqlite3.connect(":memory:")
+          con.executescript("CREATE TABLE t (m REAL); INSERT INTO t VALUES (50), (300), (1200), (700);")
+          print(con.execute("""SELECT SUM(CASE WHEN m >= 300 THEN 1 ELSE 0 END) FROM t""").fetchone()[0])
+        choices:
+          - text: "`3`"
+            correct: true
+          - text: "`2200`"
+          - text: "`4`"
+          - text: "`2`"
+        explanation: Le CASE vaut 1 pour 300, 1200 et 700 ; la somme compte ces trois lignes.
+        review: explications
+      - type: single
+        prompt: Que produit `SUM(CASE WHEN canal = 'web' THEN montant ELSE 0 END)` dans une requête groupée par ville ?
+        choices:
+          - text: Le chiffre d'affaires web de chaque ville, dans une colonne dédiée.
+            correct: true
+          - text: Le nombre de commandes web.
+          - text: Une erreur, car CASE ne peut pas être agrégé.
+          - text: Le chiffre d'affaires total de chaque ville.
+        explanation: C'est le motif du pivot en SQL, une colonne par modalité.
+        review: explications
+      - type: single
+        prompt: Dans quel ordre sont évalués `ORDER BY` et `LIMIT` ?
+        choices:
+          - text: Le tri d'abord, puis la limitation.
+            correct: true
+          - text: La limitation d'abord, puis le tri.
+          - text: Simultanément.
+          - text: Cela dépend de leur ordre d'écriture.
+        explanation: "`ORDER BY montant DESC LIMIT 3` donne donc bien les trois plus gros montants."
+        review: theorie
+      - type: single
+        prompt: Qu'affiche ce programme ?
+        code: |
+          import sqlite3
+          con = sqlite3.connect(":memory:")
+          print(con.execute("SELECT COALESCE(NULL, NULL, 7, 9)").fetchone()[0])
+        choices:
+          - text: "`7`"
+            correct: true
+          - text: "`None`"
+          - text: "`9`"
+          - text: "`16`"
+        explanation: COALESCE renvoie le premier argument non NULL.
+        review: explications
+      - type: single
+        prompt: "Quelle fonction pandas exécute une requête et renvoie un DataFrame ?"
+        choices:
+          - text: "`pd.read_sql(requete, connexion)`"
+            correct: true
+          - text: "`pd.read_csv(requete)`"
+          - text: "`connexion.to_frame(requete)`"
+          - text: "`pd.DataFrame.sql(requete)`"
+        explanation: "`DataFrame.to_sql` fait l'inverse : il écrit un DataFrame dans une table."
+        review: code
+      - type: multiple
+        prompt: Quelles contraintes une table peut-elle imposer aux données ?
+        choices:
+          - text: "`NOT NULL`"
+            correct: true
+          - text: "`UNIQUE`"
+            correct: true
+          - text: "`CHECK (prix > 0)`"
+            correct: true
+          - text: "`SORTED`"
+        explanation: "Les contraintes refusent les données invalides quelle que soit l'application qui les insère. `SORTED` n'existe pas."
+        review: code
+      - type: single
+        prompt: "Que se passe-t-il avec `f\"SELECT * FROM comptes WHERE id = '{saisie}'\"` si `saisie` vaut `x' OR '1'='1` ?"
+        choices:
+          - text: La condition devient toujours vraie et tous les comptes sont renvoyés.
+            correct: true
+          - text: Aucune ligne n'est renvoyée.
+          - text: Une erreur de syntaxe est levée.
+          - text: Seul le compte « x » est renvoyé.
+        explanation: C'est une injection SQL. La parade est la requête paramétrée.
+        review: demo
+      - type: truefalse
+        prompt: Dans une CTE, une étape peut utiliser le résultat d'une étape définie avant elle.
+        choices:
+          - text: Vrai
+            correct: true
+          - text: Faux
+        explanation: "Les CTE s'enchaînent : `total` peut lire `ca_ville` si elle est définie après elle."
+        review: theorie
+
+assignments:
+  # ---------------------------------------------------------------------- TP (section 9)
+  - key: m02-c01-tp-enseigne
+    kind: tp
+    title: Les indicateurs d'une enseigne de distribution
+    expected: "Magasin en tête : Casablanca Maarif"
+    estimated_hours: 2
+    context: |
+      Une enseigne de distribution possède cinq magasins. La direction commerciale vous demande une série d'indicateurs calculés **en SQL** directement dans la base des tickets de caisse (données fictives générées ci-dessous).
+
+      ```python-run
+      import sqlite3
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(42)
+      n = 2000
+      magasins = ["Rabat Agdal", "Casablanca Maarif", "Fès Centre", "Marrakech Guéliz", "Tanger Ville"]
+      tickets = pd.DataFrame({
+          "date": (pd.to_datetime("2026-01-01") + pd.to_timedelta(rng.integers(0, 90, n), unit="D")).strftime("%Y-%m-%d"),
+          "magasin": rng.choice(magasins, n, p=[0.22, 0.3, 0.18, 0.17, 0.13]),
+          "rayon": rng.choice(["alimentaire", "hygiène", "maison", "textile"], n, p=[0.5, 0.2, 0.18, 0.12]),
+          "nb_articles": rng.integers(1, 15, n),
+          "montant": rng.gamma(3, 70, n).round(2),
+          "carte_fidelite": rng.choice([0, 1], n, p=[0.55, 0.45]),
+      })
+      con = sqlite3.connect(":memory:")
+      tickets.to_sql("tickets", con, index=False)
+      print(pd.read_sql("SELECT COUNT(*) AS nb_tickets, MIN(date) AS debut, MAX(date) AS fin FROM tickets", con))
+      ```
+    objectives:
+      - Traduire des questions métier en requêtes SQL
+      - Utiliser agrégations, HAVING, CASE et CTE à bon escient
+      - Présenter des résultats lisibles et vérifiables
+    steps:
+      - title: Vue d'ensemble
+        instructions: |
+          Nombre de tickets, chiffre d'affaires total, panier moyen et nombre moyen d'articles par ticket.
+      - title: Classement des magasins
+        instructions: |
+          Chiffre d'affaires, nombre de tickets et panier moyen par magasin, triés par chiffre d'affaires.
+      - title: Évolution mensuelle
+        instructions: |
+          Chiffre d'affaires par mois et par magasin, puis le même tableau pivoté (une colonne par mois) avec `CASE`.
+      - title: Fidélité
+        instructions: |
+          Comparez le panier moyen des clients avec et sans carte de fidélité, globalement puis par magasin.
+      - title: Parts des rayons
+        instructions: |
+          Avec une CTE, la part de chaque rayon dans le chiffre d'affaires de chaque magasin.
+      - title: Alerte
+        instructions: |
+          Les combinaisons magasin × rayon dont le panier moyen est inférieur de plus de 10 % au panier moyen global (HAVING).
+    deliverables:
+      - Le fichier `indicateurs.sql` (une requête commentée par question)
+      - Le script Python qui exécute les requêtes et affiche les résultats
+    criteria:
+      - {label: Exactitude des résultats, points: 40}
+      - {label: Choix des clauses (WHERE, HAVING, CASE, CTE), points: 25}
+      - {label: Lisibilité des requêtes (alias, indentation, commentaires), points: 20}
+      - {label: Présentation des résultats, points: 15}
+    solution: |
+      **Résultat attendu** : Casablanca Maarif réalise le plus gros chiffre d'affaires ; les porteurs de carte ont un panier très proche des autres clients (les données sont tirées au hasard : aucune différence réelle n'est attendue).
+
+      ```python
+      def q(requete, **params):
+          return pd.read_sql(requete, con, params=params)
+
+      print(q("""
+      SELECT COUNT(*) AS tickets, ROUND(SUM(montant)) AS ca,
+             ROUND(AVG(montant), 2) AS panier_moyen, ROUND(AVG(nb_articles), 1) AS articles_moyens
+      FROM tickets"""))
+
+      classement = q("""
+      SELECT magasin, ROUND(SUM(montant)) AS ca, COUNT(*) AS tickets, ROUND(AVG(montant), 2) AS panier
+      FROM tickets
+      GROUP BY magasin
+      ORDER BY ca DESC""")
+      print(classement)
+
+      print(q("""
+      SELECT magasin,
+             ROUND(SUM(CASE WHEN substr(date, 6, 2) = '01' THEN montant ELSE 0 END)) AS janvier,
+             ROUND(SUM(CASE WHEN substr(date, 6, 2) = '02' THEN montant ELSE 0 END)) AS fevrier,
+             ROUND(SUM(CASE WHEN substr(date, 6, 2) = '03' THEN montant ELSE 0 END)) AS mars
+      FROM tickets
+      GROUP BY magasin
+      ORDER BY magasin"""))
+
+      print(q("""
+      SELECT CASE carte_fidelite WHEN 1 THEN 'avec carte' ELSE 'sans carte' END AS client,
+             COUNT(*) AS tickets, ROUND(AVG(montant), 2) AS panier
+      FROM tickets
+      GROUP BY carte_fidelite"""))
+
+      print(q("""
+      WITH ca_mr AS (
+          SELECT magasin, rayon, SUM(montant) AS ca FROM tickets GROUP BY magasin, rayon
+      ),
+      ca_m AS (
+          SELECT magasin, SUM(ca) AS ca_magasin FROM ca_mr GROUP BY magasin
+      )
+      SELECT ca_mr.magasin, rayon, ROUND(100.0 * ca / ca_magasin, 1) AS part_pct
+      FROM ca_mr JOIN ca_m ON ca_mr.magasin = ca_m.magasin
+      ORDER BY ca_mr.magasin, part_pct DESC"""))
+
+      print(q("""
+      SELECT magasin, rayon, COUNT(*) AS tickets, ROUND(AVG(montant), 2) AS panier
+      FROM tickets
+      GROUP BY magasin, rayon
+      HAVING AVG(montant) < 0.9 * (SELECT AVG(montant) FROM tickets)
+      ORDER BY panier"""))
+
+      print("Magasin en tête :", classement.loc[0, "magasin"])
+      ```
+
+      **Explications**
+
+      - La petite fonction `q` évite de répéter `pd.read_sql(..., con)` et accepte des paramètres nommés.
+      - Le pivot mensuel utilise `substr(date, 6, 2)`, les deux caractères du mois dans une date ISO.
+      - La part des rayons joint deux CTE : vous approfondirez les jointures au chapitre suivant.
+      - Le seuil de l'alerte est calculé par une **sous-requête** dans le HAVING, ce qui le recalcule automatiquement si les données changent.
+
+  # ---------------------------------------------------------------------- Projet (section 11)
+  - key: m02-c01-projet-elearning
+    kind: projet
+    title: Rapport SQL d'une plateforme de cours en ligne
+    expected: "Catégorie la plus rentable : data"
+    estimated_hours: 3
+    context: |
+      Une plateforme de cours en ligne veut un rapport mensuel produit **uniquement en SQL** sur ses inscriptions (données fictives générées ci-dessous). Le rapport doit pouvoir être relancé chaque mois sans modification, grâce à des paramètres.
+
+      ```python-run
+      import sqlite3
+      import numpy as np
+      import pandas as pd
+
+      rng = np.random.default_rng(11)
+      n = 1500
+      cours = pd.DataFrame({
+          "cours": ["Python débutant", "SQL pratique", "Excel avancé", "Marketing digital", "Photo mobile",
+                    "Machine Learning", "Anglais business", "Gestion de projet"],
+          "categorie": ["data", "data", "bureautique", "marketing", "créatif", "data", "langues", "management"],
+          "prix": [490, 390, 290, 350, 190, 890, 450, 520],
+      })
+      inscriptions = pd.DataFrame({
+          "apprenant": rng.integers(1, 700, n),
+          "cours": rng.choice(cours["cours"], n, p=[0.2, 0.15, 0.12, 0.1, 0.08, 0.13, 0.12, 0.1]),
+          "date": (pd.to_datetime("2026-01-01") + pd.to_timedelta(rng.integers(0, 181, n), unit="D")).strftime("%Y-%m-%d"),
+          "progression": rng.choice([0, 10, 25, 50, 75, 100], n, p=[0.1, 0.15, 0.15, 0.2, 0.15, 0.25]),
+          "note": np.where(rng.random(n) < 0.6, rng.integers(1, 6, n), None),
+      })
+      inscriptions = inscriptions.merge(cours, on="cours")
+      con = sqlite3.connect(":memory:")
+      inscriptions.to_sql("inscriptions", con, index=False)
+      print(pd.read_sql("SELECT COUNT(*) AS n, COUNT(note) AS notes FROM inscriptions", con))
+      ```
+
+      **Fonctionnalités attendues**
+
+      1. Chiffre d'affaires, nombre d'inscriptions et nombre d'apprenants distincts, au total et par mois.
+      2. Par cours : inscriptions, taux d'achèvement (progression = 100), note moyenne (sur les notes renseignées) et chiffre d'affaires.
+      3. Par catégorie : part du chiffre d'affaires (CTE).
+      4. Segmentation des apprenants selon leur nombre d'inscriptions (`1 cours`, `2 cours`, `3 cours et plus`) avec `CASE`.
+      5. Les cours « à surveiller » : taux d'achèvement inférieur à 20 % **ou** note moyenne inférieure à 3 (HAVING).
+      6. Une fonction Python `rapport(con, debut, fin)` qui exécute tout le rapport sur une période passée en paramètres.
+
+      **Bonus** : exportez chaque tableau dans une feuille d'un classeur Excel (`DataFrame.to_excel`).
+    objectives:
+      - Concevoir un rapport complet en SQL
+      - Gérer correctement les valeurs manquantes dans les agrégats
+      - Rendre un rapport rejouable grâce aux paramètres
+    deliverables:
+      - Le script `rapport_elearning.py` et ses requêtes commentées
+      - Une note de synthèse de 10 lignes avec trois recommandations
+    criteria:
+      - {label: Exactitude des indicateurs, points: 35}
+      - {label: Maîtrise de GROUP BY, HAVING, CASE et CTE, points: 25}
+      - {label: Rapport paramétré et réutilisable, points: 20}
+      - {label: Synthèse et recommandations, points: 20}
+    solution: |
+      **Résultats de référence** : la catégorie « data » apporte le plus gros chiffre d'affaires, portée par Python débutant et Machine Learning.
+
+      ```python
+      def rapport(con, debut, fin):
+          p = {"debut": debut, "fin": fin}
+          periode = "WITH p AS (SELECT * FROM inscriptions WHERE date BETWEEN :debut AND :fin)"
+          sorties = {}
+          sorties["mensuel"] = pd.read_sql(periode + """
+              SELECT substr(date, 1, 7) AS mois, COUNT(*) AS inscriptions,
+                     COUNT(DISTINCT apprenant) AS apprenants, SUM(prix) AS ca
+              FROM p GROUP BY mois ORDER BY mois""", con, params=p)
+          sorties["cours"] = pd.read_sql(periode + """
+              SELECT cours, COUNT(*) AS inscriptions,
+                     ROUND(100.0 * SUM(CASE WHEN progression = 100 THEN 1 ELSE 0 END) / COUNT(*), 1) AS achevement_pct,
+                     ROUND(AVG(note), 2) AS note_moyenne, SUM(prix) AS ca
+              FROM p GROUP BY cours ORDER BY ca DESC""", con, params=p)
+          sorties["categories"] = pd.read_sql(periode + """
+              , cat AS (SELECT categorie, SUM(prix) AS ca FROM p GROUP BY categorie)
+              SELECT categorie, ca, ROUND(100.0 * ca / (SELECT SUM(ca) FROM cat), 1) AS part_pct
+              FROM cat ORDER BY ca DESC""", con, params=p)
+          sorties["segments"] = pd.read_sql(periode + """
+              , par_apprenant AS (SELECT apprenant, COUNT(*) AS n FROM p GROUP BY apprenant)
+              SELECT CASE WHEN n = 1 THEN '1 cours' WHEN n = 2 THEN '2 cours' ELSE '3 cours et plus' END AS segment,
+                     COUNT(*) AS apprenants
+              FROM par_apprenant GROUP BY segment ORDER BY segment""", con, params=p)
+          sorties["a_surveiller"] = pd.read_sql(periode + """
+              SELECT cours,
+                     ROUND(100.0 * SUM(CASE WHEN progression = 100 THEN 1 ELSE 0 END) / COUNT(*), 1) AS achevement_pct,
+                     ROUND(AVG(note), 2) AS note_moyenne
+              FROM p GROUP BY cours
+              HAVING 100.0 * SUM(CASE WHEN progression = 100 THEN 1 ELSE 0 END) / COUNT(*) < 20 OR AVG(note) < 3""",
+              con, params=p)
+          return sorties
+
+      resultats = rapport(con, "2026-01-01", "2026-06-30")
+      for nom, tableau in resultats.items():
+          print(f"\n== {nom} ==")
+          print(tableau.to_string(index=False))
+      print("\nCatégorie la plus rentable :", resultats["categories"].loc[0, "categorie"])
+      ```
+
+      **Points d'attention**
+
+      - `AVG(note)` ignore les notes manquantes : c'est le comportement voulu (on ne compte pas une absence de note comme un zéro).
+      - `COUNT(DISTINCT apprenant)` compte des personnes et non des inscriptions.
+      - La CTE `p` définit la période **une seule fois** ; toutes les requêtes en dépendent, ce qui garantit leur cohérence.
+      - Le seuil du HAVING répète l'expression du taux : en SQL standard, un alias du SELECT n'est pas utilisable dans HAVING.

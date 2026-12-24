@@ -894,6 +894,7 @@ assignments:
   # ---------------------------------------------------------------------- TP (section 9)
   - key: m01-c01-tp-ventes
     kind: tp
+    expected: "4149.00"
     title: Analyse des ventes d'une épicerie fine
     estimated_hours: 2
     dataset_url: /api/static/datasets/ventes_boutique.csv
@@ -1040,6 +1041,7 @@ assignments:
   # ---------------------------------------------------------------------- Projet (section 11)
   - key: m01-c01-projet-commerciaux
     kind: projet
+    expected: Rachid (+42%)
     title: Analyseur de performances commerciales
     estimated_hours: 3
     dataset_url: /api/static/datasets/performances_commerciaux.csv
